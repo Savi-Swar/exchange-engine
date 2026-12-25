@@ -3734,6 +3734,11 @@ ABANDON_ATTEMPT_S = 10.0
 # less (the abandon waits for it), and over it only by the last capped request's return.
 # A half or a double grace (1 s, 4 s) or an uncapped retry (~10 s) falls outside.
 MEASURE_BELOW_S, MEASURE_ABOVE_S = 0.1, 0.7
+# The test's own clock around the same span: the exit comes within this much of the
+# write's start + one request + the grace, and of the logged figure + one request. On
+# a runner it lands ~0.035 s after both, so a real grace outside about 1.5-2.5 s fails
+# even with a line that prints the configured grace.
+CLOCK_SLACK_S = 0.5
 QUIET_TICK = ["--raft-tick-ms", "3000"]  # an election timeout of 30 s or more: never campaigns
 
 
@@ -3864,8 +3869,9 @@ def test_a_leader_stopped_with_the_store_down_abandons_its_write_as_a_crash(tmp_
     every log or in none. The abandon line's measure (failed attempts after the stop
     request, up to the abandon) is the grace (the production default, 2 s), within
     MEASURE_BELOW_S/MEASURE_ABOVE_S; and the leader
-    exits within one request deadline + the grace of the write's start: an uncapped
-    retry would add a whole ABANDON_ATTEMPT_S to both."""
+    exits one request deadline + the grace after the write's start, within
+    CLOCK_SLACK_S by the test's own clock: an uncapped retry would add a whole
+    ABANDON_ATTEMPT_S, and a real grace off by 0.5 s or more falls outside."""
     c = StoreDownCluster(tmp_path, ["--test-rkv-attempt-ms", str(int(ABANDON_ATTEMPT_S * 1000))])
     store = RkvNodes()
     for i in range(3):
@@ -3903,14 +3909,18 @@ def test_a_leader_stopped_with_the_store_down_abandons_its_write_as_a_crash(tmp_
             # so the exit is ~12 s after t_write and ~9 s after the SIGTERM. Uncapped:
             # the retry after the failure runs a whole attempt, exit ~20 s after
             # t_write and ~17 s after the SIGTERM. Bound: attempt + grace + 3 s = 15 s
-            # from the SIGTERM (and so from t_write too).
-            assert took < ABANDON_ATTEMPT_S + STOP_GRACE_S + 3.0, (took, since_write)
-            assert since_write < ABANDON_ATTEMPT_S + STOP_GRACE_S + 3.0, (took, since_write)
-            # And the logged figure matches it: from the first failure (t_write + the
-            # attempt) to the exit is the logged time, within -0.5 s (the failure comes
-            # a little after t_write + attempt) and +2 s (the exit after the abandon).
+            # from the SIGTERM.
             after_failure = since_write - ABANDON_ATTEMPT_S
-            assert measured - 0.5 <= after_failure <= measured + 2.0, (after_failure, measured)
+            print(f"took={took:.3f} since_write={since_write:.3f} measured={measured:.3f}")
+            assert took < ABANDON_ATTEMPT_S + STOP_GRACE_S + 3.0, (took, since_write)
+            # The window, independent of the line: the exit comes one request + the
+            # grace after t_write (12 s), within CLOCK_SLACK_S. A real grace of 1.5 s or
+            # 2.5 s and beyond falls outside, whatever the line prints.
+            expect = ABANDON_ATTEMPT_S + STOP_GRACE_S
+            assert abs(since_write - expect) <= CLOCK_SLACK_S, (since_write, expect)
+            # And the logged figure matches the clock: from the first failure (t_write
+            # + the attempt) to the exit is the logged time, within CLOCK_SLACK_S.
+            assert abs(after_failure - measured) <= CLOCK_SLACK_S, (after_failure, measured)
         else:
             rc, took = c.signal_and_wait(0, signal.SIGKILL, CLEAN_STOP_S)
             assert rc == -signal.SIGKILL
