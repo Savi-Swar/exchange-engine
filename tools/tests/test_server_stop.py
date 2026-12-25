@@ -145,6 +145,7 @@ def wait_line(path: Path, text: str, p: subprocess.Popen, timeout: float = 30) -
 CASES = [
     "exchange_server-after-bind",
     "exchange_server-before-bind",
+    "exchange_server-replicated-after-bind",
     "auction_server-after-bind",
     "bidder_sim-after-bind",
 ]
@@ -156,6 +157,7 @@ def test_a_sigterm_during_start_up_ends_in_the_normal_shutdown(tmp_path, case):
     waits to bind): the server must exit 0 through its own shutdown, not die of the
     signal (-15, the order before 2026-12-25)."""
     port, bport = free_port(), free_port()
+    also = ""
     hold = ["--test-delay-before-bind-ms" if "before" in case else "--test-delay-after-bind-ms",
             str(HOLD_MS)]  # fmt: skip
     if case.startswith("exchange_server"):
@@ -176,6 +178,12 @@ def test_a_sigterm_during_start_up_ends_in_the_normal_shutdown(tmp_path, case):
             str(bport),
         ]
         last, stopped = bport, "exchange_server shard 0 stopped"
+        if "replicated" in case:  # one replica of two, alone: its Raft host starts and stops
+            peers = [free_port(), port]
+            cmd += ["--replicas", ",".join(f"127.0.0.1:{q}" for q in reversed(peers)),
+                    "--replica-id", "0",
+                    "--raft-tcp", ",".join(f"127.0.0.1:{free_port()}" for _ in peers)]  # fmt: skip
+            also = "replica 0: applied"  # the Raft host's stop line, before the last one
     elif case.startswith("auction_server"):
         cmd = [
             str(AUCTION),
@@ -209,3 +217,4 @@ def test_a_sigterm_during_start_up_ends_in_the_normal_shutdown(tmp_path, case):
     text = err.read_text(errors="replace")
     assert rc == 0, (rc, text[-1500:])
     assert stopped in text, text[-1500:]
+    assert also in text, text[-1500:]
