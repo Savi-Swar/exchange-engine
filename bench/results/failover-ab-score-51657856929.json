@@ -1,0 +1,787 @@
+{
+ "prediction": "bench/predictions/2026-12-24-failover-fsync-loop-ab.md",
+ "run": "51657856929",
+ "commit": "85233c169fadc14647b2754035ab37e10cb543f9",
+ "files": [
+  "kills-ab-0-0-sync.json",
+  "kills-ab-0-1-async.json",
+  "kills-ab-0-2-async.json",
+  "kills-ab-0-3-sync.json",
+  "kills-ab-1-0-async.json",
+  "kills-ab-1-1-sync.json",
+  "kills-ab-1-2-sync.json",
+  "kills-ab-1-3-async.json",
+  "kills-ab-2-0-sync.json",
+  "kills-ab-2-1-async.json",
+  "kills-ab-2-2-async.json",
+  "kills-ab-2-3-sync.json",
+  "kills-ab-probe-0.jsonl",
+  "kills-ab-probe-1.jsonl",
+  "kills-ab-probe-2.jsonl"
+ ],
+ "baseline": {
+  "run": 50984031518,
+  "commit": "3d87352b40a3788c6455d8c0552b9ccc8bda1ce6",
+  "between_kills": [
+   0,
+   12,
+   26
+  ],
+  "within_failovers": [
+   0,
+   4,
+   1
+  ],
+  "terms_per_kill": [
+   1.0,
+   1.016,
+   1.027
+  ],
+  "kills": 3000
+ },
+ "bounds": {
+  "between_kills": 62,
+  "within_failovers": 12,
+  "terms_per_kill": 1.0247,
+  "pair_slack": 2,
+  "band_over_100ms": {
+   "sync": [
+    3,
+    45
+   ],
+   "async": [
+    2,
+    35
+   ]
+  },
+  "ratio_band": [
+   0.3,
+   1.0
+  ]
+ },
+ "runners": {
+  "0": {
+   "order": [
+    "sync",
+    "async",
+    "async",
+    "sync"
+   ],
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "nproc": 4,
+   "mount": {
+    "device": "/dev/mapper/cow-root",
+    "mount": "/",
+    "fstype": "ext4",
+    "options": "rw,relatime,discard,journal_async_commit,nobarrier,errors=remount-ro,commit=30,data=writeback"
+   },
+   "disk_model": null,
+   "probe_syncs": 392519,
+   "probe_syncs_over_20ms": 2,
+   "probe_wakeups_over_20ms_late": 0
+  },
+  "1": {
+   "order": [
+    "async",
+    "sync",
+    "sync",
+    "async"
+   ],
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "nproc": 4,
+   "mount": {
+    "device": "/dev/mapper/cow-root",
+    "mount": "/",
+    "fstype": "ext4",
+    "options": "rw,relatime,discard,journal_async_commit,nobarrier,errors=remount-ro,commit=30,data=writeback"
+   },
+   "disk_model": null,
+   "probe_syncs": 390653,
+   "probe_syncs_over_20ms": 0,
+   "probe_wakeups_over_20ms_late": 0
+  },
+  "2": {
+   "order": [
+    "sync",
+    "async",
+    "async",
+    "sync"
+   ],
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "nproc": 4,
+   "mount": {
+    "device": "/dev/root",
+    "mount": "/",
+    "fstype": "ext4",
+    "options": "rw,relatime,discard,journal_async_commit,nobarrier,errors=remount-ro,commit=30,data=writeback"
+   },
+   "disk_model": "Virtual Disk",
+   "probe_syncs": 400055,
+   "probe_syncs_over_20ms": 7,
+   "probe_wakeups_over_20ms_late": 0
+  }
+ },
+ "arms": {
+  "sync": {
+   "complete": true,
+   "kills": 3000,
+   "over_100ms": 0,
+   "under_100ms": 3000,
+   "failover_median_ms": 63.6,
+   "failover_p99_ms": 90.6,
+   "failover_max_ms": 96.8,
+   "acknowledged": 5952928,
+   "between_kills": 0,
+   "within_failovers": 0,
+   "terms_per_kill": 1.0,
+   "slow_classes": {
+    "disk": 0,
+    "cpu": 0,
+    "top": 0,
+    "unexplained": 0,
+    "unclassified": 0
+   },
+   "slow_not_top": 0,
+   "slow_not_top_with_probe_stall": 0,
+   "probe_stall_past_90ms": 0,
+   "probe_covers_every_block": true,
+   "fast_kills_judged": 3000,
+   "fast_kills_with_disk_evidence": 0,
+   "by_order": {
+    "sync_first": {
+     "over_100ms": 0,
+     "extra_elections": 0,
+     "kills": 1500
+    },
+    "async_first": {
+     "over_100ms": 0,
+     "extra_elections": 0,
+     "kills": 1500
+    }
+   },
+   "by_runner": {
+    "0": {
+     "over_100ms": 0,
+     "between_kills": 0,
+     "within_failovers": 0
+    },
+    "1": {
+     "over_100ms": 0,
+     "between_kills": 0,
+     "within_failovers": 0
+    },
+    "2": {
+     "over_100ms": 0,
+     "between_kills": 0,
+     "within_failovers": 0
+    }
+   }
+  },
+  "async": {
+   "complete": true,
+   "kills": 3000,
+   "over_100ms": 1,
+   "under_100ms": 2999,
+   "failover_median_ms": 64.6,
+   "failover_p99_ms": 90.8,
+   "failover_max_ms": 133.7,
+   "acknowledged": 6549069,
+   "between_kills": 0,
+   "within_failovers": 0,
+   "terms_per_kill": 1.0,
+   "slow_classes": {
+    "disk": 1,
+    "cpu": 0,
+    "top": 0,
+    "unexplained": 0,
+    "unclassified": 0
+   },
+   "slow_not_top": 1,
+   "slow_not_top_with_probe_stall": 1,
+   "probe_stall_past_90ms": 1,
+   "probe_covers_every_block": true,
+   "fast_kills_judged": 2999,
+   "fast_kills_with_disk_evidence": 0,
+   "by_order": {
+    "sync_first": {
+     "over_100ms": 0,
+     "extra_elections": 0,
+     "kills": 1500
+    },
+    "async_first": {
+     "over_100ms": 1,
+     "extra_elections": 0,
+     "kills": 1500
+    }
+   },
+   "by_runner": {
+    "0": {
+     "over_100ms": 0,
+     "between_kills": 0,
+     "within_failovers": 0
+    },
+    "1": {
+     "over_100ms": 0,
+     "between_kills": 0,
+     "within_failovers": 0
+    },
+    "2": {
+     "over_100ms": 1,
+     "between_kills": 0,
+     "within_failovers": 0
+    }
+   }
+  }
+ },
+ "claims": {
+  "sync_R1_three_runners_1000_kills_complete": {
+   "held": true,
+   "figure": 3000
+  },
+  "sync_R2_every_failover_under_100ms": {
+   "held": true,
+   "figure": 3000
+  },
+  "sync_R3_none_lost_or_accepted_twice": {
+   "held": true,
+   "figure": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "sync_R4_none_reordered": {
+   "held": true,
+   "figure": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "sync_R5_logs_identical_and_replayed": {
+   "held": true,
+   "figure": null
+  },
+  "sync_E1_between_kill_elections_no_worse": {
+   "held": true,
+   "figure": 0
+  },
+  "sync_E2_within_failover_elections_no_worse": {
+   "held": true,
+   "figure": 0
+  },
+  "sync_E3_terms_per_kill_no_worse": {
+   "held": true,
+   "figure": 1.0
+  },
+  "sync_B_over_100ms_in_band": {
+   "held": false,
+   "figure": 0
+  },
+  "sync_M1_slow_kills_are_disk_or_top": {
+   "held": true,
+   "figure": {
+    "other": 0,
+    "allowed": 2
+   }
+  },
+  "sync_M3_disk_evidence_is_specific": {
+   "held": null,
+   "figure": {
+    "slow_share": 0.0,
+    "fast_share": 0.0,
+    "slow": [
+     0,
+     0
+    ],
+    "fast": [
+     0,
+     3000
+    ]
+   },
+   "vacuous": false
+  },
+  "async_R1_three_runners_1000_kills_complete": {
+   "held": true,
+   "figure": 3000
+  },
+  "async_R2_every_failover_under_100ms": {
+   "held": false,
+   "figure": 2999
+  },
+  "async_R3_none_lost_or_accepted_twice": {
+   "held": true,
+   "figure": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "async_R4_none_reordered": {
+   "held": true,
+   "figure": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "async_R5_logs_identical_and_replayed": {
+   "held": true,
+   "figure": null
+  },
+  "async_E1_between_kill_elections_no_worse": {
+   "held": true,
+   "figure": 0
+  },
+  "async_E2_within_failover_elections_no_worse": {
+   "held": true,
+   "figure": 0
+  },
+  "async_E3_terms_per_kill_no_worse": {
+   "held": true,
+   "figure": 1.0
+  },
+  "async_B_over_100ms_in_band": {
+   "held": false,
+   "figure": 1
+  },
+  "async_M1_slow_kills_are_disk_or_top": {
+   "held": true,
+   "figure": {
+    "other": 0,
+    "allowed": 2
+   }
+  },
+  "async_M3_disk_evidence_is_specific": {
+   "held": null,
+   "figure": {
+    "slow_share": 1.0,
+    "fast_share": 0.0,
+    "slow": [
+     1,
+     1
+    ],
+    "fast": [
+     0,
+     2999
+    ]
+   },
+   "vacuous": false
+  },
+  "E4_async_elects_no_more_than_sync": {
+   "held": true,
+   "figure": {
+    "sync_first": [
+     0,
+     0
+    ],
+    "async_first": [
+     0,
+     0
+    ]
+   }
+  },
+  "P1_async_fewer_slow_kills_in_each_order": {
+   "held": false,
+   "figure": {
+    "sync_first": [
+     0,
+     0
+    ],
+    "async_first": [
+     1,
+     0
+    ]
+   }
+  },
+  "B3_async_to_sync_ratio_in_band": {
+   "held": null,
+   "figure": "void: sync under the minimum"
+  },
+  "M2_async_floor_is_the_disk": {
+   "held": null,
+   "figure": "void: too few async slow kills"
+  }
+ },
+ "row_met": {
+  "sync": true,
+  "async": false
+ },
+ "blocks": {
+  "0-0": {
+   "run": 0,
+   "block": 0,
+   "arm": "sync",
+   "pair": 0,
+   "pair_order": "sync_first",
+   "problems": [],
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "kills": 500,
+   "failover_median_ms": 63.8,
+   "failover_p99_ms": 91.5,
+   "failover_max_ms": 96.8,
+   "over_100ms": 0,
+   "acknowledged": 1120584,
+   "lost_acknowledged": 0,
+   "duplicate_accepts": 0,
+   "reordered_acknowledged": 0,
+   "logs_ok": true,
+   "rc": 0,
+   "probe_covers_block": true,
+   "fast_kills_judged": 500,
+   "fast_kills_with_disk_evidence": 0,
+   "between_kills": 0,
+   "within_failovers": 0,
+   "term_span": 500,
+   "slow_kills": []
+  },
+  "0-1": {
+   "run": 0,
+   "block": 1,
+   "arm": "async",
+   "pair": 0,
+   "pair_order": "sync_first",
+   "problems": [],
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "kills": 500,
+   "failover_median_ms": 65.2,
+   "failover_p99_ms": 91.1,
+   "failover_max_ms": 92.0,
+   "over_100ms": 0,
+   "acknowledged": 1246397,
+   "lost_acknowledged": 0,
+   "duplicate_accepts": 0,
+   "reordered_acknowledged": 0,
+   "logs_ok": true,
+   "rc": 0,
+   "probe_covers_block": true,
+   "fast_kills_judged": 500,
+   "fast_kills_with_disk_evidence": 0,
+   "between_kills": 0,
+   "within_failovers": 0,
+   "term_span": 500,
+   "slow_kills": []
+  },
+  "0-2": {
+   "run": 0,
+   "block": 2,
+   "arm": "async",
+   "pair": 1,
+   "pair_order": "async_first",
+   "problems": [],
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "kills": 500,
+   "failover_median_ms": 64.3,
+   "failover_p99_ms": 90.6,
+   "failover_max_ms": 93.3,
+   "over_100ms": 0,
+   "acknowledged": 1261934,
+   "lost_acknowledged": 0,
+   "duplicate_accepts": 0,
+   "reordered_acknowledged": 0,
+   "logs_ok": true,
+   "rc": 0,
+   "probe_covers_block": true,
+   "fast_kills_judged": 500,
+   "fast_kills_with_disk_evidence": 0,
+   "between_kills": 0,
+   "within_failovers": 0,
+   "term_span": 500,
+   "slow_kills": []
+  },
+  "0-3": {
+   "run": 0,
+   "block": 3,
+   "arm": "sync",
+   "pair": 1,
+   "pair_order": "async_first",
+   "problems": [],
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "kills": 500,
+   "failover_median_ms": 63.8,
+   "failover_p99_ms": 90.3,
+   "failover_max_ms": 91.7,
+   "over_100ms": 0,
+   "acknowledged": 1124223,
+   "lost_acknowledged": 0,
+   "duplicate_accepts": 0,
+   "reordered_acknowledged": 0,
+   "logs_ok": true,
+   "rc": 0,
+   "probe_covers_block": true,
+   "fast_kills_judged": 500,
+   "fast_kills_with_disk_evidence": 0,
+   "between_kills": 0,
+   "within_failovers": 0,
+   "term_span": 500,
+   "slow_kills": []
+  },
+  "1-0": {
+   "run": 1,
+   "block": 0,
+   "arm": "async",
+   "pair": 0,
+   "pair_order": "async_first",
+   "problems": [],
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "kills": 500,
+   "failover_median_ms": 63.9,
+   "failover_p99_ms": 90.3,
+   "failover_max_ms": 94.3,
+   "over_100ms": 0,
+   "acknowledged": 1247544,
+   "lost_acknowledged": 0,
+   "duplicate_accepts": 0,
+   "reordered_acknowledged": 0,
+   "logs_ok": true,
+   "rc": 0,
+   "probe_covers_block": true,
+   "fast_kills_judged": 500,
+   "fast_kills_with_disk_evidence": 0,
+   "between_kills": 0,
+   "within_failovers": 0,
+   "term_span": 500,
+   "slow_kills": []
+  },
+  "1-1": {
+   "run": 1,
+   "block": 1,
+   "arm": "sync",
+   "pair": 0,
+   "pair_order": "async_first",
+   "problems": [],
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "kills": 500,
+   "failover_median_ms": 62.8,
+   "failover_p99_ms": 89.9,
+   "failover_max_ms": 92.7,
+   "over_100ms": 0,
+   "acknowledged": 1127842,
+   "lost_acknowledged": 0,
+   "duplicate_accepts": 0,
+   "reordered_acknowledged": 0,
+   "logs_ok": true,
+   "rc": 0,
+   "probe_covers_block": true,
+   "fast_kills_judged": 500,
+   "fast_kills_with_disk_evidence": 0,
+   "between_kills": 0,
+   "within_failovers": 0,
+   "term_span": 500,
+   "slow_kills": []
+  },
+  "1-2": {
+   "run": 1,
+   "block": 2,
+   "arm": "sync",
+   "pair": 1,
+   "pair_order": "sync_first",
+   "problems": [],
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "kills": 500,
+   "failover_median_ms": 63.8,
+   "failover_p99_ms": 91.7,
+   "failover_max_ms": 94.7,
+   "over_100ms": 0,
+   "acknowledged": 1119963,
+   "lost_acknowledged": 0,
+   "duplicate_accepts": 0,
+   "reordered_acknowledged": 0,
+   "logs_ok": true,
+   "rc": 0,
+   "probe_covers_block": true,
+   "fast_kills_judged": 500,
+   "fast_kills_with_disk_evidence": 0,
+   "between_kills": 0,
+   "within_failovers": 0,
+   "term_span": 500,
+   "slow_kills": []
+  },
+  "1-3": {
+   "run": 1,
+   "block": 3,
+   "arm": "async",
+   "pair": 1,
+   "pair_order": "sync_first",
+   "problems": [],
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "kills": 500,
+   "failover_median_ms": 64.2,
+   "failover_p99_ms": 90.5,
+   "failover_max_ms": 92.0,
+   "over_100ms": 0,
+   "acknowledged": 1215397,
+   "lost_acknowledged": 0,
+   "duplicate_accepts": 0,
+   "reordered_acknowledged": 0,
+   "logs_ok": true,
+   "rc": 0,
+   "probe_covers_block": true,
+   "fast_kills_judged": 500,
+   "fast_kills_with_disk_evidence": 0,
+   "between_kills": 0,
+   "within_failovers": 0,
+   "term_span": 500,
+   "slow_kills": []
+  },
+  "2-0": {
+   "run": 2,
+   "block": 0,
+   "arm": "sync",
+   "pair": 0,
+   "pair_order": "sync_first",
+   "problems": [],
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "kills": 500,
+   "failover_median_ms": 62.9,
+   "failover_p99_ms": 88.9,
+   "failover_max_ms": 92.3,
+   "over_100ms": 0,
+   "acknowledged": 727871,
+   "lost_acknowledged": 0,
+   "duplicate_accepts": 0,
+   "reordered_acknowledged": 0,
+   "logs_ok": true,
+   "rc": 0,
+   "probe_covers_block": true,
+   "fast_kills_judged": 500,
+   "fast_kills_with_disk_evidence": 0,
+   "between_kills": 0,
+   "within_failovers": 0,
+   "term_span": 500,
+   "slow_kills": []
+  },
+  "2-1": {
+   "run": 2,
+   "block": 1,
+   "arm": "async",
+   "pair": 0,
+   "pair_order": "sync_first",
+   "problems": [],
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "kills": 500,
+   "failover_median_ms": 65.2,
+   "failover_p99_ms": 92.8,
+   "failover_max_ms": 94.7,
+   "over_100ms": 0,
+   "acknowledged": 790371,
+   "lost_acknowledged": 0,
+   "duplicate_accepts": 0,
+   "reordered_acknowledged": 0,
+   "logs_ok": true,
+   "rc": 0,
+   "probe_covers_block": true,
+   "fast_kills_judged": 500,
+   "fast_kills_with_disk_evidence": 0,
+   "between_kills": 0,
+   "within_failovers": 0,
+   "term_span": 500,
+   "slow_kills": []
+  },
+  "2-2": {
+   "run": 2,
+   "block": 2,
+   "arm": "async",
+   "pair": 1,
+   "pair_order": "async_first",
+   "problems": [],
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "kills": 500,
+   "failover_median_ms": 63.9,
+   "failover_p99_ms": 91.8,
+   "failover_max_ms": 133.7,
+   "over_100ms": 1,
+   "acknowledged": 787426,
+   "lost_acknowledged": 0,
+   "duplicate_accepts": 0,
+   "reordered_acknowledged": 0,
+   "logs_ok": true,
+   "rc": 0,
+   "probe_covers_block": true,
+   "fast_kills_judged": 499,
+   "fast_kills_with_disk_evidence": 0,
+   "between_kills": 0,
+   "within_failovers": 0,
+   "term_span": 500,
+   "slow_kills": [
+    {
+     "kill": 14,
+     "failover_ms": 133.7,
+     "election_ms": 87.3,
+     "class": "disk",
+     "disk_by_pass": true,
+     "disk_by_probe": true,
+     "probe_stall_past_90ms": true,
+     "survivors": {
+      "1": {
+       "pre_vote_rounds": 1,
+       "refused_leader_alive": 0,
+       "dropped_ticks": 3,
+       "timeout_ticks_at_kill": 12,
+       "fired_timeout_ticks": 12
+      },
+      "2": {
+       "pre_vote_rounds": 1,
+       "refused_leader_alive": 0,
+       "dropped_ticks": 0,
+       "timeout_ticks_at_kill": 13,
+       "fired_timeout_ticks": 13
+      }
+     }
+    }
+   ]
+  },
+  "2-3": {
+   "run": 2,
+   "block": 3,
+   "arm": "sync",
+   "pair": 1,
+   "pair_order": "async_first",
+   "problems": [],
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "kills": 500,
+   "failover_median_ms": 64.7,
+   "failover_p99_ms": 90.5,
+   "failover_max_ms": 95.5,
+   "over_100ms": 0,
+   "acknowledged": 732445,
+   "lost_acknowledged": 0,
+   "duplicate_accepts": 0,
+   "reordered_acknowledged": 0,
+   "logs_ok": true,
+   "rc": 0,
+   "probe_covers_block": true,
+   "fast_kills_judged": 500,
+   "fast_kills_with_disk_evidence": 0,
+   "between_kills": 0,
+   "within_failovers": 0,
+   "term_span": 500,
+   "slow_kills": []
+  }
+ },
+ "dir": "bench/results/failover-ab-51657856929"
+}

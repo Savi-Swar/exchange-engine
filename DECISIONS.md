@@ -233,6 +233,169 @@ percentile, and 14 stocks range over more than 65,536 cents; 78,279 orders (adds
   feed and the engine's log contain.
 - Savi:
 
+## D13. The feed-path ring: the engine's SpscRing, against the strategy inline
+
+- **Default:** the ring arm reuses `exchange::SpscRing` (`src/exchange/handoff.h`:
+  fixed slots, Rigtorp-style cached indices on separate cache lines, power-of-two
+  capacity, a busy-spinning consumer). The A/B is the strategy inline in the handler
+  thread against handler -> ring -> a strategy thread on another physical core.
+- **Alternatives:** a new ring written for the feed path; order entry ring vs mutex
+  again.
+- **Why:** the ring already exists and is tested, and ring vs mutex for order entry
+  was measured on 2026-12-08 (`handoff_bench`, Xeon 6975P, ring round trip p50
+  1.02 µs); what is new here is the cost of moving the decision off the handler
+  thread.
+- Savi:
+
+## D14. Stamps and the counter: rdtsc at six points, calibrated per run
+
+- **Default:** `lfence; rdtsc` (`src/itch/tsc.h`) at packet received, message start,
+  book updated, decision made, order encoded and order sent; the rate from 5
+  windows of 200 ms against `steady_clock` (mean rate, worst-window residual); the
+  run records `constant_tsc`, `nonstop_tsc`, `tsc_known_freq` and the clocksource
+  and is void without invariant TSC or with a residual above 0.2%. Transport is
+  MoldUDP64 over loopback UDP (`src/itch/mold.h`), one packet every 20 µs, whole
+  messages up to 1,400 bytes a packet.
+- **Alternatives:** `clock_gettime` (slower, coarser on some VMs); `rdtscp`; a NIC
+  timestamp (no NIC on a hosted runner); replaying at the file's own timestamps
+  (bursts would measure queueing, not the path).
+- **Why:** rdtsc is the cheapest stamp with sub-ns resolution and is the instrument
+  HFT readers expect; a fixed gap keeps the handler from queueing so each stamp
+  pair measures work, not backlog.
+- Savi:
+
+## D15. Toy strategy: one stock, one tick inside, cancel-replace
+
+- **Default:** watch the stock with the most adds (chosen in the run, never named);
+  on a best bid or ask price change, bid one tick inside if the spread is at least two
+  ticks, else join the bid; 100 shares; the first order is new and every later one a
+  replace; a 32-byte order sent back over a second UDP socket.
+- **Alternatives:** a strategy per stock; a signal model.
+- **Why:** its own time is small next to decode and book, so the A/B measures the
+  handoff, and it fires 211,221 times on the BX day, enough for a p99.9.
+- Savi:
+
+## D16. Runners: offload's ubuntu-latest (26.04), one CPU model per scored run
+
+- **Default:** offload `-L` (`ubuntu-latest` = Ubuntu 26.04), 4 vCPUs as 2 cores x 2
+  SMT threads; handler and strategy on different physical cores, the sender and the
+  order receiver on the handler core's sibling; the scored model is the first dry
+  run's (Xeon Platinum 8370C). Dry runs are synthetic and blind. The rules are in
+  `bench/predictions/2026-12-24-itch-t2t.md`.
+- **Alternatives:** `ubuntu-24.04` (the proposal above); scoring whichever model
+  lands; pooling models.
+- **Why:** the hosted fleet mixes models (the dry runs landed on three), and a
+  number is only comparable within one model.
+- Savi:
+- *2026-12-24 (coordinator's ruling, before any BX-day run):* the scored run is the
+  first dispatch on any of the three dry-run models (8370C, EPYC 9V45, 6975P-C), the
+  model recorded with the result; the scored command gets at most 3 dispatches,
+  counting every wrong model and every void (exit 75 is not a dispatch). Addendum
+  in `bench/predictions/2026-12-24-itch-t2t.md`.
+
+## D17. Download: the BX day on the runners
+
+- **File:** `20191230.BX_ITCH_50.gz`, from
+  `https://emi.nasdaq.com/ITCH/Nasdaq%20BX%20ITCH/20191230.BX_ITCH_50.gz`,
+  390,561,039 bytes (HEAD `content-length` on 2026-12-24), sha256
+  `b7a56dafeaa8300308e24828b21f5595909b0fff3b5182b5c2f160917f76302f` (the Mac copy's;
+  the runner checks its download against it and stops if it differs). Date of the
+  OK: 2026-12-24.
+- **OK:** Savi: "ya both downloads are good" (relayed by Control, 2026-12-24). It
+  covers this one file onto offload runners only; any other day needs its own OK.
+- **Handling:** fetched only inside the offload command with a plain HTTPS GET into
+  its own empty directory outside the artifact directory, read in place by the
+  harness (no extraction, no Python), deleted at the end of the job; never
+  committed, never in an artifact or a log; logs and artifacts carry aggregates only.
+- Savi:
+
+## D18. The second tick-to-trade prediction: the sender re-anchors, the set widens
+
+- **Default:** the first prediction ended "not measured" (2 dispatches on an EPYC 7763,
+  outside its set; 1 void: 3 packets lost in the unscored warm-up after a VM stall).
+  A fresh prediction, `bench/predictions/2026-12-24-itch-t2t-2.md`, scored by
+  `scripts/itch_t2t_score_2.py`, new dispatches only: the sender re-anchors its
+  schedule after a stall of more than 50 gaps (the catch-up burst is not sent; each
+  re-anchor recorded); an A/A or scored pass voids over 10 re-anchors or 623 packets
+  re-timed; a warm-up loss of at most 6 packets is recorded, not void; the set adds
+  the EPYC 7763 and the 9V74 (the dry run of this build landed on it, lossless);
+  bands, claims and the 3-dispatch stopping rule unchanged.
+- **Alternatives:** an addendum to the first prediction (refused by Control: its
+  attempts' figures exist); larger socket buffers instead of re-anchoring (absorbs
+  longer stalls but keeps the bursts); keeping the warm-up loss rule.
+- **Why:** the loss came from a catch-up burst after a stall, which can hit any pass;
+  re-anchoring removes the burst from the measured load, and the caps keep a pass
+  that was re-timed enough to move a p99 out of the result. The p99 figures are about
+  the scheduled-rate load, not burst handling, and say so.
+- Savi:
+- *2026-12-24:* rulings by the coordinator and Control, recorded in the prediction.
+
+## D19. Kubernetes, the unreplicated shards: keep the StatefulSet, or per-shard Deployments (proposed, not adopted)
+
+This entry is outside the ITCH handler's scope. It is the one decision the pod-kill
+variant run leaves for Savi. Nothing changes until he signs. `k8s/exchange.yaml` stays
+the default, and the README's deploy steps use it.
+
+- **Default (unchanged):** the StatefulSet `k8s/exchange.yaml`, 1 CPU request per shard.
+  Cold, on a node that has just come up, it missed "every pod kill under 5 s": 10 of 192
+  kills took 5 s or more in run 51713681072 (at most 7.187 s), and 6 of 240 in run
+  50772755866. After a 30 s node warm-up it met the target, 480 of 480.
+- **Proposed alternative:** make `k8s/exchange-deployments.yaml` the default for the
+  unreplicated shards. That is one Deployment of one pod per shard, at 500m CPU request
+  each, with a NodePort Service `exchange-N` per shard.
+- **What the run showed** (`bench/results/podkill-variant-score-51713681072.json`, 8
+  runners of three CPU models, kind v0.33.0, one dispatch, scored against
+  `bench/predictions/2026-12-25-podkill-deployments.md`; Verifier 1's own score from its
+  own download agreed):
+  - 192 of 192 kills recovered in under 5 s cold, at most 2.437 s, and first kills at
+    most 2.322 s;
+  - all 6 primary claims held.
+  - The replacement's sandbox started at most 0.905 s after the delete. A StatefulSet's
+    replacement waits for the old container's stop to return.
+- **What it gives up:**
+  - **At most one pod per shard.** For a short time two processes of one shard run at
+    once. The Kubernetes documentation (EndpointSlices,
+    https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/, read
+    2026-12-25) says a deleted pod's endpoint is not removed at once. It is marked
+    `terminating` (and so not `ready`), and Service proxies may still route traffic to an
+    endpoint that is both `serving` and `terminating` when all available endpoints are
+    terminating. That is the state between the delete and the replacement's Ready, so
+    connections may still reach the old shard process then. This run did not measure where
+    traffic went. The manifest does nothing to prevent
+    this (no lock, no shared volume). Each pod has its own emptyDir log directory and its
+    own address, so the two share no files and no port. Measured, on 192 kills:
+    - by containerd's exit event, the old container outlived the replacement's Ready on
+      2 kills, by at most 0.125 s;
+    - by the API poll (the old container reported stopped), it did so on 20 kills, by at
+      most 2.648 s;
+    - the API poll saw every stop after the exit event, by 0.089 to 3.637 s.
+    - The bound written before the run is the kubelet's termination start plus the 5 s
+      grace period, after the replacement's Ready.
+    - **The judgement this entry asks Savi to make:** the proposal holds that the overlap
+      is acceptable for today's unreplicated shard, because it restarts with an empty book
+      anyway and the two pods share no files or port. It would not be acceptable with a
+      shared log, a shared volume or anything that assumes one writer per shard.
+  - **Stable pod names.** The shard index moves from the hostname to the args and labels.
+    Clients use the Service `exchange-N`, not `exchange-N.exchange`.
+  - **CPU per shard.** The request drops from 1 to 500m, so that a replacement fits next
+    to the old pod. On a 4-CPU kind node the requests came to 3.95 CPUs with three 1-CPU
+    shards (no room for a fourth 1-CPU pod) and 2.45 with three 500m shards. The limit
+    stays at 2 CPUs.
+- **What stays unmeasured:**
+  - a real cluster (GKE, several nodes, image pulls);
+  - whether a client ever reaches the old process after the replacement is Ready;
+  - a process slower to stop than this shard: in this run, its exit event came a median
+    0.039 s after the kubelet's StopContainer call, at most 0.13 s;
+  - throughput at load with a 500m request;
+  - which component adds the API's lag behind containerd's exit event.
+  - The run also cannot say whether the gain comes from the controller kind or from the
+    request (claim 5 was secondary; no attribution is made).
+- **Never applies to:** `k8s/replicated.yaml`. Raft replicas need their identity and at
+  most one pod each, and the replicated shard keeps its StatefulSet whatever is decided
+  here.
+- **Status:** proposed by the pod-kill lane, 2026-12-25; not adopted.
+- Savi:
+
 ## Proposed for the next steps (not built yet)
 
 - **D12, the truth check (step 2):** count executions whose named order is at the
@@ -247,13 +410,18 @@ percentile, and 14 stocks range over more than 65,536 cents; 78,279 orders (adds
   - power-of-two capacity, the consumer spinning with a pause;
   - A/B against the mutex handoff already in `src/exchange/handoff.h`, with
     p50/p99/p99.9 over interleaved arms in both orders, the prediction pushed first.
+  - *2026-12-24:* built as D13 above: the existing ring, against the strategy
+    inline; ring vs mutex was already measured.
 - **D14, stamps (step 4):** rdtsc at UDP receive, after decode, after the book update,
   after the strategy's decision, after encode, after send. TSC calibrated against
   `steady_clock` over 1 s, and invariant TSC recorded from `/proc/cpuinfo`
   (`constant_tsc nonstop_tsc`).
+  - *2026-12-24:* built as D14 above (5 windows of 200 ms).
 - **D15, toy strategy (step 4):** quote one tick inside the touch on a book change for
   one stock, with a fixed size and a cancel-replace when the touch moves. Simple
   enough that its own time is small next to decode and book.
+  - *2026-12-24:* built as D15 above.
 - **D16, runners (step 4):** offload's x86 `ubuntu-24.04` runners, one CPU model
   per run recorded (several models over runs). The real BX day is fetched on the
   runner under D11; the Mac takes the same harness for an M4 row.
+  - *2026-12-24:* built as D16 above, on `ubuntu-latest` (26.04); the fetch is D17.

@@ -748,6 +748,19 @@ The scored full-size week (run 51413915693, 2026-12-24) ran 7 days of 2 parts ea
 reached 100,003,237 New orders, with 12 of 12 pre-registered claims held
 (`bench/predictions/2026-12-23-compete-100m-orders.md`, Outcome).
 
+A known limit: a split day differs from an uninterrupted one at the boundary for the
+market makers. Adoption carries an account's orders, position and cash, not a
+strategy's own state. A market maker re-quotes when its mid has moved since it last
+quoted, and that last mid starts empty, so its first tick in part 1 cancels every
+adopted quote and quotes afresh. An uninterrupted day would keep the quotes while the
+mid holds. An adopted quote trades only if an order hits it before that tick. So the
+test (`tools/tests/test_compete_parts.py`) asserts that each strategy bot acted on its
+adopted orders (cancelled or replaced one by its id), not that one traded: in 6 of 226
+two-part test days (offload runs 51619103156 and 51628053684) no strategy bot's carried
+order traded. Seeding the last mid from the adopted quotes (`bot_core.h` and its port
+in `bots.py`) would close the gap. It was not done: it changes a strategy, and the
+project was in maintenance.
+
 At the sizing that leaves no unanswered clients (think times tripled, the
 load recorded through each day), the week does not reach 100M. One 600 s day
 of 200 bots on a 4 vCPU runner (run 48120332314, `bench/results/week-day-48120332314.json`)

@@ -88,6 +88,15 @@ python3 scripts/bx_replay_score.py build|check /tmp/inproc.json /tmp/e2e.json be
 #   feasibility probe (.github/workflows/multihost-probe.yml); scripts/multihost_cell.py --role shards|client is
 #   the cell (.github/workflows/multihost.yml, runs on pushes to claude/multihost-run); scored by
 #   scripts/multihost_score.py build|check. Regions vary per run (12 to 60 ms RTT): read RTT minus the tunnel's ping-pong
+#   since bench/predictions/2026-12-24-multihost-trace.md the workflow passes CELL_FLAGS (--rows remote --trace
+#   --probe-hz 1000): loadgen --trace is reduced on the runner to exact quantiles and deleted (aggregates only), an
+#   open-loop probe times the tunnel during and around each row; the punch falls back to one-sided (multihost_probe.plan:
+#   an endpoint-dependent NAT, e.g. an AWS-hosted runner, aims at the other side, which learns its address); every
+#   result records the NAT pair; a run with no tunnel writes tunnel_error and exits 0 (not a result, at most 3
+#   redispatches). Scored by scripts/multihost_trace_score.py build|check (client results only; claim 1 needs the
+#   predicted config incl. the input's sha256); the stopping rule over every dispatched attempt, in order:
+#   multihost_trace_score.py outcome build|check attempts.json (hand entries no_tunnel_report / tunnel_up_no_result;
+#   the client logs TUNNEL_UP). loadgen's seconds end at the last answer, before the trace write
 # gRPC vs binary A/B on a runner: scripts/e2e_profile.py ... --base-args '--binary-port {BPORT}' --change-args '--binary-port {BPORT}'
 #   --change-loadgen-args '--mode binary --targets 127.0.0.1:{BPORT}'; scored by scripts/binentry_score.py
 # end-to-end benchmark: starts shards, runs loadgen, replays every shard log, writes README block
@@ -208,6 +217,13 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
 #   k8s/podkill_cell.sh per runner), scored by scripts/podkill_score.py build|check
 #   the warm-node run (bench/predictions/2026-12-21-podkill-warm.md): gh workflow run podkill.yml -f warm_s=30
 #   (each block's first kill 30 s after its rollout), scored by scripts/podkill_warm_score.py build|check
+#   the variant run (bench/predictions/2026-12-25-podkill-deployments.md): gh workflow run podkill-variant.yml
+#   (8 runners x 9 fresh-cluster blocks of 8 kills; arms: k8s/exchange.yaml at 1 CPU, the same at 500m, and
+#   k8s/exchange-deployments.yaml, the non-default per-shard Deployments at 500m), k8s/podkill_variant_cell.sh
+#   per runner (podkill_phases.py --selector --journal-node --node-facts), scored by
+#   scripts/podkill_variant_score.py build|check
+#   the committed result: scripts/podkill_variant_outcome.py build RUNNER_SCORE JOBS.tsv OUT | check OUT
+#   (raw identifiers replaced by stand-ins, outcome aggregates: attempts, both overlap clocks)
 # UDP fan-out target on 8 runners (bench/predictions/2026-12-21-udp-target.md): 8 offload jobs at one commit, each
 #   CONFIGS=target scripts/udp_cost_profile.sh build OUT/udptarget.json 20 3 (1,000 subscribers, exact p99 from
 #   md_fanout's latency_exact_us); scripts/udp_target_score.py build OUT --commit SHA RUN=FILE... (RUN=- if none) | check

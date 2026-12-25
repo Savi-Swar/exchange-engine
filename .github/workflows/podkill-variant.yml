@@ -1,0 +1,93 @@
+# The scored pod-kill variant run (bench/predictions/2026-12-25-podkill-deployments.md):
+# kind on 8 hosted runners, one image each (this commit), three arms:
+#   A base    main's StatefulSet (k8s/exchange.yaml, 1 CPU request)
+#   B sts500  the same StatefulSet at a 500m request
+#   C dep500  per-shard Deployments at 500m (k8s/exchange-deployments.yaml)
+# Each runner runs 9 blocks of 8 kills of shard 1, every block on a fresh kind cluster
+# (k8s/podkill_variant_cell.sh), so each arm gets 3 first kills on a new node per runner and
+# 24 in all. Even cells run ABC BCA CAB, odd cells ACB CBA BAC: on every runner each arm is
+# first, middle and last in its round once. The last job scores the cells
+# (scripts/podkill_variant_score.py build) and uploads `podkill-variant-score`; commit it to
+# bench/results/.
+#
+# Run: Actions -> podkill-variant -> Run workflow, from main, once (the prediction allows one
+# dispatch and no rerun). Every node is a container on one runner: replacement time on kind,
+# not GKE.
+name: podkill-variant
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: podkill-variant-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  KILLS: "8"
+
+jobs:
+  cell:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { cell: 0, order: ABCBCACAB }
+          - { cell: 1, order: ACBCBABAC }
+          - { cell: 2, order: ABCBCACAB }
+          - { cell: 3, order: ACBCBABAC }
+          - { cell: 4, order: ABCBCACAB }
+          - { cell: 5, order: ACBCBABAC }
+          - { cell: 6, order: ABCBCACAB }
+          - { cell: 7, order: ACBCBABAC }
+    env:
+      CELL: ${{ matrix.cell }}
+      ORDER: ${{ matrix.order }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Runner
+        run: |
+          set -eux
+          command -v kind && kind version; kubectl version --client; docker version --format '{{.Server.Version}}'
+          nproc; grep -m1 "model name" /proc/cpuinfo; free -m; uptime
+      - name: Blocks (k8s/podkill_variant_cell.sh)
+        run: k8s/podkill_variant_cell.sh "$ORDER" "$KILLS" "out/cell-$CELL"
+      - name: Debug on failure
+        if: failure()
+        run: |
+          kubectl get pods -o wide || true
+          kubectl get events --sort-by=.lastTimestamp || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          {
+            name: "cell-${{ matrix.cell }}",
+            path: "out/",
+            retention-days: 30,
+            if-no-files-found: warn,
+          }
+
+  score:
+    needs: cell
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: cells, pattern: "cell-*", merge-multiple: true }
+      - name: Score
+        run: |
+          set -eux
+          ls -R cells
+          f="podkill-variant-score-${GITHUB_RUN_ID}.json"
+          python3 scripts/podkill_variant_score.py build "$f" --run "$GITHUB_RUN_ID" --commit "$GITHUB_SHA" cells
+          python3 scripts/podkill_variant_score.py check "$f"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          {
+            name: podkill-variant-score,
+            path: "podkill-variant-score-*.json",
+            retention-days: 90,
+          }
