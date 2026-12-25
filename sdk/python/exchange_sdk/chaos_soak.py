@@ -714,6 +714,7 @@ def run(a: argparse.Namespace) -> dict:
         else None,
         "load_avg_1m_before": load_before,
         "load_avg_1m_after": load_after,
+        "stop_sigkill": g.stop_sigkill,
         "machine_before": machine_before,
         "machine_after": machine_after,
         "config": {

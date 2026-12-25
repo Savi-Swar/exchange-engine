@@ -54,6 +54,9 @@ def load_avg() -> float | None:
     return None
 
 
+STOP_GRACE_S = 10.0  # Group.stop_all: SIGTERM, this long for every replica, then SIGKILL
+
+
 class Group:
     """N replica processes of shard 0 with per-replica log dirs."""
 
@@ -95,6 +98,9 @@ class Group:
         self.bports = [free_port() for _ in range(n)] if binary else []
         self.binary_commit_timeout_ms = binary_commit_timeout_ms
         self.procs: list[subprocess.Popen | None] = [None] * n
+        # Replicas still alive STOP_GRACE_S after stop_all's SIGTERM, then SIGKILLed: one record
+        # each (replica, pid, signal, exit status), kept for the run's result JSON.
+        self.stop_sigkill: list[dict] = []
         self.stubs = [rpc.ExchangeStub(channel(a)) for a in self.addrs]
 
     def start(self, i: int) -> None:
@@ -177,14 +183,29 @@ class Group:
         if p is not None:
             p.send_signal(signal.SIGCONT)
 
-    def stop_all(self) -> None:
-        for p in self.procs:
-            if p is not None:
+    def stop_all(self, grace_s: float = STOP_GRACE_S) -> list[dict]:
+        """SIGTERM every live replica, wait up to grace_s for them all, then SIGKILL any still
+        alive and wait for it, so no replica outlives the call (one that ignored SIGTERM used to
+        raise TimeoutExpired here and keep running into the next block on the same disk).
+        Returns the SIGKILLed ones, also appended to self.stop_sigkill."""
+        live = [(i, p) for i, p in enumerate(self.procs) if p is not None]
+        for _, p in live:
+            if p.poll() is None:
                 p.send_signal(signal.SIGTERM)
-        for i, p in enumerate(self.procs):
-            if p is not None:
-                p.wait(timeout=10)
-                self.procs[i] = None
+        deadline = time.monotonic() + grace_s
+        killed = []
+        for i, p in live:
+            try:
+                p.wait(timeout=max(0.0, deadline - time.monotonic()))
+            except subprocess.TimeoutExpired:
+                p.kill()
+                rc = p.wait()
+                killed.append(
+                    {"replica": i, "pid": p.pid, "signal": "SIGKILL", "after_s": grace_s, "rc": rc}
+                )
+            self.procs[i] = None
+        self.stop_sigkill += killed
+        return killed
 
     def info(self, i: int, timeout: float = 0.3):
         try:
@@ -1210,6 +1231,7 @@ def run(
         "next_kill_waits_for_rejoin": wait_rejoin,
         "rejoin_ms": summary([f.get("rejoin_ms") for f in failovers]),
         "extra_elections": extra_elections(failovers),
+        "stop_sigkill": g.stop_sigkill,
         "flow": (
             f"limit orders of qty 1 at 96..104 on both sides of {symbols} symbols (order_for); "
             f"each acknowledged order cancelled {CANCEL_LAG} acknowledgements later"
