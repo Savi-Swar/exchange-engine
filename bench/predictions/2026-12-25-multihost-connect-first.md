@@ -53,9 +53,15 @@ as they are, and no figure here is set beside theirs as one comparison.
   - **Diagnostic rows** (`--diag-blocks 2`). After the 6 scored rows come 2 blocks of
     engine and echo (engine first in block 0, echo first in block 1). They differ from
     the scored rows in two ways:
-    - the shards run with `--order-trace` (PR 194, off by default), reduced on the
-      shard runner by `scripts/serve_trace_summary.py` to per-second residence (recv
-      returned to send returned, weighted by requests);
+    - the shards run with `--order-trace` (off by default), reduced on the shard
+      runner by `scripts/serve_trace_summary.py` to per-second residence (recv
+      returned to send returned, weighted by requests). The record read is main's
+      `Batch` (PR 186, kind 6; PR 194 dropped its own Serve record for it): recv
+      returned and send returned are its `t[1]` and `t[3]`, its requests are `idx`.
+      On main the flag also takes the traced apply path (an `__fpending` check per log
+      write on glibc) and writes LogWrite and LogFlush records, which the reduction
+      counts but does not read. That work sits between the two stamps on engine rows,
+      so it is inside the residence measured;
     - `scripts/path_sampler.py` runs beside the shards and beside loadgen: TCP
       counters, `ss` over the cell's sockets and the WireGuard interface's errors, at
       10 Hz, kept as per-second counts. `ss` prints both ends' addresses, so its lines
@@ -74,6 +80,10 @@ as they are, and no figure here is set beside theirs as one comparison.
   - **The cost of those two was measured once:** the single-host offload A/B in PR 194
     (run 51697055827, `bench/results/trace-cost-ab-offload-51697055827-20261225.json`),
     on one saturated 4-vCPU host (AMD EPYC 9V74), with trace and samplers together.
+    It ran on the pre-merge, Serve-only trace (f09db3a: one Serve record per read and
+    nothing else), not on main's `--order-trace`, which does the extra work above. The
+    cost of main's trace has not been measured; it can only be larger, which is one
+    more reason it stays out of the scored rows.
   - It raised client RTT p99 by 1,158 to 1,224 us against an off-against-off floor of
     20.39 us, over the bound of 20 us. The two parts were not measured separately, so
     neither is in a scored row.
@@ -94,9 +104,11 @@ as they are, and no figure here is set beside theirs as one comparison.
   - the odds below. Read without the backlog, 12-24's steady RTT p99 minus idle100 was
     1.85, 2.01, 4.46, 5.07, 5.34 and 19.55 ms. The last row still held backlog, and
     three rows are over 5 ms.
-- **The single-host cost A/B** (run 51697055827) is the only run of this harness's
-  code. It ran on one host over loopback, never across hosts. Its figures could have
-  shaped:
+- **The single-host cost A/B** (run 51697055827) is the only run of the shard trace
+  and the samplers in this harness's configuration. It ran on one host over loopback,
+  never across hosts, on the pre-merge Serve-only trace; Batch stamps the same points
+  (recv returned, handler returned as "applied", send returned), with the traced apply
+  path's work now between them. Its figures could have shaped:
   - claim 6's 1 ms residence bound, set with its residence figures seen: residence p99
     37.3 to 39.0 us, largest per-second p99 65.8 us, handler p99 at most 15.1 us, on a
     saturated single host;

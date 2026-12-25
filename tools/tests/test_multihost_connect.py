@@ -984,9 +984,12 @@ def free_port() -> int:
 
 @needs_build
 @pytest.mark.parametrize("arm", ["engine", "echo"])
-def test_traced_shards_give_residence_for_every_request(tmp_path, arm):
+def test_traced_shards_give_residence_for_every_request(tmp_path, arm, monkeypatch):
     """The cell's own Shards with trace=True: 3 shards, a shared binary loadgen run,
-    and the per-second residence summary from their order traces, both arms."""
+    and the per-second residence summary from their order traces (main's Batch
+    records, PR 186), both arms."""
+    if not Path("/proc/self/stat").exists():  # the cell's CPU figures read /proc (Linux)
+        monkeypatch.setattr(cell, "cpu_s", lambda pid: 0.0)
     g, b = free_port(), free_port()
     while b in range(g, g + 3) or g in range(b, b + 3):
         b = free_port()
@@ -1006,5 +1009,9 @@ def test_traced_shards_give_residence_for_every_request(tmp_path, arm):
     res = out["residence"]
     assert res["shards"] == 3 and res["dropped"] == 0
     assert sum(s["requests"] for s in res["per_shard"]) == 6000
+    # Batch records, one per read: a shard that answered requests has them (the fixture's
+    # symbols need not reach all 3 shards)
+    assert all(s["serve_records"] > 0 for s in res["per_shard"] if s["requests"])
+    assert any(s["requests"] for s in res["per_shard"])
     assert res["per_second"] and all("p99_ns" in s for s in res["per_second"])
     assert not list(tmp_path.glob(f"diag-{arm}-0-s*"))  # the trace files went with the dirs
