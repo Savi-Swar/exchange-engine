@@ -330,6 +330,64 @@ percentile, and 14 stocks range over more than 65,536 cents; 78,279 orders (adds
 - Savi:
 - *2026-12-24:* rulings by the coordinator and Control, recorded in the prediction.
 
+## D19. Kubernetes, the unreplicated shards: keep the StatefulSet, or per-shard Deployments (proposed, not adopted)
+
+This entry is outside the ITCH handler's scope. It is the one decision the pod-kill
+variant run leaves for Savi. Nothing changes until he signs. `k8s/exchange.yaml` stays
+the default, and the README's deploy steps use it.
+
+- **Default (unchanged):** the StatefulSet `k8s/exchange.yaml`, 1 CPU request per shard.
+  Cold, on a node that has just come up, it missed "every pod kill under 5 s": 10 of 192
+  kills took 5 s or more in run 51713681072 (at most 7.187 s), and 6 of 240 in run
+  50772755866. After a 30 s node warm-up it met the target, 480 of 480.
+- **Proposed alternative:** make `k8s/exchange-deployments.yaml` the default for the
+  unreplicated shards. That is one Deployment of one pod per shard, at 500m CPU request
+  each, with a NodePort Service `exchange-N` per shard.
+- **What the run showed** (`bench/results/podkill-variant-score-51713681072.json`, 8
+  runners of three CPU models, kind v0.33.0, one dispatch, scored against
+  `bench/predictions/2026-12-25-podkill-deployments.md`, the verifier's own score
+  agreeing):
+  - 192 of 192 kills recovered in under 5 s cold, at most 2.437 s, and first kills at
+    most 2.322 s;
+  - all 6 primary claims held.
+  - The replacement's sandbox started at most 0.905 s after the delete. A StatefulSet's
+    replacement waits for the old container's stop to return.
+- **What it gives up:**
+  - **At most one pod per shard.** For a short time two processes of one shard run at
+    once. The old one is removed from its Service. The manifest does nothing to prevent
+    this (no lock, no shared volume). Each pod has its own emptyDir log directory and its
+    own address, so the two share no files and no port. Measured, on 192 kills:
+    - by containerd's exit event, the old container outlived the replacement's Ready on
+      2 kills, by at most 0.125 s;
+    - by the API poll (the old container reported stopped), it did so on 20 kills, by at
+      most 2.648 s;
+    - the API poll saw every stop after the exit event, by 0.089 to 3.637 s.
+    - The bound written before the run is the kubelet's termination start plus the 5 s
+      grace period, after the replacement's Ready.
+    - This is harmless today, because the unreplicated shard restarts with an empty book.
+      It would not be harmless with a shared log, a shared volume or anything that
+      assumes one writer per shard.
+  - **Stable pod names.** The shard index moves from the hostname to the args and labels.
+    Clients use the Service `exchange-N`, not `exchange-N.exchange`.
+  - **CPU per shard.** The request drops from 1 to 500m, so that a replacement fits next
+    to the old pod. On a 4-CPU kind node the requests came to 3.95 CPUs with three 1-CPU
+    shards (no room for a fourth 1-CPU pod) and 2.45 with three 500m shards. The limit
+    stays at 2 CPUs.
+- **What stays unmeasured:**
+  - a real cluster (GKE, several nodes, image pulls);
+  - whether a client ever reaches the old process after the replacement is Ready;
+  - a process slower to stop than this shard: in this run, its exit event came a median
+    0.039 s after the kubelet's StopContainer call, at most 0.13 s;
+  - throughput at load with a 500m request;
+  - which component adds the API's lag behind containerd's exit event.
+  - The run also cannot say whether the gain comes from the controller kind or from the
+    request (claim 5 was secondary; no attribution is made).
+- **Never applies to:** `k8s/replicated.yaml`. Raft replicas need their identity and at
+  most one pod each, and the replicated shard keeps its StatefulSet whatever is decided
+  here.
+- **Status:** proposed by the pod-kill lane, 2026-12-25; not adopted.
+- Savi:
+
 ## Proposed for the next steps (not built yet)
 
 - **D12, the truth check (step 2):** count executions whose named order is at the
