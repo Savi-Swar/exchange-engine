@@ -408,14 +408,28 @@ def test_build_and_check_catch_an_edited_verdict(tmp_path):
     assert td.main(["check", str(out)]) == 1
 
 
+# Each live round: 1M/s x 10 s x LIVE_SCALE = LIVE_N messages, 48 B each into the input
+# log. A LogWrite record (traced_fwrite) is made only when a write does not fit in the
+# log's buffer, and it carries the buffer's size; a log whose buffer never fills between
+# two flushes leaves no record (None), and rule 7 voids a 1 MiB arm. The main loop
+# flushes at least 200 ms apart, so k flushes inside a round cut its input into k + 1
+# parts, and one part fills 1 MiB whenever the round has more than (k + 1) MiB of input.
+# 100,000 messages = 4.8 MB (4.58 MiB) survive up to three flushes inside the round; a
+# fourth needs the round, offered in 100 ms, to spread past 600 ms. 50,000 (2.4 MB, the
+# earlier scale) survived one: two need only 200 ms. That is the inferred cause of the one
+# failure in 76 Linux runs that should pass; no failure text was kept.
+LIVE_SCALE, LIVE_N = 0.01, 100_000
+
+
 @pytest.mark.skipif(
     not SERVER.exists() or not sys.platform.startswith("linux"),
     reason="needs the gRPC build and Linux (/proc, schedstat, taskset)",
 )
 def test_live_rounds_join_every_request_and_record_the_logs(tmp_path):
+    assert int(1_000_000 * 10.0 * LIVE_SCALE) == LIVE_N and LIVE_N * 48 > 4 * (1 << 20)
     flow = tmp_path / "flow.bin"
     subprocess.run(
-        ["uv", "run", "gen-flow", str(flow), "-n", "60000", "-k", "8", "-s", "1"],
+        ["uv", "run", "gen-flow", str(flow), "-n", "120000", "-k", "8", "-s", "1"],
         cwd=REPO / "tools", check=True, capture_output=True,
     )  # fmt: skip
     out = tmp_path / "job.json"
@@ -423,7 +437,7 @@ def test_live_rounds_join_every_request_and_record_the_logs(tmp_path):
         ["run", "--build", str(BUILD), "--input", str(flow), "--out", str(out),
          "--work", str(tmp_path / "w"), "--only",
          "r1m,r1m-pinned,r1m-untraced,r1m-buf1m,r1m-reserve,r1m-both",
-         "--scale", "0.005"]
+         "--scale", str(LIVE_SCALE)]
     )  # fmt: skip
     assert rc == 0
     doc = json.loads(out.read_text())
@@ -432,14 +446,14 @@ def test_live_rounds_join_every_request_and_record_the_logs(tmp_path):
     for name, r in rows.items():
         assert r["loadgen_rc"] == 0, (name, r["loadgen_stderr_tail"])
         assert r["replay"]["identical"], name
-        assert r["reduced"]["requests"] == r["count"] == 50_000
+        assert r["reduced"]["requests"] == r["count"] == LIVE_N
         assert r["samples"] > 0
     traced = rows["r1m"]["reduced"]
-    assert traced["joined"] == 50_000
+    assert traced["joined"] == LIVE_N
     # the stdio buffer glibc really allocates (it ignores setvbuf's size with a null
     # buffer): every write() it makes is a record, at least one per buffer of input
     lw = traced["log_writes"]
-    assert lw["buffer_bytes"] and lw["count"] >= 50_000 * 48 // lw["buffer_bytes"]
+    assert lw["buffer_bytes"] and lw["count"] >= LIVE_N * 48 // lw["buffer_bytes"]
     assert rows["r1m"]["server_trace"]["dropped"] == 0
     assert "joined" not in rows["r1m-untraced"]["reduced"]  # no shard trace there
     assert rows["r1m-pinned"]["pinned"]["shard"] and rows["r1m-pinned"]["pinned"]["loadgen"]
@@ -451,8 +465,8 @@ def test_live_rounds_join_every_request_and_record_the_logs(tmp_path):
     assert rows["r1m"]["extra"] == [] and rows["r1m-both"]["replay"]["identical"]
     blk = os.stat(tmp_path).st_blksize
     assert lw["buffer_bytes_by_type"] == {"input": blk, "events": blk}
-    # the arm's supplied buffer is the size asked for: 2.4 MB of input, flushed at most
-    # once in the round, fills 1 MiB at least once
+    # the arm's supplied buffer is the size asked for: 4.8 MB of input fills 1 MiB at
+    # least once unless four or more flushes fall inside the round (see LIVE_N)
     both = rows["r1m-both"]
     assert both["extra"] == ["--log-buffer-bytes", "1048576", "--initial-orders", "524288"]
     assert both["reduced"]["log_writes"]["buffer_bytes_by_type"] == {
@@ -496,7 +510,7 @@ def test_live_rounds_join_every_request_and_record_the_logs(tmp_path):
     # before its write (a 4 KiB write() takes microseconds), and the flushes (every
     # 200 ms over the server's ~4 s life before and through the round)
     bt = lw["by_type"]
-    assert 0.9 * 50_000 * 48 / 4096 <= bt["input"] <= 1.1 * 50_000 * 48 / 4096
+    assert 0.9 * LIVE_N * 48 / 4096 <= bt["input"] <= 1.1 * LIVE_N * 48 / 4096
     assert bt["events"] >= bt["input"]
     assert lw["p50_us"] >= 0.3
     assert traced["flushes"]["count"] >= 5 and traced["flushes"]["hold"]["p50_us"] > 0
