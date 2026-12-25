@@ -2,6 +2,7 @@
 //
 //   md_ws_gateway --port 8080 --targets h:p[,h:p...] --symbols N [--depth 10]
 //                 [--max-buffer-bytes 4194304] [--writers 1]
+//                 [--writer-wait poll|epoll] [--write-mode copy|shared]
 //
 // In-cluster the feed is UDP (md_udp.h) and the gRPC stream; this gateway is
 // the external leg: it subscribes to every shard's SubscribeMarketData stream,
@@ -21,6 +22,24 @@
 // gets its snapshot and then the live stream on its writer's thread, so the
 // order of the two is the same as with one writer.
 //
+// Two opt-in paths (defaults are the original behaviour, so one binary runs both):
+//   --writer-wait epoll (Linux only): each writer waits on its own epoll set instead
+//     of rebuilding a pollfd per connection on every pass. Connections are added once;
+//     POLLOUT interest is turned on only while a connection has unsent bytes.
+//   --write-mode shared: a pass writes the shared frames of the batch straight to each
+//     connection with one writev (no per-connection copy); only what the socket does
+//     not take is copied into the connection's buffer. The slow-consumer rule is the
+//     same in both modes: a connection whose unsent bytes plus this batch's frames for
+//     it pass --max-buffer-bytes is closed (1009), before anything of the batch is sent.
+//   EXCHANGE_WS_WRITER_WAIT and EXCHANGE_WS_WRITE_MODE set the defaults of the two flags
+//     (so a test suite can run every gateway on the new path); a flag overrides them.
+//   EXCHANGE_TEST_WS_SNDBUF=B sets SO_SNDBUF on every client socket (test only).
+// At exit each writer prints one `writer <i> passes ...` line: per pass (a wake with
+// queued updates), its wall time, its thread CPU, wake to first write, queue to wake
+// (the oldest queued update's hand-over to the wake), and the loop's own work outside
+// the pass (pollfd rebuild, revents scan, close scan), plus write calls and short
+// writes. Diagnostics for the fan-out study (bench/predictions); cheap enough to stay on.
+//
 // Wire format (one object per frame):
 //   {"t":"snapshot_begin","s":0,"seq":123}
 //   {"t":"snap","s":0,"seq":123,"side":"b","px":100500,"qty":300}  one resting level of the
@@ -38,12 +57,18 @@
 #include <pthread.h>
 #include <sys/resource.h>
 #include <sys/socket.h>
+#include <sys/uio.h>
+#include <time.h>
 #include <unistd.h>
+#if defined(__linux__)
+#include <sys/epoll.h>
+#endif
 
 #include <algorithm>
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <climits>
 #include <csignal>
 #include <cstdint>
 #include <cstdio>
@@ -71,18 +96,43 @@ struct Args {
   uint32_t depth = 10;
   size_t max_buffer = 4u << 20;
   int writers = 1;  // threads that own the connections (connection i on writer i mod K)
+  bool epoll_wait = false;    // --writer-wait epoll (else poll, the original loop)
+  bool shared_write = false;  // --write-mode shared (else copy, the original drain)
 };
+
+bool set_wait(Args& a, const std::string& v) {
+  if (v == "poll")
+    a.epoll_wait = false;
+  else if (v == "epoll")
+    a.epoll_wait = true;
+  else
+    return false;
+  return true;
+}
+
+bool set_write(Args& a, const std::string& v) {
+  if (v == "copy")
+    a.shared_write = false;
+  else if (v == "shared")
+    a.shared_write = true;
+  else
+    return false;
+  return true;
+}
 
 [[noreturn]] void usage() {
   std::fprintf(stderr,
                "usage: md_ws_gateway --port P --targets h:p[,h:p...] --symbols N [--depth D] "
                "[--max-buffer-bytes B] "
-               "[--writers K]\n");
+               "[--writers K] [--writer-wait poll|epoll] [--write-mode copy|shared]\n");
   std::exit(2);
 }
 
 Args parse(int argc, char** argv) {
   Args a;
+  // Environment defaults (a test suite runs every gateway on one path); flags override.
+  if (const char* e = std::getenv("EXCHANGE_WS_WRITER_WAIT"); e && *e && !set_wait(a, e)) usage();
+  if (const char* e = std::getenv("EXCHANGE_WS_WRITE_MODE"); e && *e && !set_write(a, e)) usage();
   for (int i = 1; i < argc; ++i) {
     std::string s = argv[i];
     auto next = [&] {
@@ -104,9 +154,20 @@ Args parse(int argc, char** argv) {
     else if (s == "--max-buffer-bytes") a.max_buffer = std::strtoull(next().c_str(), nullptr, 10);
     else if (s == "--writers")
       a.writers = std::atoi(next().c_str());
-    else usage();
+    else if (s == "--writer-wait") {
+      if (!set_wait(a, next())) usage();
+    } else if (s == "--write-mode") {
+      if (!set_write(a, next())) usage();
+    } else
+      usage();
   }
   if (a.targets.empty() || a.writers < 1 || a.writers > 64) usage();
+#if !defined(__linux__)
+  if (a.epoll_wait) {
+    std::fprintf(stderr, "md_ws_gateway: --writer-wait epoll needs Linux\n");
+    std::exit(2);
+  }
+#endif
   return a;
 }
 
@@ -230,6 +291,27 @@ void name_thread(const char* name) {
 #endif
 }
 
+int64_t now_ns() {
+  return std::chrono::duration_cast<std::chrono::nanoseconds>(
+             std::chrono::steady_clock::now().time_since_epoch())
+      .count();
+}
+
+int64_t thread_cpu_ns() {
+  timespec ts{};
+  clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts);
+  return static_cast<int64_t>(ts.tv_sec) * 1000000000 + static_cast<int64_t>(ts.tv_nsec);
+}
+
+// Nearest-rank quantile of nanosecond samples, in microseconds (0 when empty).
+double quant_us(std::vector<int64_t>& v, double q) {
+  if (v.empty()) return 0.0;
+  std::sort(v.begin(), v.end());
+  size_t rank = static_cast<size_t>(q * static_cast<double>(v.size()) + 0.999999);
+  rank = std::clamp<size_t>(rank, 1, v.size());
+  return static_cast<double>(v[rank - 1]) / 1000.0;
+}
+
 class Gateway {
  public:
   explicit Gateway(Args a) : args_(std::move(a)), books_(args_.symbols) {}
@@ -256,12 +338,22 @@ class Gateway {
       fcntl(pipefd[1], F_SETFL, O_NONBLOCK);
       w->wake_r = pipefd[0];
       w->wake_w = pipefd[1];
+#if defined(__linux__)
+      if (args_.epoll_wait) {
+        w->ep = epoll_create1(EPOLL_CLOEXEC);
+        if (w->ep < 0) {
+          std::perror("md_ws_gateway: epoll_create1");
+          return 1;
+        }
+      }
+#endif
       workers_.push_back(std::move(w));
     }
     std::fprintf(
         stderr,
-        "md_ws_gateway: ws://0.0.0.0:%d/?symbols=... from %zu shard(s), %u symbols, %d writer(s)\n",
-        args_.port, args_.targets.size(), args_.symbols, args_.writers);
+        "md_ws_gateway: ws://0.0.0.0:%d/?symbols=... from %zu shard(s), %u symbols, %d writer(s), "
+        "wait %s, write %s\n",
+        args_.port, args_.targets.size(), args_.symbols, args_.writers, wait_name(), write_name());
     for (size_t i = 0; i < workers_.size(); ++i)
       workers_[i]->th = std::thread([this, i] { writer(i); });
     for (const std::string& t : args_.targets) readers_.emplace_back([this, t] { reader(t); });
@@ -269,6 +361,10 @@ class Gateway {
     // This thread only accepts; connection i goes to writer i mod K, which owns
     // it from then on: handshake, reads, frames, writes, close.
     size_t next = 0;
+    // Test only: a small send buffer on every client socket, so a test reaches short
+    // writes with a few hundred KB instead of the kernel's autotuned megabytes.
+    int test_sndbuf = 0;
+    if (const char* e = std::getenv("EXCHANGE_TEST_WS_SNDBUF")) test_sndbuf = std::atoi(e);
     while (!stop_.load()) {
       pollfd p{lfd, POLLIN, 0};
       if (poll(&p, 1, 100) <= 0 || !(p.revents & POLLIN)) continue;
@@ -277,6 +373,8 @@ class Gateway {
         if (fd < 0) break;
         fcntl(fd, F_SETFL, O_NONBLOCK);
         setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
+        if (test_sndbuf > 0)
+          setsockopt(fd, SOL_SOCKET, SO_SNDBUF, &test_sndbuf, sizeof test_sndbuf);
         Worker& w = *workers_[next++ % workers_.size()];
         {
           std::lock_guard<std::mutex> lk(w.mu);
@@ -296,29 +394,52 @@ class Gateway {
       dropped += w->dropped;
       close(w->wake_r);
       close(w->wake_w);
+      if (w->ep >= 0) close(w->ep);
     }
     std::fprintf(stderr,
                  "md_ws_gateway: %llu updates received, %llu frames sent, %llu clients served, "
                  "%llu dropped (slow), "
-                 "%d writer(s)\n",
+                 "%d writer(s), wait %s, write %s\n",
                  static_cast<unsigned long long>(updates_.load()),
                  static_cast<unsigned long long>(frames), static_cast<unsigned long long>(served),
-                 static_cast<unsigned long long>(dropped), args_.writers);
+                 static_cast<unsigned long long>(dropped), args_.writers, wait_name(),
+                 write_name());
     std::string per;
     for (auto& w : workers_) per += (per.empty() ? "" : ",") + std::to_string(w->served);
     std::fprintf(stderr, "md_ws_gateway: clients per writer: %s\n", per.c_str());
+    for (size_t i = 0; i < workers_.size(); ++i) {
+      Worker& w = *workers_[i];
+      std::fprintf(
+          stderr,
+          "md_ws_gateway: writer %zu passes %llu sampled %zu pass_us p50 %.1f p99 %.1f max %.1f "
+          "cpu_us p50 %.1f p99 %.1f first_write_us p50 %.1f p99 %.1f "
+          "queue_wake_us p50 %.1f p99 %.1f loop_us p50 %.1f p99 %.1f writes %llu short %llu\n",
+          i, static_cast<unsigned long long>(w.passes), w.pass_ns.size(), quant_us(w.pass_ns, 0.5),
+          quant_us(w.pass_ns, 0.99), quant_us(w.pass_ns, 1.0), quant_us(w.cpu_ns, 0.5),
+          quant_us(w.cpu_ns, 0.99), quant_us(w.first_ns, 0.5), quant_us(w.first_ns, 0.99),
+          quant_us(w.qwait_ns, 0.5), quant_us(w.qwait_ns, 0.99), quant_us(w.loop_ns, 0.5),
+          quant_us(w.loop_ns, 0.99), static_cast<unsigned long long>(w.writes),
+          static_cast<unsigned long long>(w.short_writes));
+    }
     return 0;
   }
 
   void stop() { stop_.store(true); }
 
  private:
+  static constexpr size_t kMaxSamples = 1u << 18;  // per writer and statistic (2 MiB each)
+
+  const char* wait_name() const { return args_.epoll_wait ? "epoll" : "poll"; }
+  const char* write_name() const { return args_.shared_write ? "shared" : "copy"; }
+
   struct Conn {
     int fd;
     std::string in;   // bytes read, not yet consumed
     std::string out;  // bytes to write
     bool upgraded = false;
     bool closing = false;
+    bool in_armed = true;    // epoll: EPOLLIN in the interest set
+    bool out_armed = false;  // epoll: EPOLLOUT in the interest set
     std::vector<bool> wants;
   };
 
@@ -333,56 +454,121 @@ class Gateway {
     std::vector<int> fresh;
     std::vector<std::unique_ptr<Conn>> conns;
     uint64_t frames = 0, served = 0, dropped = 0;
+    int ep = -1;          // --writer-wait epoll: this writer's epoll set
+    int64_t q_since = 0;  // under mu: when the oldest update now in q was queued
+    // Pass statistics (writer thread only), printed at exit.
+    bool in_pass = false;
+    int64_t pass_first = 0;  // first write of the current pass (0: none yet)
+    std::vector<int64_t> pass_ns, cpu_ns, first_ns, qwait_ns, loop_ns;
+    uint64_t passes = 0, writes = 0, short_writes = 0;
+    std::vector<iovec> iov;  // --write-mode shared: one connection's frames of a batch
     void wake() {
       char c = 1;
       (void)!write(wake_w, &c, 1);
     }
   };
 
-  // One writer's poll loop over its own connections. A connection handed over
-  // in a pass has no pollfd until the next one; only polled connections are read.
+  // One writer: its own wait loop over its own connections (poll by default,
+  // epoll with --writer-wait epoll).
   void writer(size_t idx) {
     char name[16];
     std::snprintf(name, sizeof name, "ws-write-%zu", idx);
     name_thread(name);
     Worker& w = *workers_[idx];
+#if defined(__linux__)
+    if (args_.epoll_wait)
+      writer_epoll(w);
+    else
+      writer_poll(w);
+#else
+    writer_poll(w);
+#endif
+    for (auto& c : w.conns) close(c->fd);
+    std::lock_guard<std::mutex> lk(w.mu);
+    for (int fd : w.fresh) close(fd);
+  }
+
+  // The wake pipe fired: take the queue and the new connections, then write the
+  // queued updates to every connection (one pass). Returns the pass's wall time
+  // from `t_wake`, or -1 when nothing was queued (a wake for new connections only).
+  int64_t wake_pass(Worker& w, std::deque<Item>& q, std::vector<int>& fresh, int64_t t_wake) {
+    const int64_t cpu0 = thread_cpu_ns();
+    char buf[256];
+    while (read(w.wake_r, buf, sizeof buf) > 0) {
+    }
+    int64_t q_since = 0;
+    {
+      std::lock_guard<std::mutex> lk(w.mu);
+      q.swap(w.q);
+      fresh.swap(w.fresh);
+      q_since = w.q_since;
+      w.q_since = 0;
+    }
+    for (int fd : fresh) {
+      auto c = std::make_unique<Conn>();
+      c->fd = fd;
+      c->wants.assign(args_.symbols, true);
+#if defined(__linux__)
+      if (w.ep >= 0) {
+        epoll_event ev{};
+        ev.events = kIn;
+        ev.data.ptr = c.get();
+        if (epoll_ctl(w.ep, EPOLL_CTL_ADD, fd, &ev) != 0) {
+          close(fd);
+          continue;
+        }
+      }
+#endif
+      w.conns.push_back(std::move(c));
+      ++w.served;
+    }
+    fresh.clear();
+    if (q.empty()) return -1;
+    w.in_pass = true;
+    w.pass_first = 0;
+    if (args_.shared_write)
+      drain_shared(w, q);
+    else
+      drain(w, q);
+    w.in_pass = false;
+    q.clear();
+    const int64_t t_end = now_ns();
+    ++w.passes;
+    if (w.pass_ns.size() < kMaxSamples) {  // a long-lived gateway keeps the first ones
+      w.pass_ns.push_back(t_end - t_wake);
+      w.cpu_ns.push_back(thread_cpu_ns() - cpu0);
+      if (w.pass_first) w.first_ns.push_back(w.pass_first - t_wake);
+      if (q_since) w.qwait_ns.push_back(t_wake - q_since);
+    }
+    return t_end - t_wake;
+  }
+
+  // The original loop: a pollfd per connection rebuilt on every pass. A connection
+  // handed over in a pass has no pollfd until the next one; only polled connections
+  // are read.
+  void writer_poll(Worker& w) {
     std::vector<pollfd> pfds;
     std::deque<Item> q;
     std::vector<int> fresh;
     while (!stop_.load()) {
+      const int64_t t_top = now_ns();
       pfds.clear();
       pfds.push_back({w.wake_r, POLLIN, 0});
       const size_t polled = w.conns.size();
       for (auto& c : w.conns)
         pfds.push_back({c->fd, static_cast<short>(POLLIN | (c->out.empty() ? 0 : POLLOUT)), 0});
+      const int64_t t_wait = now_ns();
       int n = poll(pfds.data(), static_cast<nfds_t>(pfds.size()), 100);
+      const int64_t t_ret = now_ns();
       if (n < 0) continue;
-      if (pfds[0].revents & POLLIN) {
-        char buf[256];
-        while (read(w.wake_r, buf, sizeof buf) > 0) {
-        }
-        {
-          std::lock_guard<std::mutex> lk(w.mu);
-          q.swap(w.q);
-          fresh.swap(w.fresh);
-        }
-        for (int fd : fresh) {
-          auto c = std::make_unique<Conn>();
-          c->fd = fd;
-          c->wants.assign(args_.symbols, true);
-          w.conns.push_back(std::move(c));
-          ++w.served;
-        }
-        fresh.clear();
-        drain(w, q);
-        q.clear();
-      }
+      int64_t pass = -1;
+      if (pfds[0].revents & POLLIN) pass = wake_pass(w, q, fresh, t_ret);
       for (size_t i = 0; i < polled; ++i) {
         Conn& c = *w.conns[i];
         short re = pfds[i + 1].revents;
         if (re & (POLLERR | POLLHUP | POLLNVAL)) c.closing = true;
         if (!c.closing && (re & POLLIN)) on_readable(w, c);
-        if (!c.closing && (re & POLLOUT)) flush(c);
+        if (!c.closing && (re & POLLOUT)) flush(w, c);
       }
       // Close what asked to close once its buffer drained (or immediately on error).
       for (size_t i = 0; i < w.conns.size();) {
@@ -394,11 +580,81 @@ class Gateway {
           ++i;
         }
       }
+      if (pass >= 0 && w.loop_ns.size() < kMaxSamples)
+        w.loop_ns.push_back((t_wait - t_top) + (now_ns() - t_ret - pass));
     }
-    for (auto& c : w.conns) close(c->fd);
-    std::lock_guard<std::mutex> lk(w.mu);
-    for (int fd : w.fresh) close(fd);
   }
+
+#if defined(__linux__)
+  static constexpr uint32_t kIn = static_cast<uint32_t>(EPOLLIN);
+  static constexpr uint32_t kOut = static_cast<uint32_t>(EPOLLOUT);
+  static constexpr uint32_t kErr = static_cast<uint32_t>(EPOLLERR);
+  static constexpr uint32_t kHup = static_cast<uint32_t>(EPOLLHUP);
+
+  // --writer-wait epoll: connections join the writer's epoll set once (EPOLLIN,
+  // level-triggered); EPOLLOUT is in the set only while a connection has unsent
+  // bytes, and a closing connection waits for EPOLLOUT alone. Events carry the
+  // Conn pointer; connections are erased only after the pass's events are handled.
+  void writer_epoll(Worker& w) {
+    epoll_event wev{};
+    wev.events = kIn;
+    wev.data.ptr = nullptr;  // the wake pipe
+    if (epoll_ctl(w.ep, EPOLL_CTL_ADD, w.wake_r, &wev) != 0) {
+      std::perror("md_ws_gateway: epoll_ctl wake");
+      std::exit(1);
+    }
+    std::vector<epoll_event> evs(1024);
+    std::deque<Item> q;
+    std::vector<int> fresh;
+    while (!stop_.load()) {
+      int n = epoll_wait(w.ep, evs.data(), static_cast<int>(evs.size()), 100);
+      const int64_t t_ret = now_ns();
+      if (n < 0) continue;
+      const size_t got = static_cast<size_t>(n);
+      bool woke = false;
+      for (size_t i = 0; i < got; ++i)
+        if (evs[i].data.ptr == nullptr) woke = true;
+      int64_t pass = -1;
+      if (woke) pass = wake_pass(w, q, fresh, t_ret);
+      for (size_t i = 0; i < got; ++i) {
+        auto* cp = static_cast<Conn*>(evs[i].data.ptr);
+        if (cp == nullptr) continue;
+        Conn& c = *cp;
+        const uint32_t re = evs[i].events;
+        if (re & (kErr | kHup)) c.closing = true;
+        if (!c.closing && (re & kIn)) on_readable(w, c);
+        if (!c.closing && (re & kOut)) flush(w, c);
+      }
+      for (size_t i = 0; i < w.conns.size();) {
+        Conn& c = *w.conns[i];
+        if (c.closing && c.out.empty()) {
+          epoll_ctl(w.ep, EPOLL_CTL_DEL, c.fd, nullptr);
+          close(c.fd);
+          w.conns.erase(w.conns.begin() + static_cast<long>(i));
+        } else {
+          sync_interest(w, c);
+          ++i;
+        }
+      }
+      if (pass >= 0 && w.loop_ns.size() < kMaxSamples) w.loop_ns.push_back(now_ns() - t_ret - pass);
+    }
+  }
+
+  void sync_interest(Worker& w, Conn& c) {
+    const bool want_in = !c.closing, want_out = !c.out.empty();
+    if (want_in == c.in_armed && want_out == c.out_armed) return;
+    epoll_event ev{};
+    ev.events = (want_in ? kIn : 0u) | (want_out ? kOut : 0u);
+    ev.data.ptr = &c;
+    if (epoll_ctl(w.ep, EPOLL_CTL_MOD, c.fd, &ev) != 0) {
+      c.closing = true;
+      c.out.clear();
+      return;
+    }
+    c.in_armed = want_in;
+    c.out_armed = want_out;
+  }
+#endif
 
   // gRPC reader: one shard's stream in, books updated, each update framed once
   // and queued to every writer.
@@ -444,6 +700,7 @@ class Gateway {
         for (auto& w : workers_) {
           {
             std::lock_guard<std::mutex> lk(w->mu);
+            if (w->q.empty()) w->q_since = now_ns();
             w->q.insert(w->q.end(), items.begin(), items.end());
           }
           w->wake();
@@ -505,15 +762,97 @@ class Gateway {
       }
     }
     for (auto& c : w.conns)
-      if (!c->out.empty()) flush(*c);
+      if (!c->out.empty()) flush(w, *c);
   }
 
-  void flush(Conn& c) {
+  // --write-mode shared: per connection, the batch's frames it wants go out in one
+  // writev straight from the shared frames; only what the socket does not take is
+  // copied into `out`. The cutoff is drain()'s: frames counted in order until the
+  // unsent bytes plus the batch pass --max-buffer-bytes, then the connection gets the
+  // 1009 close instead of any of the batch. A connection that already has unsent
+  // bytes gets the batch appended behind them (order kept) and a flush.
+  void drain_shared(Worker& w, const std::deque<Item>& q) {
+    for (auto& cp : w.conns) {
+      Conn& c = *cp;
+      if (!c.upgraded || c.closing) continue;
+      w.iov.clear();
+      size_t total = c.out.size();
+      bool cut = false;
+      for (const Item& it : q) {
+        if (it.sym != UINT32_MAX && !c.wants[it.sym]) continue;
+        ++w.frames;
+        total += it.frame->size();
+        if (total > args_.max_buffer) {
+          cut = true;
+          break;
+        }
+        w.iov.push_back({const_cast<char*>(it.frame->data()), it.frame->size()});
+      }
+      if (cut) {  // slow consumer: cut it off
+        c.out = frame_control(0x8, std::string("\x03\xf1", 2) + "slow consumer");  // 1009
+        c.closing = true;
+        ++w.dropped;
+        flush(w, c);
+        continue;
+      }
+      if (w.iov.empty()) continue;
+      if (!c.out.empty()) {
+        for (const iovec& v : w.iov) c.out.append(static_cast<const char*>(v.iov_base), v.iov_len);
+        flush(w, c);
+        continue;
+      }
+      write_iov(w, c);
+    }
+  }
+
+  // writev of w.iov to an idle connection; the unsent tail (from inside a frame,
+  // if a write stopped there) is copied into c.out.
+  void write_iov(Worker& w, Conn& c) {
+    const size_t n = w.iov.size();
+    size_t i = 0;
+    while (i < n) {
+      const size_t end = i + std::min<size_t>(n - i, static_cast<size_t>(IOV_MAX));
+      note_write(w);
+      ssize_t r = writev(c.fd, &w.iov[i], static_cast<int>(end - i));
+      if (r < 0) {
+        if (errno == EAGAIN || errno == EWOULDBLOCK) {
+          ++w.short_writes;
+          break;
+        }
+        c.closing = true;
+        c.out.clear();
+        return;
+      }
+      size_t done = static_cast<size_t>(r);
+      while (i < end && done >= w.iov[i].iov_len) {
+        done -= w.iov[i].iov_len;
+        ++i;
+      }
+      if (i < end) {  // the socket took less than the chunk
+        ++w.short_writes;
+        if (done > 0) {
+          c.out.append(static_cast<const char*>(w.iov[i].iov_base) + done, w.iov[i].iov_len - done);
+          ++i;
+        }
+        break;
+      }
+    }
+    for (; i < n; ++i) c.out.append(static_cast<const char*>(w.iov[i].iov_base), w.iov[i].iov_len);
+  }
+
+  void note_write(Worker& w) {
+    ++w.writes;
+    if (w.in_pass && w.pass_first == 0) w.pass_first = now_ns();
+  }
+
+  void flush(Worker& w, Conn& c) {
     while (!c.out.empty()) {
+      note_write(w);
       ssize_t n = write(c.fd, c.out.data(), c.out.size());
       if (n > 0) {
         c.out.erase(0, static_cast<size_t>(n));
       } else if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+        ++w.short_writes;
         return;
       } else {
         c.closing = true;
@@ -536,7 +875,7 @@ class Gateway {
     if (!c.upgraded)
       handshake(w, c);
     else
-      while (parse_frame(c)) {
+      while (parse_frame(w, c)) {
       }
   }
   void handshake(Worker& w, Conn& c) {
@@ -590,11 +929,11 @@ class Gateway {
       c.out += frame_text(l);
       ++w.frames;
     }
-    flush(c);
+    flush(w, c);
   }
 
   // One client frame: ping -> pong, close -> close, text/binary ignored.
-  bool parse_frame(Conn& c) {
+  bool parse_frame(Worker& w, Conn& c) {
     if (c.in.size() < 2) return false;
     const auto* p = reinterpret_cast<const uint8_t*>(c.in.data());
     const uint8_t opcode = p[0] & 0x0f;
@@ -624,7 +963,7 @@ class Gateway {
     if (opcode == 0x8) {  // close: echo and drop
       c.out += frame_control(0x8, payload.substr(0, 2));
       c.closing = true;
-      flush(c);
+      flush(w, c);
       return false;
     }
     if (opcode == 0x9) c.out += frame_control(0xA, payload);  // ping -> pong

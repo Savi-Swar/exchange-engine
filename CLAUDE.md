@@ -144,7 +144,10 @@ cd tools && uv run mdfanout --build ../build --subscribers 100,1000 --rate 1000 
 cd tools && uv run mdfanout --build ../build --subscribers 1000 --rate 100 --client-variant 'udp3=--client udp --udp 239.255.0.1:30200 --udp-threads 3' --out /tmp/mdu.json
 # the same over the websocket gateway: mdfanout starts md_ws_gateway on the variant's port for each run
 cd tools && uv run mdfanout --build ../build --subscribers 1000 --rate 100 --client-variant 'ws3=--client ws --ws 127.0.0.1:30300 --ws-threads 3' --out /tmp/mdw.json
-#   --gateway-writers K in a ws variant goes to md_ws_gateway as --writers K (the writer sweep: scripts/ws_writers_score.py)
+#   --gateway-writers K in a ws variant goes to md_ws_gateway as --writers K (the writer sweep: scripts/ws_writers_score.py);
+#   --gateway-wait poll|epoll and --gateway-write copy|shared go to its --writer-wait and --write-mode
+# unscored poll+copy vs epoll+shared exploration on one runner (offload; JSON labelled UNSCORED)
+scripts/ws_epoll_explore.sh build OUT/wsexplore.json 20 3
 gh workflow run fanout -f base_ref=<sha>   # fan-out on one Actions runner, never the Mac; or label a PR `fanout` (this head) / `fanout-ab` (PR base vs head, alternating)
 # soak: hours of steady load, then dropped/duplicated count and replay of every shard log
 cd tools && uv run soak --input ../bench/flow_600k_24sym.bin --shards 3 --rate 2000 --hours 24 --out ../bench/results/soak-$(date -u +%Y%m%dT%H%M%SZ).json
@@ -296,7 +299,15 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
     (default 1): the main thread accepts and hands connection i to writer i mod K
     (thread `ws-write-<i>`, its own poll loop, handshake to live stream); the gRPC
     reader frames each update once and queues it to every writer under that
-    writer's mutex, one wake per batch.
+    writer's mutex, one wake per batch. Opt-in paths, defaults unchanged:
+    `--writer-wait epoll` (Linux; one epoll set per writer, EPOLLOUT only while a
+    connection has unsent bytes) and `--write-mode shared` (one writev of the shared
+    frames per connection per batch, only the unsent tail copied; same 1009 cutoff
+    rule as copy). `EXCHANGE_WS_WRITER_WAIT`/`EXCHANGE_WS_WRITE_MODE` set their
+    defaults (run a whole suite on the new path); `EXCHANGE_TEST_WS_SNDBUF` is test
+    only. Each writer prints per-pass stats at exit (`writer <i> passes ...`:
+    wall, CPU, wake to first write, queue to wake, loop work, short writes), which
+    mdfanout keeps as `ws_gateway.writer_stats`. Tests: `tools/tests/test_md_ws_paths.py`.
 
 12. `src/itch/` is the ITCH 5.0 feed handler (header-only, library `itch`): `itch.h` parses
     framed messages in place (big-endian views, unknown types and bad lengths counted),
