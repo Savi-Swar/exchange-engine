@@ -625,16 +625,7 @@ class Gateway {
       const auto now = std::chrono::steady_clock::now();
       for (size_t i = 0; i < w.conns.size();) {
         Conn& c = *w.conns[i];
-        if (c.closing && !c.out.empty() && args_.close_timeout_ms > 0) {
-          if (!c.closing_timed) {
-            c.closing_timed = true;
-            c.closing_since = now;
-          } else if (now - c.closing_since >= std::chrono::milliseconds(args_.close_timeout_ms)) {
-            c.out.clear();
-            ++w.close_timeouts;
-          }
-        }
-        if (c.closing && c.out.empty()) {
+        if (close_due(w, c, now)) {
           close(c.fd);
           w.conns.erase(w.conns.begin() + static_cast<long>(i));
         } else {
@@ -646,6 +637,22 @@ class Gateway {
     }
   }
 
+  // The sweep's test, both loops: true when a closing connection is to be closed now
+  // (its buffer, the close frame, is out), after clearing a buffer that has waited
+  // --close-timeout-ms since the first sweep that saw the connection closing.
+  bool close_due(Worker& w, Conn& c, std::chrono::steady_clock::time_point now) {
+    if (c.closing && !c.out.empty() && args_.close_timeout_ms > 0) {
+      if (!c.closing_timed) {
+        c.closing_timed = true;
+        c.closing_since = now;
+      } else if (now - c.closing_since >= std::chrono::milliseconds(args_.close_timeout_ms)) {
+        c.out.clear();
+        ++w.close_timeouts;
+      }
+    }
+    return c.closing && c.out.empty();
+  }
+
 #if defined(__linux__)
   static constexpr uint32_t kIn = static_cast<uint32_t>(EPOLLIN);
   static constexpr uint32_t kOut = static_cast<uint32_t>(EPOLLOUT);
@@ -654,8 +661,9 @@ class Gateway {
 
   // --writer-wait epoll: connections join the writer's epoll set once (EPOLLIN,
   // level-triggered); EPOLLOUT is in the set only while a connection has unsent
-  // bytes, and a closing connection waits for EPOLLOUT alone. Events carry the
-  // Conn pointer; connections are erased only after the pass's events are handled.
+  // bytes. A closing connection's input is read and dropped as on the poll path, and
+  // EPOLLIN leaves the set at its FIN. Events carry the Conn pointer; connections are
+  // erased only after the pass's events are handled.
   void writer_epoll(Worker& w) {
     epoll_event wev{};
     wev.events = kIn;
@@ -683,12 +691,18 @@ class Gateway {
         Conn& c = *cp;
         const uint32_t re = evs[i].events;
         if (re & (kErr | kHup)) c.closing = true;
-        if (!c.closing && (re & kIn)) on_readable(w, c);
+        if (re & kIn) {
+          if (!c.closing)
+            on_readable(w, c);
+          else
+            discard_input(c);
+        }
         if (re & kOut) flush(w, c);  // closing too: the close frame goes out first
       }
+      const auto now = std::chrono::steady_clock::now();
       for (size_t i = 0; i < w.conns.size();) {
         Conn& c = *w.conns[i];
-        if (c.closing && c.out.empty()) {
+        if (close_due(w, c, now)) {
           epoll_ctl(w.ep, EPOLL_CTL_DEL, c.fd, nullptr);
           close(c.fd);
           w.conns.erase(w.conns.begin() + static_cast<long>(i));
@@ -702,7 +716,7 @@ class Gateway {
   }
 
   void sync_interest(Worker& w, Conn& c) {
-    const bool want_in = !c.closing, want_out = !c.out.empty();
+    const bool want_in = !c.in_eof, want_out = !c.out.empty();
     if (want_in == c.in_armed && want_out == c.out_armed) return;
     epoll_event ev{};
     ev.events = (want_in ? kIn : 0u) | (want_out ? kOut : 0u);
