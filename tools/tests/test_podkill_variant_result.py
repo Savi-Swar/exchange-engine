@@ -171,3 +171,33 @@ def test_pod_base_and_redaction_keep_matches():
     assert sorted(b["node"]["pod_cpu_requests"]) == ["a/coredns", "a/coredns-2"]
     assert po.identifiers_left(r) == []
     assert po.identifiers_left(raw) != []
+
+
+ps = load("test_podkill_variant_score_for_result", "tools/tests/test_podkill_variant_score.py")
+
+
+def test_check_catches_an_edited_outcome_and_a_left_identifier(doc, tmp_path, capsys):
+    bad = json.loads(json.dumps(doc))
+    bad["outcome"]["overlap"]["api_poll_max_s"] = 2.0
+    f = tmp_path / "a.json"
+    f.write_text(json.dumps(bad))
+    assert po.main(["check", str(f)]) == 1
+    bad = json.loads(json.dumps(doc))
+    bad["raw"]["0"]["cell"]["note"] = "etcd-" + po.NODE
+    f.write_text(json.dumps(bad))
+    assert po.main(["check", str(f)]) == 1
+    assert "identifiers" in capsys.readouterr().out
+
+
+def test_attempts_other_than_1_are_not_first_attempt(doc):
+    jobs = [{"job": "cell (0, x)", "run_attempt": 1, "conclusion": "success"}] * 8 + [
+        {"job": "score", "run_attempt": 2, "conclusion": "success"}
+    ]
+    assert not po.outcome(doc, jobs, "0" * 64)["all_jobs_first_attempt"]
+
+
+def test_claim_4_margin_reads_both_statefulset_arms():
+    raw = ps.made_raw()
+    k = next(ps.arm_blocks(raw, "sts500", "3"))["kills"][2]["containerd"]
+    k["new_sandbox_s"] = k["old_stop_returned_s"] + 0.1  # the smallest margin, in sts500 only
+    assert po.sts_wait_margin(raw) == 0.1
