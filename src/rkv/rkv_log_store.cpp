@@ -144,11 +144,40 @@ void RkvLogStore::damaged(const std::string& what) const {
   std::exit(3);
 }
 
+void RkvLogStore::request_stop() {
+  std::int64_t none = 0;
+  const std::int64_t now =
+      std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now().time_since_epoch()).count();
+  stop_at_ns_.compare_exchange_strong(none, now == 0 ? 1 : now);
+}
+
+std::optional<Clock::time_point> RkvLogStore::stop_deadline() const {
+  const std::int64_t at = stop_at_ns_.load();
+  if (at == 0) return std::nullopt;
+  return Clock::time_point(
+             std::chrono::duration_cast<Clock::duration>(std::chrono::nanoseconds(at))) +
+         o_.stop_grace;
+}
+
 ResponseBody RkvLogStore::must(RequestKind kind) {
   auto last_report = Clock::now();
   const auto started = last_report;
   while (true) {
-    auto r = client_->call(kind, Clock::now() + o_.attempt_timeout);
+    auto deadline = Clock::now() + o_.attempt_timeout;
+    if (const auto stop = stop_deadline()) {  // stopping: retry for the grace, then give up
+      if (Clock::now() >= *stop) {
+        const auto ms =
+            std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - started).count();
+        std::fprintf(stderr,
+                     "replica %u: rkv store unavailable at stop: the pending write is abandoned "
+                     "after a %lld ms grace, %lld ms in all (as after a crash)\n",
+                     o_.replica, static_cast<long long>(o_.stop_grace.count()),
+                     static_cast<long long>(ms));
+        throw raft::StoreStopped("rkv store unavailable at stop");
+      }
+      deadline = std::min(deadline, *stop);
+    }
+    auto r = client_->call(kind, deadline);
     if (r.ok()) return r.value();
     const ClientError& e = r.error();
     if (e.kind != ErrorKind::Unavailable) {

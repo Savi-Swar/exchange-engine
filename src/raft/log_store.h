@@ -16,6 +16,7 @@
 #include <cstddef>
 #include <functional>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -25,6 +26,13 @@ namespace raft {
 
 struct RewriteProfile;  // raft/rewrite_profile.h
 struct StoreSyncStats;  // raft/stage_stats.h
+
+// Thrown by a store method that gave up on a change after request_stop(): the
+// change may or may not be in the store, as after a crash at that point. The host
+// ends its loop there, so nothing the change would have covered leaves the node.
+struct StoreStopped : std::runtime_error {
+  using std::runtime_error::runtime_error;
+};
 
 class LogStore {
  public:
@@ -94,6 +102,10 @@ class LogStore {
   virtual void start(std::function<void()> on_durable) { (void)on_durable; }
   // Waits for whatever start() set going.
   virtual void stop() {}
+  // From another thread, before the host joins its loop: a method still retrying
+  // an unavailable store may then give up (after the store's grace) and throw
+  // StoreStopped. A store that never retries without bound ignores it.
+  virtual void request_stop() {}
 };
 
 }  // namespace raft

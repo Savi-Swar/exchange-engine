@@ -2146,14 +2146,27 @@ on damage (a gap, a missing chunk, a bad crc, a malformed value).
 Limits. Every write is synchronous (`trailing_durability()` is false) and the
 Raft loop is silent while a request is in flight, so an rkv Put slower than the
 election timeout (50 ms) costs a leader its seat: the fault `--raft-fsync-async`
-removed for files. Unavailable is retried forever (a hung disk); every other
+removed for files. Unavailable is retried forever while the replica runs (a
+hung disk). After a stop request (SIGTERM or SIGINT: exchange_server calls
+`RaftHost::request_stop()` first, before the gRPC server's shutdown, which waits
+for the orders only the Raft loop answers) it is retried for a 2 s grace
+(`stop_grace`), then the write is abandoned as after a crash: the loop ends
+before anything the write covers leaves the node, and the process exits with
+code 4 (`kExitStopAbandonedWrite`; a clean stop exits 0). A store back within
+the grace completes the write and the stop is clean. The request in flight at
+the stop still runs to its own 5 s deadline, so an abandoning stop takes at most
+about 5 s. `tools/tests/test_replication.py` takes the store down under a
+leader in the rkv job: SIGTERM against a SIGKILL control (both restart and
+converge), and a store back within the grace. Every other
 error, including a request over the 256 MiB frame limit, aborts. No fencing: two
 processes with the same shard and replica id write the same keys, and the same
 hole is open across a plain restart: a Put or Delete from the previous process
 has another session id, so one still held by a stalled rkv node can apply after
 the new process's `load()` and its writes (an old-term Put over a new entry, or
 a Delete of one). That needs a request to outlive the restart, so it is rare,
-but then a crash no longer leaves only states this node had. One rkv shard
+but then a crash no longer leaves only states this node had. A stop that
+abandons a write opens the same window a SIGKILL does: the abandoned request
+may still be held by an rkv node. One rkv shard
 only (no WrongShard routing). The live job (`replication-on-rkv` in
 `.github/workflows/rkv.yml`, script `scripts/rkv-replication-live.sh`) runs
 `tools/tests/test_replication.py` against a 3-node rkv cluster at the pinned

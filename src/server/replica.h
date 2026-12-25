@@ -283,14 +283,24 @@ class RaftHost {
             cfg_.tcp[cfg_.id], [this](const xv1::RaftMessage& m) { step(m); }, cfg_.tcp_opts))
       std::exit(2);
     running_ = true;
+    started_ = true;
     loop_ = std::thread([this] { loop(); });
     if (store_) store_->start([this] { durable_moved(); });
     for (uint32_t i = 0; i < cfg_.replicas.size(); ++i)
       if (i != cfg_.id) senders_.emplace_back([this, i] { sender(i); });
   }
 
+  // As soon as a stop is decided, before anything that waits for the loop (the gRPC
+  // server's Shutdown waits for every order the loop has not answered): a store
+  // write retrying a store that is down then gives up after the store's grace,
+  // and the loop ends and answers its waiting orders (NotLeader).
+  void request_stop() {
+    if (store_) store_->request_stop();
+  }
+
   void stop() {
-    if (!running_.exchange(false)) return;
+    if (!started_ || stopped_.exchange(true)) return;  // never started, or stopped
+    running_ = false;
     cv_.notify_all();
     for (auto& q : peer_queues_) {
       q->cv.notify_all();
@@ -301,6 +311,7 @@ class RaftHost {
       if (q->tcp) q->tcp->stop();
     }
     tcp_listener_.stop();  // no step() after this
+    request_stop();        // the join below would otherwise wait for such a write forever
     if (loop_.joinable()) loop_.join();
     {
       std::lock_guard<std::mutex> g(img_mu_);
@@ -486,6 +497,8 @@ class RaftHost {
   uint64_t send_failures() const { return send_failures_; }
   raft::Index snapshot_index() const { return snapshot_index_; }
   uint64_t snapshots_taken() const { return snapshots_taken_; }
+  // stop() ended the loop with a store write abandoned (raft::StoreStopped).
+  bool store_write_abandoned() const { return store_write_abandoned_; }
   uint64_t snapshots_installed() const { return snapshots_installed_; }
   uint64_t snapshot_max_us() const { return snapshot_max_us_; }
   uint64_t snapshot_bytes() const { return snapshot_bytes_; }
@@ -635,7 +648,20 @@ class RaftHost {
         const auto t0 = Clock::now();
         const bool own =
             own_image_ && node_->persistent().snapshot_index != persisted_snapshot_index_;
-        persist();
+        try {
+          persist();
+        } catch (const raft::StoreStopped&) {
+          // request_stop() came and the store gave up a write: nothing it covers has
+          // left this node (the outbound below never runs, and an order is answered
+          // only when its entry commits, later in a pass), so the loop ends as a
+          // crash here would.
+          store_write_abandoned_ = true;
+          {  // submit() refuses from here; the drain below answers what came before
+            std::lock_guard<std::mutex> g(mu_);
+            running_ = false;
+          }
+          break;
+        }
         node_->clear_dirty();
         if (own) {  // this pass wrote the image this replica took: the loop's share of it ends here
           own_image_ = false;
@@ -1372,6 +1398,8 @@ class RaftHost {
   uint64_t last_append_ns_ = 0;      // under mu_
   raft::Term last_append_term_ = 0;  // under mu_
   std::atomic<raft::Index> snapshot_index_{0};
+  std::atomic<bool> store_write_abandoned_{false};
+  std::atomic<bool> started_{false}, stopped_{false};  // start() ran, stop() ran
   std::atomic<uint64_t> snapshots_taken_{0}, snapshots_installed_{0}, snapshot_max_us_{0}, snapshot_bytes_{0};
   std::atomic<uint64_t> pre_vote_rounds_{0}, pre_votes_refused_leader_alive_{0}, dropped_ticks_{0};
   std::atomic<uint32_t> last_fired_timeout_{0}, effective_timeout_{0};
