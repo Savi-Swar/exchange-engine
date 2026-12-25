@@ -208,6 +208,8 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
 #   k8s/exchange-deployments.yaml, the non-default per-shard Deployments at 500m), k8s/podkill_variant_cell.sh
 #   per runner (podkill_phases.py --selector --journal-node --node-facts), scored by
 #   scripts/podkill_variant_score.py build|check
+#   the committed result: scripts/podkill_variant_outcome.py build RUNNER_SCORE JOBS.tsv OUT | check OUT
+#   (raw identifiers replaced by stand-ins, outcome aggregates: attempts, both overlap clocks)
 # UDP fan-out target on 8 runners (bench/predictions/2026-12-21-udp-target.md): 8 offload jobs at one commit, each
 #   CONFIGS=target scripts/udp_cost_profile.sh build OUT/udptarget.json 20 3 (1,000 subscribers, exact p99 from
 #   md_fanout's latency_exact_us); scripts/udp_target_score.py build OUT --commit SHA RUN=FILE... (RUN=- if none) | check
@@ -687,6 +689,11 @@ thread` hands them to `AsyncUdpPublisher` (`src/exchange/md_udp_async.h`, thread
   connection reset before accept (`tools/tests/test_listener.py`; a Raft follower
   stopped 120 s never rejoined, `scripts/pause_rejoin.py`). Linux gRPC 1.51 (CI, the
   image) was not affected. A new gRPC server uses OwnListener and joins that test.
+- Every server installs its SIGINT/SIGTERM handlers before it binds a port (since 2026-12-25),
+  and after any start-up wait that can last without bound (exchange_server: RaftHost's state load
+  through the rkv store), so no port is open while a signal still kills the process and a signal
+  during that wait still does. Harnesses SIGTERM as soon as a port connects. A new server does
+  the same and joins `tools/tests/test_server_stop.py` (`--test-delay-*-bind-ms`, test only).
 - Every gRPC client of the venue caps its reconnect backoff (100 ms initial, 500 ms
   max): `src/server/channel_args.h` for C++, `exchange_sdk.client.CHANNEL_OPTIONS`/
   `channel()` for Python. gRPC's default (1 s x1.6 up to 120 s, shared by every

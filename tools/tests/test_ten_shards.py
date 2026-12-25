@@ -466,9 +466,17 @@ def test_a_shard_that_exits_before_listening_fails_the_cell_with_its_stderr(tmp_
 
 
 SLOW_SHARD = """#!{py}
-# Stand-in exchange_server: listens on its ports; on SIGTERM marks the file and takes 1.5 s.
+# Stand-in exchange_server: on SIGTERM marks the file and takes 1.5 s. Its handler is in
+# place before it listens, as exchange_server's is (since 2026-12-25): the cell takes a
+# connectable port as ready, and a SIGTERM that beat the handler killed this stand-in
+# outright, so the test waited 10 s for a mark that never came (a pre-push flake at load 8).
 import signal, socket, sys, time
 from pathlib import Path
+def bye(*_):
+    Path({mark!r}).write_text("term")
+    time.sleep(1.5)
+    sys.exit(0)
+signal.signal(signal.SIGTERM, bye)
 args = sys.argv[1:]
 socks = []
 for flag in ("--port", "--binary-port"):
@@ -477,11 +485,6 @@ for flag in ("--port", "--binary-port"):
         s.bind(("127.0.0.1", int(args[args.index(flag) + 1])))
         s.listen()
         socks.append(s)
-def bye(*_):
-    Path({mark!r}).write_text("term")
-    time.sleep(1.5)
-    sys.exit(0)
-signal.signal(signal.SIGTERM, bye)
 time.sleep(120)
 """
 
