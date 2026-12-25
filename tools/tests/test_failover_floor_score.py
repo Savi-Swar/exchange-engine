@@ -274,6 +274,14 @@ def test_f0_comes_only_from_kills_no_probe_stall_touched():
                 f["failover_ms"] = 99.0
     after = scored(jobs)["jobs"]["5000-0"]["arms"]["async"]
     assert before == after["f0_median_ms"] == 60.0
+    # the floor too: touched kills at 99 ms would give h = 1 and a much larger floor
+    assert (
+        after["mu_lo"]
+        == scored(run_of(rate_per_h=3000, stall_ms=60.0))["jobs"]["5000-0"]["arms"]["async"][
+            "mu_lo"
+        ]
+    )
+    assert after["untouched_kills"] < after["scored_kills"]
 
 
 def test_a_block_with_a_problem_is_dropped_and_the_job_fails_under_1000():
@@ -503,3 +511,12 @@ def test_each_floor_definition_matches_a_brute_force_sweep(which):
     add, gap = (0.0, None) if which == "mu_lo" else (fs.INSTRUMENT_MS, fs.G_HI_MS)
     got = fs.floor_expected([d for _, d in stalls], f0s, window, 1000, add, gap)
     assert got == pytest.approx(brute_floor(stalls, f0s, window, 1000, add, gap), rel=0.01)
+
+
+def test_two_informative_jobs_are_not_enough_even_on_accelerator_like_runners():
+    jobs = run_of(rate_per_h=3500, stall_ms=80.0)
+    q = run_of(rate_per_h=0)
+    jobs[("5000", 2)] = q[("5000", 2)]
+    out = scored(jobs)
+    assert len(out["informative_jobs"]) == 2
+    assert out["verdict"] == "not informative" and out["claims"] == {}
