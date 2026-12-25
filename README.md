@@ -33,10 +33,10 @@ Misses stay in the table, marked in their rows: 4 rows say **not met**, one says
 | Unreplicated order entry, 3 shards at 50,000 orders/s each, **binary protocol, single host**: the shards and the client share one Apple M4 over loopback | RTT p99 **131.1 to 155.6 µs** in all 3 runs, every shard log replayed identically. Under 1 ms for binary on a single host only: the roadmap's target names gRPC, where the same cell is 1.05 to 1.25 ms with the callback client (next row), not met. The client's sender thread used a full core in every run (see Three shards over binary order entry) |
 | The same 3-shard cell over **gRPC streams**, single host: load generator on gRPC's callback API with one connection per shard, the client and the shards on one Apple M4 over loopback | RTT p99 **1.05 to 1.25 ms** in 3 runs, every shard log replayed identically; the earlier thread-per-symbol client measured 184.5 to 209.7 ms in the same run, which suggests most of the 125.8 ms recorded on 2026-12-04 was the load generator (that run had other input and an older server, so it is not one comparison). The roadmap's 1 ms is narrowly not met. A Spotlight process used most of a core through the run (see Three shards over gRPC with a callback client). Rerun on 2026-12-24 with the M4 otherwise quiet: still not met, engine RTT p99 1.05 to 1.18 ms in 3 runs (one of them with Spotlight at 0.30 cores, over the 0.25 limit), so the miss was not the Spotlight core, nor other processes' CPU (0.31 and 0.35 cores in the two quiet engine runs; the record is CPU only); the cell itself uses 8.3 to 8.5 of the 10 cores in the engine runs of both clients |
 | **Three shards over gRPC, one per machine**: 3 GitHub runners (4 vCPUs each, all AMD EPYC 9V45), one unreplicated shard and its gRPC load generator (callback API, one connection) on each over loopback, 50,000 orders/s per shard, every load generator started on one wall-clock instant | RTT p99 **221.2 to 524.3 µs** in all 15 shard-rounds, 149,218 to 149,219 orders/s answered together per round, every shard log replayed identically. The roadmap's gRPC row (p99 under 1 ms at 50k orders/s per shard, 3 shards) is met on these runners, each client on its shard's machine, not across a network (see Three shards over gRPC, one per runner) |
-| Unreplicated order entry **across two hosts**: 3 shards on one 4 vCPU Actions runner (AMD EPYC 7763), the load generator on another (AMD EPYC 9V74) in a different Azure region, binary protocol over a WireGuard tunnel, 150,000 orders/s offered | **148,776 to 148,795 orders/s** in all 6 cross-host runs, 0 errors, every shard log replayed identically. RTT p50 35.65 to 37.75 ms against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms: the round trip is the network's. RTT p99 41.94 to 52.43 ms, 3.28 to 12.63 ms above the tunnel's p99, as lower bounds: loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs (see Across two hosts) |
+| Unreplicated order entry **across two hosts**: 3 shards on one 4 vCPU Actions runner (AMD EPYC 7763), the load generator on another (AMD EPYC 9V74) in a different Azure region, binary protocol over a WireGuard tunnel, 150,000 orders/s offered | **148,776 to 148,795 orders/s** in all 6 cross-host runs, 0 errors, every shard log replayed identically. RTT p50 35.65 to 37.75 ms against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms: the round trip is the network's. RTT p99 41.94 to 52.43 ms, 3.28 to 12.63 ms above the tunnel's p99, as lower bounds: loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs (see Across two hosts). Rerun on 2026-12-24 on another pair of runners (Azure westus2 to southcentralus, EPYC 9V74 client, Xeon 8573C shards, tunnel p50 53.7 ms; a different pair, so its figures are not one comparison with those above) with exact quantiles from a per-request trace: 148,596 to 148,612 orders/s, 0 errors, every shard log replayed identically; RTT p99 70.10 to 86.54 ms, 13.4 to 31.4 ms over the tunnel's own p99, not met in 6 of 6; after the first 2 s, from 0.19 ms under to 2.09 ms over the concurrent probe in five runs and 11.90 ms over in one, so the predicted at most 5 ms is not met there either. The client starts about 1 s behind schedule (24 connects in a row); in the run at 11.90 ms over, and slightly in one other, it was still sending that backlog after 2 s |
 | **Platform and services** | |
 | Simulated competition week (200 bots over gRPC, FIX and websocket; 7 days, each day in two chained parts on 4 vCPU Actions runners); target: 100M new orders, **met** | **100,003,237 new orders in 7 days** (run `51413915693`, pre-registered, 12 of 12 claims held), no incident; every shard log replayed identically, 2,520 account-days reconciled. The 14 parts ran on six CPU models, four of them not used by any full-size exploration part (see the competition week under Results) |
-| Failover, kill to the next accepted order (3 x 1,000 kills on Actions); target: every one under 100 ms, **not met** | fsync on, current code (`3d87352`, 2026-12-22, pre-registered, three runners, two CPU models): median 65.8 to 68.3 ms, p99 93.4 to 99.8 ms; **2,986 of 3,000** under 100 ms, 12 of the 14 slower ones with a replica's loop stalled. No runner was an AMD EPYC 9V74, the model on which those stalls were most common in exploration, so this figure may be the better side of the runner draw; the first scored run, before a Raft TCP fix, is in Failover tail. Fsync off (`48ec449`, 2026-12-07): median 65.5 to 65.9 ms, p99 91.8 to 93.9 ms; 2,994 of 3,000 under 100 ms, including all 2,986 in which no replica's loop stalled (see Failover tail) |
+| Failover, kill to the next accepted order (3 x 1,000 kills on Actions); target: every one under 100 ms, **not met** | fsync on, v1 Raft files, the code of 2026-12-22 (`3d87352`, pre-registered, three runners, two CPU models): median 65.8 to 68.3 ms, p99 93.4 to 99.8 ms; **2,986 of 3,000** under 100 ms, 12 of the 14 slower ones with a replica's loop stalled. No runner was an AMD EPYC 9V74, the model on which those stalls were most common in exploration, so this figure may be the better side of the runner draw; the first scored run, before a Raft TCP fix, is in Failover tail. Fsync on, v2 Raft files (the server's default since 2026-12-24; `85233c1`, 2026-12-24, pre-registered A/B, three runners, two CPU models): this run met the row, **3,000 of 3,000** under 100 ms, median 63.6 ms, p99 90.6 ms, max 96.8 ms. Its runners were two AWS Xeon 6975P-C (root on device-mapper over Amazon EBS and EC2 instance-store NVMe) and one Azure EPYC 7763 (Virtual Disk), none with the MSFT NVMe Accelerator disk that all three scored runners of the Raft files A/B (predicted 2026-12-23, run 2026-12-24) had (the 2026-12-22 run's disk model is not recorded); the fsync probe saw 2, 0 and 7 syncs of 20 ms or more in 66 to 68 minutes of probing each. The same server, store and fsync flags had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B, all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups ([Raft files A/B](bench/predictions/2026-12-23-raft-files-ab.md#outcome-2026-12-24-three-scored-runners-at-3e55b61)), so the row is not met. Fsync off the loop (`--raft-fsync-async`), same run: 2,999 of 3,000; the one slower kill, 133.7 ms, classed disk ([outcome](bench/predictions/2026-12-24-failover-fsync-loop-ab.md#outcome-2026-12-24-run-51657856929-at-85233c1)). Fsync off (`48ec449`, 2026-12-07): median 65.5 to 65.9 ms, p99 91.8 to 93.9 ms; 2,994 of 3,000 under 100 ms, including all 2,986 in which no replica's loop stalled (see Failover tail) |
 | **Ten shards, one per machine**: 10 GitHub runners (4 vCPUs each, 10 runners of 5 CPU models), one shard and its load generator on each, binary protocol over loopback, every load generator started on one wall-clock instant | **9,964,045 orders/s** answered together in one 10.036 s window at 1M/s per shard, every shard log replayed identically. RTT p99 62.9 to 218.1 ms at that rate, against a predicted 2 ms (see Ten shards, one per runner) |
 | Market-data fan-out to 1,000 subscribers over the shard's UDP multicast feed, pre-registered on 8 runners of four CPU models (4 vCPUs each; the subscribers share the shard's runner, loopback) | **p99 under 2 ms on all 8 runners**: 0.70 to 1.65 ms at 100 orders/s, every update delivered. On loopback the shard makes all 1,000 copies, where a network switch would make them, so its side is an upper bound; 2 of 12 unscored probes the same day missed (see the fan-out section) |
 | Auction service: the roadmap's target of 1M auctions/s through the service | **Not reachable over unary gRPC on a 4-CPU runner**: at most about 100,000/s by the cheapest measured CPU cost (one unscored run). On the 3 A/B runners the gRPC callback server's ceiling was 34,029 to 48,885/s, 1.44 to 1.66 times the sync server's 20,610 to 33,684/s in the same jobs; one unscored change arm on an EPYC 9V45 reached 72,044/s. **Restated** as 1M/s per core in process, **met** at 1,356,080 to 1,831,483/s on one CPU on 4 runners, plus the service's throughput per runner with its server CPU per auction, 24 to 35 µs at the ceiling on the 3 A/B runners ([ceiling run](bench/results/ceiling-auction-gha-49431811810-20261215.json), [callback A/B](bench/results/callback-auction-ab-gha-49619212732-20261215.json); see Auction service). Load generator sending in bursts of its thread count (`--schedule burst`) |
@@ -711,6 +711,31 @@ its own CPU was not recorded, so what set the limit is not established. RTT p99 
   Result: `bench/results/multihost-cell-gha-50137987544-20261217.json`, scored by
   `scripts/multihost_score.py`.
 
+**Rerun with exact quantiles on another pair of runners, 2026-12-24: not met.** Shards on
+an Intel Xeon Platinum 8573C runner in southcentralus, the client on an EPYC 9V74 runner
+in westus2, tunnel ping-pong p50 53.62 to 53.70 ms. That is a different pair from the run
+above, so the two runs' p99s are not one comparison. loadgen wrote every order's send and
+receive times (`--trace`), so the quantiles are exact, and a probe sent 1,000 pings/s
+through the tunnel during each row. 148,596 to 148,612 orders/s in all 6 rows, 0 errors,
+every shard log replayed identically. RTT p99 70.10 to 86.54 ms, 13.4 to 31.4 ms over the
+tunnel's own p99 (the run above's idle reference), so the predicted at most 5 ms was not
+met in 6 of 6. From 2 s on, against the probe measured at the same time, the excess was
+from 0.19 ms under to 2.09 ms over in five rows and 11.90 ms over in one, so it was not
+met there either. That row was still sending the client's start backlog in second 2: it sent
+205,098 orders in that second against the offered 150,000 per second, at a p99 of 72.0
+ms. Its other steady seconds over 70 ms, seconds 3 and 7 (99.9 and 108.1 ms), were sent
+at the rate, and their cause is not established. The aggregates cannot say what that
+row's excess from 2 s on would be without second 2. The load generator opens its 24
+connections one after another before its first send, so on this pair it started about 1 s
+behind schedule; the figures over the whole run carry that backlog in every row, and the
+figures from 2 s on carry it in that row and slightly in one other.
+
+- Prediction (claim 1 of 5 held) and outcome:
+  `bench/predictions/2026-12-24-multihost-trace.md`. Result:
+  `bench/results/multihost-trace-gha-51688010696-20261224.json`, scored by
+  `scripts/multihost_trace_score.py`. Next, under a fresh prediction: connect all 24
+  before stamping the start, and per-hop timing.
+
 ### Handoff: ring vs mutex (in process, no gRPC)
 
 The server hands each order to the engine under one mutex: a gRPC handler
@@ -890,6 +915,55 @@ all of it: the change's first kills took 1.86 to 4.14 s, and the median first ki
 above the median later kill. The change recovers in a median 1.93 s against 2.62 s. 4 of 5
 claims held; the one missed was every change first kill under 3.5 s (4.14 s on an AMD EPYC
 9V74).
+
+The per-shard Deployments run (2026-12-25; `bench/results/podkill-variant-score-51713681072.json`,
+against `bench/predictions/2026-12-25-podkill-deployments.md`) tried a second, non-default
+manifest, `k8s/exchange-deployments.yaml`: the three unreplicated shards as one-pod
+Deployments at a 500m CPU request, beside the default StatefulSet and the same StatefulSet
+at 500m. On the node's 4 allocatable CPUs the requests came to 2.45 CPUs with three 500m
+shards, in the Deployments arm and the 500m StatefulSet arm alike, against 3.95 with three
+1-CPU shards, which would leave no room for a fourth 1-CPU pod (arithmetic: no arm ran
+Deployments at 1 CPU). The run used 8 runners of three CPU models (hosted, kind v0.33.0), one dispatch, each block on
+a fresh kind cluster. **With per-shard Deployments at a 500m request (the non-default manifest), every
+pod kill recovered in under 5 s cold: 192 of 192, at most 2.437 s, the 24 first kills on a
+node that had just come up at most 2.322 s. The replacement can be Ready while the old
+container still runs:** the old container outlived the replacement's Ready on 2 of 192 kills
+by containerd's exit event (at most 0.125 s after it), and on 20 of 192 by the API poll (the
+old container reported stopped at most 2.648 s after it). The API poll saw each old
+container stopped after containerd's exit event, on all 192 kills, by 0.089 to 3.637 s
+(median 0.1555 s, first kills 0.999 s); which component adds that lag was not measured. W,
+the overlap figure the frozen prediction defined before the run as the larger of the two
+clocks' maxima, is therefore 2.648 s. The manifest does nothing to stop two pods of one shard running at once:
+it has no lock and no shared volume. Each pod has its own emptyDir log directory and, as
+every pod does, its own address, so the two share no files and no port, and both run as the
+same shard until the old one exits. This run did not measure where Service traffic went
+during that time. The variant is not for the replicated manifest.
+Whether that overlap is acceptable is the proposal in DECISIONS.md (D19).
+
+All 6 primary claims held. The
+Deployments' first kills were faster than the default StatefulSet's in each run order
+(medians 1.5595 against 3.946 s, and 1.8495 against 5.666 s) and on each of the 8 runners of three CPU models;
+in this draw one CPU model ran in both orders (one runner in one, two in the other), all
+three runners of a second model ran one order and both runners of the third the other, so
+the run cannot separate the two. Their first-kill median was 0.094 s above their later kills'. Their replacement's
+sandbox started at most 0.905 s after the delete, while every StatefulSet replacement started
+its sandbox at least 0.454 s after the old container's stop returned. No replacement was
+ever unschedulable; the 72 FailedScheduling events left out by the rule were all the
+cluster's own system pods (coredns and the local-path provisioner, 3 per block, none an
+exchange pod). No kill lacked its containerd times (0 of 576), and every job ran once.
+The three arms, for description:
+
+| Arm, over the 8 runners of three CPU models | Kills | 5 s or more | Median | First kills: median / max | Later kills: median / max |
+|---|---:|---:|---:|---:|---:|
+| Default StatefulSet, 1 CPU request | 192 | 10 | 1.945 s | 4.3435 / 7.187 s | 1.9255 / 4.294 s |
+| StatefulSet, 500m request | 192 | 9 | 1.954 s | 4.238 / 6.289 s | 1.937 / 3.478 s |
+| Per-shard Deployments, 500m request | 192 | 0 | 1.591 s | 1.679 / 2.322 s | 1.585 / 2.437 s |
+
+Claims 5 and 8 were secondary in this attempt (the prediction's addendum) and both held.
+Claim 8's count, 10 of 192 default StatefulSet kills at 5 s or more in this run over the 8 runners of three CPU models, only sets
+this paragraph's wording. Claim 5: the 500m StatefulSet's median first kill was 0.106 s
+below the default's. The default StatefulSet's own result is unchanged: missed cold (the
+scored rerun above), met after a 30 s node warm-up.
 
 The replicated shard on the three-zone kind cluster
 (`bench/results/zoneloss-kind-48079425233.json`, also kind on one 4-vCPU GitHub
@@ -1601,7 +1675,7 @@ a restart was often lost and the election waited out a second timeout. It now ch
 connection before a send and sends a failed batch once more on a new one (`raft_tcp.h`,
 `bench/predictions/2026-12-21-failover-stale-tcp.md`). This was latency, not safety: Raft
 tolerates lost messages, and no run lost an acknowledged order. The pre-registered rerun,
-three runs of 1,000 kills with fsync on at `3d87352` on 2026-12-22 (three runners, two CPU
+three runs of 1,000 kills with fsync on and v1 Raft files at `3d87352` on 2026-12-22 (three runners, two CPU
 models; `bench/results/failover-row-score-50984031518.json`), put 2,986 of 3,000 failovers
 under 100 ms: 998, 991 and 997, medians 65.8 to 68.3 ms. No acknowledged order of
 3,503,372 was lost, accepted twice or reordered, and every run's logs matched and
@@ -1615,6 +1689,17 @@ may be the better side of the runner draw. The worst
 was 1,065.6 ms, early in a run, with the two survivors 51 and 108 ticks behind. The other
 2 (104.5 and 105.2 ms, both on the Xeon) had no stall and one pre-vote round: an election
 timeout near its top plus the client's next call, a tail the prediction did not name.
+
+The pre-registered A/B of 2026-12-24 (`85233c1`, v2 Raft files, fsync on the Raft loop
+against `--raft-fsync-async`; [outcome](bench/predictions/2026-12-24-failover-fsync-loop-ab.md#outcome-2026-12-24-run-51657856929-at-85233c1)) put 3,000 of 3,000
+sync failovers and 2,999 of 3,000 async ones under 100 ms. Its three runners (two AWS
+Xeon 6975P-C, one Azure EPYC 7763) had no MSFT NVMe Accelerator disk, and its fsync probe
+saw 2, 0 and 7 syncs of 20 ms or more in 66 to 68 minutes of probing each. In the Raft files A/B
+(predicted 2026-12-23, run 2026-12-24) all 13 slow kills were on one of its three runners,
+an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in
+200 kills each, and none of the three had the probe.
+By inference, this run did not draw a runner like the one behind those 13 slow kills, so it
+is no test of moving fsync off the loop.
 
 Two earlier 1,000-kill attempts did not finish, and both used an order flow with
 a harness bug: it took both the symbol and the side from the same counter, so one
@@ -1914,11 +1999,18 @@ Kubernetes on kind: see [k8s/README.md](k8s/README.md).
   the count rule alone (limit 15). These figures are descriptions (`by_cpu` in the score),
   not verdicts. One runner is that runner's figures, not a finding about its CPU model, and
   nothing was scored per CPU.
-- Failover is not under 100 ms every time. The current code (`3d87352`, fsync on,
-  2026-12-22, three runners, two CPU models) put 2,986 of 3,000 kills under 100 ms; 12 of
+- Failover is not under 100 ms every time. The code of 2026-12-22 (`3d87352`, fsync on, v1 Raft files,
+  three runners, two CPU models) put 2,986 of 3,000 kills under 100 ms; 12 of
   the 14 over it had a surviving replica's loop fall behind with fsync on the Raft loop
   (see Failover tail). That run drew no AMD EPYC 9V74, where these stalls were most
-  common, so a run that did would likely do worse. On 2026-12-07, with fsync off, an earlier commit (`48ec449`) put
+  common, so a run that did would likely do worse. With v2 Raft files (`85233c1`,
+  2026-12-24) a run on three other runners (two AWS Xeon 6975P-C, one Azure EPYC 7763),
+  none with the MSFT NVMe Accelerator disk, put 3,000 of
+  3,000 under 100 ms, while the same server, store and fsync flags had 13 of 600 kills of
+  100 ms or more on 2026-12-24 in the Raft files A/B (predicted 2026-12-23), all on one of
+  its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that
+  disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups
+  where this run had fixed gaps and 500-kill groups (see the headline row). On 2026-12-07, with fsync off, an earlier commit (`48ec449`) put
   2,994 of 3,000 under 100 ms. Fsync off the loop (`--raft-fsync-async`) is a separate
   experiment, not run for this row.
 - The extra pre-vote rounds of 2026-12-21 had a cause in the code, now fixed: the Raft

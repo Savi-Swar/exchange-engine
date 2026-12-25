@@ -1247,13 +1247,15 @@ int main(int argc, char** argv) {
   for (auto& t : threads) t.join();
   for (size_t k = 0; k < shared.size(); ++k) stats[k] = shared[k].st;
   for (size_t k = 0; k < cb_streams.size(); ++k) stats[k] = cb_streams[k]->finish();
+  // The run ends here, at the last answer: writing the trace (2,000,000 records took
+  // ~77 ms on a hosted runner) and joining the progress thread are not part of it.
+  auto end = Clock::now();
   if (!a.trace.empty() && !write_trace(a.trace, shared, per_thread_warmup)) {
     std::perror(a.trace.c_str());
     return 1;
   }
   finished = true;
   if (progress.joinable()) progress.join();
-  auto end = Clock::now();
   double seconds = std::chrono::duration<double>(end - start).count();
 
   Stats total;

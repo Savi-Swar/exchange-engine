@@ -1,0 +1,52 @@
+{
+ "attempts": [
+  {
+   "run_id": 51688010696,
+   "result": "multihost-trace-gha-51688010696-20261224.json"
+  }
+ ],
+ "outcome": {
+  "prediction": "bench/predictions/2026-12-24-multihost-trace.md",
+  "verdict": "scored",
+  "scored": {
+   "run_id": 51688010696,
+   "claims": {
+    "1_sound": true,
+    "2_b1_idle100_le_5ms": false,
+    "3_b2_concurrent_le_5ms": false,
+    "4_b3_steady_le_5ms": false,
+    "5_diagnostic_first_ge_3x_steady": false
+   }
+  },
+  "attempts": [
+   {
+    "run_id": 51688010696,
+    "kind": "result",
+    "measured": true,
+    "pair": {
+     "nat": {
+      "mode": "both",
+      "self": {
+       "mapping": "endpoint-independent",
+       "cloud": "azure"
+      },
+      "peer": {
+       "mapping": "endpoint-independent",
+       "cloud": "azure"
+      }
+     },
+     "client": {
+      "cloud": "azure",
+      "region": "westus2",
+      "cpu_model": "AMD EPYC 9V74 80-Core Processor"
+     },
+     "shards": {
+      "cloud": "azure",
+      "region": "southcentralus",
+      "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C"
+     }
+    }
+   }
+  ]
+ }
+}
