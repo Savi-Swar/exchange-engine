@@ -87,6 +87,7 @@ cd tools && uv run python ../scripts/tenshard_diag.py build OUT.json --commit SH
 #   step summary, rc + output in tenshard-reserve-gha-RUN.rc.json, job stays green; any other failure fails it)
 gh workflow run ten-shards.yml --ref tenshard-reserve-pin -f cells=10 -f rounds=10@1000000 -f seconds=10 -f server_args="--initial-orders 524288 --book-stats" -f omit_host=true -f scorer=tenshard_reserve
 cd tools && uv run python ../scripts/tenshard_reserve_score.py build OUT.json --run RUN --commit SHA cell-*.json | check OUT.json
+#   the scored run's outcome: bench/results/tenshard-reserve-gha-51776372289.json (the workflow's aggregate, byte for byte; check repeats it)
 cd tools && uv run python ../scripts/tenshard_reserve_sizing.py FLOW.bin --out OUT.json   # per-book peaks, reference book (the plan's table)
 # the 3-shard gRPC run (bench/predictions/2026-12-20-grpc-shards.md): the same cells with --client grpc
 #   (callback stream client, per-target channel, --wait sleep, --warmup 30000), 3 runners, 50k/s each;

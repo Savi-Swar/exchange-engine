@@ -548,3 +548,76 @@ def test_ci_runs_this_file_in_the_grpc_job():
     runs = [st.get("run", "") for st in wf["jobs"]["grpc-build"]["steps"]]
     lines = [ln for r in runs for ln in r.splitlines() if "uv run pytest" in ln]
     assert any("tests/test_tenshard_reserve.py" in ln.split() for ln in lines), lines
+
+
+RESULT = REPO / "bench/results/tenshard-reserve-gha-51776372289.json"
+
+
+def test_the_scored_run_rescores_to_its_outcome():
+    """The scored run (ten-shards 51776372289 at tenshard-reserve-pin, main's 0c1f92f):
+    `check` rebuilds it from the raw cells, and the figures the README and D21 quote are
+    the ones it holds. Claim 1 missed on cell 0 alone; claims 2 and 3 held."""
+    d = json.loads(RESULT.read_text())
+    assert sc.main(["check", str(RESULT)]) == 0
+    assert d["run"] == "51776372289"
+    assert d["commit"] == "0c1f92fc11c3b959fb340a9eff7cde34569ed8e0"
+    held = {k: c["held"] for k, c in d["claims"].items()}
+    assert held == {
+        "1_p99_under_2ms_every_cell": False,
+        "2_no_growth_inside_the_reserve": True,
+        "3_peak_rss_under_1gib_every_shard": True,
+    }
+    assert d["cells_reported"] == list(range(10))
+    assert d["claims"]["1_p99_under_2ms_every_cell"]["void_cells"] == []
+    cells = d["cells"]
+    assert [c["cell"] for c in cells] == list(range(10)) and not any(c["void"] for c in cells)
+    # claim 1: cell 0 is the only cell over the bound; the other nine and the banded two
+    over = [c["cell"] for c in cells if c["rtt_ns"]["p99_ns"] > sc.P99_NS_MAX]
+    assert over == [0]
+    assert cells[0]["cpu_model"] == "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz"
+    assert cells[0]["cpu_model"] not in sc.ARM_P99_NS
+    assert cells[0]["rtt_ns"] == {
+        "p50_ns": 884_736,
+        "p90_ns": 46_137_344,
+        "p99_ns": 113_246_208,
+        "p999_ns": 125_829_120,
+        "max_ns": 131_816_473,
+    }
+    rest = sorted(c["rtt_ns"]["p99_ns"] for c in cells[1:])
+    assert (rest[0], rest[-1]) == (262_144, 1_376_256)
+    banded = [c["cell"] for c in cells if c["cpu_model"] in sc.ARM_P99_NS]
+    assert banded == [2, 7]
+    assert all(250_000 <= cells[c]["rtt_ns"]["p99_ns"] <= 1_250_000 for c in banded)
+    # every cell's round: all 10,000,000 answered, the log replayed, 8 books at the reserve
+    books = 0
+    for c in range(10):
+        r = d["raw"][str(c)]["rounds"]
+        assert len(r) == 1 and r[0]["answered"] == 10_000_000 and r[0]["replay"]["identical"]
+        assert [b["book"] for b in r[0]["books"]] == list(range(8))
+        for b in r[0]["books"]:
+            assert (b["pool_capacity"], b["pool_initial"]) == (524_288, 524_288)
+            assert (b["id_slots"], b["id_initial"]) == (1_048_576, 1_048_576)
+            assert b["peak"] <= 524_288
+            books += 1
+        assert cells[c]["peak_resting_max"] == 401_724
+    assert books == 80
+    assert d["claims"]["2_no_growth_inside_the_reserve"]["peak_resting_max"] == 401_724
+    assert d["claims"]["3_peak_rss_under_1gib_every_shard"]["max_vmhwm_kb"] == 335_444
+
+
+def test_the_readme_states_the_scored_run_as_scored():
+    """The README quotes the scorer's verdicts verbatim and names the one cell over the
+    bound; nothing in it reads that cell away, since the bound was every cell."""
+    d = json.loads(RESULT.read_text())
+    text = (REPO / "README.md").read_text()
+    for name, cl in d["claims"].items():
+        assert f"{name}: {'held' if cl['held'] else 'MISSED'}\n" in text
+    assert "claim 1 MISSED; claims 2 and 3 held." in text
+    assert "Cell 0's p99 was 113.2 ms, against 0.26 to 1.38 ms in the other nine cells" in text
+    assert "Cell 0 is the only cell over the bound" in text
+    assert "Cell 0's tail is unexplained by any recorded field." in text
+    assert "The ten-shard p99 row stays missed" in text
+    assert "RTT p99 **MISSED** again, 113.2 ms on one runner against 0.26 to 1.38 ms" in text
+    # no pass count for claim 1: the bound was every cell
+    assert not re.search(r"\b(9|nine) (of|out of) (10|ten)\b", text, re.IGNORECASE)
+    assert "other nine cells passed" not in text
