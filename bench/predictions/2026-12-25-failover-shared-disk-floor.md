@@ -115,8 +115,8 @@ whether shorter failure detection, a flag that exists today, lowers the floor en
 - **Run-level condition (one condition, so F is scored whenever the run counts).** At least 3
   informative jobs AND the pooled async μ_lo / 1.5 of at least 3 (μ_lo: the floor below with
   one exposure, L = d, from each job's own probe and kills). In runner terms: one
-  Accelerator-like job (μ_lo about 57; 57 / 1.5 = 37.8), or four moderate ones (about 1.29 each;
-  four give 3.45, three give 2.59, not enough).
+  Accelerator-like job (μ_lo about 55; 55 / 1.5 = 36.9), or four moderate ones (about 1.27 each;
+  four give 3.39, three give 2.54, not enough).
   - If the cap is reached with at least 3 informative jobs but F untestable: "F not testable on
     this draw"; P, the row lines and the election rule are still reported.
   - Fewer than 3 informative jobs: "not informative", said plainly.
@@ -158,31 +158,30 @@ rate λ and length L from the job's own probe, under load and settle-excluded (�
 
   | Class | Stalls ≥ 20 ms per hour | Tick 5 | Tick 2 (F0 − 36 ms) |
   |---|---|---|---|
-  | Accelerator-like (EPYC 9V74, MSFT NVMe Accelerator) | 3,594 | 57 / 66 / 88 | 35 / 40 / 53 |
-  | moderate (Xeon 8573C, Virtual Disk) | 316 | 1.29 / 1.91 / 3.21 | 0.37 / 0.49 / 0.71 |
+  | Accelerator-like (EPYC 9V74, MSFT NVMe Accelerator) | 3,511 | 55 / 64 / 86 | 34 / 39 / 52 |
+  | moderate (Xeon 8573C, Virtual Disk) | 310 | 1.27 / 1.87 / 3.16 | 0.36 / 0.48 / 0.70 |
   | quiet runner 2 of 12-24 | 6 | 0.045 / 0.059 / 0.092 | 0.014 / 0.021 / 0.040 |
 
 - Checked by simulation on the same series (kill times uniform under load, phases 1 ms apart;
   different code from the scorer's), against the draft's own formula code: Accelerator-like 55.4
   against 55.4 uncorrected, and 59.1 against 64.0 with each stall started up to 10 ms early;
-  moderate 1.07 against 1.27, and 1.20 against 1.87. The draft's formula code differs from the
-  scorer's function only in the load time it divides by and a 20 ms F0 floor, so it reads 55.4
-  and 1.27 where the scorer reads 57 and 1.29.
+  moderate 1.07 against 1.27, and 1.20 against 1.87. On these series the scorer's function gives
+  the draft formula's figures exactly (55.4 and 1.27; 64.0 and 1.87 at L = d + 10).
 - Check on existing data (different runners from the ones whose kills are compared, so a
   check, not a test):
   - 12-24's quiet runners: predicted about 0, 0 and 0.05 per 1,000 per arm; observed 0 of 3,000
     sync and 1 of 3,000 async. The one was on the 0.05 runner, in the group-start cluster, where
     the uniform-timing assumption fails; the settle exclusion removes that case.
-  - Accelerator-like: predicted 57 to 66 per 1,000, against the Raft files A/B's bad runner at
+  - Accelerator-like: predicted 55 to 64 per 1,000, against the Raft files A/B's bad runner at
     65 (13 of 200, no probe) and the soaks dry run's 50 and 150 (2 of 40, 6 of 40; unscored).
 - At `--raft-tick-ms 2` the base falls from about 64 ms to about 28 ms, and h rises by about
   36 ms (the tick exploration's quiet runner: F0 median 66.65 at tick 5, 28.65 at tick 2). Floor:
-  Accelerator-like 35 to 40, moderate 0.37 to 0.49, quiet about 0.02 or less.
+  Accelerator-like 34 to 39, moderate 0.36 to 0.48, quiet about 0.02 or less.
 - What this means for the row:
-  - On an Accelerator-like runner, no arm can meet it at either tick (about 35 slow kills per
+  - On an Accelerator-like runner, no arm can meet it at either tick (about 34 slow kills per
     1,000 at best: tick 2's μ_lo).
-  - On a moderate runner, P(no slow kill in 1,000) is 0.15 to 0.27 at the default tick and 0.61
-    to 0.69 at tick 2 (Poisson zero at the L = d + 10 and L = d floors).
+  - On a moderate runner, P(no slow kill in 1,000) is 0.15 to 0.28 at the default tick and 0.62
+    to 0.70 at tick 2 (Poisson zero at the L = d + 10 and L = d floors).
   - Quiet runners: on the 12-24 run's quiet runners, sync had 3,000 of 3,000 under 100 ms and
     async 2,999. This prediction's gate removes quiet runners, so it doesn't test them again,
     except in the description-only kill-free blocks of gated-out jobs.
@@ -194,23 +193,23 @@ rate λ and length L from the job's own probe, under load and settle-excluded (�
   informative jobs.
   - Lower edge: the 5% Poisson quantile of μ_lo / 1.5. The 1.5 is model error: simulation
     against formula differs by up to 1.56x (moderate, corrected), and the one cross-runner point
-    (12-24's bad runner) sits at 1.15x μ_lo (0.99x at L = d + 10). That is one point, not a
+    (12-24's bad runner) sits at 1.17x μ_lo (1.02x at L = d + 10). That is one point, not a
     calibration.
   - The claim can be refuted only when μ_lo / 1.5 is at least 3: below the lower edge refutes.
-    Three moderate jobs (μ_lo about 1.29 each) can't refute it, which is why the run-level
-    condition requires it; four can, and one Accelerator-like job can (μ_lo about 57, 57 / 1.5 =
-    37.8: refuted at 27 or fewer slow async kills).
+    Three moderate jobs (μ_lo about 1.27 each) can't refute it, which is why the run-level
+    condition requires it; four can, and one Accelerator-like job can (μ_lo about 55, 55 / 1.5 =
+    36.9: refuted at 26 or fewer slow async kills).
   - Above μ_hi: description (sync-like extras in async: stretch, extra elections, unexplained).
 - **P (paired), pooled over informative jobs.** "Async removed slow kills" only if sync has at
   least 3 more slow kills than async AND the one-sided binomial split of their total is under 5%;
   otherwise "no difference shown". The same for short against async. Per-job counts are
   description.
   - Power at the class floors (async at its floor; P(rule fires) at sync 0 / 25 / 50 / 100 / 200%
-    above it): one Accelerator-like job 0.04 / 0.32 / 0.75 / 1.00 / 1.00; three 0.04 / 0.68 /
-    0.99 / 1.00 / 1.00; four moderate jobs 0.02 / 0.06 / 0.11 / 0.29 / 0.69. A moderate-only draw
+    above it): one Accelerator-like job 0.04 / 0.31 / 0.74 / 1.00 / 1.00; three 0.04 / 0.68 /
+    0.99 / 1.00 / 1.00; four moderate jobs 0.02 / 0.06 / 0.11 / 0.28 / 0.68. A moderate-only draw
     will show little.
-  - Short against async at the floors (async 57, short 35 per Accelerator-like job; 1.29
-    against 0.37 per moderate one): 0.70 for one Accelerator-like job, 0.99 for three, 0.25 for
+  - Short against async at the floors (async 55, short 34 per Accelerator-like job; 1.27
+    against 0.36 per moderate one): 0.69 for one Accelerator-like job, 0.99 for three, 0.24 for
     four moderate ones.
   - The "at least 3 more" clause is kept, but at these counts the 5% split implies it: 5 against 0
     is the smallest pair that passes. It does no separate work. The same holds for the election
@@ -282,7 +281,7 @@ Simulated with beta posteriors (uniform priors), updated with the gated tries. I
 - P(stalling | Accelerator) from 3 of 3.
 - P(moderate | not Accelerator) from 1 of 7 (ubuntu-latest).
 - A moderate runner passes the gate with probability 0.93.
-- μ_lo 57 per Accelerator-like job and 1.29 per moderate one.
+- μ_lo 55 per Accelerator-like job and 1.27 per moderate one.
 
 P(Accelerator) is taken two ways: from soaks.yml's draws alone (1 of 4; A), and from every
 ubuntu-latest draw in both repos (9 of 20; B). A is the primary figure: this prediction runs on
@@ -353,8 +352,8 @@ they do. The dispatch limit stays at 4.
   - The floor's factor (one exposure per kill) was fixed after a simulation. The earlier form,
     n_phases x λ x E[(L − h)+] with n of 2 or 3, overstated it by 2 to 3x. μ_hi's second exposure
     replaced the draft's simulated third phase before this text was frozen; the worked figures
-    above are the scorer's. The moderate upper end rose from 2.3 (third phase at g = 30) to 3.21
-    (second exposure 30 ms later, L = d + 10), and the Accelerator-like one from 81 to 88; every
+    above are the scorer's. The moderate upper end rose from 2.3 (third phase at g = 30) to 3.16
+    (second exposure 30 ms later, L = d + 10), and the Accelerator-like one from 81 to 86; every
     figure derived from them (runner terms, forecasts, F's example edge, P's power, the odds)
     was recomputed by script from the scorer's functions. The lane note's earlier figures are
     the draft's.
