@@ -120,10 +120,15 @@ def tcp_try(ip: str | None, port: int, timeout: float = 3.0) -> dict:
 
 
 def punch(sock: socket.socket, peer: tuple[str, int], seconds: float, side: str) -> dict:
-    """Ping the peer's mapped address every 100 ms; answer its pings; time our pongs."""
+    """Ping the peer's mapped address every 100 ms; answer its pings; time our pongs.
+
+    The first ping from the peer names the address its NAT really used (`learned`). When
+    that differs from `peer` (the peer's NAT maps per destination, so the port its STUN
+    servers saw is not the one it uses for us), later pings go to the learned address."""
     sent = got_pings = 0
     rtts: list[float] = []
     first_rx = None
+    learned = None
     t0 = time.monotonic()
     next_send = t0
     sock.setblocking(False)
@@ -141,17 +146,90 @@ def punch(sock: socket.socket, peer: tuple[str, int], seconds: float, side: str)
         if len(parts) == 3 and parts[0] == "ping" and parts[1] != side:
             got_pings += 1
             first_rx = first_rx if first_rx is not None else round(now - t0, 3)
+            if learned is None:
+                learned = src
+                peer = src
             sock.sendto(b"pong " + parts[1].encode() + b" " + parts[2].encode(), src)
         elif len(parts) == 3 and parts[0] == "pong" and parts[1] == side:
             rtts.append((time.monotonic() - float(parts[2])) * 1e3)
     out = {"peer": list(peer), "seconds": seconds, "pings_sent": sent,
-           "pings_received": got_pings, "pongs": len(rtts), "first_rx_s": first_rx}  # fmt: skip
+           "pings_received": got_pings, "pongs": len(rtts), "first_rx_s": first_rx,
+           "learned": list(learned) if learned else None}  # fmt: skip
     if rtts:
         q = sorted(rtts)
         out["rtt_ms"] = {"min": round(q[0], 3), "p50": round(statistics.median(q), 3),
                          "p99": round(q[min(len(q) - 1, int(0.99 * len(q)))], 3),
                          "max": round(q[-1], 3)}  # fmt: skip
     return out
+
+
+def mapping(addr: dict) -> str:
+    """A side's NAT mapping from its STUN answers: one public port for both servers is
+    endpoint-independent (a hole punch can aim at it), two ports endpoint-dependent."""
+    e = addr.get("endpoint_independent_mapping")
+    if addr.get("mapped_port") is not None:
+        return "endpoint-independent" if e is not False else "unknown"
+    return "endpoint-dependent" if e is False else "unknown"
+
+
+def plan(me: dict, peer: dict) -> dict:
+    """How to punch, from both sides' addresses (2026-12-24, after an AWS-hosted runner
+    with an endpoint-dependent NAT met an Azure one in run 51635944005):
+
+      both     both endpoint-independent: each aims at the other's mapped port, and
+               WireGuard on each side has a fixed endpoint (as before);
+      to-peer  only the peer is: aim at its mapped port, fixed WireGuard endpoint;
+      learn    only this side is: aim at the peer's public IP (the port its first STUN
+               server saw, which opens an address filter on this side's NAT), answer
+               whatever address the peer's pings come from, and give WireGuard that
+               address, or no endpoint so it learns it from the first handshake
+               (roaming). Works when this side's NAT filters by address or not at all;
+      none     neither side has a usable mapping: no tunnel."""
+    mine, theirs = me.get("mapped_port") is not None, peer.get("mapped_port") is not None
+    if not peer.get("public_ip"):
+        return {"mode": "none", "target": None}
+    if theirs:
+        return {"mode": "both" if mine else "to-peer",
+                "target": [peer["public_ip"], peer["mapped_port"]]}  # fmt: skip
+    if mine:
+        ports = [m["mapped"][1] for m in peer.get("stun", []) if "mapped" in m]
+        if ports:
+            return {"mode": "learn", "target": [peer["public_ip"], ports[0]]}
+    return {"mode": "none", "target": None}
+
+
+def cloud_region() -> dict:
+    """Which cloud this runner is on and its region, from the instance metadata service
+    (Azure first, then AWS IMDSv2); None for what is not known."""
+    az = subprocess.run(
+        ["curl", "-s", "-m", "3", "-H", "Metadata:true",
+         "http://169.254.169.254/metadata/instance/compute/location?api-version=2021-02-01&format=text"],
+        capture_output=True, text=True,
+    ).stdout.strip()  # fmt: skip
+    if az and " " not in az and "<" not in az:
+        return {"cloud": "azure", "region": az}
+    tok = subprocess.run(
+        ["curl", "-s", "-m", "3", "-X", "PUT", "http://169.254.169.254/latest/api/token",
+         "-H", "X-aws-ec2-metadata-token-ttl-seconds: 60"],
+        capture_output=True, text=True,
+    ).stdout.strip()  # fmt: skip
+    if tok and " " not in tok and "<" not in tok:
+        reg = subprocess.run(
+            ["curl", "-s", "-m", "3", "-H", f"X-aws-ec2-metadata-token: {tok}",
+             "http://169.254.169.254/latest/meta-data/placement/region"],
+            capture_output=True, text=True,
+        ).stdout.strip()  # fmt: skip
+        return {"cloud": "aws", "region": reg if reg and " " not in reg else None}
+    return {"cloud": None, "region": None}
+
+
+def nat_pair(me: dict, peer: dict, plan_: dict) -> dict:
+    """The NAT pair drawn, as data: each side's mapping type and cloud, and the plan."""
+    return {
+        "mode": plan_["mode"],
+        "self": {"mapping": mapping(me), "cloud": (me.get("where") or {}).get("cloud")},
+        "peer": {"mapping": mapping(peer), "cloud": (peer.get("where") or {}).get("cloud")},
+    }
 
 
 TUNNEL = {"a": "10.99.0.1", "b": "10.99.0.2"}
@@ -172,15 +250,20 @@ def new_key() -> str:
     return sh("sudo", "sh", "-c", f"wg pubkey < {KEY_FILE}")
 
 
-def wg_up(side: str, port: int, peer: dict) -> dict:
+def wg_up(side: str, port: int, peer: dict, endpoint: list | None = None) -> dict:
+    """endpoint: [ip, port] the peer is reached at; None leaves WireGuard to learn it from
+    the peer's first handshake (roaming). Before 2026-12-24 always the peer's mapped port."""
     other = "b" if side == "a" else "a"
+    if endpoint is None and peer.get("mapped_port") is not None:
+        endpoint = [peer["public_ip"], peer["mapped_port"]]
+    ep = ["endpoint", f"{endpoint[0]}:{endpoint[1]}"] if endpoint else []
     sh("sudo", "ip", "link", "add", "wg0", "type", "wireguard")
     sh("sudo", "wg", "set", "wg0", "listen-port", str(port), "private-key", KEY_FILE,
-       "peer", peer["wg_pub"], "endpoint", f"{peer['public_ip']}:{peer['mapped_port']}",
+       "peer", peer["wg_pub"], *ep,
        "allowed-ips", TUNNEL[other] + "/32", "persistent-keepalive", "1")  # fmt: skip
     sh("sudo", "ip", "addr", "add", TUNNEL[side] + "/24", "dev", "wg0")
     sh("sudo", "ip", "link", "set", "wg0", "up")
-    return {"tunnel_ip": TUNNEL[side], "peer_tunnel_ip": TUNNEL[other]}
+    return {"tunnel_ip": TUNNEL[side], "peer_tunnel_ip": TUNNEL[other], "endpoint": endpoint}
 
 
 def ping(ip: str) -> dict:
@@ -258,9 +341,9 @@ def tcp_client(ip: str, n: int = 1000, bulk_s: float = 10) -> dict:
     return out
 
 
-def wg(side: str, port: int, peer: dict) -> dict:
+def wg(side: str, port: int, peer: dict, endpoint: list | None = None) -> dict:
     try:
-        out = wg_up(side, port, peer)
+        out = wg_up(side, port, peer, endpoint)
     except subprocess.CalledProcessError as e:
         diag = {  # the key file's mode and owner only, never its contents
             c: subprocess.run(["sudo", "sh", "-c", c], capture_output=True, text=True).stdout[-600:]
@@ -324,6 +407,7 @@ def main(argv: list[str] | None = None) -> int:
           "public_ip": next(iter(ports))[0] if ports else None,
           "mapped_port": next(iter(ports))[1] if len(ports) == 1 else None,
           "endpoint_independent_mapping": eim(maps),
+          "where": cloud_region(),
           "wg_pub": pub}  # fmt: skip
     a.addr_out.parent.mkdir(parents=True, exist_ok=True)
     a.addr_out.write_text(json.dumps(me))
@@ -339,15 +423,18 @@ def main(argv: list[str] | None = None) -> int:
         result["peer"] = peer
         result["tcp"] = {"public": tcp_try(peer.get("public_ip"), peer["tcp_port"]),
                          "private": tcp_try(peer.get("private_ip"), peer["tcp_port"])}  # fmt: skip
-        if peer.get("public_ip") and peer.get("mapped_port"):
-            result["udp"] = punch(u, (peer["public_ip"], peer["mapped_port"]), a.seconds, a.side)
+        how = plan(me, peer)
+        result["nat"] = nat_pair(me, peer, how)
+        if how["mode"] != "none":
+            result["udp"] = punch(u, tuple(how["target"]), a.seconds, a.side)
         else:
-            result["udp"] = {"error": "peer has no single mapped UDP port"}
+            result["udp"] = {"error": "neither side has a single mapped UDP port"}
         time.sleep(1)  # a peer try still in flight
         result["tcp"]["accepted_from"] = list(accepted)
-        if a.wg and peer.get("wg_pub") and peer.get("mapped_port"):
+        if a.wg and peer.get("wg_pub") and how["mode"] != "none":
             u.close()  # the tunnel takes this port, and with it the punched mapping
-            result["wg"] = wg(a.side, a.udp_port, peer)
+            ep = how["target"] if how["mode"] in ("both", "to-peer") else result["udp"]["learned"]
+            result["wg"] = wg(a.side, a.udp_port, peer, ep)
     a.out.write_text(json.dumps(result, indent=1) + "\n")
     print("PROBE_JSON " + json.dumps(result), flush=True)
     return 0

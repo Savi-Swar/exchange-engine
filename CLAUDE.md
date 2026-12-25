@@ -56,6 +56,20 @@ cd tools && uv run pytest -q tests/test_binary_entry.py   # same events as Submi
 #   rounds N@R[xS] started on one wall-clock instant; scripts/ten_shards_cell.py is a cell, the workflow's last job
 #   scores the cells' JSON (scripts/ten_shards_score.py build|check)
 git push origin <sha>:refs/heads/claude/ten-shards-run    # or: gh workflow run ten-shards.yml -f rounds=10@1000000
+# the 10-shard tail diagnosis (bench/predictions/2026-12-24-tenshard-diag.md; exploratory, not scored): one
+#   runner per offload job, ROUNDS in scripts/tenshard_diag.py. exchange_server --order-trace on an unreplicated
+#   shard records Batch (per connection per worker pass), LogWrite and LogFlush (src/server/order_trace.h;
+#   --order-trace-file F without --log-dir); loadgen --trace is the client half; a 10 ms /proc sampler (schedstat,
+#   steal, SMT siblings). Reduced on the runner to aggregates; per-request files never leave it
+~/Projects/bin/offload -t 60 Savi-Swar/exchange-engine <sha> bash scripts/tenshard_diag_job.sh
+#   separation arms (addendum): ... tenshard_diag_job.sh --set arms (r1m, then r1m-buf1m / r1m-reserve / r1m-both:
+#   exchange_server --log-buffer-bytes N, a supplied stdio buffer (glibc ignores setvbuf's size with a null one:
+#   4 KiB on ext4); --initial-orders N, BookConfig::initial_orders; both off by default, event log unchanged)
+cd tools && uv run python ../scripts/tenshard_diag.py build OUT.json --commit SHA --run-id RUN=job.json [--job-commit RUN=SHA] ... | check OUT.json
+#   build recomputes every verdict, agree and agree_by_model (per CPU model); it takes exactly 3 finished jobs per
+#   set (the job file's "set"): rules 1-6 vote over the plan jobs, rule 7 over the arm jobs, a strict 2 of 3 or
+#   mixed; an arm round must show its flags took effect (book_reserve: the server's "books reserve" stderr line,
+#   read back from the books; each log's buffer size) or the arm reads void and build refuses the job
 #   --pace file (shared client): message n of the input at start + n / rate, symbols interleaved as in the file
 #   (the default paces each symbol at rate / symbols; a real day's symbols have unequal counts)
 # the 3-shard gRPC run (bench/predictions/2026-12-20-grpc-shards.md): the same cells with --client grpc
@@ -74,6 +88,15 @@ python3 scripts/bx_replay_score.py build|check /tmp/inproc.json /tmp/e2e.json be
 #   feasibility probe (.github/workflows/multihost-probe.yml); scripts/multihost_cell.py --role shards|client is
 #   the cell (.github/workflows/multihost.yml, runs on pushes to claude/multihost-run); scored by
 #   scripts/multihost_score.py build|check. Regions vary per run (12 to 60 ms RTT): read RTT minus the tunnel's ping-pong
+#   since bench/predictions/2026-12-24-multihost-trace.md the workflow passes CELL_FLAGS (--rows remote --trace
+#   --probe-hz 1000): loadgen --trace is reduced on the runner to exact quantiles and deleted (aggregates only), an
+#   open-loop probe times the tunnel during and around each row; the punch falls back to one-sided (multihost_probe.plan:
+#   an endpoint-dependent NAT, e.g. an AWS-hosted runner, aims at the other side, which learns its address); every
+#   result records the NAT pair; a run with no tunnel writes tunnel_error and exits 0 (not a result, at most 3
+#   redispatches). Scored by scripts/multihost_trace_score.py build|check (client results only; claim 1 needs the
+#   predicted config incl. the input's sha256); the stopping rule over every dispatched attempt, in order:
+#   multihost_trace_score.py outcome build|check attempts.json (hand entries no_tunnel_report / tunnel_up_no_result;
+#   the client logs TUNNEL_UP). loadgen's seconds end at the last answer, before the trace write
 # gRPC vs binary A/B on a runner: scripts/e2e_profile.py ... --base-args '--binary-port {BPORT}' --change-args '--binary-port {BPORT}'
 #   --change-loadgen-args '--mode binary --targets 127.0.0.1:{BPORT}'; scored by scripts/binentry_score.py
 # end-to-end benchmark: starts shards, runs loadgen, replays every shard log, writes README block
@@ -83,6 +106,8 @@ cd tools && uv run e2e --input ../bench/flow_600k_24sym.bin --shards 3 --symbols
 ./build/src/tools/mdsub --port 30100 --seconds 5          # UDP subscriber: counts, gaps, reorders
 cd tools && uv run mdwatch --target 127.0.0.1:50051 --seconds 5 --symbols 0,1   # gRPC stream watcher
 ./build/src/server/md_ws_gateway --port 8080 --targets 127.0.0.1:50051 --symbols 4   # external feed: ws://host:8080/?symbols=0,1 (JSON frames)
+#   [--max-buffer-bytes B] (slow-consumer cut, 1009) [--close-timeout-ms MS] (a closing connection is closed MS
+#   after it started closing, sent or not; default 5000, 0 = none) [--writers K]; --help lists them
 cd tools && uv run pytest -q tests/test_md_ws.py                                     # snapshot then deltas, two clients == gRPC stream
 # FIX 4.4 gateway in front of the shards; certification suite drives it with simplefix
 ./build/src/server/fix_gateway --port 9878 --targets 127.0.0.1:50051 --symbols 4 [--max-msg-rate 1000 --msg-burst 200 --max-cancel-rate 5000 --cancel-burst 1000 --max-out-bytes 16777216 --max-msg-bytes 65536 --submit-deadline-ms 2000 --pass-budget-ms 50]
@@ -197,6 +222,13 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
 #   k8s/podkill_cell.sh per runner), scored by scripts/podkill_score.py build|check
 #   the warm-node run (bench/predictions/2026-12-21-podkill-warm.md): gh workflow run podkill.yml -f warm_s=30
 #   (each block's first kill 30 s after its rollout), scored by scripts/podkill_warm_score.py build|check
+#   the variant run (bench/predictions/2026-12-25-podkill-deployments.md): gh workflow run podkill-variant.yml
+#   (8 runners x 9 fresh-cluster blocks of 8 kills; arms: k8s/exchange.yaml at 1 CPU, the same at 500m, and
+#   k8s/exchange-deployments.yaml, the non-default per-shard Deployments at 500m), k8s/podkill_variant_cell.sh
+#   per runner (podkill_phases.py --selector --journal-node --node-facts), scored by
+#   scripts/podkill_variant_score.py build|check
+#   the committed result: scripts/podkill_variant_outcome.py build RUNNER_SCORE JOBS.tsv OUT | check OUT
+#   (raw identifiers replaced by stand-ins, outcome aggregates: attempts, both overlap clocks)
 # UDP fan-out target on 8 runners (bench/predictions/2026-12-21-udp-target.md): 8 offload jobs at one commit, each
 #   CONFIGS=target scripts/udp_cost_profile.sh build OUT/udptarget.json 20 3 (1,000 subscribers, exact p99 from
 #   md_fanout's latency_exact_us); scripts/udp_target_score.py build OUT --commit SHA RUN=FILE... (RUN=- if none) | check
@@ -493,9 +525,17 @@ thread` hands them to `AsyncUdpPublisher` (`src/exchange/md_udp_async.h`, thread
   DESIGN.md 17.2), with `elections_during_run` on every e2e row.
 - md_ws_gateway: each writer's poll loop takes its newly handed connections at the
   top of a pass, and only connections that were polled are read in that pass (a
-  connection handed over mid-pass has no pollfd until the next one). A closing connection is
-  still flushed on POLLOUT/EPOLLOUT (its buffer holds the close frame) and closed once empty;
-  before 2026-12-24 it was not, so a cut slow consumer whose socket was full stayed open. Websocket tests must use a second account for
+  connection handed over mid-pass has no pollfd until the next one). A closing connection (slow-consumer
+  cut, close echo, socket error) is flushed on POLLOUT (EPOLLOUT under `--writer-wait epoll`) like any other and closed once its buffer, the
+  close frame, is out; its client's input meanwhile is read and dropped (a FIN stops the reads, the
+  flush goes on). Before 2026-12-25 only the next batch's flush sent it, so with the upstream
+  silent it never went out and the writer spun on POLLOUT/POLLERR (`test_md_ws_slow_consumer.py`,
+  which silences the shard with `EXCHANGE_TEST_MD_STALL_FILE`; `EXCHANGE_TEST_WS_SNDBUF` sets
+  SO_SNDBUF on every client socket, test only). On SIGTERM run() cancels each reader's open
+  call through `CancelSlots` (`src/server/cancel_slots.h`, gtest `CancelSlots.*`): a reader holds
+  its ClientContext with a guard declared after it, and a hold after the stop cancels at once;
+  before 2026-12-25 a shard that was up but silent held the shutdown for ever.
+  Websocket tests must use a second account for
   the aggressor or self-trade prevention cancels the resting order instead of trading.
 - Auction exchange: bids are sorted by advertiser before the auction because
   arrival order is not reproducible; the log records that order, so `--verify-log`
@@ -686,6 +726,11 @@ thread` hands them to `AsyncUdpPublisher` (`src/exchange/md_udp_async.h`, thread
   connection reset before accept (`tools/tests/test_listener.py`; a Raft follower
   stopped 120 s never rejoined, `scripts/pause_rejoin.py`). Linux gRPC 1.51 (CI, the
   image) was not affected. A new gRPC server uses OwnListener and joins that test.
+- Every server installs its SIGINT/SIGTERM handlers before it binds a port (since 2026-12-25),
+  and after any start-up wait that can last without bound (exchange_server: RaftHost's state load
+  through the rkv store), so no port is open while a signal still kills the process and a signal
+  during that wait still does. Harnesses SIGTERM as soon as a port connects. A new server does
+  the same and joins `tools/tests/test_server_stop.py` (`--test-delay-*-bind-ms`, test only).
 - Every gRPC client of the venue caps its reconnect backoff (100 ms initial, 500 ms
   max): `src/server/channel_args.h` for C++, `exchange_sdk.client.CHANNEL_OPTIONS`/
   `channel()` for Python. gRPC's default (1 s x1.6 up to 120 s, shared by every

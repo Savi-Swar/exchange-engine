@@ -12540,14 +12540,14 @@
   "path": "attempts.0.scored.figures.ring_first.ratio_p99"
  },
  {
-  "context": "inline's loopback p99 is 5.43 ms against the ring arm's 93.1 µs",
+  "context": "inline's loopback p99 is 5.43 ms against the ring arm's 93.1 and 92.2 µs",
   "number": "5.43",
   "file": "bench/results/itch-t2t-bx-2-20261224.json",
   "path": "attempts.0.result.pooled.inline_first.inline.wire.p99",
   "scale": 1e-06
  },
  {
-  "context": "inline's loopback p99 is 5.43 ms against the ring arm's 93.1 µs",
+  "context": "inline's loopback p99 is 5.43 ms against the ring arm's 93.1 and 92.2 µs",
   "number": "93.1",
   "file": "bench/results/itch-t2t-bx-2-20261224.json",
   "path": "attempts.0.result.pooled.inline_first.ring.wire.p99",
@@ -12752,6 +12752,897 @@
   "number": "0.957",
   "file": "bench/results/itch-t2t-bx-2-20261224.json",
   "path": "attempts.0.scored.aa_ratio"
+ },
+ {
+  "context": "Handler **150 ns p50, 419 ns p99 per message**",
+  "number": "150",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.inline_first.per_message_p50"
+ },
+ {
+  "context": "Handler **150 ns p50, 419 ns p99 per message**",
+  "number": "419",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.inline_first.per_message_p99"
+ },
+ {
+  "context": "message start to order encoded **220 to 230 ns p50, 481 ns p99**",
+  "number": "220",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.ring_first.inline_p50"
+ },
+ {
+  "context": "message start to order encoded **220 to 230 ns p50, 481 ns p99**",
+  "number": "230",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.inline_first.inline_p50"
+ },
+ {
+  "context": "message start to order encoded **220 to 230 ns p50, 481 ns p99**",
+  "number": "481",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.inline_first.inline_p99"
+ },
+ {
+  "context": "the send call p50 8.42 to 8.43 µs, loopback p50 31.15 to 31.17 µs",
+  "number": "8.42",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.inline_first.send_p50",
+  "scale": 0.001
+ },
+ {
+  "context": "the send call p50 8.42 to 8.43 µs, loopback p50 31.15 to 31.17 µs",
+  "number": "8.43",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.ring_first.send_p50",
+  "scale": 0.001
+ },
+ {
+  "context": "the send call p50 8.42 to 8.43 µs, loopback p50 31.15 to 31.17 µs",
+  "number": "31.15",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.ring_first.wire_p50",
+  "scale": 0.001
+ },
+ {
+  "context": "the send call p50 8.42 to 8.43 µs, loopback p50 31.15 to 31.17 µs",
+  "number": "31.17",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.inline_first.wire_p50",
+  "scale": 0.001
+ },
+ {
+  "context": "inline loopback p99 5.43 ms (5.23 to 6.85 ms over all three EPYC 7763 runs, two of them unscored; the one unscored EPYC 9V45 attempt read 0.19 to 0.25 ms",
+  "number": "5.43",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.result.pooled.inline_first.inline.wire.p99",
+  "scale": 1e-06
+ },
+ {
+  "context": "inline loopback p99 5.43 ms (5.23 to 6.85 ms over all three EPYC 7763 runs, two of them unscored; the one unscored EPYC 9V45 attempt read 0.19 to 0.25 ms",
+  "number": "0.19",
+  "file": "bench/results/itch-t2t-bx-20261224.json",
+  "path": "attempts.2.result.pooled.ring_first.inline.wire.p99",
+  "scale": 1e-06
+ },
+ {
+  "context": "inline loopback p99 5.43 ms (5.23 to 6.85 ms over all three EPYC 7763 runs, two of them unscored; the one unscored EPYC 9V45 attempt read 0.19 to 0.25 ms",
+  "number": "0.25",
+  "file": "bench/results/itch-t2t-bx-20261224.json",
+  "path": "attempts.2.result.pooled.inline_first.inline.wire.p99",
+  "scale": 1e-06
+ },
+ {
+  "context": "start to encoded p99 72.1 to 72.2 µs, so **claim 3 of 4 missed**",
+  "number": "72.1",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.ring_first.ring_p99",
+  "scale": 0.001
+ },
+ {
+  "context": "start to encoded p99 72.1 to 72.2 µs, so **claim 3 of 4 missed**",
+  "number": "72.2",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.inline_first.ring_p99",
+  "scale": 0.001
+ },
+ {
+  "context": "the whole BX day of 2019-12-30, 29,156,757 messages",
+  "number": "29,156,757",
+  "file": "bench/results/itch-handler-bx-20261224.json",
+  "path": "messages"
+ },
+ {
+  "context": "**23.2 ns per message**, the median of 12 process medians (5 timed passes each",
+  "number": "23.2",
+  "file": "bench/results/itch-handler-bx-20261224.json",
+  "path": "summary.arms.vector.ns_per_msg_median"
+ },
+ {
+  "context": "**23.2 ns per message**, the median of 12 process medians (5 timed passes each",
+  "number": "12",
+  "file": "bench/results/itch-handler-bx-20261224.json",
+  "path": "summary.arms.vector.processes"
+ },
+ {
+  "context": "**23.2 ns per message**, the median of 12 process medians (5 timed passes each",
+  "number": "5",
+  "file": "bench/results/itch-handler-bx-20261224.json",
+  "path": "args.repeat"
+ },
+ {
+  "context": "process medians 22.4 to 24.0 ns), so **43.1 million messages/s** on one thread; 4 of the 12 processes",
+  "number": "22.4",
+  "file": "bench/results/itch-handler-bx-20261224.json",
+  "path": "summary.arms.vector.ns_per_msg_min"
+ },
+ {
+  "context": "process medians 22.4 to 24.0 ns), so **43.1 million messages/s** on one thread; 4 of the 12 processes",
+  "number": "24.0",
+  "file": "bench/results/itch-handler-bx-20261224.json",
+  "path": "summary.arms.vector.ns_per_msg_max"
+ },
+ {
+  "context": "process medians 22.4 to 24.0 ns), so **43.1 million messages/s** on one thread; 4 of the 12 processes",
+  "number": "43.1",
+  "file": "bench/results/itch-handler-bx-20261224.json",
+  "path": "summary.arms.vector.msgs_per_sec_median",
+  "scale": 1e-06
+ },
+ {
+  "context": "process medians 22.4 to 24.0 ns), so **43.1 million messages/s** on one thread; 4 of the 12 processes",
+  "number": "12",
+  "file": "bench/results/itch-handler-bx-20261224.json",
+  "path": "summary.arms.vector.processes"
+ },
+ {
+  "context": "inline's loopback p99 is 5.43 ms against the ring arm's 93.1 and 92.2 µs",
+  "number": "92.2",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.result.pooled.ring_first.ring.wire.p99",
+  "scale": 0.001
+ },
+ {
+  "context": "The inline loopback p99 read 5.23 to 6.85 ms over all three EPYC 7763 runs",
+  "number": "5.23",
+  "file": "bench/results/itch-t2t-bx-20261224.json",
+  "path": "attempts.1.result.pooled.inline_first.inline.wire.p99",
+  "scale": 1e-06
+ },
+ {
+  "context": "The inline loopback p99 read 5.23 to 6.85 ms over all three EPYC 7763 runs",
+  "number": "6.85",
+  "file": "bench/results/itch-t2t-bx-20261224.json",
+  "path": "attempts.0.result.pooled.inline_first.inline.wire.p99",
+  "scale": 1e-06
+ },
+ {
+  "context": "EPYC 9V45 attempt (void for a warm-up loss) read 0.19 to 0.25 ms",
+  "number": "0.19",
+  "file": "bench/results/itch-t2t-bx-20261224.json",
+  "path": "attempts.2.result.pooled.ring_first.inline.wire.p99",
+  "scale": 1e-06
+ },
+ {
+  "context": "EPYC 9V45 attempt (void for a warm-up loss) read 0.19 to 0.25 ms",
+  "number": "0.25",
+  "file": "bench/results/itch-t2t-bx-20261224.json",
+  "path": "attempts.2.result.pooled.inline_first.inline.wire.p99",
+  "scale": 1e-06
+ },
+ {
+  "context": "inline loopback p99 5.43 ms (5.23 to 6.85 ms over all three EPYC 7763 runs, two of them unscored; the one unscored EPYC 9V45 attempt read 0.19 to 0.25 ms",
+  "number": "5.23",
+  "file": "bench/results/itch-t2t-bx-20261224.json",
+  "path": "attempts.1.result.pooled.inline_first.inline.wire.p99",
+  "scale": 1e-06
+ },
+ {
+  "context": "inline loopback p99 5.43 ms (5.23 to 6.85 ms over all three EPYC 7763 runs, two of them unscored; the one unscored EPYC 9V45 attempt read 0.19 to 0.25 ms",
+  "number": "6.85",
+  "file": "bench/results/itch-t2t-bx-20261224.json",
+  "path": "attempts.0.result.pooled.inline_first.inline.wire.p99",
+  "scale": 1e-06
+ },
+ {
+  "context": "this run met the row, **3,000 of 3,000** under 100 ms, median 63.6 ms, p99 90.6 ms, max 96.8 ms.",
+  "number": "3,000",
+  "file": "bench/results/failover-ab-score-51657856929.json",
+  "path": "arms.sync.kills"
+ },
+ {
+  "context": "this run met the row, **3,000 of 3,000** under 100 ms, median 63.6 ms, p99 90.6 ms, max 96.8 ms.",
+  "number": "63.6",
+  "file": "bench/results/failover-ab-score-51657856929.json",
+  "path": "arms.sync.failover_median_ms"
+ },
+ {
+  "context": "this run met the row, **3,000 of 3,000** under 100 ms, median 63.6 ms, p99 90.6 ms, max 96.8 ms.",
+  "number": "90.6",
+  "file": "bench/results/failover-ab-score-51657856929.json",
+  "path": "arms.sync.failover_p99_ms"
+ },
+ {
+  "context": "this run met the row, **3,000 of 3,000** under 100 ms, median 63.6 ms, p99 90.6 ms, max 96.8 ms.",
+  "number": "96.8",
+  "file": "bench/results/failover-ab-score-51657856929.json",
+  "path": "arms.sync.failover_max_ms"
+ },
+ {
+  "context": "and one Azure EPYC 7763 (Virtual Disk), none with the MSFT NVMe Accelerator disk that all three scored runners of the Raft files A/B (predicted 2026-12-23, run 2026-12-24) had (the 2026-12-22 run's disk model is not recorded); the fsync probe saw 2, 0 and 7 syncs of 20 ms or more in 66 to 68 minutes of probing each.",
+  "number": "2,",
+  "file": "bench/results/failover-ab-score-51657856929.json",
+  "path": "runners.0.probe_syncs_over_20ms"
+ },
+ {
+  "context": "and one Azure EPYC 7763 (Virtual Disk), none with the MSFT NVMe Accelerator disk that all three scored runners of the Raft files A/B (predicted 2026-12-23, run 2026-12-24) had (the 2026-12-22 run's disk model is not recorded); the fsync probe saw 2, 0 and 7 syncs of 20 ms or more in 66 to 68 minutes of probing each.",
+  "number": "0",
+  "file": "bench/results/failover-ab-score-51657856929.json",
+  "path": "runners.1.probe_syncs_over_20ms"
+ },
+ {
+  "context": "and one Azure EPYC 7763 (Virtual Disk), none with the MSFT NVMe Accelerator disk that all three scored runners of the Raft files A/B (predicted 2026-12-23, run 2026-12-24) had (the 2026-12-22 run's disk model is not recorded); the fsync probe saw 2, 0 and 7 syncs of 20 ms or more in 66 to 68 minutes of probing each.",
+  "number": "7",
+  "file": "bench/results/failover-ab-score-51657856929.json",
+  "path": "runners.2.probe_syncs_over_20ms"
+ },
+ {
+  "context": "same run: 2,999 of 3,000; the one slower kill, 133.7 ms, classed disk",
+  "number": "2,999",
+  "file": "bench/results/failover-ab-score-51657856929.json",
+  "path": "claims.async_R2_every_failover_under_100ms.figure"
+ },
+ {
+  "context": "same run: 2,999 of 3,000; the one slower kill, 133.7 ms, classed disk",
+  "number": "3,000",
+  "file": "bench/results/failover-ab-score-51657856929.json",
+  "path": "arms.async.kills"
+ },
+ {
+  "context": "same run: 2,999 of 3,000; the one slower kill, 133.7 ms, classed disk",
+  "number": "133.7",
+  "file": "bench/results/failover-ab-score-51657856929.json",
+  "path": "arms.async.failover_max_ms"
+ },
+ {
+  "context": "put 3,000 of 3,000 sync failovers and 2,999 of 3,000 async ones under 100 ms. Its three runners (two AWS Xeon 6975P-C, one Azure EPYC 7763)",
+  "number": "3,000",
+  "file": "bench/results/failover-ab-score-51657856929.json",
+  "path": "arms.sync.kills"
+ },
+ {
+  "context": "put 3,000 of 3,000 sync failovers and 2,999 of 3,000 async ones under 100 ms. Its three runners (two AWS Xeon 6975P-C, one Azure EPYC 7763)",
+  "number": "2,999",
+  "file": "bench/results/failover-ab-score-51657856929.json",
+  "path": "claims.async_R2_every_failover_under_100ms.figure"
+ },
+ {
+  "context": "its fsync probe saw 2, 0 and 7 syncs of 20 ms or more in 66 to 68 minutes of probing each. In the Raft files A/B",
+  "number": "2,",
+  "file": "bench/results/failover-ab-score-51657856929.json",
+  "path": "runners.0.probe_syncs_over_20ms"
+ },
+ {
+  "context": "its fsync probe saw 2, 0 and 7 syncs of 20 ms or more in 66 to 68 minutes of probing each. In the Raft files A/B",
+  "number": "0",
+  "file": "bench/results/failover-ab-score-51657856929.json",
+  "path": "runners.1.probe_syncs_over_20ms"
+ },
+ {
+  "context": "its fsync probe saw 2, 0 and 7 syncs of 20 ms or more in 66 to 68 minutes of probing each. In the Raft files A/B",
+  "number": "7",
+  "file": "bench/results/failover-ab-score-51657856929.json",
+  "path": "runners.2.probe_syncs_over_20ms"
+ },
+ {
+  "context": "With v2 Raft files ( , 2026-12-24) a run on three other runners (two AWS Xeon 6975P-C, one Azure EPYC 7763), none with the MSFT NVMe Accelerator disk, put 3,000 of 3,000 under 100 ms, while the same server, store and fsync flags had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B (predicted 2026-12-23), all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
+  "number": "3,000",
+  "file": "bench/results/failover-ab-score-51657856929.json",
+  "path": "arms.sync.kills"
+ },
+  {
+   "context": "Xeon 8573C shards, tunnel p50 53.7 ms",
+   "number": "53.7",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "rows.0.tunnel_before.p50_ms"
+  },
+  {
+   "context": "148,596 to 148,612 orders/s",
+   "number": "148,596",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "scored.rows.1.achieved_rate"
+  },
+  {
+   "context": "148,596 to 148,612 orders/s",
+   "number": "148,612",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "scored.rows.0.achieved_rate"
+  },
+  {
+   "context": "RTT p99 70.10 to 86.54 ms, 13.4 to 31.4 ms over the tunnel's own p99",
+   "number": "70.10",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "scored.ranges_ms.rtt_p99.0"
+  },
+  {
+   "context": "RTT p99 70.10 to 86.54 ms, 13.4 to 31.4 ms over the tunnel's own p99",
+   "number": "86.54",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "scored.ranges_ms.rtt_p99.1"
+  },
+  {
+   "context": "RTT p99 70.10 to 86.54 ms, 13.4 to 31.4 ms over the tunnel's own p99",
+   "number": "13.4",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "scored.ranges_ms.added_b1_idle100.0"
+  },
+  {
+   "context": "RTT p99 70.10 to 86.54 ms, 13.4 to 31.4 ms over the tunnel's own p99",
+   "number": "31.4",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "scored.ranges_ms.added_b1_idle100.1"
+  },
+  {
+   "context": "not met in 6 of 6; after the first 2 s,",
+   "number": "2",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "instrument.steady_from_s"
+  },
+  {
+   "context": "0.19 ms under to 2.09 ms over",
+   "number": "0.19",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "scored.rows.2.added_ms.b3_steady",
+   "scale": -1
+  },
+  {
+   "context": "0.19 ms under to 2.09 ms over",
+   "number": "2.09",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "scored.rows.4.added_ms.b3_steady"
+  },
+  {
+   "context": "11.90 ms over in one",
+   "number": "11.90",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "scored.rows.5.added_ms.b3_steady"
+  },
+  {
+   "context": "tunnel ping-pong p50 53.62 to 53.70 ms. That is a different pair",
+   "number": "53.62",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "rows.5.tunnel_before.p50_ms"
+  },
+  {
+   "context": "tunnel ping-pong p50 53.62 to 53.70 ms. That is a different pair",
+   "number": "53.70",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "rows.2.tunnel_after.p50_ms"
+  },
+  {
+   "context": "a probe sent 1,000 pings/s",
+   "number": "1,000",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "instrument.probe_hz"
+  },
+  {
+   "context": "so the predicted at most 5 ms was not met in 6 of 6. From 2 s on",
+   "number": "2",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "instrument.steady_from_s"
+  },
+  {
+   "context": "The client starts about 1 s behind schedule (24 connects in a row); in the run at 11.90 ms over",
+   "number": "1",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "rows.0.loadgen.max_behind_schedule_ns",
+   "scale": 0.000000001
+  },
+  {
+   "context": "The client starts about 1 s behind schedule (24 connects in a row); in the run at 11.90 ms over",
+   "number": "11.90",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "scored.rows.5.added_ms.b3_steady"
+  },
+  {
+   "context": "it was still sending that backlog after 2 s",
+   "number": "2",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "instrument.steady_from_s"
+  },
+  {
+   "context": "start backlog in second 2: it sent 205,098 orders",
+   "number": "2",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "rows.5.trace.per_second.2.second"
+  },
+  {
+   "context": "start backlog in second 2: it sent 205,098 orders",
+   "number": "205,098",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "rows.5.trace.per_second.2.count"
+  },
+  {
+   "context": "against the offered 150,000 per second, at a p99 of 72.0",
+   "number": "150,000",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "rows.5.loadgen.offered_rate"
+  },
+  {
+   "context": "against the offered 150,000 per second, at a p99 of 72.0",
+   "number": "72.0",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "rows.5.trace.per_second.2.p99_ns",
+   "scale": 0.000001
+  },
+  {
+   "context": "steady seconds over 70 ms, seconds 3 and 7 (99.9 and 108.1 ms)",
+   "number": "3",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "rows.5.trace.per_second.3.second"
+  },
+  {
+   "context": "steady seconds over 70 ms, seconds 3 and 7 (99.9 and 108.1 ms)",
+   "number": "7",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "rows.5.trace.per_second.7.second"
+  },
+  {
+   "context": "steady seconds over 70 ms, seconds 3 and 7 (99.9 and 108.1 ms)",
+   "number": "99.9",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "rows.5.trace.per_second.3.p99_ns",
+   "scale": 0.000001
+  },
+  {
+   "context": "steady seconds over 70 ms, seconds 3 and 7 (99.9 and 108.1 ms)",
+   "number": "108.1",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "rows.5.trace.per_second.7.p99_ns",
+   "scale": 0.000001
+  },
+  {
+   "context": "row's excess from 2 s on would be without second 2",
+   "number": "2",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "instrument.steady_from_s"
+  },
+  {
+   "context": "row's excess from 2 s on would be without second 2",
+   "number": "2",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "rows.5.trace.per_second.2.second"
+  },
+  {
+   "context": "so on this pair it started about 1 s behind schedule; the figures",
+   "number": "1",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "rows.0.loadgen.max_behind_schedule_ns",
+   "scale": 0.000000001
+  },
+  {
+   "context": "and the figures from 2 s on carry it in that row",
+   "number": "2",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "instrument.steady_from_s"
+  },
+  {
+   "context": "recovered in under 5 s cold: 192 of 192, at most 2.437 s",
+   "number": "192",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "claims.1_dep500_every_kill_under_5s.kills"
+  },
+  {
+   "context": "recovered in under 5 s cold: 192 of 192, at most 2.437 s",
+   "number": "2.437",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "claims.1_dep500_every_kill_under_5s.max_s"
+  },
+  {
+   "context": "recovered in under 5 s cold: 192 of 192, at most 2.437 s",
+   "number": "192,",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "claims.1_dep500_every_kill_under_5s.kills"
+  },
+  {
+   "context": "node that had just come up at most 2.322 s",
+   "number": "2.322",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "claims.1_dep500_every_kill_under_5s.first_kill_max_s"
+  },
+  {
+   "context": "Ready on 2 of 192 kills by containerd's exit event",
+   "number": "2",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "outcome.overlap.old_outlived_ready_containerd_exit"
+  },
+  {
+   "context": "Ready on 2 of 192 kills by containerd's exit event",
+   "number": "192",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "outcome.overlap.kills"
+  },
+  {
+   "context": "(at most 0.125 s after it)",
+   "number": "0.125",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "outcome.overlap.containerd_exit_max_s"
+  },
+  {
+   "context": "and on 20 of 192 by the API poll",
+   "number": "20",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "outcome.overlap.old_outlived_ready_api_poll"
+  },
+  {
+   "context": "and on 20 of 192 by the API poll",
+   "number": "192",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "outcome.overlap.kills"
+  },
+  {
+   "context": "reported stopped at most 2.648 s after it",
+   "number": "2.648",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "outcome.overlap.api_poll_max_s"
+  },
+  {
+   "context": "on all 192 kills, by 0.089 to 3.637 s",
+   "number": "192",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "outcome.overlap.api_stop_after_containerd_exit"
+  },
+  {
+   "context": "on all 192 kills, by 0.089 to 3.637 s",
+   "number": "0.089",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "outcome.overlap.api_stop_minus_containerd_exit_s.min"
+  },
+  {
+   "context": "on all 192 kills, by 0.089 to 3.637 s",
+   "number": "3.637",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "outcome.overlap.api_stop_minus_containerd_exit_s.max"
+  },
+  {
+   "context": "(median 0.1555 s, first kills 0.999 s)",
+   "number": "0.1555",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "outcome.overlap.api_stop_minus_containerd_exit_s.median"
+  },
+  {
+   "context": "(median 0.1555 s, first kills 0.999 s)",
+   "number": "0.999",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "outcome.overlap.api_stop_minus_containerd_exit_s.first_kills_median"
+  },
+  {
+   "context": "the larger of the two clocks' maxima, is therefore 2.648 s",
+   "number": "2.648",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "outcome.overlap.w_s"
+  },
+  {
+   "context": "the requests came to 2.45 CPUs with three 500m shards",
+   "number": "2.45",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.dep500.node_cpu_requests_total.0"
+  },
+  {
+   "context": "against 3.95 with three 1-CPU shards",
+   "number": "3.95",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.base.node_cpu_requests_total.0"
+  },
+  {
+   "context": "All 6 primary claims held",
+   "number": "6",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "primary_held"
+  },
+  {
+   "context": "(medians 1.5595 against 3.946 s, and 1.8495 against 5.666 s)",
+   "number": "1.5595",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "claims.2_dep500_first_kills_beat_base_each_order_and_runner.orders.ABCBCACAB.dep500_first_median_s"
+  },
+  {
+   "context": "(medians 1.5595 against 3.946 s, and 1.8495 against 5.666 s)",
+   "number": "3.946",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "claims.2_dep500_first_kills_beat_base_each_order_and_runner.orders.ABCBCACAB.base_first_median_s"
+  },
+  {
+   "context": "(medians 1.5595 against 3.946 s, and 1.8495 against 5.666 s)",
+   "number": "1.8495",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "claims.2_dep500_first_kills_beat_base_each_order_and_runner.orders.ACBCBABAC.dep500_first_median_s"
+  },
+  {
+   "context": "(medians 1.5595 against 3.946 s, and 1.8495 against 5.666 s)",
+   "number": "5.666",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "claims.2_dep500_first_kills_beat_base_each_order_and_runner.orders.ACBCBABAC.base_first_median_s"
+  },
+  {
+   "context": "Their first-kill median was 0.094 s above their later kills'",
+   "number": "0.094",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "claims.3_dep500_first_kill_near_its_later_kills.gap_s"
+  },
+  {
+   "context": "sandbox started at most 0.905 s after the delete",
+   "number": "0.905",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "claims.4_mechanism_replacement_starts_without_waiting.dep500_sandbox_max_s"
+  },
+  {
+   "context": "its sandbox at least 0.454 s after the old container's stop returned",
+   "number": "0.454",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "outcome.sts_sandbox_after_old_stop_min_s"
+  },
+  {
+   "context": "the 72 FailedScheduling events left out by the rule",
+   "number": "72",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "claims.7_dep500_replacement_never_unschedulable.other_failed_scheduling_events"
+  },
+  {
+   "context": "No kill lacked its containerd times (0 of 576)",
+   "number": "0",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "outcome.kills_without_containerd_times"
+  },
+  {
+   "context": "No kill lacked its containerd times (0 of 576)",
+   "number": "576",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "outcome.kills_total"
+  },
+  {
+   "context": "Claim 8's count, 10 of 192 default StatefulSet kills",
+   "number": "10",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.base.over_target"
+  },
+  {
+   "context": "Claim 8's count, 10 of 192 default StatefulSet kills",
+   "number": "192",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.base.kills"
+  },
+  {
+   "context": "median first kill was 0.106 s below the default's",
+   "number": "0.106",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "claims.5_sts500_first_kills_within_band_of_base.difference_s",
+   "scale": -1
+  },
+  {
+   "context": "| Default StatefulSet, 1 CPU request | 192 |",
+   "number": "192",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.base.kills"
+  },
+  {
+   "context": "| Default StatefulSet, 1 CPU request | 192 | 10 |",
+   "number": "10",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.base.over_target"
+  },
+  {
+   "context": "| StatefulSet, 500m request | 192 |",
+   "number": "192",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.sts500.kills"
+  },
+  {
+   "context": "| StatefulSet, 500m request | 192 | 9 |",
+   "number": "9",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.sts500.over_target"
+  },
+  {
+   "context": "| Per-shard Deployments, 500m request | 192 |",
+   "number": "192",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.dep500.kills"
+  },
+  {
+   "context": "| Per-shard Deployments, 500m request | 192 | 0 |",
+   "number": "0",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.dep500.over_target"
+  },
+  {
+   "context": "| Default StatefulSet, 1 CPU request | 192 | 10 | 1.945 s | 4.3435 / 7.187 s | 1.9255 / 4.294 s |",
+   "number": "1.945",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.base.median_s"
+  },
+  {
+   "context": "| Default StatefulSet, 1 CPU request | 192 | 10 | 1.945 s | 4.3435 / 7.187 s | 1.9255 / 4.294 s |",
+   "number": "4.3435",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.base.first_kill_median_s"
+  },
+  {
+   "context": "| Default StatefulSet, 1 CPU request | 192 | 10 | 1.945 s | 4.3435 / 7.187 s | 1.9255 / 4.294 s |",
+   "number": "7.187",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.base.first_kill_max_s"
+  },
+  {
+   "context": "| Default StatefulSet, 1 CPU request | 192 | 10 | 1.945 s | 4.3435 / 7.187 s | 1.9255 / 4.294 s |",
+   "number": "1.9255",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.base.later_kill_median_s"
+  },
+  {
+   "context": "| Default StatefulSet, 1 CPU request | 192 | 10 | 1.945 s | 4.3435 / 7.187 s | 1.9255 / 4.294 s |",
+   "number": "4.294",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.base.later_kill_max_s"
+  },
+  {
+   "context": "| StatefulSet, 500m request | 192 | 9 | 1.954 s | 4.238 / 6.289 s | 1.937 / 3.478 s |",
+   "number": "1.954",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.sts500.median_s"
+  },
+  {
+   "context": "| StatefulSet, 500m request | 192 | 9 | 1.954 s | 4.238 / 6.289 s | 1.937 / 3.478 s |",
+   "number": "4.238",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.sts500.first_kill_median_s"
+  },
+  {
+   "context": "| StatefulSet, 500m request | 192 | 9 | 1.954 s | 4.238 / 6.289 s | 1.937 / 3.478 s |",
+   "number": "6.289",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.sts500.first_kill_max_s"
+  },
+  {
+   "context": "| StatefulSet, 500m request | 192 | 9 | 1.954 s | 4.238 / 6.289 s | 1.937 / 3.478 s |",
+   "number": "1.937",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.sts500.later_kill_median_s"
+  },
+  {
+   "context": "| StatefulSet, 500m request | 192 | 9 | 1.954 s | 4.238 / 6.289 s | 1.937 / 3.478 s |",
+   "number": "3.478",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.sts500.later_kill_max_s"
+  },
+  {
+   "context": "| Per-shard Deployments, 500m request | 192 | 0 | 1.591 s | 1.679 / 2.322 s | 1.585 / 2.437 s |",
+   "number": "1.591",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.dep500.median_s"
+  },
+  {
+   "context": "| Per-shard Deployments, 500m request | 192 | 0 | 1.591 s | 1.679 / 2.322 s | 1.585 / 2.437 s |",
+   "number": "1.679",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.dep500.first_kill_median_s"
+  },
+  {
+   "context": "| Per-shard Deployments, 500m request | 192 | 0 | 1.591 s | 1.679 / 2.322 s | 1.585 / 2.437 s |",
+   "number": "2.322",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.dep500.first_kill_max_s"
+  },
+  {
+   "context": "| Per-shard Deployments, 500m request | 192 | 0 | 1.591 s | 1.679 / 2.322 s | 1.585 / 2.437 s |",
+   "number": "1.585",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.dep500.later_kill_median_s"
+  },
+  {
+   "context": "| Per-shard Deployments, 500m request | 192 | 0 | 1.591 s | 1.679 / 2.322 s | 1.585 / 2.437 s |",
+   "number": "2.437",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.dep500.later_kill_max_s"
+  },
+ {
+  "context": "Base p99 was 57 to 116 ms",
+  "number": "57",
+  "file": "bench/results/tenshard-diag-outcome.json",
+  "path": "jobs.51717784966.verdicts.base_p99_us",
+  "scale": 0.001
+ },
+ {
+  "context": "Base p99 was 57 to 116 ms",
+  "number": "116",
+  "file": "bench/results/tenshard-diag-outcome.json",
+  "path": "jobs.51708224791.verdicts.base_p99_us",
+  "scale": 0.001
+ },
+ {
+  "context": "(wait_in 0.976 to 0.986 of the tail)",
+  "number": "0.976",
+  "file": "bench/results/tenshard-diag-outcome.json",
+  "path": "jobs.51712373856.verdicts.tail_shares.wait_in"
+ },
+ {
+  "context": "(wait_in 0.976 to 0.986 of the tail)",
+  "number": "0.986",
+  "file": "bench/results/tenshard-diag-outcome.json",
+  "path": "jobs.51708224791.verdicts.tail_shares.wait_in"
+ },
+ {
+  "context": "The longest single applies, 13.4 to 17.9 ms",
+  "number": "13.4",
+  "file": "bench/results/tenshard-diag-outcome.json",
+  "path": "jobs.51717784966.rounds.0.reduced.episodes.9.apply_max_us",
+  "scale": 0.001
+ },
+ {
+  "context": "The longest single applies, 13.4 to 17.9 ms",
+  "number": "17.9",
+  "file": "bench/results/tenshard-diag-outcome.json",
+  "path": "jobs.51708224791.rounds.0.reduced.episodes.15.apply_max_us",
+  "scale": 0.001
+ },
+ {
+  "context": "reserving each book at 524,288 orders and 1,048,576 id slots",
+  "number": "524,288",
+  "file": "bench/results/tenshard-diag-outcome.json",
+  "path": "jobs.51715968669.rounds.2.book_reserve.orders"
+ },
+ {
+  "context": "reserving each book at 524,288 orders and 1,048,576 id slots",
+  "number": "1,048,576",
+  "file": "bench/results/tenshard-diag-outcome.json",
+  "path": "jobs.51715968669.rounds.2.book_reserve.id_slots"
+ },
+ {
+  "context": "p99 0.32, 0.37 and 1.17 ms",
+  "number": "0.32",
+  "file": "bench/results/tenshard-diag-outcome.json",
+  "path": "jobs.51715968669.rounds.2.reduced.rtt.p99_us",
+  "scale": 0.001
+ },
+ {
+  "context": "p99 0.32, 0.37 and 1.17 ms",
+  "number": "0.37",
+  "file": "bench/results/tenshard-diag-outcome.json",
+  "path": "jobs.51717784966.rounds.2.reduced.rtt.p99_us",
+  "scale": 0.001
+ },
+ {
+  "context": "p99 0.32, 0.37 and 1.17 ms",
+  "number": "1.17",
+  "file": "bench/results/tenshard-diag-outcome.json",
+  "path": "jobs.51719051761.rounds.2.reduced.rtt.p99_us",
+  "scale": 0.001
+ },
+ {
+  "context": "0.4% to 1.2% of each job's own base",
+  "number": "0.4",
+  "file": "bench/results/tenshard-diag-outcome.json",
+  "path": "jobs.51715968669.verdicts.reserve_arm_p99_ratio",
+  "scale": 100
+ },
+ {
+  "context": "0.4% to 1.2% of each job's own base",
+  "number": "1.2",
+  "file": "bench/results/tenshard-diag-outcome.json",
+  "path": "jobs.51719051761.verdicts.reserve_arm_p99_ratio",
+  "scale": 100
+ },
+ {
+  "context": "was not (0.965x to 1.055x)",
+  "number": "0.965",
+  "file": "bench/results/tenshard-diag-outcome.json",
+  "path": "jobs.51719051761.verdicts.buf1m_arm_p99_ratio"
+ },
+ {
+  "context": "was not (0.965x to 1.055x)",
+  "number": "1.055",
+  "file": "bench/results/tenshard-diag-outcome.json",
+  "path": "jobs.51717784966.verdicts.buf1m_arm_p99_ratio"
  }
  ],
  "literal": [
@@ -15915,7 +16806,7 @@
    "reason": "12 of the 14: the kills over 100 ms with a survivor's dropped ticks, 0 + 9 + 3 over the three runs (over_100ms_dropped_ticks in bench/results/failover-prevote-50984031518.json; tools/tests/test_failover_rerun_result.py pins it)"
   },
   {
-   "context": "current code ( , 2026-12-22, pre-registered",
+   "context": "the code of 2026-12-22 ( , pre-registered",
    "number": "2026",
    "reason": "date of the scored rerun"
   },
@@ -15925,12 +16816,12 @@
    "reason": "date the TCP transport became the default"
   },
   {
-   "context": "three runs of 1,000 kills with fsync on at",
+   "context": "three runs of 1,000 kills with fsync on and v1 Raft files at",
    "number": "1,000",
    "reason": "kills per run, the row's fixed run size (kills1000 suite)"
   },
   {
-   "context": "with fsync on at on 2026-12-22",
+   "context": "v1 Raft files at on 2026-12-22",
    "number": "2026",
    "reason": "date of the scored rerun"
   },
@@ -15953,11 +16844,6 @@
    "context": "The worst was 1,065.6 ms, early in a run, with the two survivors 51 and 108 ticks behind. The other 2 (104.5 and 105.2 ms",
    "number": "2",
    "reason": "14 kills over 100 ms less the 12 with a stalled survivor"
-  },
-  {
-   "context": "fsync on, 2026-12-22, three runners",
-   "number": "2026",
-   "reason": "date of the scored rerun"
   },
   {
    "context": "put 2,986 of 3,000 kills under 100 ms; 12 of the 14 over it",
@@ -16292,6 +17178,571 @@
   "context": "**Why claim 3 missed: a reading",
   "number": "3",
   "reason": "claim number in bench/predictions/2026-12-24-itch-t2t-2.md"
+ },
+ {
+  "context": "ITCH 5.0 feed handler",
+  "number": "5.0",
+  "reason": "the ITCH protocol version"
+ },
+ {
+  "context": "4 rows say **not met**",
+  "number": "4",
+  "reason": "count of headline-table rows containing the words \"not met\" (failover, unreplicated binary single host, gRPC streams single host, across two hosts)"
+ },
+ {
+  "context": "RTT p99 against a predicted 2 ms. The rows",
+  "number": "2",
+  "reason": "the ten-shards prediction's RTT p99 bound (bench/predictions/2026-12-18-ten-shards.md), as in its row"
+ },
+ {
+  "context": "Tick to trade, ITCH 5.0 over",
+  "number": "5.0",
+  "reason": "the ITCH protocol version"
+ },
+ {
+  "context": "the Nasdaq BX day of 2019-12-30 as",
+  "number": "2019",
+  "reason": "date of the BX day"
+ },
+ {
+  "context": "packets, one every 20 µs, into",
+  "number": "20",
+  "reason": "the harness's gap_us (config.gap_us = 20)"
+ },
+ {
+  "context": "and a toy strategy; one pre-registered run on an AMD EPYC 7763 GitHub-hosted VM (4 vCPUs), 27 lossless passes",
+  "number": "4",
+  "reason": "vCPUs of the GitHub-hosted runner (ubuntu-latest, 4 vCPUs)"
+ },
+ {
+  "context": "and a toy strategy; one pre-registered run on an AMD EPYC 7763 GitHub-hosted VM (4 vCPUs), 27 lossless passes",
+  "number": "27",
+  "reason": "len(attempts.0.result.passes) in bench/results/itch-t2t-bx-2-20261224.json: 1 warm-up, 2 A/A and 24 scored passes, every one lossless"
+ },
+ {
+  "context": "start to encoded p99 72.1 to 72.2 µs, so **claim 3 of 4 missed**",
+  "number": "3",
+  "reason": "claim number in bench/predictions/2026-12-24-itch-t2t-2.md"
+ },
+ {
+  "context": "start to encoded p99 72.1 to 72.2 µs, so **claim 3 of 4 missed**",
+  "number": "4",
+  "reason": "claim count in bench/predictions/2026-12-24-itch-t2t-2.md"
+ },
+ {
+  "context": "ITCH 5.0 handler, in process",
+  "number": "5.0",
+  "reason": "the ITCH protocol version"
+ },
+ {
+  "context": "the whole BX day of 2019-12-30, 29,156,757 messages",
+  "number": "2019",
+  "reason": "date of the BX day"
+ },
+ {
+  "context": "process medians 22.4 to 24.0 ns), so **43.1 million messages/s** on one thread; 4 of the 12 processes",
+  "number": "4",
+  "reason": "processes with arm \"vector\" and contended true in processes[] of bench/results/itch-handler-bx-20261224.json (rounds 2, 4, 4 and 5)"
+ },
+ {
+  "context": "Claim 3's p99 ratio read 133.1 to 208.1 in all three attempts: over the band's 30 in all four runs",
+  "number": "3",
+  "reason": "claim number in bench/predictions/2026-12-24-itch-t2t.md"
+ },
+ {
+  "context": "Claim 3's p99 ratio read 133.1 to 208.1 in all three attempts: over the band's 30 in all four runs",
+  "number": "133.1",
+  "reason": "ring arm start_to_encoded p99 over inline arm start_to_encoded p99, as scripts/itch_t2t_score.py figures() computes it, from bench/results/itch-t2t-bx-20261224.json attempts.0.result.pooled.inline_first: 74,685 / 561; the addendum of bench/predictions/2026-12-24-itch-t2t.md tabulates every attempt"
+ },
+ {
+  "context": "Claim 3's p99 ratio read 133.1 to 208.1 in all three attempts: over the band's 30 in all four runs",
+  "number": "208.1",
+  "reason": "ring arm start_to_encoded p99 over inline arm start_to_encoded p99, as scripts/itch_t2t_score.py figures() computes it, from bench/results/itch-t2t-bx-20261224.json attempts.1.result.pooled.ring_first: 104,239 / 501"
+ },
+ {
+  "context": "Claim 3's p99 ratio read 133.1 to 208.1 in all three attempts: over the band's 30 in all four runs",
+  "number": "30",
+  "reason": "upper edge of claim 3's p99 ratio band (1.0 to 30) in bench/predictions/2026-12-24-itch-t2t.md"
+ },
+ {
+  "context": "The inline loopback p99 read 5.23 to 6.85 ms over all three EPYC 7763 runs",
+  "number": "7763",
+  "reason": "part of the CPU model name"
+ },
+ {
+  "context": "inline loopback p99 5.43 ms (5.23 to 6.85 ms over all three EPYC 7763 runs, two of them unscored; the one unscored EPYC 9V45 attempt read 0.19 to 0.25 ms",
+  "number": "7763",
+  "reason": "part of the CPU model name"
+ },
+ {
+  "context": "load (one packet every 20 µs) plus stalls up to 1 ms",
+  "number": "20",
+  "reason": "the harness's gap_us (config.gap_us = 20)"
+ },
+ {
+  "context": "load (one packet every 20 µs) plus stalls up to 1 ms",
+  "number": "1",
+  "reason": "kReanchorGaps (50) x gap_us (20 µs) in src/itch/t2t.h: lateness over 1 ms re-anchors the sender"
+ },
+ {
+  "context": "the server's default since 2026-12-24; , 2026-12-24, pre-registered A/B",
+  "number": "2026",
+  "reason": "date of the run (2026-12-24 failover A/B; the Raft files A/B, predicted 2026-12-23, run 2026-12-24; 2026-12-22 rerun)"
+ },
+ {
+  "context": "this run met the row, **3,000 of 3,000** under 100 ms, median 63.6 ms, p99 90.6 ms, max 96.8 ms.",
+  "number": "100",
+  "reason": "the failover target in ms, a threshold"
+ },
+ {
+  "context": "of the Raft files A/B (predicted 2026-12-23, run 2026-12-24) had (the 2026-12-22 run's disk model is not recorded)",
+  "number": "2026",
+  "reason": "date of the run (2026-12-24 failover A/B; the Raft files A/B, predicted 2026-12-23, run 2026-12-24; 2026-12-22 rerun)"
+ },
+ {
+  "context": "Its runners were two AWS Xeon 6975P-C (root on device-mapper over Amazon EBS and EC2 instance-store NVMe)",
+  "number": "6975",
+  "reason": "part of the CPU model name"
+ },
+ {
+  "context": "and one Azure EPYC 7763 (Virtual Disk), none with the MSFT NVMe Accelerator disk that all three scored runners of the Raft files A/B (predicted 2026-12-23, run 2026-12-24) had (the 2026-12-22 run's disk model is not recorded); the fsync probe saw 2, 0 and 7 syncs of 20 ms or more in 66 to 68 minutes of probing each.",
+  "number": "7763",
+  "reason": "part of the CPU model name"
+ },
+ {
+  "context": "and one Azure EPYC 7763 (Virtual Disk), none with the MSFT NVMe Accelerator disk that all three scored runners of the Raft files A/B (predicted 2026-12-23, run 2026-12-24) had (the 2026-12-22 run's disk model is not recorded); the fsync probe saw 2, 0 and 7 syncs of 20 ms or more in 66 to 68 minutes of probing each.",
+  "number": "20",
+  "reason": "the probe's stall bound in ms (syncs of 20 ms or more), a threshold"
+ },
+ {
+  "context": "and one Azure EPYC 7763 (Virtual Disk), none with the MSFT NVMe Accelerator disk that all three scored runners of the Raft files A/B (predicted 2026-12-23, run 2026-12-24) had (the 2026-12-22 run's disk model is not recorded); the fsync probe saw 2, 0 and 7 syncs of 20 ms or more in 66 to 68 minutes of probing each.",
+  "number": "66",
+  "reason": "probe spans by the probe files' own first and last records: 66.3, 66.0 and 68.1 minutes (bench/results/failover-ab-51657856929/kills-ab-probe-{0,1,2}.jsonl, t_ns of the start and stop lines)"
+ },
+ {
+  "context": "had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B, all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
+  "number": "13",
+  "reason": "kills of 100 ms or more in the v2 arm of the Raft files A/B (predicted 2026-12-23, run 2026-12-24): F2's 3 + 10 (bench/predictions/2026-12-23-raft-files-ab.md, Outcome), all 13 in dispatch 3's raw file (bench/results/raft-files-ab-gha-3e55b61/03-51518343797/raft-files-ab.json)"
+ },
+ {
+  "context": "had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B, all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
+  "number": "600",
+  "reason": "kills in that A/B's v2 arm: 3 scored runners x 4 v2 blocks x 50 kills"
+ },
+ {
+  "context": "had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B, all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
+  "number": "100",
+  "reason": "the failover target in ms, a threshold"
+ },
+ {
+  "context": "had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B, all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
+  "number": "2026",
+  "reason": "date of the run (2026-12-24 failover A/B; the Raft files A/B, predicted 2026-12-23, run 2026-12-24; 2026-12-22 rerun)"
+ },
+ {
+  "context": "had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B, all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
+  "number": "50",
+  "reason": "kills per failover group in the Raft files A/B, predicted 2026-12-23, run 2026-12-24 (scripts/raft_files_ab.py --kills 50)"
+ },
+ {
+  "context": "had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B, all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
+  "number": "500",
+  "reason": "kills per block in the 2026-12-24 A/B (kills_ab, KILLS 500)"
+ },
+ {
+  "context": "The pre-registered A/B of 2026-12-24 ( , v2 Raft files",
+  "number": "2026",
+  "reason": "date of the run (2026-12-24 failover A/B; the Raft files A/B, predicted 2026-12-23, run 2026-12-24; 2026-12-22 rerun)"
+ },
+ {
+  "context": "put 3,000 of 3,000 sync failovers and 2,999 of 3,000 async ones under 100 ms. Its three runners (two AWS Xeon 6975P-C, one Azure EPYC 7763)",
+  "number": "100",
+  "reason": "the failover target in ms, a threshold"
+ },
+ {
+  "context": "put 3,000 of 3,000 sync failovers and 2,999 of 3,000 async ones under 100 ms. Its three runners (two AWS Xeon 6975P-C, one Azure EPYC 7763)",
+  "number": "6975",
+  "reason": "part of the CPU model name"
+ },
+ {
+  "context": "put 3,000 of 3,000 sync failovers and 2,999 of 3,000 async ones under 100 ms. Its three runners (two AWS Xeon 6975P-C, one Azure EPYC 7763)",
+  "number": "7763",
+  "reason": "part of the CPU model name"
+ },
+ {
+  "context": "its fsync probe saw 2, 0 and 7 syncs of 20 ms or more in 66 to 68 minutes of probing each. In the Raft files A/B",
+  "number": "20",
+  "reason": "the probe's stall bound in ms (syncs of 20 ms or more), a threshold"
+ },
+ {
+  "context": "its fsync probe saw 2, 0 and 7 syncs of 20 ms or more in 66 to 68 minutes of probing each. In the Raft files A/B",
+  "number": "66",
+  "reason": "probe spans by the probe files' own first and last records: 66.3, 66.0 and 68.1 minutes (bench/results/failover-ab-51657856929/kills-ab-probe-{0,1,2}.jsonl, t_ns of the start and stop lines)"
+ },
+ {
+  "context": "With v2 Raft files ( , 2026-12-24) a run on three other runners (two AWS Xeon 6975P-C, one Azure EPYC 7763), none with the MSFT NVMe Accelerator disk, put 3,000 of 3,000 under 100 ms, while the same server, store and fsync flags had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B (predicted 2026-12-23), all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
+  "number": "2026",
+  "reason": "date of the run (2026-12-24 failover A/B; the Raft files A/B, predicted 2026-12-23, run 2026-12-24; 2026-12-22 rerun)"
+ },
+ {
+  "context": "With v2 Raft files ( , 2026-12-24) a run on three other runners (two AWS Xeon 6975P-C, one Azure EPYC 7763), none with the MSFT NVMe Accelerator disk, put 3,000 of 3,000 under 100 ms, while the same server, store and fsync flags had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B (predicted 2026-12-23), all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
+  "number": "100",
+  "reason": "the failover target in ms, a threshold"
+ },
+ {
+  "context": "With v2 Raft files ( , 2026-12-24) a run on three other runners (two AWS Xeon 6975P-C, one Azure EPYC 7763), none with the MSFT NVMe Accelerator disk, put 3,000 of 3,000 under 100 ms, while the same server, store and fsync flags had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B (predicted 2026-12-23), all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
+  "number": "13",
+  "reason": "kills of 100 ms or more in the v2 arm of the Raft files A/B (predicted 2026-12-23, run 2026-12-24): F2's 3 + 10 (bench/predictions/2026-12-23-raft-files-ab.md, Outcome), all 13 in dispatch 3's raw file (bench/results/raft-files-ab-gha-3e55b61/03-51518343797/raft-files-ab.json)"
+ },
+ {
+  "context": "With v2 Raft files ( , 2026-12-24) a run on three other runners (two AWS Xeon 6975P-C, one Azure EPYC 7763), none with the MSFT NVMe Accelerator disk, put 3,000 of 3,000 under 100 ms, while the same server, store and fsync flags had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B (predicted 2026-12-23), all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
+  "number": "600",
+  "reason": "kills in that A/B's v2 arm: 3 scored runners x 4 v2 blocks x 50 kills"
+ },
+ {
+  "context": "a run on three other runners (two AWS Xeon 6975P-C, one Azure EPYC 7763), none with",
+  "number": "6975",
+  "reason": "part of the CPU model name"
+ },
+ {
+  "context": "a run on three other runners (two AWS Xeon 6975P-C, one Azure EPYC 7763), none with",
+  "number": "7763",
+  "reason": "part of the CPU model name"
+ },
+ {
+  "context": "With v2 Raft files ( , 2026-12-24) a run on three other runners (two AWS Xeon 6975P-C, one Azure EPYC 7763), none with the MSFT NVMe Accelerator disk, put 3,000 of 3,000 under 100 ms, while the same server, store and fsync flags had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B (predicted 2026-12-23), all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
+  "number": "50",
+  "reason": "kills per failover group in the Raft files A/B, predicted 2026-12-23, run 2026-12-24 (scripts/raft_files_ab.py --kills 50)"
+ },
+ {
+  "context": "With v2 Raft files ( , 2026-12-24) a run on three other runners (two AWS Xeon 6975P-C, one Azure EPYC 7763), none with the MSFT NVMe Accelerator disk, put 3,000 of 3,000 under 100 ms, while the same server, store and fsync flags had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B (predicted 2026-12-23), all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
+  "number": "500",
+  "reason": "kills per block in the 2026-12-24 A/B (kills_ab, KILLS 500)"
+ },
+ {
+  "context": "The code of 2026-12-22 ( , fsync on",
+  "number": "2026",
+  "reason": "date of the scored rerun"
+ },
+ {
+  "context": "and one Azure EPYC 7763 (Virtual Disk), none with the MSFT NVMe Accelerator disk that all three scored runners of the Raft files A/B (predicted 2026-12-23, run 2026-12-24) had (the 2026-12-22 run's disk model is not recorded); the fsync probe saw 2, 0 and 7 syncs of 20 ms or more in 66 to 68 minutes of probing each.",
+  "number": "68",
+  "reason": "probe spans by the probe files' own first and last records: 66.3, 66.0 and 68.1 minutes (bench/results/failover-ab-51657856929/kills-ab-probe-{0,1,2}.jsonl, t_ns of the start and stop lines)"
+ },
+ {
+  "context": "its fsync probe saw 2, 0 and 7 syncs of 20 ms or more in 66 to 68 minutes of probing each. In the Raft files A/B",
+  "number": "68",
+  "reason": "probe spans by the probe files' own first and last records: 66.3, 66.0 and 68.1 minutes (bench/results/failover-ab-51657856929/kills-ab-probe-{0,1,2}.jsonl, t_ns of the start and stop lines)"
+ },
+ {
+  "context": "had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B, all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
+  "number": "8573",
+  "reason": "part of the CPU model name (Intel Xeon Platinum 8573C)"
+ },
+ {
+  "context": "had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B, all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
+  "number": "200",
+  "reason": "v2 kills per runner in the Raft files A/B; Raft files A/B outcome (bench/results/raft-files-ab-gha-3e55b61/0{3,4,6}-*/raft-files-ab.json): v2 kills of 100 ms or more 13, 0, 0 of 200 each; CPU 9V74, 9V74, 8573C; disk_model MSFT NVMe Accelerator v1.0 in all three"
+ },
+ {
+  "context": "With v2 Raft files ( , 2026-12-24) a run on three other runners (two AWS Xeon 6975P-C, one Azure EPYC 7763), none with the MSFT NVMe Accelerator disk, put 3,000 of 3,000 under 100 ms, while the same server, store and fsync flags had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B (predicted 2026-12-23), all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
+  "number": "8573",
+  "reason": "part of the CPU model name (Intel Xeon Platinum 8573C)"
+ },
+ {
+  "context": "With v2 Raft files ( , 2026-12-24) a run on three other runners (two AWS Xeon 6975P-C, one Azure EPYC 7763), none with the MSFT NVMe Accelerator disk, put 3,000 of 3,000 under 100 ms, while the same server, store and fsync flags had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B (predicted 2026-12-23), all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
+  "number": "200",
+  "reason": "v2 kills per runner in the Raft files A/B; Raft files A/B outcome (bench/results/raft-files-ab-gha-3e55b61/0{3,4,6}-*/raft-files-ab.json): v2 kills of 100 ms or more 13, 0, 0 of 200 each; CPU 9V74, 9V74, 8573C; disk_model MSFT NVMe Accelerator v1.0 in all three"
+ },
+ {
+  "context": "(predicted 2026-12-23, run 2026-12-24) all 13 slow kills were on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each, and none of the three had the probe. By inference, this run did not draw a runner like the one behind those 13 slow kills",
+  "number": "2026",
+  "reason": "Raft files A/B: predicted 2026-12-23 (bench/predictions/2026-12-23-raft-files-ab.md); its scored runs created 2026-12-24 05:31-06:16Z"
+ },
+ {
+  "context": "(predicted 2026-12-23, run 2026-12-24) all 13 slow kills were on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each, and none of the three had the probe. By inference, this run did not draw a runner like the one behind those 13 slow kills",
+  "number": "13",
+  "reason": "Raft files A/B outcome (bench/results/raft-files-ab-gha-3e55b61/0{3,4,6}-*/raft-files-ab.json): v2 kills of 100 ms or more 13, 0, 0 of 200 each; CPU 9V74, 9V74, 8573C; disk_model MSFT NVMe Accelerator v1.0 in all three"
+ },
+ {
+  "context": "(predicted 2026-12-23, run 2026-12-24) all 13 slow kills were on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each, and none of the three had the probe. By inference, this run did not draw a runner like the one behind those 13 slow kills",
+  "number": "8573",
+  "reason": "part of the CPU model name (Intel Xeon Platinum 8573C)"
+ },
+ {
+  "context": "(predicted 2026-12-23, run 2026-12-24) all 13 slow kills were on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each, and none of the three had the probe. By inference, this run did not draw a runner like the one behind those 13 slow kills",
+  "number": "200",
+  "reason": "Raft files A/B outcome (bench/results/raft-files-ab-gha-3e55b61/0{3,4,6}-*/raft-files-ab.json): v2 kills of 100 ms or more 13, 0, 0 of 200 each; CPU 9V74, 9V74, 8573C; disk_model MSFT NVMe Accelerator v1.0 in all three"
+ },
+  {
+   "context": "Rerun on 2026-12-24 on another pair of runners",
+   "number": "2026",
+   "reason": "date of the run"
+  },
+  {
+   "context": "on another pair of runners, 2026-12-24: not met.",
+   "number": "2026",
+   "reason": "date of the run"
+  },
+  {
+   "context": "Xeon 8573C shards, tunnel p50 53.7 ms",
+   "number": "8573",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "Xeon Platinum 8573C runner in southcentralus",
+   "number": "8573",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "orders/s, 0 errors, every shard log replayed identically;",
+   "number": "0",
+   "reason": "every row's loadgen.errors is 0 in bench/results/multihost-trace-gha-51688010696-20261224.json (claim 1 requires it)"
+  },
+  {
+   "context": "orders/s in all 6 rows, 0 errors",
+   "number": "6",
+   "reason": "remote rows in the multihost trace result (3 blocks x engine and echo)"
+  },
+  {
+   "context": "orders/s in all 6 rows, 0 errors",
+   "number": "0",
+   "reason": "every row's loadgen.errors is 0 in bench/results/multihost-trace-gha-51688010696-20261224.json (claim 1 requires it)"
+  },
+  {
+   "context": "not met in 6 of 6; after the first 2 s,",
+   "number": "6",
+   "reason": "rows over the bound of 6 (scored.rows added_ms.b1_idle100 all over 5)"
+  },
+  {
+   "context": "so the predicted at most 5 ms is not met there either",
+   "number": "5",
+   "reason": "the prediction's bound (bench/predictions/2026-12-24-multihost-trace.md, claims 2 to 4)"
+  },
+  {
+   "context": "so the predicted at most 5 ms was not met in 6 of 6. From 2 s on",
+   "number": "5",
+   "reason": "the prediction's bound (bench/predictions/2026-12-24-multihost-trace.md, claims 2 to 4)"
+  },
+  {
+   "context": "so the predicted at most 5 ms was not met in 6 of 6. From 2 s on",
+   "number": "6",
+   "reason": "rows over the bound of 6 (scored.rows added_ms.b1_idle100 all over 5)"
+  },
+  {
+   "context": "The client starts about 1 s behind schedule (24 connects in a row)",
+   "number": "24",
+   "reason": "loadgen's connections, one per symbol (24 symbols)"
+  },
+  {
+   "context": "The load generator opens its 24 connections one after another",
+   "number": "24",
+   "reason": "loadgen's connections, one per symbol (24 symbols)"
+  },
+  {
+   "context": "Prediction (claim 1 of 5 held) and outcome:",
+   "number": "1",
+   "reason": "claims true in scored.claims of the multihost trace result"
+  },
+  {
+   "context": "Prediction (claim 1 of 5 held) and outcome:",
+   "number": "5",
+   "reason": "claims in bench/predictions/2026-12-24-multihost-trace.md"
+  },
+  {
+   "context": "connect all 24 before stamping the start",
+   "number": "24",
+   "reason": "loadgen's connections, one per symbol (24 symbols)"
+  },
+  {
+   "context": "steady seconds over 70 ms, seconds 3 and 7 (99.9 and 108.1 ms)",
+   "number": "70",
+   "reason": "the outcome's reading threshold (per-second RTT p99 over 70 ms, bench/predictions/2026-12-24-multihost-trace.md), not a measurement"
+  },
+  {
+   "context": "The per-shard Deployments run (2026-12-25;",
+   "number": "2026",
+   "reason": "the run's date (2026-12-25 UTC)"
+  },
+  {
+   "context": "one-pod Deployments at a 500m CPU request",
+   "number": "500",
+   "reason": "the variant's CPU request, a config value in k8s/exchange-deployments.yaml"
+  },
+  {
+   "context": "and the same StatefulSet at 500m. On the node's",
+   "number": "500",
+   "reason": "the sts500 arm's CPU request, a config value (k8s/podkill_variant_cell.sh)"
+  },
+  {
+   "context": "The run used 8 runners of three CPU models",
+   "number": "8",
+   "reason": "the run's design: 8 runner cells (.github/workflows/podkill-variant.yml)"
+  },
+  {
+   "context": "Deployments at a 500m request (the non-default manifest)",
+   "number": "500",
+   "reason": "the variant's CPU request, a config value"
+  },
+  {
+   "context": "every pod kill recovered in under 5 s cold",
+   "number": "5",
+   "reason": "the roadmap's target, under 5 s"
+  },
+  {
+   "context": "the 24 first kills on a node",
+   "number": "24",
+   "reason": "the design: 8 runners x 3 dep500 blocks, one first kill each"
+  },
+  {
+   "context": "On the node's 4 allocatable CPUs",
+   "number": "4",
+   "reason": "allocatable CPUs of a 4-vCPU kind node (node facts in every block)"
+  },
+  {
+   "context": "with three 500m shards, in the Deployments arm and the 500m StatefulSet arm alike",
+   "number": "500",
+   "reason": "the variant's CPU request, a config value"
+  },
+  {
+   "context": "against 3.95 with three 1-CPU shards",
+   "number": "1",
+   "reason": "the default's CPU request, a config value in k8s/exchange.yaml"
+  },
+  {
+   "context": "no room for a fourth 1-CPU pod",
+   "number": "1",
+   "reason": "the default's CPU request, a config value"
+  },
+  {
+   "context": "and on each of the 8 runners of three CPU models",
+   "number": "8",
+   "reason": "the run's design: 8 runner cells"
+  },
+  {
+   "context": "local-path provisioner, 3 per block",
+   "number": "3",
+   "reason": "72 events over 24 dep500 blocks: outcome.dep500_other_failed_scheduling_by_pod"
+  },
+  {
+   "context": "| Arm, over the 8 runners of three CPU models | Kills | 5 s or more |",
+   "number": "8",
+   "reason": "the run's design: 8 runner cells"
+  },
+  {
+   "context": "| Arm, over the 8 runners of three CPU models | Kills | 5 s or more |",
+   "number": "5",
+   "reason": "the roadmap's target, under 5 s"
+  },
+  {
+   "context": "| Default StatefulSet, 1 CPU request |",
+   "number": "1",
+   "reason": "the default's CPU request, a config value"
+  },
+  {
+   "context": "| StatefulSet, 500m request |",
+   "number": "500",
+   "reason": "the sts500 arm's CPU request, a config value"
+  },
+  {
+   "context": "| Per-shard Deployments, 500m request |",
+   "number": "500",
+   "reason": "the variant's CPU request, a config value"
+  },
+  {
+   "context": "Claims 5 and 8 were secondary",
+   "number": "5",
+   "reason": "claim number in bench/predictions/2026-12-25-podkill-deployments.md"
+  },
+  {
+   "context": "Claims 5 and 8 were secondary",
+   "number": "8",
+   "reason": "claim number in the prediction"
+  },
+  {
+   "context": "Claim 8's count, 10 of 192",
+   "number": "8",
+   "reason": "claim number in the prediction"
+  },
+  {
+   "context": "kills at 5 s or more in this run over the 8 runners of three CPU models",
+   "number": "8",
+   "reason": "the run's design: 8 runner cells"
+  },
+  {
+   "context": "kills at 5 s or more in this run over the 8",
+   "number": "5",
+   "reason": "the roadmap's target, under 5 s"
+  },
+  {
+   "context": "wording. Claim 5: the 500m StatefulSet's",
+   "number": "5",
+   "reason": "claim number in the prediction"
+  },
+  {
+   "context": "Claim 5: the 500m StatefulSet's",
+   "number": "500",
+   "reason": "the sts500 arm's CPU request, a config value"
+  },
+  {
+   "context": "met after a 30 s node warm-up",
+   "number": "30",
+   "reason": "the warm-node run's design (bench/predictions/2026-12-21-podkill-warm.md)"
+  },
+  {
+   "context": "(arithmetic: no arm ran Deployments at 1 CPU)",
+   "number": "1",
+   "reason": "the default's CPU request, a config value in k8s/exchange.yaml"
+  },
+ {
+  "context": "an exploratory diagnosis (2026-12-25, unscored)",
+  "number": "2026",
+  "reason": "a date"
+ },
+ {
+  "context": "replayed the same input at 1M/s, one shard",
+  "number": "1",
+  "reason": "the offered rate per shard, a config value of the plan's rounds"
+ },
+ {
+  "context": "Under the plan's rule 7 (an arm at most 0.5x",
+  "number": "7",
+  "reason": "the plan's rule number (bench/predictions/2026-12-24-tenshard-diag.md)"
+ },
+ {
+  "context": "Under the plan's rule 7 (an arm at most 0.5x",
+  "number": "0.5",
+  "reason": "the plan's rule 7 threshold"
+ },
+ {
+  "context": "A 1 MiB log buffer was not",
+  "number": "1",
+  "reason": "the arm's --log-buffer-bytes 1048576, a config value"
+ },
+ {
+  "context": "the 10 s rounds end with about 401,000 orders per book",
+  "number": "10",
+  "reason": "the rounds' window, a config value of the plan"
+ },
+ {
+  "context": "the 10 s rounds end with about 401,000 orders per book",
+  "number": "401,000",
+  "reason": "3,208,446 resting orders after 10M messages (the plan's addendum, a replay count) over 8 symbols, rounded down"
+ },
+ {
+  "context": "a run past about 13M messages would double again",
+  "number": "13",
+  "reason": "arithmetic: the third doubling's position 6.536M (the plan's addendum) times 2"
+ },
+ {
+  "context": "the larger reserve costs about 320 MiB per shard, 3.2 GiB across ten",
+  "number": "320",
+  "reason": "arithmetic: 8 books x (524,288 x 48-byte orders + 1,048,576 x 16-byte id slots) = 320 MiB"
+ },
+ {
+  "context": "the larger reserve costs about 320 MiB per shard, 3.2 GiB across ten",
+  "number": "3.2",
+  "reason": "arithmetic: ten shards x 320 MiB"
  }
  ],
  "cross_machine": [
@@ -16603,7 +18054,51 @@
   },
   {"label": "3 runners of two CPU models", "reason": "Raft files A/B: every figure is a v2/v1 ratio of paired blocks within one runner, geometric mean over the three scored runners (two AMD EPYC 9V74, one Intel Xeon Platinum 8573C); the AMD EPYC 7763 is in the file only as the CPU of two gated-out dispatches, which hold no figure", "models": ["AMD EPYC 9V74 80-Core Processor", "INTEL(R) XEON(R) PLATINUM 8573C", "AMD EPYC 7763 64-Core Processor"]},
   {"label": "One runner is that runner's figures", "reason": "Raft files A/B limit: the 1.26/1.22 and 19/10 figures are the one Intel Xeon Platinum 8573C runner's (by_cpu in the score file), named against the default switch that rests on all 3 scored runners (two AMD EPYC 9V74); the AMD EPYC 7763 is in the file only as the CPU of two gated-out dispatches, which hold no figure", "models": ["AMD EPYC 9V74 80-Core Processor", "INTEL(R) XEON(R) PLATINUM 8573C", "AMD EPYC 7763 64-Core Processor"]},
-  {"label": "The 14 parts ran on six CPU models", "reason": "100M week (run 51413915693): each figure is a week total or a min/max over the 14 parts, one part per runner, and the runners drew six CPU models (raw.parts.*.machine_before.cpu_model in bench/results/week100m-score-gha-51413915693.json); the sentence names that, and the prediction's Outcome lists each part's model", "models": ["AMD EPYC 7763 64-Core Processor", "AMD EPYC 9V45 96-Core Processor", "AMD EPYC 9V74 80-Core Processor", "INTEL(R) XEON(R) PLATINUM 8573C", "Intel(R) Xeon(R) 6975P-C", "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz"]}
+  {"label": "The 14 parts ran on six CPU models", "reason": "100M week (run 51413915693): each figure is a week total or a min/max over the 14 parts, one part per runner, and the runners drew six CPU models (raw.parts.*.machine_before.cpu_model in bench/results/week100m-score-gha-51413915693.json); the sentence names that, and the prediction's Outcome lists each part's model", "models": ["AMD EPYC 7763 64-Core Processor", "AMD EPYC 9V45 96-Core Processor", "AMD EPYC 9V74 80-Core Processor", "INTEL(R) XEON(R) PLATINUM 8573C", "Intel(R) Xeon(R) 6975P-C", "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz"]},
+  {"label": "The cause is not established: one VM per run does not separate the CPU model", "reason": "the unscored-attempts bullet gives the inline loopback p99 read on the three EPYC 7763 runs (two unscored attempts and the scored run) and on the one void EPYC 9V45 attempt as readings side by side, each model named beside its figures; it attributes the difference to nothing and says the cause is not established, since one VM per run does not separate the CPU model from the host, hypervisor or neighbours", "models": ["AMD EPYC 7763 64-Core Processor", "AMD EPYC 9V45 96-Core Processor"]},
+ {
+  "label": "two AWS Xeon 6975P-C, one Azure EPYC 7763",
+  "reason": "the 2026-12-24 failover A/B (bench/predictions/2026-12-24-failover-fsync-loop-ab.md) drew two Intel Xeon 6975P-C runners and one AMD EPYC 7763, one ABBA set of 2,000 kills each; each arm's count and the probe counts span all three runners, which the sentence names, and no comparison between models is made",
+  "models": [
+   "Intel(R) Xeon(R) 6975P-C",
+   "AMD EPYC 7763 64-Core Processor"
+  ]
+ },
+ {
+  "label": "three other runners (two AWS Xeon 6975P-C, one Azure EPYC 7763)",
+  "reason": "the Limits bullet gives two pre-registered fsync-on runs side by side, each a total over its own three runners, named in the bullet: 3d87352 (v1 Raft files; an Intel Xeon Platinum 8370C and two AMD EPYC 9V45) and 85233c1 (v2 Raft files; two Xeon 6975P-C, one EPYC 7763). It attributes the difference to neither the CPU nor the store alone: it says the second run drew no MSFT NVMe Accelerator disk, and that the same v2 store had kills over 100 ms on 2026-12-24 in the Raft files A/B (predicted 2026-12-23), all on one of its three runners, the other two having none in 200 each, all three with that disk",
+  "models": [
+   "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+   "AMD EPYC 9V45 96-Core Processor",
+   "Intel(R) Xeon(R) 6975P-C",
+   "AMD EPYC 7763 64-Core Processor"
+  ]
+ },
+  {
+   "label": "another pair of runners",
+   "reason": "the 2026-12-24 multihost trace result holds two machines (shards on an Intel Xeon Platinum 8573C runner, the client on an AMD EPYC 9V74 runner) and its row also quotes the 2026-12-17 run (EPYC 7763 shards, EPYC 9V74 client); the two runs are stated separately, each with its pair named, and their p99s are not set side by side as one comparison",
+   "models": ["AMD EPYC 7763 64-Core Processor", "AMD EPYC 9V74 80-Core Processor", "INTEL(R) XEON(R) PLATINUM 8573C"]
+  },
+  {
+   "label": "8 runners of three CPU models",
+   "reason": "pod-kill variant run (bench/results/podkill-variant-score-51713681072.json): every figure is pooled over all 8 runners, or compares arms inside one run order or one runner's own paired blocks; no comparison between CPU models is made, and per-model counts stay in the result file",
+   "models": [
+    "AMD EPYC 7763 64-Core Processor",
+    "AMD EPYC 9V74 80-Core Processor",
+    "Intel(R) Xeon(R) 6975P-C"
+   ]
+  },
+ {
+  "label": "on six runners of five CPU models",
+  "reason": "the exploratory diagnosis gives ranges over six single-runner jobs on five CPU models; every ratio in it (an arm against r1m, r1m-short against r1m) compares two rounds of one job on one runner, and the paragraph says no two jobs of a set shared a model",
+  "models": [
+   "AMD EPYC 9V45 96-Core Processor",
+   "AMD EPYC 9V74 80-Core Processor",
+   "INTEL(R) XEON(R) PLATINUM 8573C",
+   "Intel(R) Xeon(R) 6973P-C",
+   "Intel(R) Xeon(R) 6975P-C"
+  ]
+ }
  ],
  "site_literal": [
   {

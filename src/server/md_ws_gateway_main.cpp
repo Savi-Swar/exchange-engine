@@ -1,7 +1,7 @@
 // md_ws_gateway: market data over websocket for external subscribers.
 //
 //   md_ws_gateway --port 8080 --targets h:p[,h:p...] --symbols N [--depth 10]
-//                 [--max-buffer-bytes 4194304] [--writers 1]
+//                 [--max-buffer-bytes 4194304] [--writers 1] [--close-timeout-ms 5000]
 //                 [--writer-wait poll|epoll] [--write-mode copy|shared]
 //
 // In-cluster the feed is UDP (md_udp.h) and the gRPC stream; this gateway is
@@ -12,7 +12,12 @@
 // (snapshot_begin, one level per line, snapshot_end) and then every delta and
 // trade in engine sequence order. A client that cannot keep up (outbound
 // buffer over --max-buffer-bytes) is closed rather than buffered without bound,
-// the same policy as the gRPC stream.
+// the same policy as the gRPC stream. A closing connection (that cut, the echo of a
+// client's close frame, a socket error) is closed once its close frame is out, or
+// --close-timeout-ms after it started closing with whatever is left unsent (0: no
+// limit, the behaviour before 2026-12-25), so a client that never reads again does
+// not keep its socket. What a closing connection's client sends meanwhile is read and
+// dropped, so it cannot wake the writer on every pass.
 //
 // Threads: one gRPC reader per shard frames each update once and queues it to
 // every writer. --writers K threads (ws-write-<i>, default 1) each own a share
@@ -67,6 +72,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cerrno>
 #include <chrono>
 #include <climits>
 #include <csignal>
@@ -83,6 +89,7 @@
 #include <vector>
 
 #include "exchange.grpc.pb.h"
+#include "server/cancel_slots.h"
 #include "server/channel_args.h"
 
 namespace xv1 = exchange::v1;
@@ -98,6 +105,7 @@ struct Args {
   int writers = 1;  // threads that own the connections (connection i on writer i mod K)
   bool epoll_wait = false;    // --writer-wait epoll (else poll, the original loop)
   bool shared_write = false;  // --write-mode shared (else copy, the original drain)
+  long close_timeout_ms = 5000;  // a closing connection's limit; 0 = none
 };
 
 bool set_wait(Args& a, const std::string& v) {
@@ -120,12 +128,28 @@ bool set_write(Args& a, const std::string& v) {
   return true;
 }
 
-[[noreturn]] void usage() {
-  std::fprintf(stderr,
-               "usage: md_ws_gateway --port P --targets h:p[,h:p...] --symbols N [--depth D] "
-               "[--max-buffer-bytes B] "
-               "[--writers K] [--writer-wait poll|epoll] [--write-mode copy|shared]\n");
-  std::exit(2);
+[[noreturn]] void usage(int code = 2) {
+  std::fprintf(
+      code == 0 ? stdout : stderr,
+      "usage: md_ws_gateway --port P --targets h:p[,h:p...] --symbols N [--depth D] "
+      "[--max-buffer-bytes B] "
+      "[--writers K] [--writer-wait poll|epoll] [--write-mode copy|shared] "
+      "[--close-timeout-ms MS]\n"
+      "  --close-timeout-ms MS  close a closing connection (slow-consumer cut, close echo)\n"
+      "                         MS after it started closing, sent or not (default 5000;\n"
+      "                         0 = wait for its close frame to go out however long;\n"
+      "                         at most 86400000)\n");
+  std::exit(code);
+}
+
+// A whole decimal number in [0, max], or the usage error.
+long parse_nonneg(const std::string& v, long max) {
+  if (v.empty() || v[0] < '0' || v[0] > '9') usage();
+  char* end = nullptr;
+  errno = 0;
+  long n = std::strtol(v.c_str(), &end, 10);
+  if (errno != 0 || *end != '\0' || n > max) usage();
+  return n;
 }
 
 Args parse(int argc, char** argv) {
@@ -158,7 +182,11 @@ Args parse(int argc, char** argv) {
       if (!set_wait(a, next())) usage();
     } else if (s == "--write-mode") {
       if (!set_write(a, next())) usage();
-    } else
+    } else if (s == "--close-timeout-ms")
+      a.close_timeout_ms = parse_nonneg(next(), 86'400'000);  // a day: no overflow in ns
+    else if (s == "--help")
+      usage(0);
+    else
       usage();
   }
   if (a.targets.empty() || a.writers < 1 || a.writers > 64) usage();
@@ -356,13 +384,14 @@ class Gateway {
         args_.port, args_.targets.size(), args_.symbols, args_.writers, wait_name(), write_name());
     for (size_t i = 0; i < workers_.size(); ++i)
       workers_[i]->th = std::thread([this, i] { writer(i); });
-    for (const std::string& t : args_.targets) readers_.emplace_back([this, t] { reader(t); });
+    for (size_t i = 0; i < args_.targets.size(); ++i)
+      readers_.emplace_back([this, i] { reader(i, args_.targets[i]); });
 
     // This thread only accepts; connection i goes to writer i mod K, which owns
     // it from then on: handshake, reads, frames, writes, close.
     size_t next = 0;
-    // Test only: a small send buffer on every client socket, so a test reaches short
-    // writes with a few hundred KB instead of the kernel's autotuned megabytes.
+    // Test only: SO_SNDBUF on every client socket, so a test fills a socket with a few
+    // hundred KB instead of the kernel's autotuned megabytes.
     int test_sndbuf = 0;
     if (const char* e = std::getenv("EXCHANGE_TEST_WS_SNDBUF")) test_sndbuf = std::atoi(e);
     while (!stop_.load()) {
@@ -386,9 +415,14 @@ class Gateway {
     for (auto& w : workers_) w->wake();
     for (auto& w : workers_) w->th.join();
     close(lfd);
+    // A reader blocks in Read() until its shard sends something; a shard that is up but
+    // silent would hold it, and this join, for ever. stop_ is set by now (the signal
+    // handler only sets it): cancel every open call here, never from the handler.
+    reader_calls_.cancel_all();
     for (auto& t : readers_) t.join();
-    uint64_t frames = 0, served = 0, dropped = 0;
+    uint64_t frames = 0, served = 0, dropped = 0, close_timeouts = 0;
     for (auto& w : workers_) {
+      close_timeouts += w->close_timeouts;
       frames += w->frames;
       served += w->served;
       dropped += w->dropped;
@@ -421,6 +455,8 @@ class Gateway {
           quant_us(w.loop_ns, 0.99), static_cast<unsigned long long>(w.writes),
           static_cast<unsigned long long>(w.short_writes));
     }
+    std::fprintf(stderr, "md_ws_gateway: %llu closing connection(s) closed at the close timeout\n",
+                 static_cast<unsigned long long>(close_timeouts));
     return 0;
   }
 
@@ -438,8 +474,11 @@ class Gateway {
     std::string out;  // bytes to write
     bool upgraded = false;
     bool closing = false;
+    bool closing_timed = false;  // closing_since is set
+    bool in_eof = false;         // a closing connection's peer sent FIN: its input no longer asked
     bool in_armed = true;    // epoll: EPOLLIN in the interest set
     bool out_armed = false;  // epoll: EPOLLOUT in the interest set
+    std::chrono::steady_clock::time_point closing_since;  // first sweep that saw it closing
     std::vector<bool> wants;
   };
 
@@ -453,7 +492,7 @@ class Gateway {
     std::deque<Item> q;
     std::vector<int> fresh;
     std::vector<std::unique_ptr<Conn>> conns;
-    uint64_t frames = 0, served = 0, dropped = 0;
+    uint64_t frames = 0, served = 0, dropped = 0, close_timeouts = 0;
     int ep = -1;          // --writer-wait epoll: this writer's epoll set
     int64_t q_since = 0;  // under mu: when the oldest update now in q was queued
     // Pass statistics (writer thread only), printed at exit.
@@ -555,8 +594,11 @@ class Gateway {
       pfds.clear();
       pfds.push_back({w.wake_r, POLLIN, 0});
       const size_t polled = w.conns.size();
-      for (auto& c : w.conns)
-        pfds.push_back({c->fd, static_cast<short>(POLLIN | (c->out.empty() ? 0 : POLLOUT)), 0});
+      for (auto& c : w.conns) {
+        short ev = c->in_eof ? 0 : POLLIN;
+        if (!c->out.empty()) ev = static_cast<short>(ev | POLLOUT);
+        pfds.push_back({c->fd, ev, 0});
+      }
       const int64_t t_wait = now_ns();
       int n = poll(pfds.data(), static_cast<nfds_t>(pfds.size()), 100);
       const int64_t t_ret = now_ns();
@@ -567,16 +609,31 @@ class Gateway {
         Conn& c = *w.conns[i];
         short re = pfds[i + 1].revents;
         if (re & (POLLERR | POLLHUP | POLLNVAL)) c.closing = true;
-        if (!c.closing && (re & POLLIN)) on_readable(w, c);
-        // A closing connection still flushes: its buffer holds the close frame (a
-        // slow-consumer cut or a close echo), and it is closed once that is out.
-        // (Before 2026-12-24 a closing connection was never flushed here, so a cut
-        // client whose socket was full kept its connection until the gateway exited.)
+        if (re & POLLIN) {
+          if (!c.closing)
+            on_readable(w, c);
+          else
+            discard_input(c);
+        }
+        // A closing connection is still flushed: its buffer holds the close frame (a
+        // slow-consumer cut or a close echo), and the sweep below closes it once empty.
         if (re & POLLOUT) flush(w, c);
       }
-      // Close what asked to close once its buffer drained (or immediately on error).
+      // Close what asked to close once its buffer drained (or immediately on error), or
+      // once it has been closing for --close-timeout-ms, whatever is still unsent. The
+      // clock starts at the sweep of the pass that set `closing` and is never extended.
+      const auto now = std::chrono::steady_clock::now();
       for (size_t i = 0; i < w.conns.size();) {
         Conn& c = *w.conns[i];
+        if (c.closing && !c.out.empty() && args_.close_timeout_ms > 0) {
+          if (!c.closing_timed) {
+            c.closing_timed = true;
+            c.closing_since = now;
+          } else if (now - c.closing_since >= std::chrono::milliseconds(args_.close_timeout_ms)) {
+            c.out.clear();
+            ++w.close_timeouts;
+          }
+        }
         if (c.closing && c.out.empty()) {
           close(c.fd);
           w.conns.erase(w.conns.begin() + static_cast<long>(i));
@@ -662,7 +719,7 @@ class Gateway {
 
   // gRPC reader: one shard's stream in, books updated, each update framed once
   // and queued to every writer.
-  void reader(const std::string& target) {
+  void reader(size_t idx, const std::string& target) {
     while (!stop_.load()) {
       // A new channel on every resubscribe, so a restarted shard is reached within the
       // test's bound even with gRPC's default backoff (tools/tests/evidence/
@@ -674,6 +731,9 @@ class Gateway {
       xv1::MarketDataRequest req;
       req.set_depth(args_.depth);
       auto stream = stub->SubscribeMarketData(&ctx, req);
+      // Held for cancel_all() until the end of this scope; declared after ctx, so cleared
+      // before ctx dies. A stop already under way cancels the call at once.
+      auto held = reader_calls_.hold(idx, ctx);
       {  // a (re)subscription starts with a full snapshot: forget the old books
         std::lock_guard<std::mutex> lk(books_mu_);
         for (Book& b : books_) {
@@ -882,6 +942,20 @@ class Gateway {
       while (parse_frame(w, c)) {
       }
   }
+  // A closing connection's input is read and dropped (RFC 6455 5.5.1: after its close
+  // frame an endpoint sends nothing more, and the gateway has nothing to answer). Left
+  // unread, a byte or a FIN would wake poll on every pass for as long as the close frame
+  // waits, and close() with unread input sends a reset that can drop that frame from the
+  // socket. A FIN stops the reads (the peer may still read: the flush goes on); an error
+  // means nothing more can be sent either.
+  static void discard_input(Conn& c) {
+    char buf[4096];
+    ssize_t n = read(c.fd, buf, sizeof buf);
+    if (n == 0)
+      c.in_eof = true;
+    else if (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK)
+      c.out.clear();
+  }
   void handshake(Worker& w, Conn& c) {
     size_t end = c.in.find("\r\n\r\n");
     if (end == std::string::npos) {
@@ -977,6 +1051,9 @@ class Gateway {
   Args args_;
   std::atomic<bool> stop_{false};
   std::vector<std::thread> readers_;
+  // Reader i's open call. TryCancel is thread-safe; grpcpp/client_context.h (gRPC 1.85.4):
+  // "This method is thread-safe, and can be called multiple times from any thread."
+  exchange::net::CancelSlots<grpc::ClientContext> reader_calls_{args_.targets.size()};
   std::mutex books_mu_;
   std::vector<Book> books_;
   std::vector<std::unique_ptr<Worker>> workers_;
