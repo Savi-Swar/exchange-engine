@@ -96,7 +96,10 @@ def test_a_slow_connect_is_not_a_backlog(tmp_path):
     """The shard starts listening about 1 s after loadgen starts: loadgen's first connect
     is refused and retried every 100 ms (connect_tcp), as 24 connects in a row are slow
     across hosts. Connecting first, the start comes after that time, so the run is not
-    behind schedule by it (stamped first, it was about 1 s - 300 ms behind)."""
+    behind schedule by it (stamped first, it was about 1 s - 300 ms behind). The approved
+    test delayed accept() by 50 ms per connection instead, but the kernel completes the
+    handshake before accept(), so a slow accept() never slows connect(); a listener that
+    refuses and then comes up late does, through connect_tcp's own retry."""
     port, bport = free_port(), free_port()
     out = tmp_path / "lg.json"
     t_launch = time.time_ns()
@@ -147,8 +150,9 @@ def test_connect_ns_is_zero_for_clients_that_connect_in_their_threads(tmp_path):
 @needs_build
 def test_an_unreplicated_shard_traces_every_request_it_answers(tmp_path):
     """--order-trace without --replicas: one Serve record per read; their request counts
-    add up to every request loadgen sent, recv <= handled <= sent in each, and the
-    clock sidecar puts them on the wall clock inside the run."""
+    add up to every request loadgen sent, recv <= handled <= sent in each, the handler's
+    stamp is taken before the send (a send() call lies between it and the last stamp),
+    and the clock sidecar puts them on the wall clock inside the run."""
     port, bport = free_port(), free_port()
     logs = tmp_path / "s0"
     s = shard(port, bport, logs, ["--order-trace"])
@@ -166,11 +170,21 @@ def test_an_unreplicated_shard_traces_every_request_it_answers(tmp_path):
         stop(s)
     t1 = time.time_ns()
     assert r.returncode == 0, r.stderr.decode()[-2000:]
-    sent = json.loads(out.read_text())["messages"]
+    lg = json.loads(out.read_text())
+    sent = lg["messages"]
+    assert lg["binary_client"] == "shared" and lg["connect_ns"] > 0  # connected, and timed
     recs, counts = sts.read_serve(logs / "order-trace.bin")
     assert counts["dropped"] == 0 and counts["other_kinds"] == 0
     assert sum(n for *_, n in recs) == sent == 3000
     assert all(a <= b <= c for a, b, c, _ in recs)
+    # handled -> sent spans a send() syscall; stamped after the send (S5), the handler
+    # time sits one clock read before the last stamp. Medians of this gap, per run:
+    #   hosted Linux runner (offload 51716039794): 5.4 to 6.3 us, smallest gap 2.9 us
+    #   (10 runs); with S5, 27 to 31 ns (5 runs, so the assert fails there);
+    #   Mac: about 1.2 to 4.5 us, smallest 666 ns; with S5, 0 (41.67 ns clock ticks).
+    # 300 ns sits about 10x under Linux's smallest gap and 10x over S5's median.
+    gaps = sorted(c - b for _, b, c, _ in recs)
+    assert gaps[len(gaps) // 2] >= 300, gaps[len(gaps) // 2]
     summ = sts.summarize([logs])
     assert summ["residence"]["requests"] == 3000
     secs = [x["unix_s"] for x in summ["per_second"]]
@@ -388,3 +402,213 @@ def test_client_quantiles_skip_the_warmup(tcab, tmp_path):
     p.write_bytes(struct.pack("<4Q", tcab.CLIENT_MAGIC, 32, 6, 0) + recs.tobytes())
     q = tcab.client_quantiles(p, warmup_per_conn=2)
     assert q["count"] == 4 and q["max_ns"] == 400 and q["p50_ns"] == 200
+
+
+# --- rules the docstrings state (Verifier 1, PR 194) ------------------------------------
+
+
+def rounds_of(ab_p99, aa_p99, ab_cpu=None, aa_cpu=None):
+    """Synthetic runs with a per-round difference: B arm = A arm + d (us of p99, % CPU)."""
+    n = len(ab_p99)
+    ab_cpu = ab_cpu or [0.1] * n
+    aa_cpu = aa_cpu or [0.1] * n
+    out = []
+    for r in range(n):
+        for block, (a, b), dp, dc in (("ab", ("off", "on"), ab_p99[r], ab_cpu[r]),
+                                      ("aa", ("aa_x", "aa_y"), aa_p99[r], aa_cpu[r])):  # fmt: skip
+            for arm in (a, b, b, a):
+                p99 = 200_000 + (dp * 1000 if arm == b else 0)
+                cpu = 10.0 * (1 + (dc / 100 if arm == b else 0))
+                out.append({"round": r, "block": block, "arm": arm, "rc": 0,
+                            "rtt": {"p99_ns": p99}, "cpu": {"us_per_order": cpu}})  # fmt: skip
+    return out
+
+
+def test_the_floor_is_the_largest_absolute_aa_difference(tcab):
+    # median 2.0, largest signed 5.0, largest in size -12.0
+    s = tcab.summary(rounds_of([1, 1, 1, 1], [3, -12, 5, 1]))
+    assert s["p99_us"]["aa_floor"] == pytest.approx(12.0)
+
+
+def test_the_cost_is_the_median_round(tcab):
+    s = tcab.summary(rounds_of([1, 2, 30, 3], [0.5] * 4))
+    assert s["p99_us"]["ab_median"] == pytest.approx(2.5)
+    assert s["p99_us"]["ab_range"] == [pytest.approx(1), pytest.approx(30)]
+
+
+def test_a_failed_run_is_not_counted(tcab):
+    rs = rounds_of([1, 2, 3], [0.5] * 3)
+    # round 2's A/B block: one "on" run failed, with a figure that would move the median
+    bad = next(x for x in rs if x["round"] == 2 and x["arm"] == "on")
+    bad.update(rc=1, rtt={"p99_ns": 10**9})
+    s = tcab.summary(rs)
+    assert "ab_p99_us_diff" not in s["rounds"][2] and s["p99_us"]["rounds"] == 2
+    assert s["p99_us"]["ab_median"] == pytest.approx(1.5)
+
+
+def test_one_run_per_arm_is_refused(tcab):
+    rs = rounds_of([1, 2, 3], [0.5] * 3)
+    rs.remove(next(x for x in rs if x["round"] == 1 and x["arm"] == "off"))
+    s = tcab.summary(rs)
+    assert "ab_p99_us_diff" not in s["rounds"][1] and s["p99_us"]["rounds"] == 2
+    assert "aa_p99_us_diff" in s["rounds"][1]
+
+
+def test_the_bounds_are_the_ruling_s_and_which_side_they_fall(tcab):
+    """2% CPU per order and 20 us of p99 (the coordinator's ruling). The floor must be
+    under the bound (equal cannot resolve it); the cost may equal it."""
+    assert (tcab.BOUND_CPU_PCT, tcab.BOUND_P99_US) == (2.0, 20.0)
+    at_floor = tcab.summary(rounds_of([1] * 3, [20, 1, 1]))
+    assert not at_floor["p99_us"]["resolvable"] and at_floor["verdict"] == "over"
+    at_cost = tcab.summary(rounds_of([20, 20, 20], [1] * 3))
+    assert at_cost["p99_us"]["within"] and at_cost["verdict"] == "within"
+    over = tcab.summary(rounds_of([20.001] * 3, [1] * 3))
+    assert not over["p99_us"]["within"] and over["verdict"] == "over"
+    cpu_at = tcab.summary(rounds_of([1] * 3, [1] * 3, ab_cpu=[2.0] * 3, aa_cpu=[0.5] * 3))
+    assert cpu_at["cpu_pct"]["within"]
+
+
+def test_unanswered_orders_stay_out_of_the_client_quantiles(tcab, tmp_path):
+    np = pytest.importorskip("numpy")
+    recs = np.zeros(5, tcab.CLIENT_DT)
+    recs["seq"] = [0, 1, 2, 3, 4]
+    recs["sent"] = 1_000
+    recs["got"] = [1_100, 1_200, 0, 1_300, 0]  # got 0: never answered
+    p = tmp_path / "t.bin"
+    p.write_bytes(struct.pack("<4Q", tcab.CLIENT_MAGIC, 32, 5, 0) + recs.tobytes())
+    q = tcab.client_quantiles(p, warmup_per_conn=0)
+    assert q["count"] == 3 and q["max_ns"] == 300 and q["p50_ns"] == 200
+
+
+def test_per_second_rows_hold_residence_and_handler_quantiles_hold_handler(tmp_path):
+    base = 1_000_000_000_000
+    # residence 800 us, handler 5 us: the two differ
+    write_trace(tmp_path / "a", [serve(base, 800_000, 10, handled=5_000)])
+    s = sts.summarize([tmp_path / "a"])
+    assert s["per_second"][0]["p99_ns"] == 800_000 and s["per_second"][0]["max_ns"] == 800_000
+    assert s["residence"]["p99_ns"] == 800_000
+    assert s["handler"]["p99_ns"] == 5_000 and s["handler"]["max_ns"] == 5_000
+
+
+def test_the_weighted_quantile_takes_the_value_that_reaches_q_exactly():
+    # half the weight at 10, half at 20: p50 needs 50 of 100, reached at 10
+    assert sts.wquantiles([(10, 50), (20, 50)])["p50_ns"] == 10
+    assert sts.wquantiles([(10, 49), (20, 51)])["p50_ns"] == 20
+
+
+def test_the_per_second_rtt_keeps_the_largest_sample_not_the_last():
+    sec = ps.Seconds()
+    snmp = {k: 0 for k in ps.SNMP_FIELDS}
+    for rtt, socks in ((50.0, 3), (90.0, 5), (60.0, 4)):
+        sec.add(100, snmp, {"sockets": socks, "rtt_ms_max": rtt, "unacked_max": 0,
+                            "retrans_total": 0}, None)  # fmt: skip
+    (row,) = sec.rows
+    assert row["rtt_ms_max"] == 90.0 and row["sockets_max"] == 5
+
+
+def test_the_sampler_s_own_cpu_includes_its_children():
+    """own_cpu_s counts finished children (the ss processes) as well as itself."""
+    c0 = ps.own_cpu_s()
+    subprocess.run([sys.executable, "-c",
+                    "import time\nt = time.process_time()\n"
+                    "while time.process_time() - t < 0.3: pass"], check=True)  # fmt: skip
+    assert ps.own_cpu_s() - c0 >= 0.25
+
+
+def test_a_missing_block_gives_no_figure_and_an_over_verdict(tcab):
+    rs = rounds_of([1, 1, 1], [1, 1, 1])
+    no_aa = tcab.summary([x for x in rs if x["block"] == "ab"])
+    assert no_aa["p99_us"]["aa_floor"] is None and not no_aa["p99_us"]["resolvable"]
+    assert no_aa["verdict"] == "over"
+    no_ab = tcab.summary([x for x in rs if x["block"] == "aa"])
+    assert no_ab["p99_us"]["ab_median"] is None and no_ab["p99_us"]["ab_range"] is None
+    assert not no_ab["p99_us"]["within"] and no_ab["verdict"] == "over"
+
+
+def test_a_floor_of_exactly_zero_resolves(tcab):
+    s = tcab.summary(rounds_of([1, 1, 1], [0, 0, 0], aa_cpu=[0.0] * 3))
+    assert s["p99_us"]["aa_floor"] == 0 and s["p99_us"]["resolvable"]
+    assert s["cpu_pct"]["aa_floor"] == 0 and s["verdict"] == "within"
+
+
+def test_round_differences_keep_their_stated_digits(tcab):
+    s = tcab.summary(rounds_of([1.23456], [0.5], ab_cpu=[1.23456]))
+    assert s["rounds"][0]["ab_p99_us_diff"] == 1.2346  # 4 digits of us
+    assert s["rounds"][0]["ab_cpu_pct_diff"] == 1.235  # 3 digits of percent
+
+
+def test_the_alternation_follows_the_round_s_parity(tcab):
+    assert [tcab.order(("a", "b"), r)[0] for r in range(4)] == ["a", "b", "a", "b"]
+
+
+def client_file(tcab, path, rtts, *, magic=None, size=32):
+    np = pytest.importorskip("numpy")
+    recs = np.zeros(len(rtts), tcab.CLIENT_DT)
+    recs["seq"] = np.arange(len(rtts))
+    recs["sent"] = 1_000
+    recs["got"] = 1_000 + np.asarray(rtts)
+    head = struct.pack("<4Q", tcab.CLIENT_MAGIC if magic is None else magic, size, len(rtts), 0)
+    path.write_bytes(head + recs.tobytes())
+    return path
+
+
+def test_client_quantiles_are_nearest_rank(tcab, tmp_path):
+    q = tcab.client_quantiles(client_file(tcab, tmp_path / "t.bin", range(1, 1001)), 0)
+    assert (q["p50_ns"], q["p99_ns"], q["p999_ns"], q["max_ns"]) == (500, 990, 999, 1000)
+    one = tcab.client_quantiles(client_file(tcab, tmp_path / "u.bin", [7]), 0)
+    assert one == {"count": 1, "p50_ns": 7, "p99_ns": 7, "p999_ns": 7, "max_ns": 7}
+
+
+def test_a_client_file_with_a_wrong_magic_or_record_size_is_refused(tcab, tmp_path):
+    with pytest.raises(ValueError, match="not a loadgen trace"):
+        tcab.client_quantiles(client_file(tcab, tmp_path / "a.bin", [5], magic=1), 0)
+    with pytest.raises(ValueError, match="not a loadgen trace"):
+        tcab.client_quantiles(client_file(tcab, tmp_path / "b.bin", [5], size=64), 0)
+
+
+def test_a_sample_with_no_socket_info_keeps_zeros_and_no_rtt():
+    assert ps.parse_ss("") == {"sockets": 0, "rtt_ms_max": None, "unacked_max": 0,
+                               "retrans_total": 0}  # fmt: skip
+    bare = ps.parse_ss("ESTAB 0 0 a:1 b:2\n\t cubic wscale:7,7 mss:1380\n")
+    assert bare == {"sockets": 1, "rtt_ms_max": None, "unacked_max": 0, "retrans_total": 0}
+    sec = ps.Seconds()
+    sec.add(100, {}, {"sockets": 0, "rtt_ms_max": None, "unacked_max": 0, "retrans_total": 0},
+            None)  # fmt: skip
+    (row,) = sec.rows
+    assert row["sockets_max"] == 0 and row["unacked_max"] == 0
+    assert "rtt_ms_max" not in row and "wg" not in row  # no RTT read, no WireGuard asked
+
+
+def test_a_counter_missing_from_one_sample_is_skipped_not_guessed():
+    sec = ps.Seconds()
+    sec.add(100, {"InSegs": 10}, None, None)
+    sec.add(100, {"InSegs": 15, "InErrs": 4}, None, None)
+    sec.add(100, {"InSegs": 18, "InErrs": 6}, None, None)
+    (row,) = sec.rows
+    assert row["tcp"]["InSegs"] == 8 and row["tcp"]["InErrs"] == 2
+
+
+def test_residence_quantiles_are_nearest_rank_and_an_empty_trace_has_none(tmp_path):
+    base = 1_000_000_000_000
+    write_trace(tmp_path / "a", [serve(base + i, 1_000 * (i + 1), 1) for i in range(1000)])
+    r = sts.summarize([tmp_path / "a"])["residence"]
+    assert (r["p50_ns"], r["p99_ns"], r["p999_ns"], r["max_ns"]) == (
+        500_000, 990_000, 999_000, 1_000_000)  # fmt: skip
+    write_trace(tmp_path / "b", [])
+    assert sts.summarize([tmp_path / "b"])["residence"] == {"requests": 0}
+
+
+def test_the_sampler_s_own_cpu_counts_its_system_time():
+    import resource
+
+    def own():
+        s = resource.getrusage(resource.RUSAGE_SELF)
+        return s.ru_utime, s.ru_stime
+
+    c0, (u0, s0) = ps.own_cpu_s(), own()
+    end = time.monotonic() + 0.4
+    while time.monotonic() < end:
+        os.stat(".")  # a system call: system time, not user time
+    c1, (u1, s1) = ps.own_cpu_s(), own()
+    assert s1 - s0 > 0.02  # the loop did run in the kernel
+    assert c1 - c0 == pytest.approx((u1 - u0) + (s1 - s0), abs=0.01)
