@@ -1,0 +1,353 @@
+"""md_ws_gateway sends a closing connection's close frame without waiting for the next
+batch from upstream. The connection is marked closing by a slow-consumer cut
+(--max-buffer-bytes, close 1009), by the client's own close frame (the echo) or by a
+socket error; the poll loop used to skip flush() for it, so its buffer, the close frame,
+went out only with the next batch or heartbeat the gateway received (about 200 ms at
+most while the shard is up). With the upstream connected but silent it never went out,
+the connection was never closed, and the writer spun on POLLOUT (or POLLERR) at one
+full core. Each test here silences the upstream with PR 84's stall file
+(EXCHANGE_TEST_MD_STALL_FILE, md_publisher.h), then acts, then reads.
+
+The gateway's sockets are read from /proc/<pid>/fd on Linux and lsof elsewhere; its CPU
+only on Linux (/proc/<pid>/stat), so CI's Linux job is what runs the spin check. Needs
+the gRPC build."""
+
+from __future__ import annotations
+
+import base64
+import contextlib
+import os
+import re
+import socket
+import struct
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import grpc
+import pytest
+from exchange_sdk.ports import free_port
+
+from exchange_tools import procstop
+from exchange_tools.pb import exchange_pb2 as pb
+from exchange_tools.pb import exchange_pb2_grpc as rpc
+
+REPO = Path(__file__).resolve().parents[2]
+BUILD = Path(os.environ.get("EXCHANGE_BUILD", REPO / "build"))
+SERVER = BUILD / "src" / "server" / "exchange_server"
+GATEWAY = BUILD / "src" / "server" / "md_ws_gateway"
+
+needs_build = pytest.mark.skipif(
+    not (SERVER.is_file() and GATEWAY.is_file()), reason="needs the gRPC build"
+)
+LINUX = sys.platform.startswith("linux")
+
+CLOSE_1009 = b"\x88\x0f\x03\xf1slow consumer"  # the gateway's slow-consumer close frame
+SNDBUF = "8192"  # EXCHANGE_TEST_WS_SNDBUF: the gateway's socket is full after a few KB
+# The spin bound: the gateway's CPU over SPIN_WINDOW_S after the event. Measured on a
+# hosted Linux runner (offload 51714840895): 1.00 core before the fix, 0.007 after.
+SPIN_WINDOW_S = 2.0
+SPIN_MAX_CORES = 0.3
+# Bounds with margin for a slow hosted runner. A failing (unfixed) run waits them out.
+SILENCE_S = 1.0  # after the stall file appears: past any heartbeat in flight (200 ms)
+READ_S = 10.0  # for EOF once the client reads
+SOCKETS_S = 5.0  # for the gateway to close a socket
+
+
+def wait_port(port: int) -> None:
+    for _ in range(200):
+        try:
+            socket.create_connection(("127.0.0.1", port), timeout=0.2).close()
+            return
+        except OSError:
+            time.sleep(0.05)
+    raise AssertionError(f"port {port} never opened")
+
+
+class Venue:
+    """One shard and a gateway in front of it with a small send buffer per client. The
+    shard's market-data senders stop (no updates, no heartbeats) while `stall` exists."""
+
+    def __init__(self, tmp: Path, extra: list[str]):
+        self.log = tmp / "gw.log"
+        self.stall = tmp / "stall"
+        self.port, self.ws = free_port(), free_port()
+        (tmp / "s0").mkdir()
+        self.srv = subprocess.Popen(
+            [str(SERVER), "--port", str(self.port), "--shards", "1", "--symbols", "2"]
+            + ["--log-dir", str(tmp / "s0")],
+            stderr=subprocess.DEVNULL,
+            env={**os.environ, "EXCHANGE_TEST_MD_STALL_FILE": str(self.stall)},
+        )
+        self.chan = grpc.insecure_channel(f"127.0.0.1:{self.port}")
+        grpc.channel_ready_future(self.chan).result(timeout=10)
+        self.stub = rpc.ExchangeStub(self.chan)
+        self.gw = subprocess.Popen(
+            [str(GATEWAY), "--port", str(self.ws), "--targets", f"127.0.0.1:{self.port}"]
+            + ["--symbols", "2", *extra],
+            stderr=self.log.open("w"),
+            env={**os.environ, "EXCHANGE_TEST_WS_SNDBUF": SNDBUF},
+        )
+        wait_port(self.ws)
+        time.sleep(0.3)  # the gateway's book has the shard's (empty) snapshot
+        self.base_sockets = self.sockets()  # listener + upstream, no client yet
+        self.next_id = 1
+
+    def rest(self, n: int, price0: int) -> None:
+        """n resting buys on symbol 0 at distinct prices (nothing trades): one L2
+        update each. Pipelined, waited for at the end."""
+        futs = []
+        for i in range(n):
+            req = pb.OrderRequest(
+                kind=pb.OrderRequest.NEW,
+                side=pb.OrderRequest.BUY,
+                symbol=0,
+                order_id=self.next_id,
+                account=1,
+                price=price0 + i,
+                qty=10,
+            )
+            self.next_id += 1
+            futs.append(self.stub.Submit.future(req, timeout=30))
+        for f in futs:
+            f.result()
+
+    def silence(self) -> None:
+        """Every update so far has reached the gateway; from now on nothing does."""
+        time.sleep(0.5)
+        self.stall.touch()
+        time.sleep(SILENCE_S)
+
+    def sockets(self) -> int:
+        """The gateway's open sockets."""
+        if LINUX:
+            n = 0
+            for f in Path(f"/proc/{self.gw.pid}/fd").iterdir():
+                with contextlib.suppress(OSError):
+                    n += os.readlink(f).startswith("socket:")
+            return n
+        out = subprocess.run(
+            ["lsof", "-nP", "-a", "-p", str(self.gw.pid), "-i"],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        ).stdout
+        return max(0, len(out.splitlines()) - 1)
+
+    def sockets_back_to_base(self, bound: float) -> float | None:
+        """Seconds until the gateway has no client socket left, None if not within bound."""
+        t0 = time.monotonic()
+        while time.monotonic() - t0 < bound:
+            if self.sockets() <= self.base_sockets:
+                return time.monotonic() - t0
+            time.sleep(0.05)
+        return None
+
+    def cpu_cores(self, window: float) -> float:
+        """The gateway's CPU (user + system) over the next `window` seconds, in cores."""
+
+        def ticks() -> int:
+            f = Path(f"/proc/{self.gw.pid}/stat").read_text().rsplit(")", 1)[1].split()
+            return int(f[11]) + int(f[12])
+
+        t0, c0 = time.monotonic(), ticks()
+        time.sleep(window)
+        t1, c1 = time.monotonic(), ticks()
+        return (c1 - c0) / os.sysconf("SC_CLK_TCK") / (t1 - t0)
+
+    def close(self) -> str:
+        self.stall.unlink(missing_ok=True)  # the gateway stops on SIGTERM once upstream speaks
+        killed = procstop.stop([("md_ws_gateway", self.gw)], 10)
+        killed += procstop.stop([("exchange_server", self.srv)], 10)
+        self.chan.close()
+        assert not killed, killed
+        return self.log.read_text()
+
+
+class StalledClient:
+    """A websocket client with a small receive buffer that reads nothing until told."""
+
+    def __init__(self, port: int):
+        self.s = socket.socket()
+        self.s.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096)
+        self.s.connect(("127.0.0.1", port))
+        self.s.settimeout(10)
+        key = base64.b64encode(os.urandom(16)).decode()
+        self.s.sendall(
+            f"GET /?symbols=0 HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\n"
+            f"Connection: Upgrade\r\nSec-WebSocket-Key: {key}\r\n"
+            "Sec-WebSocket-Version: 13\r\n\r\n".encode()
+        )
+        buf = b""
+        while b"\r\n\r\n" not in buf:
+            b = self.s.recv(4096)
+            assert b, "closed during the upgrade"
+            buf += b
+        head, rest = buf.split(b"\r\n\r\n", 1)
+        assert head.startswith(b"HTTP/1.1 101"), head
+        self.raw = bytearray(rest)
+
+    def send_close(self) -> None:
+        """A masked close frame, code 1000."""
+        mask = os.urandom(4)
+        payload = struct.pack(">H", 1000)
+        body = bytes(b ^ mask[i % 4] for i, b in enumerate(payload))
+        self.s.sendall(bytes([0x88, 0x80 | len(payload)]) + mask + body)
+
+    def reset(self) -> None:
+        """Close with SO_LINGER 0: an RST, whatever the gateway still has to send."""
+        self.s.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+        self.s.close()
+
+    def read_to_eof(self, timeout: float) -> bool:
+        """Reads everything; True if the stream ended (EOF or reset) within timeout."""
+        self.s.settimeout(0.5)
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            try:
+                b = self.s.recv(1 << 16)
+            except TimeoutError:
+                continue
+            except OSError:
+                return True
+            if not b:
+                return True
+            self.raw += b
+        return False
+
+
+def frames(b: bytes) -> list[tuple[int, bytes]]:
+    """Server frames (unmasked) from the start of b; stops at a partial frame."""
+    out, i = [], 0
+    while i + 2 <= len(b):
+        op, n, h = b[i] & 0x0F, b[i + 1] & 0x7F, 2
+        if n == 126:
+            if i + 4 > len(b):
+                break
+            n, h = int.from_bytes(b[i + 2 : i + 4], "big"), 4
+        if i + h + n > len(b):
+            break
+        out.append((op, bytes(b[i + h : i + h + n])))
+        i += h + n
+    return out
+
+
+def dropped(log: str) -> int:
+    m = re.search(r"(\d+) dropped \(slow\)", log)
+    assert m, log
+    return int(m.group(1))
+
+
+def assert_no_spin(v: Venue, why: str) -> None:
+    if not LINUX:
+        return  # /proc only; CI's Linux job runs it
+    cores = v.cpu_cores(SPIN_WINDOW_S)
+    assert cores < SPIN_MAX_CORES, f"gateway at {cores:.3f} cores over {SPIN_WINDOW_S} s: {why}"
+
+
+@needs_build
+@pytest.mark.parametrize("writers", [1, 2])
+def test_a_cut_behind_a_full_socket_gets_1009_and_eof_with_the_upstream_silent(tmp_path, writers):
+    """The client reads nothing. First ~480 KB of frames go out, under the 500,000-byte
+    limit: the client's socket fills, its window closes, and the gateway's POLLOUT
+    refills leave the send buffer full with no ACK left to come. Then ~600 KB more pass
+    the limit, so the gateway cuts it with no room in the socket for the close frame
+    (with frames still being ACKed, the 17 bytes can slip in at the cut, as they did on
+    a 26.04 runner). With the upstream silent, the client then reads: the stream ends
+    with the 1009 close frame and EOF, the gateway's socket for it is gone, and the
+    gateway is idle."""
+    v = Venue(tmp_path, ["--max-buffer-bytes", "500000", "--writers", str(writers)])
+    try:
+        slow = StalledClient(v.ws)
+        v.rest(8000, 10000)
+        time.sleep(1.0)  # the window closes and the send buffer stays full
+        v.rest(10000, 18000)
+        v.silence()
+        ended = slow.read_to_eof(timeout=READ_S)
+        why = f"read {len(slow.raw)} bytes, ends {bytes(slow.raw[-24:])!r}"
+        assert ended, "no EOF after the cut: " + why
+        assert bytes(slow.raw).endswith(CLOSE_1009), why
+        took = v.sockets_back_to_base(SOCKETS_S)
+        assert took is not None, f"the gateway kept the socket: {why}"
+        assert_no_spin(v, why)
+        slow.s.close()
+    finally:
+        log = v.close()
+    assert dropped(log) == 1, log
+
+
+@needs_build
+def test_a_close_behind_a_full_socket_is_echoed_after_every_frame_with_the_upstream_silent(
+    tmp_path,
+):
+    """The client reads nothing while 3,000 updates queue (under the limit). With the
+    upstream silent it sends a close frame and reads on: every update, the close echo
+    (1000), EOF, the gateway's socket gone and the gateway idle."""
+    v = Venue(tmp_path, [])
+    try:
+        c = StalledClient(v.ws)
+        v.rest(3000, 20000)
+        v.silence()
+        c.send_close()
+        ended = c.read_to_eof(timeout=READ_S)
+        got = frames(bytes(c.raw))
+        l2 = [p for op, p in got if op == 0x1 and p.startswith(b'{"t":"l2"')]
+        why = f"read {len(c.raw)} bytes, {len(l2)} l2 frames, last {got[-1:]!r}"
+        assert ended, "no EOF after the close: " + why
+        assert len(l2) == 3000, why
+        assert got[-1] == (0x8, struct.pack(">H", 1000)), why
+        assert v.sockets_back_to_base(SOCKETS_S) is not None, f"the gateway kept the socket: {why}"
+        assert_no_spin(v, why)
+        c.s.close()
+    finally:
+        log = v.close()
+    assert dropped(log) == 0, log
+
+
+@needs_build
+def test_a_reset_with_bytes_buffered_is_closed_with_the_upstream_silent(tmp_path):
+    """The gateway holds unsent bytes for a client (under the limit) that resets its
+    connection while the upstream is silent: the gateway closes the socket and stays
+    idle (it used to keep the socket and wake on POLLERR every pass)."""
+    v = Venue(tmp_path, [])
+    try:
+        c = StalledClient(v.ws)
+        v.rest(3000, 30000)
+        v.silence()
+        held = v.sockets()
+        c.reset()
+        took = v.sockets_back_to_base(SOCKETS_S)
+        why = f"sockets {v.base_sockets} with no client, {held} before the reset"
+        assert took is not None, f"the gateway kept the reset socket ({v.sockets()} now): {why}"
+        assert_no_spin(v, why)
+    finally:
+        v.close()
+
+
+def test_no_harness_sets_the_test_hooks():
+    """EXCHANGE_TEST_WS_SNDBUF shrinks every client socket's send buffer and
+    EXCHANGE_TEST_MD_STALL_FILE stops the shard's market data: a timing run with either
+    set would measure something else. Only tests and the code that reads them may name
+    them."""
+    allowed = {
+        "EXCHANGE_TEST_WS_SNDBUF": {REPO / "src/server/md_ws_gateway_main.cpp"},
+        "EXCHANGE_TEST_MD_STALL_FILE": {REPO / "src/server/md_publisher.h"},
+    }
+    roots = ["scripts", "tools/exchange_tools", "sdk/python/exchange_sdk", ".github", "k8s"]
+    roots += ["bench", "src", "sdk/cpp", "Dockerfile", "README.md", "DESIGN.md"]
+    found = []
+    for r in roots:
+        top = REPO / r
+        paths = [top] if top.is_file() else (top.rglob("*") if top.is_dir() else [])
+        for f in paths:
+            if not f.is_file() or f.suffix in (".bin", ".gz"):
+                continue
+            try:
+                text = f.read_text(errors="ignore")
+            except OSError:
+                continue
+            for hook, ok in allowed.items():
+                if hook in text and f not in ok:
+                    found.append(f"{hook} in {f.relative_to(REPO)}")
+    assert not found, found

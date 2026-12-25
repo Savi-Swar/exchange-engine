@@ -496,7 +496,13 @@ thread` hands them to `AsyncUdpPublisher` (`src/exchange/md_udp_async.h`, thread
   DESIGN.md 17.2), with `elections_during_run` on every e2e row.
 - md_ws_gateway: each writer's poll loop takes its newly handed connections at the
   top of a pass, and only connections that were polled are read in that pass (a
-  connection handed over mid-pass has no pollfd until the next one). Websocket tests must use a second account for
+  connection handed over mid-pass has no pollfd until the next one). A closing connection (slow-consumer
+  cut, close echo, socket error) is flushed on POLLOUT like any other and closed once its buffer, the
+  close frame, is out. Before 2026-12-25 only the next batch's flush sent it, so with the upstream
+  silent it never went out and the writer spun on POLLOUT/POLLERR (`test_md_ws_slow_consumer.py`,
+  which silences the shard with `EXCHANGE_TEST_MD_STALL_FILE`; `EXCHANGE_TEST_WS_SNDBUF` sets
+  SO_SNDBUF on every client socket, test only).
+  Websocket tests must use a second account for
   the aggressor or self-trade prevention cancels the resting order instead of trading.
 - Auction exchange: bids are sorted by advertiser before the auction because
   arrival order is not reproducible; the log records that order, so `--verify-log`

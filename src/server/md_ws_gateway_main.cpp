@@ -269,6 +269,10 @@ class Gateway {
     // This thread only accepts; connection i goes to writer i mod K, which owns
     // it from then on: handshake, reads, frames, writes, close.
     size_t next = 0;
+    // Test only: SO_SNDBUF on every client socket, so a test fills a socket with a few
+    // hundred KB instead of the kernel's autotuned megabytes.
+    int test_sndbuf = 0;
+    if (const char* e = std::getenv("EXCHANGE_TEST_WS_SNDBUF")) test_sndbuf = std::atoi(e);
     while (!stop_.load()) {
       pollfd p{lfd, POLLIN, 0};
       if (poll(&p, 1, 100) <= 0 || !(p.revents & POLLIN)) continue;
@@ -277,6 +281,8 @@ class Gateway {
         if (fd < 0) break;
         fcntl(fd, F_SETFL, O_NONBLOCK);
         setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
+        if (test_sndbuf > 0)
+          setsockopt(fd, SOL_SOCKET, SO_SNDBUF, &test_sndbuf, sizeof test_sndbuf);
         Worker& w = *workers_[next++ % workers_.size()];
         {
           std::lock_guard<std::mutex> lk(w.mu);
@@ -382,7 +388,9 @@ class Gateway {
         short re = pfds[i + 1].revents;
         if (re & (POLLERR | POLLHUP | POLLNVAL)) c.closing = true;
         if (!c.closing && (re & POLLIN)) on_readable(w, c);
-        if (!c.closing && (re & POLLOUT)) flush(c);
+        // A closing connection is still flushed: its buffer holds the close frame (a
+        // slow-consumer cut or a close echo), and the sweep below closes it once empty.
+        if (re & POLLOUT) flush(c);
       }
       // Close what asked to close once its buffer drained (or immediately on error).
       for (size_t i = 0; i < w.conns.size();) {
