@@ -15,7 +15,8 @@
 // client's close frame, a socket error) is closed once its close frame is out, or
 // --close-timeout-ms after it started closing with whatever is left unsent (0: no
 // limit, the behaviour before 2026-12-25), so a client that never reads again does
-// not keep its socket.
+// not keep its socket. What a closing connection's client sends meanwhile is read and
+// dropped, so it cannot wake the writer on every pass.
 //
 // Threads: one gRPC reader per shard frames each update once and queues it to
 // every writer. --writers K threads (ws-write-<i>, default 1) each own a share
@@ -360,6 +361,7 @@ class Gateway {
     bool upgraded = false;
     bool closing = false;
     bool closing_timed = false;                           // closing_since is set
+    bool in_eof = false;  // a closing connection's peer sent FIN: POLLIN no longer asked
     std::chrono::steady_clock::time_point closing_since;  // first sweep that saw it closing
     std::vector<bool> wants;
   };
@@ -395,8 +397,11 @@ class Gateway {
       pfds.clear();
       pfds.push_back({w.wake_r, POLLIN, 0});
       const size_t polled = w.conns.size();
-      for (auto& c : w.conns)
-        pfds.push_back({c->fd, static_cast<short>(POLLIN | (c->out.empty() ? 0 : POLLOUT)), 0});
+      for (auto& c : w.conns) {
+        short ev = c->in_eof ? 0 : POLLIN;
+        if (!c->out.empty()) ev = static_cast<short>(ev | POLLOUT);
+        pfds.push_back({c->fd, ev, 0});
+      }
       int n = poll(pfds.data(), static_cast<nfds_t>(pfds.size()), 100);
       if (n < 0) continue;
       if (pfds[0].revents & POLLIN) {
@@ -423,7 +428,12 @@ class Gateway {
         Conn& c = *w.conns[i];
         short re = pfds[i + 1].revents;
         if (re & (POLLERR | POLLHUP | POLLNVAL)) c.closing = true;
-        if (!c.closing && (re & POLLIN)) on_readable(w, c);
+        if (re & POLLIN) {
+          if (!c.closing)
+            on_readable(w, c);
+          else
+            discard_input(c);
+        }
         // A closing connection is still flushed: its buffer holds the close frame (a
         // slow-consumer cut or a close echo), and the sweep below closes it once empty.
         if (re & POLLOUT) flush(c);
@@ -597,6 +607,20 @@ class Gateway {
     else
       while (parse_frame(c)) {
       }
+  }
+  // A closing connection's input is read and dropped (RFC 6455 5.5.1: after its close
+  // frame an endpoint sends nothing more, and the gateway has nothing to answer). Left
+  // unread, a byte or a FIN would wake poll on every pass for as long as the close frame
+  // waits, and close() with unread input sends a reset that can drop that frame from the
+  // socket. A FIN stops the reads (the peer may still read: the flush goes on); an error
+  // means nothing more can be sent either.
+  static void discard_input(Conn& c) {
+    char buf[4096];
+    ssize_t n = read(c.fd, buf, sizeof buf);
+    if (n == 0)
+      c.in_eof = true;
+    else if (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK)
+      c.out.clear();
   }
   void handshake(Worker& w, Conn& c) {
     size_t end = c.in.find("\r\n\r\n");

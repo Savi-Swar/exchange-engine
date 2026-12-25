@@ -516,7 +516,8 @@ thread` hands them to `AsyncUdpPublisher` (`src/exchange/md_udp_async.h`, thread
   top of a pass, and only connections that were polled are read in that pass (a
   connection handed over mid-pass has no pollfd until the next one). A closing connection (slow-consumer
   cut, close echo, socket error) is flushed on POLLOUT like any other and closed once its buffer, the
-  close frame, is out. Before 2026-12-25 only the next batch's flush sent it, so with the upstream
+  close frame, is out; its client's input meanwhile is read and dropped (a FIN stops the reads, the
+  flush goes on). Before 2026-12-25 only the next batch's flush sent it, so with the upstream
   silent it never went out and the writer spun on POLLOUT/POLLERR (`test_md_ws_slow_consumer.py`,
   which silences the shard with `EXCHANGE_TEST_MD_STALL_FILE`; `EXCHANGE_TEST_WS_SNDBUF` sets
   SO_SNDBUF on every client socket, test only). On SIGTERM run() cancels each reader's open

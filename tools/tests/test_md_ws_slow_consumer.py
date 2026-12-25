@@ -22,6 +22,7 @@ import socket
 import struct
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -195,6 +196,17 @@ class StalledClient:
         body = bytes(b ^ mask[i % 4] for i, b in enumerate(payload))
         self.s.sendall(bytes([0x88, 0x80 | len(payload)]) + mask + body)
 
+    def ping_frame(self) -> bytes:
+        """A masked ping with no payload."""
+        return bytes([0x89, 0x80]) + os.urandom(4)
+
+    def keep_sending(self, stop: threading.Event) -> None:
+        """Pings every millisecond until stop, never blocking (a full socket drops them)."""
+        while not stop.is_set():
+            with contextlib.suppress(BlockingIOError, InterruptedError):
+                self.s.send(self.ping_frame(), socket.MSG_DONTWAIT)
+            time.sleep(0.001)
+
     def reset(self) -> None:
         """Close with SO_LINGER 0: an RST, whatever the gateway still has to send."""
         self.s.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
@@ -323,6 +335,118 @@ def test_a_reset_with_bytes_buffered_is_closed_with_the_upstream_silent(tmp_path
         assert_no_spin(v, why)
     finally:
         v.close()
+
+
+# -- input on a closing connection ----------------------------------------------------
+# A closing connection's close frame waits behind UNREAD updates the client has not
+# read, with the upstream silent and no close timeout, while the client sends more:
+# a ping, a FIN (SHUT_WR), or pings for as long as the check lasts. The gateway reads
+# and drops that input, so it stays idle; when the client then reads it gets every
+# update, the close echo and EOF, and the gateway's socket is gone.
+def closing_with_input(
+    v: Venue, then: str
+) -> tuple[StalledClient, threading.Event, threading.Thread | None]:
+    c = StalledClient(v.ws)
+    v.rest(UNREAD, 10000)
+    time.sleep(1.0)  # every update is in the gateway's buffer for c
+    v.silence()
+    c.send_close()
+    time.sleep(0.3)  # the gateway has read the close frame and queued its echo
+    stop, t = threading.Event(), None
+    if then == "ping":
+        c.s.sendall(c.ping_frame())
+    elif then == "shut_wr":
+        c.s.shutdown(socket.SHUT_WR)
+    else:
+        t = threading.Thread(target=c.keep_sending, args=(stop,), daemon=True)
+        t.start()
+    time.sleep(0.3)
+    return c, stop, t
+
+
+@needs_build
+@pytest.mark.parametrize(
+    "then,timeout_ms",
+    [("ping", "0"), ("ping", "5000"), ("shut_wr", "0"), ("keeps_sending", "0")],
+)
+def test_input_after_the_close_leaves_the_gateway_idle_and_the_echo_still_arrives(
+    tmp_path, then, timeout_ms
+):
+    v = Venue(tmp_path, ["--close-timeout-ms", timeout_ms])
+    try:
+        c, stop, t = closing_with_input(v, then)
+        assert_no_spin(v, f"{then} after the close, close timeout {timeout_ms} ms")
+        stop.set()
+        if t:
+            t.join()
+        ended = c.read_to_eof(timeout=READ_S)
+        got = frames(bytes(c.raw))
+        l2 = [p for op, p in got if op == 0x1 and p.startswith(b'{"t":"l2"')]
+        why = f"{then}: read {len(c.raw)} bytes, {len(l2)} l2 frames, last {got[-1:]!r}"
+        assert ended, "no EOF: " + why
+        assert len(l2) == UNREAD, why
+        assert got[-1] == (0x8, struct.pack(">H", 1000)), why
+        assert v.sockets_back_to_base(SOCKETS_S) is not None, f"the gateway kept the socket: {why}"
+        c.s.close()
+    finally:
+        log = v.close()
+    assert timeouts(log) == 0, log
+
+
+@needs_build
+def test_a_reset_after_the_close_is_closed_and_leaves_the_gateway_idle(tmp_path):
+    """POLLERR/POLLHUP still close a closing connection whose client resets."""
+    v = Venue(tmp_path, ["--close-timeout-ms", "0"])
+    try:
+        c, _, _ = closing_with_input(v, "ping")
+        held = v.sockets()
+        c.reset()
+        took = v.sockets_back_to_base(SOCKETS_S)
+        why = f"sockets {v.base_sockets} with no client, {held} before the reset"
+        assert took is not None, f"the gateway kept the reset socket ({v.sockets()} now): {why}"
+        assert_no_spin(v, why)
+    finally:
+        v.close()
+
+
+@needs_build
+def test_a_client_that_keeps_sending_into_a_cut_leaves_the_gateway_idle_and_gets_1009(tmp_path):
+    """The cut path: the client is cut at --max-buffer-bytes with the upstream silent,
+    keeps sending pings while the 1009 frame waits, then reads: 1009 and EOF. On macOS
+    SO_RCVBUF is only a starting size: the client's segments can open its window, the
+    17-byte frame goes out and the gateway closes the connection (as it should), and
+    the next pings draw a reset that drops what the client had not read; there only
+    the idle check applies. On Linux, CI's platform, the client's buffer stays 4 KB, so
+    the frame is still waiting after the pings, and the test requires it."""
+    v = Venue(tmp_path, ["--max-buffer-bytes", "500000", "--close-timeout-ms", "0"])
+    try:
+        slow = StalledClient(v.ws)
+        v.rest(8000, 10000)
+        time.sleep(1.0)
+        v.rest(10000, 18000)
+        v.silence()
+        stop = threading.Event()
+        t = threading.Thread(target=slow.keep_sending, args=(stop,), daemon=True)
+        t.start()
+        time.sleep(0.3)
+        assert_no_spin(v, "pings into a cut connection")
+        stop.set()
+        t.join()
+        waiting = v.sockets() == v.base_sockets + 1
+        assert waiting or not LINUX, "the gateway closed the cut connection before the read"
+        if not waiting:
+            print("the 1009 frame went out during the pings: only the idle check applies")
+            slow.s.close()
+            return
+        ended = slow.read_to_eof(timeout=READ_S)
+        why = f"read {len(slow.raw)} bytes, ends {bytes(slow.raw[-24:])!r}"
+        assert ended, "no EOF after the cut: " + why
+        assert bytes(slow.raw).endswith(CLOSE_1009), why
+        assert v.sockets_back_to_base(SOCKETS_S) is not None, f"the gateway kept the socket: {why}"
+        slow.s.close()
+    finally:
+        log = v.close()
+    assert dropped(log) == 1, log
 
 
 # -- --close-timeout-ms ---------------------------------------------------------------
