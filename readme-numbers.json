@@ -14165,64 +14165,64 @@
    "path": "raw.51827127530.wstarget.machine.cores"
   },
   {
-   "context": "**MISSED**: the claim that every runner is under 2 ms was not held (forecast 0.02); 0 of 8 runners under 2 ms. Runner p99 (worst of 3) 2.603 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763, at 100 orders/s, every update delivered",
+   "context": "**MISSED**: the claim that every runner is under 2 ms was not held (forecast 0.02); under 2 ms on 0 of 8 runners. Runner p99 (worst of 3) 2.603 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763, at 100 orders/s, every update delivered",
    "number": "0",
    "file": "bench/results/ws-target-score-20261225.json",
    "path": "under_target"
   },
   {
-   "context": "**MISSED**: the claim that every runner is under 2 ms was not held (forecast 0.02); 0 of 8 runners under 2 ms. Runner p99 (worst of 3) 2.603 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763, at 100 orders/s, every update delivered",
+   "context": "**MISSED**: the claim that every runner is under 2 ms was not held (forecast 0.02); under 2 ms on 0 of 8 runners. Runner p99 (worst of 3) 2.603 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763, at 100 orders/s, every update delivered",
    "number": "8",
    "file": "bench/results/ws-target-score-20261225.json",
    "path": "dispatched"
   },
   {
-   "context": "**MISSED**: the claim that every runner is under 2 ms was not held (forecast 0.02); 0 of 8 runners under 2 ms. Runner p99 (worst of 3) 2.603 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763, at 100 orders/s, every update delivered",
+   "context": "**MISSED**: the claim that every runner is under 2 ms was not held (forecast 0.02); under 2 ms on 0 of 8 runners. Runner p99 (worst of 3) 2.603 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763, at 100 orders/s, every update delivered",
    "number": "3",
    "file": "bench/results/ws-target-score-20261225.json",
    "path": "raw.51827127530.wstarget.repeats"
   },
   {
-   "context": "**MISSED**: the claim that every runner is under 2 ms was not held (forecast 0.02); 0 of 8 runners under 2 ms. Runner p99 (worst of 3) 2.603 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763, at 100 orders/s, every update delivered",
+   "context": "**MISSED**: the claim that every runner is under 2 ms was not held (forecast 0.02); under 2 ms on 0 of 8 runners. Runner p99 (worst of 3) 2.603 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763, at 100 orders/s, every update delivered",
    "number": "2.603",
    "file": "bench/results/ws-target-score-20261225.json",
    "path": "runners.2.p99_us",
    "scale": 0.001
   },
   {
-   "context": "**MISSED**: the claim that every runner is under 2 ms was not held (forecast 0.02); 0 of 8 runners under 2 ms. Runner p99 (worst of 3) 2.603 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763, at 100 orders/s, every update delivered",
+   "context": "**MISSED**: the claim that every runner is under 2 ms was not held (forecast 0.02); under 2 ms on 0 of 8 runners. Runner p99 (worst of 3) 2.603 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763, at 100 orders/s, every update delivered",
    "number": "6.101",
    "file": "bench/results/ws-target-score-20261225.json",
    "path": "runners.3.p99_us",
    "scale": 0.001
   },
   {
-   "context": "**MISSED**: the claim that every runner is under 2 ms was not held (forecast 0.02); 0 of 8 runners under 2 ms. Runner p99 (worst of 3) 2.603 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763, at 100 orders/s, every update delivered",
+   "context": "**MISSED**: the claim that every runner is under 2 ms was not held (forecast 0.02); under 2 ms on 0 of 8 runners. Runner p99 (worst of 3) 2.603 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763, at 100 orders/s, every update delivered",
    "number": "100",
    "file": "bench/results/ws-target-score-20261225.json",
    "path": "raw.51827127530.wstarget.runs.0.offered_rate"
   },
   {
-   "context": "**Websocket fan-out on 8 runners, pre-registered (2026-12-25): MISSED.** The claim that every runner is under 2 ms was not held: 0 of 8 runners were under 2 ms (forecast 0.02). The best runner was a Xeon 6973P-C at 2.603 ms and the worst an EPYC 7763 at 6.101 ms.",
+   "context": "**Websocket fan-out on 8 runners, pre-registered (2026-12-25): MISSED.** The claim that every runner is under 2 ms was not held: under 2 ms on 0 of 8 runners (forecast 0.02). The best runner was a Xeon 6973P-C at 2.603 ms and the worst an EPYC 7763 at 6.101 ms.",
    "number": "8",
    "file": "bench/results/ws-target-score-20261225.json",
    "path": "dispatched"
   },
   {
-   "context": "**Websocket fan-out on 8 runners, pre-registered (2026-12-25): MISSED.** The claim that every runner is under 2 ms was not held: 0 of 8 runners were under 2 ms (forecast 0.02). The best runner was a Xeon 6973P-C at 2.603 ms and the worst an EPYC 7763 at 6.101 ms.",
+   "context": "**Websocket fan-out on 8 runners, pre-registered (2026-12-25): MISSED.** The claim that every runner is under 2 ms was not held: under 2 ms on 0 of 8 runners (forecast 0.02). The best runner was a Xeon 6973P-C at 2.603 ms and the worst an EPYC 7763 at 6.101 ms.",
    "number": "0",
    "file": "bench/results/ws-target-score-20261225.json",
    "path": "under_target"
   },
   {
-   "context": "**Websocket fan-out on 8 runners, pre-registered (2026-12-25): MISSED.** The claim that every runner is under 2 ms was not held: 0 of 8 runners were under 2 ms (forecast 0.02). The best runner was a Xeon 6973P-C at 2.603 ms and the worst an EPYC 7763 at 6.101 ms.",
+   "context": "**Websocket fan-out on 8 runners, pre-registered (2026-12-25): MISSED.** The claim that every runner is under 2 ms was not held: under 2 ms on 0 of 8 runners (forecast 0.02). The best runner was a Xeon 6973P-C at 2.603 ms and the worst an EPYC 7763 at 6.101 ms.",
    "number": "2.603",
    "file": "bench/results/ws-target-score-20261225.json",
    "path": "runners.2.p99_us",
    "scale": 0.001
   },
   {
-   "context": "**Websocket fan-out on 8 runners, pre-registered (2026-12-25): MISSED.** The claim that every runner is under 2 ms was not held: 0 of 8 runners were under 2 ms (forecast 0.02). The best runner was a Xeon 6973P-C at 2.603 ms and the worst an EPYC 7763 at 6.101 ms.",
+   "context": "**Websocket fan-out on 8 runners, pre-registered (2026-12-25): MISSED.** The claim that every runner is under 2 ms was not held: under 2 ms on 0 of 8 runners (forecast 0.02). The best runner was a Xeon 6973P-C at 2.603 ms and the worst an EPYC 7763 at 6.101 ms.",
    "number": "6.101",
    "file": "bench/results/ws-target-score-20261225.json",
    "path": "runners.3.p99_us",
@@ -14337,13 +14337,13 @@
    "path": "runners.6.pairs.1.cpu_ratio"
   },
   {
-   "context": "Limits: loopback on one runner, where the shard, the gateway, the order sender and the 1,000 subscribers share 4 vCPUs.",
+   "context": "Limits, as the prediction lists them: loopback, one runner (the shard, the gateway, the order sender and the 1,000 subscribers share one runner's 4 vCPUs, with no network hop); one process of subscribers with 3 reader threads; not the 12-12 image (those runs were on , these on , Ubuntu 26.04, with a newer kernel); the 8 runners are a sample of the runners drawn on one day, not a guarantee for any host.",
    "number": "1,000",
    "file": "bench/results/ws-target-score-20261225.json",
    "path": "raw.51827127530.wstarget.runs.0.subscribers"
   },
   {
-   "context": "Limits: loopback on one runner, where the shard, the gateway, the order sender and the 1,000 subscribers share 4 vCPUs.",
+   "context": "Limits, as the prediction lists them: loopback, one runner (the shard, the gateway, the order sender and the 1,000 subscribers share one runner's 4 vCPUs, with no network hop); one process of subscribers with 3 reader threads; not the 12-12 image (those runs were on , these on , Ubuntu 26.04, with a newer kernel); the 8 runners are a sample of the runners drawn on one day, not a guarantee for any host.",
    "number": "4",
    "file": "bench/results/ws-target-score-20261225.json",
    "path": "raw.51827127530.wstarget.machine.cores"
@@ -14459,6 +14459,18 @@
    "file": "bench/results/ws-target-score-20261225.json",
    "path": "runners.7.old_p99_us",
    "scale": 0.001
+  },
+  {
+   "context": "Limits, as the prediction lists them: loopback, one runner (the shard, the gateway, the order sender and the 1,000 subscribers share one runner's 4 vCPUs, with no network hop); one process of subscribers with 3 reader threads; not the 12-12 image (those runs were on , these on , Ubuntu 26.04, with a newer kernel); the 8 runners are a sample of the runners drawn on one day, not a guarantee for any host.",
+   "number": "3",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "raw.51827127530.wstarget.runs.0.ws_threads"
+  },
+  {
+   "context": "Limits, as the prediction lists them: loopback, one runner (the shard, the gateway, the order sender and the 1,000 subscribers share one runner's 4 vCPUs, with no network hop); one process of subscribers with 3 reader threads; not the 12-12 image (those runs were on , these on , Ubuntu 26.04, with a newer kernel); the 8 runners are a sample of the runners drawn on one day, not a guarantee for any host.",
+   "number": "8",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "dispatched"
   }
  ],
  "literal": [
@@ -19056,22 +19068,22 @@
   "reason": "dates of the two earlier runs (their prediction and result names)"
  },
   {
-   "context": "**MISSED**: the claim that every runner is under 2 ms was not held (forecast 0.02); 0 of 8 runners under 2 ms. Runner p99 (worst of 3) 2.603 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763, at 100 orders/s, every update delivered",
+   "context": "**MISSED**: the claim that every runner is under 2 ms was not held (forecast 0.02); under 2 ms on 0 of 8 runners. Runner p99 (worst of 3) 2.603 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763, at 100 orders/s, every update delivered",
    "number": "2",
    "reason": "the roadmap target in the pre-registered rule, bench/predictions/2026-12-25-ws-target.md"
   },
   {
-   "context": "**MISSED**: the claim that every runner is under 2 ms was not held (forecast 0.02); 0 of 8 runners under 2 ms. Runner p99 (worst of 3) 2.603 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763, at 100 orders/s, every update delivered",
+   "context": "**MISSED**: the claim that every runner is under 2 ms was not held (forecast 0.02); under 2 ms on 0 of 8 runners. Runner p99 (worst of 3) 2.603 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763, at 100 orders/s, every update delivered",
    "number": "0.02",
    "reason": "the claim's forecast probability, written before the run in bench/predictions/2026-12-25-ws-target.md"
   },
   {
-   "context": "**MISSED**: the claim that every runner is under 2 ms was not held (forecast 0.02); 0 of 8 runners under 2 ms. Runner p99 (worst of 3) 2.603 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763, at 100 orders/s, every update delivered",
+   "context": "**MISSED**: the claim that every runner is under 2 ms was not held (forecast 0.02); under 2 ms on 0 of 8 runners. Runner p99 (worst of 3) 2.603 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763, at 100 orders/s, every update delivered",
    "number": "6973",
    "reason": "part of the CPU model name"
   },
   {
-   "context": "**MISSED**: the claim that every runner is under 2 ms was not held (forecast 0.02); 0 of 8 runners under 2 ms. Runner p99 (worst of 3) 2.603 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763, at 100 orders/s, every update delivered",
+   "context": "**MISSED**: the claim that every runner is under 2 ms was not held (forecast 0.02); under 2 ms on 0 of 8 runners. Runner p99 (worst of 3) 2.603 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763, at 100 orders/s, every update delivered",
    "number": "7763,",
    "reason": "part of the CPU model name"
   },
@@ -19091,27 +19103,27 @@
    "reason": "the roadmap target in the pre-registered rule, bench/predictions/2026-12-25-ws-target.md"
   },
   {
-   "context": "**Websocket fan-out on 8 runners, pre-registered (2026-12-25): MISSED.** The claim that every runner is under 2 ms was not held: 0 of 8 runners were under 2 ms (forecast 0.02). The best runner was a Xeon 6973P-C at 2.603 ms and the worst an EPYC 7763 at 6.101 ms.",
+   "context": "**Websocket fan-out on 8 runners, pre-registered (2026-12-25): MISSED.** The claim that every runner is under 2 ms was not held: under 2 ms on 0 of 8 runners (forecast 0.02). The best runner was a Xeon 6973P-C at 2.603 ms and the worst an EPYC 7763 at 6.101 ms.",
    "number": "2026",
    "reason": "date of the scored run"
   },
   {
-   "context": "**Websocket fan-out on 8 runners, pre-registered (2026-12-25): MISSED.** The claim that every runner is under 2 ms was not held: 0 of 8 runners were under 2 ms (forecast 0.02). The best runner was a Xeon 6973P-C at 2.603 ms and the worst an EPYC 7763 at 6.101 ms.",
+   "context": "**Websocket fan-out on 8 runners, pre-registered (2026-12-25): MISSED.** The claim that every runner is under 2 ms was not held: under 2 ms on 0 of 8 runners (forecast 0.02). The best runner was a Xeon 6973P-C at 2.603 ms and the worst an EPYC 7763 at 6.101 ms.",
    "number": "2",
    "reason": "the roadmap target in the pre-registered rule, bench/predictions/2026-12-25-ws-target.md"
   },
   {
-   "context": "**Websocket fan-out on 8 runners, pre-registered (2026-12-25): MISSED.** The claim that every runner is under 2 ms was not held: 0 of 8 runners were under 2 ms (forecast 0.02). The best runner was a Xeon 6973P-C at 2.603 ms and the worst an EPYC 7763 at 6.101 ms.",
+   "context": "**Websocket fan-out on 8 runners, pre-registered (2026-12-25): MISSED.** The claim that every runner is under 2 ms was not held: under 2 ms on 0 of 8 runners (forecast 0.02). The best runner was a Xeon 6973P-C at 2.603 ms and the worst an EPYC 7763 at 6.101 ms.",
    "number": "0.02",
    "reason": "the claim's forecast probability, written before the run in bench/predictions/2026-12-25-ws-target.md"
   },
   {
-   "context": "**Websocket fan-out on 8 runners, pre-registered (2026-12-25): MISSED.** The claim that every runner is under 2 ms was not held: 0 of 8 runners were under 2 ms (forecast 0.02). The best runner was a Xeon 6973P-C at 2.603 ms and the worst an EPYC 7763 at 6.101 ms.",
+   "context": "**Websocket fan-out on 8 runners, pre-registered (2026-12-25): MISSED.** The claim that every runner is under 2 ms was not held: under 2 ms on 0 of 8 runners (forecast 0.02). The best runner was a Xeon 6973P-C at 2.603 ms and the worst an EPYC 7763 at 6.101 ms.",
    "number": "6973",
    "reason": "part of the CPU model name"
   },
   {
-   "context": "**Websocket fan-out on 8 runners, pre-registered (2026-12-25): MISSED.** The claim that every runner is under 2 ms was not held: 0 of 8 runners were under 2 ms (forecast 0.02). The best runner was a Xeon 6973P-C at 2.603 ms and the worst an EPYC 7763 at 6.101 ms.",
+   "context": "**Websocket fan-out on 8 runners, pre-registered (2026-12-25): MISSED.** The claim that every runner is under 2 ms was not held: under 2 ms on 0 of 8 runners (forecast 0.02). The best runner was a Xeon 6973P-C at 2.603 ms and the worst an EPYC 7763 at 6.101 ms.",
    "number": "7763",
    "reason": "part of the CPU model name"
   },
@@ -19274,6 +19286,16 @@
    "context": "| 8 | EPYC 9V45 | 4.546 ms | 4.128 ms |",
    "number": "8",
    "reason": "dispatch number, in the order of the run ids in the result"
+  },
+  {
+   "context": "Limits, as the prediction lists them: loopback, one runner (the shard, the gateway, the order sender and the 1,000 subscribers share one runner's 4 vCPUs, with no network hop); one process of subscribers with 3 reader threads; not the 12-12 image (those runs were on , these on , Ubuntu 26.04, with a newer kernel); the 8 runners are a sample of the runners drawn on one day, not a guarantee for any host.",
+   "number": "12",
+   "reason": "date of the 12-12 runs the limit refers to (month 12, day 12)"
+  },
+  {
+   "context": "Limits, as the prediction lists them: loopback, one runner (the shard, the gateway, the order sender and the 1,000 subscribers share one runner's 4 vCPUs, with no network hop); one process of subscribers with 3 reader threads; not the 12-12 image (those runs were on , these on , Ubuntu 26.04, with a newer kernel); the 8 runners are a sample of the runners drawn on one day, not a guarantee for any host.",
+   "number": "26.04",
+   "reason": "Ubuntu release of the ubuntu-latest image, as the prediction's limits state"
   }
  ],
  "cross_machine": [

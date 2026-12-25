@@ -51,6 +51,45 @@ K4 = "4_new_cpu_per_delivery_at_least_0_90x_in_each_order"
 PUSHED_SHA256 = "807866dcac4856aec61d62b13b351e5db0f0f5e8cd52624069afcd10a923dcd7"
 
 
+def gaps() -> tuple[str, str]:
+    """Shortest and longest wait from a run's completion to the next run's creation."""
+
+    def sec(t):
+        h, m, x = map(int, t.split(":"))
+        return 3600 * h + 60 * m + x
+
+    g = [sec(RUNS[i + 1][1]) - sec(RUNS[i][2]) for i in range(len(RUNS) - 1)]
+    assert all(x > 0 for x in g)  # each created after the previous completed
+    return tuple(f"{x // 60} min {x % 60} s" for x in (min(g), max(g)))
+
+
+def where(p99_us, lo_ms, hi_ms) -> str:
+    return "inside" if lo_ms * 1000 <= p99_us <= hi_ms * 1000 else "outside"
+
+
+def low_cpu_pairs():
+    return [
+        (i, p["repeat"], p["cpu_ratio"])
+        for i, r in enumerate(D["runners"])
+        for p in r["pairs"]
+        if p["cpu_ratio"] < ws.CPU_RATIO_MIN
+    ]
+
+
+def higher_runners():
+    return [r for r in D["runners"] if r["p99_us"] > r["old_p99_us"]]
+
+
+LIMITS = [
+    "loopback, one runner (the shard, the gateway, the order sender and the 1,000 subscribers "
+    "share one runner's 4 vCPUs, with no network hop)",
+    "one process of subscribers with 3 reader threads",
+    "not the 12-12 image (those runs were on `ubuntu-24.04`, these on `ubuntu-latest`, "
+    "Ubuntu 26.04, with a newer kernel)",
+    "the 8 runners are a sample of the runners drawn on one day, not a guarantee for any host.",
+]
+
+
 def test_check_recomputes_the_committed_file():
     assert ws.main(["check", str(FILE)]) == 0
     assert ws.score(D["raw"], D["commit"]) == {k: v for k, v in D.items() if k != "raw"}
@@ -143,6 +182,37 @@ def test_prediction_is_a_byte_prefix_and_the_outcome_follows_it():
     assert "last completed at 18:50:32Z" in flat
     assert "0 to 2 other exchange offload runs were in flight" in flat
     assert "**Expected figures (not scored).**" in flat
+    # the pushed addendum's quoted figures, each derived from the result or the run times
+    lo, hi = gaps()
+    assert f"{lo} to {hi} later." in flat
+    r6975, r7763 = D["runners"][1], D["runners"][3]
+    assert (
+        f"The Xeon 6975P-C runner ({r6975['p99_us'] / 1000:.3f} ms) was "
+        f"{where(r6975['p99_us'], 2.8, 3.6)} its 2.8 to 3.6 ms band and the EPYC 7763 runner "
+        f"({r7763['p99_us'] / 1000:.3f} ms) {where(r7763['p99_us'], 5.5, 6.9)} its 5.5 to 6.9 "
+        "ms band; the worst runner was the EPYC 7763."
+    ) in flat
+    assert D["worst_runner"]["run"] == r7763["run"]
+    p99m = D["claims"]["3_new_p99_no_worse_in_each_order"]["median_ratio"].values()
+    cpum = D["claims"][K4]["median_ratio"].values()
+    assert all(0.95 <= x <= 1.05 for x in p99m) and all(0.95 <= x <= 1.02 for x in cpum)
+    assert "The median paired ratios were inside their bands" in flat
+    hr = higher_runners()
+    n9v45 = sum("9V45" in r["cpu_model"] for r in D["runners"])
+    h9v45 = sum("9V45" in r["cpu_model"] for r in hr)
+    assert [r["cpu_model"] for r in hr if "9V45" not in r["cpu_model"]] == [
+        "AMD EPYC 7763 64-Core Processor"
+    ]
+    words = {2: "two", 3: "three"}
+    assert (
+        f"`new_w4c3`'s p99 was higher than `old_w4c3`'s on {len(hr)} of the 8 runners (the EPYC "
+        f"7763 and {words[h9v45]} of the {words[n9v45]} EPYC 9V45)."
+    ) in flat
+    (i0, rep0, c0), (i1, rep1, c1) = low_cpu_pairs()
+    assert (
+        f"Two of the 24 paired CPU ratios were below 0.90 ({c0:.3f}, {TABLE[i0][0]}, repeat "
+        f"{rep0}; {c1:.3f}, dispatch {i1 + 1}'s {TABLE[i1][0]}, repeat {rep1})"
+    ) in flat
     # the claims table: forecast beside each verdict, claim 1 MISSED, the rest held
     claims = [
         [c.strip() for c in ln.strip("|").split("|")]
@@ -168,7 +238,7 @@ def test_readme_leads_with_missed_and_gives_no_pass_count():
     row = next(ln for ln in text.splitlines() if "over the **websocket gateway**" in ln)
     verdict = row.split(" | ")[1]
     assert verdict.startswith("**MISSED**: the claim that every runner is under 2 ms was not held")
-    assert "(forecast 0.02); 0 of 8 runners under 2 ms" in verdict
+    assert f"(forecast 0.02); under 2 ms on {D['under_target']} of 8 runners." in verdict
     assert "2.603 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763" in verdict
     flat = " ".join(text.split())
     assert "**Websocket fan-out on 8 runners, pre-registered (2026-12-25): MISSED.**" in text
@@ -183,6 +253,21 @@ def test_readme_leads_with_missed_and_gives_no_pass_count():
     assert "2 of the 24 paired CPU ratios were below 0.90 (0.889 and 0.896)" in flat
     assert "claim 4 is scored on the median of each run order" in flat
     assert "No cause is claimed for any difference between runners." in flat
+    # the README's own derived figures and the prediction's four limits
+    assert (
+        f"the new path's p99 was higher than the original's on {len(higher_runners())} of them"
+        in flat
+    )
+    low = low_cpu_pairs()
+    assert (
+        f"{len(low)} of the 24 paired CPU ratios were below 0.90 ("
+        + " and ".join(f"{c:.3f}" for _, _, c in low)
+        + ")"
+        in flat
+    )
+    assert "Limits, as the prediction lists them: " + "; ".join(LIMITS) in flat
     # claim 1 is all 8 or missed: no near-miss count, no moving the clients elsewhere
     assert not re.search(r"\b[1-8] of 8 runners (were )?under 2 ms", flat)
+    assert not re.search(r"under 2 ms on [1-8] of 8 runners", flat)
+    assert "under 2 ms on 0 of 8 runners (forecast 0.02)" in flat
     assert not re.search(r"clients? (must|should) (move|run) (to|on) other machines", flat)
