@@ -37,6 +37,10 @@
 // client's run-queue wait about 400x at the same offered rate (DESIGN.md 17.1).
 // The JSON records binary_client on every run: shared, per-symbol, tick, or none
 // outside binary mode.
+// shared and tick open all their connections before the start is stamped (since
+// 2026-12-25; before, the start was stamped first and the connects, one after another,
+// ate into its 300 ms lead, so across hosts every run began that far behind schedule).
+// The JSON records connect_ns, the time those connects took (0 for other clients).
 //
 // --binary-client tick: the shared client's connections, threads, intended times and
 // pacing (symbol or file), but the sender wakes once every --binary-tick-us (default
@@ -1115,6 +1119,29 @@ int main(int argc, char** argv) {
 
   std::vector<Stats> stats(workers);
   std::vector<std::thread> threads;
+  // The shared and tick binary clients open every connection before the start is
+  // stamped (since 2026-12-25), as a client connects before it trades: one connect per
+  // symbol in a row costs 24 round trips across hosts, which a start stamped first
+  // turned into a backlog sent at the start of every run. connect_ns in the JSON is
+  // that time; 0 for the clients that connect in their own threads.
+  std::vector<BinConn> shared;
+  const bool shared_binary =
+      a.mode == "binary" && (a.binary_client == "shared" || a.binary_client == "tick");
+  const auto connect_begin = Clock::now();
+  if (shared_binary) {
+    for (auto& [sym, list] : by_symbol) {
+      BinConn c;
+      c.msgs = &list;
+      c.sym = sym;
+      c.target = a.targets[sym % a.targets.size()];
+      c.fd = connect_tcp(c.target);
+      if (c.fd < 0) std::fprintf(stderr, "loadgen: cannot connect for symbol %u\n", sym);
+      if (c.fd >= 0) set_send_timeout(c.fd);
+      shared.push_back(std::move(c));
+    }
+  }
+  const auto connect_ns =
+      std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - connect_begin).count();
   auto start = Clock::now() + std::chrono::milliseconds(300);  // let channels connect
   // The wall clock (system_clock) minus steady_clock, read once: the JSON's unix times.
   const auto wall_minus_steady =
@@ -1137,18 +1164,7 @@ int main(int argc, char** argv) {
                                       .count());
   };
   int id = 0;
-  std::vector<BinConn> shared;
-  if (a.mode == "binary" && (a.binary_client == "shared" || a.binary_client == "tick")) {
-    for (auto& [sym, list] : by_symbol) {
-      BinConn c;
-      c.msgs = &list;
-      c.sym = sym;
-      c.target = a.targets[sym % a.targets.size()];
-      c.fd = connect_tcp(c.target);
-      if (c.fd < 0) std::fprintf(stderr, "loadgen: cannot connect for symbol %u\n", sym);
-      if (c.fd >= 0) set_send_timeout(c.fd);
-      shared.push_back(std::move(c));
-    }
+  if (shared_binary) {
     // --pace file: every message's (connection, index on it) in input order, sent at
     // the total rate; connection k is symbol k of by_symbol (the loop above).
     std::vector<std::pair<uint32_t, uint32_t>> order;
@@ -1278,6 +1294,7 @@ int main(int argc, char** argv) {
   json += "  \"trades\": " + std::to_string(total.trades) + ",\n";
   json += "  \"rejects\": " + std::to_string(total.rejects) + ",\n";
   json += "  \"max_behind_schedule_ns\": " + std::to_string(total.late_ns_max) + ",\n";
+  json += "  \"connect_ns\": " + std::to_string(shared_binary ? connect_ns : 0) + ",\n";
   json += "  \"loops\": " + std::to_string(a.loops) + ",\n";
   json += "  \"accepted\": " + std::to_string(g_accepted.load()) + ",\n";
   json += pct(total.rtt, "rtt") + ",\n";

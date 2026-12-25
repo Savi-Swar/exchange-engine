@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
+import signal
 import subprocess
 import sys
 import time
@@ -66,7 +68,8 @@ FAKE_CELL = (
     "import subprocess, sys, time\n"
     "work, argv0, exe = sys.argv[1], sys.argv[2], sys.argv[3:]\n"
     "py = exe[1:2] == ['-c']  # a Python stand-in says ready once its handler is set\n"
-    "srv = subprocess.Popen([argv0, *exe[1:]], executable=exe[0],\n"
+    "tail = [argv0] if py else []  # a framework Python resets argv[0] when it re-execs\n"
+    "srv = subprocess.Popen([argv0, *exe[1:], *tail], executable=exe[0],\n"
     "                       stdout=subprocess.PIPE if py else None, text=True)\n"
     "assert not py or srv.stdout.readline() == 'ready\\n'\n"
     "open(work + '/server.pids', 'a').write(f'exchange_server {srv.pid}\\n')\n"
@@ -85,7 +88,22 @@ def fake_cell(work, *exe: str) -> tuple[subprocess.Popen, int]:
     )
     assert cell.stdout.readline() == "ready\n"
     line = (work / "server.pids").read_text().split()
-    return cell, int(line[1])
+    srv = int(line[1])
+    # stop_pids leaves alone a pid whose args do not name it (a reused pid); a stand-in
+    # that hides the name would make every test here read as "nothing left behind"
+    cmd = procstop._command(srv)
+    if cmd is None or "exchange_server" not in cmd:
+        cell.kill()  # the failing test leaves neither process behind
+        cell.wait()
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(srv, signal.SIGKILL)
+        raise AssertionError(
+            f"the stand-in shard's args do not name exchange_server, so stop_pids skips it "
+            f"as a reused pid: {cmd!r}. A macOS framework Python's launcher re-execs "
+            f"Python.app with argv[0] reset (CPython Mac/Tools/pythonw.c, argv[0] = "
+            f"exec_path), so the name must also be in the arguments"
+        )
+    return cell, srv
 
 
 def gone_within(pid: int, s: float) -> bool:
