@@ -359,8 +359,12 @@ def test_claim_4_holds_at_sandbox_equal_to_the_old_stop_return():
     assert held(raw)["4_mechanism_replacement_starts_without_waiting"]
 
 
-@pytest.mark.parametrize("field", pv.CONTAINERD_TIMES)
+FOUR_TIMES = ("old_stop_call_s", "old_exit_s", "old_stop_returned_s", "new_sandbox_s")
+
+
+@pytest.mark.parametrize("field", FOUR_TIMES)
 def test_any_missing_containerd_time_in_any_arm_misses_claims_4_and_6(field):
+    assert pv.CONTAINERD_TIMES == FOUR_TIMES  # all four times a kill records
     raw = made_raw()
     next(arm_blocks(raw, "sts500", "3"))["kills"][5]["containerd"][field] = None
     s = score(raw)
