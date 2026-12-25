@@ -112,6 +112,8 @@ cd tools && uv run e2e --input ../bench/flow_600k_24sym.bin --shards 3 --symbols
 ./build/src/tools/mdsub --port 30100 --seconds 5          # UDP subscriber: counts, gaps, reorders
 cd tools && uv run mdwatch --target 127.0.0.1:50051 --seconds 5 --symbols 0,1   # gRPC stream watcher
 ./build/src/server/md_ws_gateway --port 8080 --targets 127.0.0.1:50051 --symbols 4   # external feed: ws://host:8080/?symbols=0,1 (JSON frames)
+#   [--max-buffer-bytes B] (slow-consumer cut, 1009) [--close-timeout-ms MS] (a closing connection is closed MS
+#   after it started closing, sent or not; default 5000, 0 = none) [--writers K]; --help lists them
 cd tools && uv run pytest -q tests/test_md_ws.py                                     # snapshot then deltas, two clients == gRPC stream
 # FIX 4.4 gateway in front of the shards; certification suite drives it with simplefix
 ./build/src/server/fix_gateway --port 9878 --targets 127.0.0.1:50051 --symbols 4 [--max-msg-rate 1000 --msg-burst 200 --max-cancel-rate 5000 --cancel-burst 1000 --max-out-bytes 16777216 --max-msg-bytes 65536 --submit-deadline-ms 2000 --pass-budget-ms 50]
@@ -518,7 +520,17 @@ thread` hands them to `AsyncUdpPublisher` (`src/exchange/md_udp_async.h`, thread
   DESIGN.md 17.2), with `elections_during_run` on every e2e row.
 - md_ws_gateway: each writer's poll loop takes its newly handed connections at the
   top of a pass, and only connections that were polled are read in that pass (a
-  connection handed over mid-pass has no pollfd until the next one). Websocket tests must use a second account for
+  connection handed over mid-pass has no pollfd until the next one). A closing connection (slow-consumer
+  cut, close echo, socket error) is flushed on POLLOUT like any other and closed once its buffer, the
+  close frame, is out; its client's input meanwhile is read and dropped (a FIN stops the reads, the
+  flush goes on). Before 2026-12-25 only the next batch's flush sent it, so with the upstream
+  silent it never went out and the writer spun on POLLOUT/POLLERR (`test_md_ws_slow_consumer.py`,
+  which silences the shard with `EXCHANGE_TEST_MD_STALL_FILE`; `EXCHANGE_TEST_WS_SNDBUF` sets
+  SO_SNDBUF on every client socket, test only). On SIGTERM run() cancels each reader's open
+  call through `CancelSlots` (`src/server/cancel_slots.h`, gtest `CancelSlots.*`): a reader holds
+  its ClientContext with a guard declared after it, and a hold after the stop cancels at once;
+  before 2026-12-25 a shard that was up but silent held the shutdown for ever.
+  Websocket tests must use a second account for
   the aggressor or self-trade prevention cancels the resting order instead of trading.
 - Auction exchange: bids are sorted by advertiser before the auction because
   arrival order is not reproducible; the log records that order, so `--verify-log`
