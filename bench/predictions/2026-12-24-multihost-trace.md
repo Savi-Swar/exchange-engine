@@ -397,3 +397,123 @@ unchanged.
   not record the run attempt, so `outcome` could not count it.
 - Every attempt is a new `gh workflow run multihost.yml` at the cleared commit. Every
   listed run must read `run_attempt` 1.
+
+## Outcome 2026-12-25: run 51688010696
+
+Appended after the run. The text above stays as pushed at
+cab892febd199fd51f6884e8b0e8ad385e8fe31f, the commit the run used.
+
+**Verdict, as scored: claim 1 met; claims 2, 3, 4 and 5 not met. The row stays "not
+met".** The frozen "claim 4 fails" branch applies. It reads: "the venue or client adds
+more than 5 ms at p99 across hosts even in the steady state, against the tunnel measured
+at the same time. Next comes per-hop timing, with its own prediction."
+
+### The attempts
+
+- One dispatch: run 51688010696 at cab892f, run_attempt 1, created 2026-12-24 23:40:58Z.
+  It is the only multihost.yml run after 50137987544.
+- The tunnel came up on the first attempt, so it is the scored run. The stopping rule
+  ends there.
+- `bench/results/multihost-trace-attempts-20261224.json` holds the one entry and
+  `outcome` ("scored").
+- The client result, `bench/results/multihost-trace-gha-51688010696-20261224.json`, is
+  aggregates only. It records `commit` cab892f, `config_mismatch` [], and `scored` as
+  `build` wrote it. `check` matches.
+
+### The pair (not 12-17's pair)
+
+- Client: Azure westus2, AMD EPYC 9V74, 4 vCPU. Shards: Azure southcentralus, Intel Xeon
+  Platinum 8573C, 4 vCPU. Both NATs endpoint-independent.
+- Tunnel ping-pong p50 53.62 to 53.70 ms in the rows (55.75 ms in the punch), against
+  36.84 to 37.18 ms on 12-17's pair.
+- The two runs are different pairs, so their p99s are not one comparison.
+
+### Recorded figures (as recorded)
+
+| row | B1 idle100 | B2 concurrent | B3 steady | first 2 s |
+|---|---:|---:|---:|---:|
+| block 0 engine | 13.41 | 12.51 | 1.10 | 34.52 |
+| block 0 echo | 29.80 | 25.22 | 0.93 | 46.90 |
+| block 1 echo | 26.91 | 21.45 | -0.19 | 30.26 |
+| block 1 engine | 25.14 | 23.88 | 0.68 | 37.62 |
+| block 2 engine | 31.37 | 28.46 | 2.09 | 35.66 |
+| block 2 echo | 28.70 | 21.81 | 11.90 | 25.29 |
+
+Added ms over each claim's reference; the claims bound B1, B2 and B3 at 5 ms.
+
+- **Claim 1:** 148,596 to 148,612 orders/s against the 148,500 floor (99.06% to 99.07%).
+  0 errors; every engine row's shard logs replayed identically.
+  - Every probe came back: concurrent 14,961 to 14,972 per row, idle 3,502 of 3,502.
+  - Both 100-ping references present; histogram buckets agree with the exact
+    quantiles.
+- **RTT:** p99 70.10 to 86.54 ms; steady p99 58.43 to 76.36 ms; idle100 p99 54.65 to
+  56.81 ms; concurrent probe p99 57.59 to 63.70 ms.
+- **Claim 4, arithmetic:** the fail rests on one row of six, block 2 echo at 11.90 ms.
+  The other five steady excesses are -0.19 to 2.09 ms.
+- **Claim 5: not met, and not by the floor.**
+  - Block 2 echo's first-2 s excess, 25.29 ms, is under 3 x 11.90 = 35.69 ms.
+  - The other five rows read 17.1 to 60.5 times their steady excess. Block 1 echo is read
+    against the 0.5 ms floor, since its steady excess is -0.19.
+
+### Isolated seconds in the steady window (a reading, not separated by the scorer)
+
+- **Per-second RTT p99 over 70 ms, from 2 s on** (by send time from the run's first
+  send):
+  - block 0 echo: s9 72.9 ms, s12 93.2 ms (s12 is the last, partial second: 52,036
+    orders);
+  - block 1 echo: s11 105.2;
+  - block 2 engine: s7 106.5, s9 71.4;
+  - block 2 echo: s2 72.0, s3 99.9, s7 108.1.
+  - Blocks 0 and 1 engine have none; their steady seconds peak at 60.7 and 62.3.
+- **What the probe can see.**
+  - The concurrent probe samples at 1,000/s, about 10,400 samples in the steady window.
+    Its steady p99 moves only if more than about 104 of them are high, that is about
+    104 ms of raised latency at one sample per ms.
+  - One second of orders (about 150,000) moves its p99 if more than about 1,500 orders,
+    about 10 ms of sends, are raised.
+  - So an event of 10 to 100 ms can move an order second's p99 and still sit below the
+    probe's p99. It can show only in the probe's p99.9 and max.
+  - The probe's steady p99.9 and max:
+    - block 1 echo: 105.3 and 115.6 ms;
+    - block 2 echo: 106.9 and 111.8 ms;
+    - block 0 echo: max 63.2 ms;
+    - block 2 engine: max 66.6 ms.
+  - So the probe caught a spike in two of the four rows with one, and not in the other
+    two.
+- **Cause not established.** Per-hop timing is the follow-up. It comes next, under a
+  fresh prediction.
+
+### The start backlog (per the addendum above)
+
+- max_behind_schedule read 1,006.2 to 1,016.5 ms, all under 2 s. The formula gives
+  24 x 53.67 - 300 = 988 ms, so the reading is 18 to 29 ms above it (12-17: 10 to 15 ms).
+- The backlog falls wholly inside the first 2 s by send stamp. B1 and B2, which include
+  the first 2 s, carry the client's own start backlog on this pair.
+- The first-2 s excess is not attributed to the venue alone. Per-second p99 in second 0
+  was 88.1 to 99.0 ms in every row.
+- Connecting all 24 before stamping the start comes next, under a fresh prediction.
+
+### The 99% line, confirmed on a second pair
+
+- The rows ended 124.6 to 126.0 ms after 13.333 s (`seconds` 13.4580 to 13.4593). The
+  addendum's fixed 71.3 ms plus the tunnel p50 (53.7 ms) gives 125.0 ms.
+- That is about 9 ms under the 134.68 ms that 99% allows.
+
+### Odds against results
+
+| claim | stated odds | result |
+|---|---|---|
+| 1 | about 85%, then 75%, then 80% | met |
+| 2 | about 30% | not met |
+| 3 | about 40% | not met |
+| 4 | about 65% | not met |
+| 5 | about 50% | not met |
+| tunnel within 4 attempts | about 80%, revised to about 55% | up on the first |
+
+### Limits
+
+- One pair of runners, one run; the public internet between two Azure regions.
+- The pair differs from 12-17's (53.7 ms against 37 ms), so this run does not tell
+  whether the old miss would recur on the old pair.
+- Claims 2 and 3 include the client's start backlog. The steady seconds' spikes are not
+  separated into path, runner or venue.

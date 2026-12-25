@@ -617,7 +617,7 @@ class FakeProber(cell.Prober):
         return {"sent": self.sent, "received": len(self.samples)}
 
 
-def fake_client(monkeypatch, tmp_path, keys):
+def fake_client(monkeypatch, tmp_path, keys, fail_at=None):
     import argparse
     import types
 
@@ -629,7 +629,12 @@ def fake_client(monkeypatch, tmp_path, keys):
     work = tmp_path / "work"
     work.mkdir()
 
+    calls = []
+
     def fake_loadgen(build, ip, ports, a, js, trace):
+        calls.append(1)
+        if len(calls) == fail_at:
+            raise RuntimeError("client died mid-run")
         sends = [T0, T0 + S, T0 + 2 * S, T0 + 3 * S]
         write_trace(trace, [(0, 0, i, t, t + 40 * MS) for i, t in enumerate(sends)], warm=0)
         return {"rc": 0, "wall_s": 3.0, "loadgen": {"errors": 0, "achieved_rate": 149_000.0,
@@ -813,3 +818,67 @@ def test_the_shards_job_s_file_says_so_and_is_refused(monkeypatch, tmp_path):
     assert d["role"] == "shards"
     with pytest.raises(SystemExit):
         ts.score(d)
+
+
+# Outcome PR (Verifier 3, round 2): three tests, the scorer frozen
+
+
+def test_the_result_file_is_written_after_every_row(monkeypatch, tmp_path):
+    """A client that dies mid-run leaves the rows it measured: scored as it is."""
+    with pytest.raises(RuntimeError, match="mid-run"):
+        fake_client(monkeypatch, tmp_path, [T0 - MS, T0 + 3 * S + MS], fail_at=3)
+    d = json.loads((tmp_path / "c.json").read_text())
+    assert len(d["rows"]) == 2 and d["role"] == "client"
+    assert ts.score({**d, "tunnel": {}})["claims"]["1_sound"] is False  # 2 of 6 rows
+
+
+def test_a_full_run_leaves_the_file_with_every_row(monkeypatch, tmp_path):
+    d = fake_client(monkeypatch, tmp_path, [T0 - MS, T0 + 3 * S + MS])
+    on_disk = json.loads((tmp_path / "c.json").read_text())
+    assert on_disk["rows"] == json.loads(json.dumps(d["rows"])) and len(on_disk["rows"]) == 6
+
+
+def test_a_failed_tunnel_does_not_log_tunnel_up(monkeypatch, tmp_path, capsys):
+    def no_tunnel_up(a, side, info):
+        info["nat"] = {"mode": "learn"}
+        raise RuntimeError("no ping through the punched port")
+
+    monkeypatch.setattr(cell, "tunnel", no_tunnel_up)
+    monkeypatch.setattr(cell, "machine", lambda: {"cloud": "azure"})
+    argv = ["--role", "client", "--build", str(tmp_path), "--addr-out", str(tmp_path / "a.json"),
+            "--peer-file", str(tmp_path / "p.json"), "--out", str(tmp_path / "o.json"),
+            "--input", str(tmp_path / "in.bin")]  # fmt: skip
+    assert cell.main(argv) == 0
+    out = capsys.readouterr().out
+    assert "TUNNEL_UP" not in out and "tunnel never came up" in out
+    d = json.loads((tmp_path / "o.json").read_text())
+    assert d["rows"] == [] and d["tunnel_error"].startswith("RuntimeError: no ping")
+    assert d["tunnel"] == {"nat": {"mode": "learn"}}
+
+
+def test_outcome_records_a_scored_run_whose_claims_are_not_all_true():
+    """The committed attempt (run 51688010696): claim 1 met, claims 2 to 5 not met."""
+    base = REPO / "bench" / "results"
+    lst = json.loads((base / "multihost-trace-attempts-20261224.json").read_text())
+    o = ts.outcome(lst, base)
+    assert o["verdict"] == "scored" and o["scored"]["run_id"] == 51688010696
+    assert o["scored"]["claims"] == {
+        "1_sound": True,
+        "2_b1_idle100_le_5ms": False,
+        "3_b2_concurrent_le_5ms": False,
+        "4_b3_steady_le_5ms": False,
+        "5_diagnostic_first_ge_3x_steady": False,
+    }
+    d = json.loads((base / "multihost-trace-gha-51688010696-20261224.json").read_text())
+    assert o["scored"]["claims"] == ts.score(d)["claims"] == d["scored"]["claims"]
+    assert lst["outcome"] == json.loads(json.dumps(o))
+    assert d["commit"] == "cab892febd199fd51f6884e8b0e8ad385e8fe31f"
+
+
+def test_outcome_copies_a_mixed_score_claim_for_claim(tmp_path):
+    r = scored_result(20)
+    r["rows"][0]["trace"]["steady_rtt"]["p99_ns"] += 10 * MS  # one row's steady tail
+    want = ts.score(r)["claims"]
+    assert want["1_sound"] and not all(want.values())
+    o = ts.outcome(attempts(tmp_path, [no_tunnel(19), r]), tmp_path)
+    assert o["scored"] == {"run_id": "20", "claims": want}

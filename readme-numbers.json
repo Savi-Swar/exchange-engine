@@ -2,6 +2,137 @@
  "_doc": "Every number in README.md prose and in site.py page text. 'measured' must match the JSON value at 'path'; 'literal' and 'site_literal' are not measurements and say why. Checked by `uv run readme-check` in CI.",
  "measured": [
   {
+   "context": "Xeon 8573C shards, tunnel p50 53.7 ms",
+   "number": "53.7",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "rows.0.tunnel_before.p50_ms"
+  },
+  {
+   "context": "148,596 to 148,612 orders/s",
+   "number": "148,596",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "scored.rows.1.achieved_rate"
+  },
+  {
+   "context": "148,596 to 148,612 orders/s",
+   "number": "148,612",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "scored.rows.0.achieved_rate"
+  },
+  {
+   "context": "RTT p99 70.10 to 86.54 ms, 13.4 to 31.4 ms over the tunnel's own p99",
+   "number": "70.10",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "scored.ranges_ms.rtt_p99.0"
+  },
+  {
+   "context": "RTT p99 70.10 to 86.54 ms, 13.4 to 31.4 ms over the tunnel's own p99",
+   "number": "86.54",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "scored.ranges_ms.rtt_p99.1"
+  },
+  {
+   "context": "RTT p99 70.10 to 86.54 ms, 13.4 to 31.4 ms over the tunnel's own p99",
+   "number": "13.4",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "scored.ranges_ms.added_b1_idle100.0"
+  },
+  {
+   "context": "RTT p99 70.10 to 86.54 ms, 13.4 to 31.4 ms over the tunnel's own p99",
+   "number": "31.4",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "scored.ranges_ms.added_b1_idle100.1"
+  },
+  {
+   "context": "not met in 6 of 6; after the first 2 s,",
+   "number": "2",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "instrument.steady_from_s"
+  },
+  {
+   "context": "0.19 ms under to 2.09 ms over",
+   "number": "0.19",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "scored.rows.2.added_ms.b3_steady",
+   "scale": -1
+  },
+  {
+   "context": "0.19 ms under to 2.09 ms over",
+   "number": "2.09",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "scored.rows.4.added_ms.b3_steady"
+  },
+  {
+   "context": "11.90 ms over in one",
+   "number": "11.90",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "scored.rows.5.added_ms.b3_steady"
+  },
+  {
+   "context": "The client starts about 1 s behind schedule (24 connects in a row) and sends that backlog inside the first 2 s",
+   "number": "1",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "rows.0.loadgen.max_behind_schedule_ns",
+   "scale": 0.000000001
+  },
+  {
+   "context": "The client starts about 1 s behind schedule (24 connects in a row) and sends that backlog inside the first 2 s",
+   "number": "2",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "instrument.steady_from_s"
+  },
+  {
+   "context": "tunnel ping-pong p50 53.62 to 53.70 ms. That is a different pair",
+   "number": "53.62",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "rows.5.tunnel_before.p50_ms"
+  },
+  {
+   "context": "tunnel ping-pong p50 53.62 to 53.70 ms. That is a different pair",
+   "number": "53.70",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "rows.2.tunnel_after.p50_ms"
+  },
+  {
+   "context": "a probe sent 1,000 pings/s",
+   "number": "1,000",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "instrument.probe_hz"
+  },
+  {
+   "context": "so the predicted at most 5 ms was not met in 6 of 6. From 2 s on",
+   "number": "2",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "instrument.steady_from_s"
+  },
+  {
+   "context": "whose p99 rose to 72.0 to 108.1 ms",
+   "number": "72.0",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "rows.5.trace.per_second.2.p99_ns",
+   "scale": 0.000001
+  },
+  {
+   "context": "whose p99 rose to 72.0 to 108.1 ms",
+   "number": "108.1",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "rows.5.trace.per_second.7.p99_ns",
+   "scale": 0.000001
+  },
+  {
+   "context": "so on this pair it started about 1 s behind schedule and sent that backlog inside the first 2 s",
+   "number": "1",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "rows.0.loadgen.max_behind_schedule_ns",
+   "scale": 0.000000001
+  },
+  {
+   "context": "so on this pair it started about 1 s behind schedule and sent that backlog inside the first 2 s",
+   "number": "2",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "instrument.steady_from_s"
+  },
+  {
    "context": "ticks every 41 ns (24 MHz)",
    "number": "41",
    "file": "bench/results/2026-12-03T044548+0000.json",
@@ -12349,6 +12480,86 @@
  ],
  "literal": [
   {
+   "context": "Rerun on 2026-12-24 on another pair of runners",
+   "number": "2026",
+   "reason": "date of the run"
+  },
+  {
+   "context": "on another pair of runners, 2026-12-24: not met.",
+   "number": "2026",
+   "reason": "date of the run"
+  },
+  {
+   "context": "Xeon 8573C shards, tunnel p50 53.7 ms",
+   "number": "8573",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "Xeon Platinum 8573C runner in southcentralus",
+   "number": "8573",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "orders/s, 0 errors, every shard log replayed identically;",
+   "number": "0",
+   "reason": "every row's loadgen.errors is 0 in bench/results/multihost-trace-gha-51688010696-20261224.json (claim 1 requires it)"
+  },
+  {
+   "context": "orders/s in all 6 rows, 0 errors",
+   "number": "6",
+   "reason": "remote rows in the multihost trace result (3 blocks x engine and echo)"
+  },
+  {
+   "context": "orders/s in all 6 rows, 0 errors",
+   "number": "0",
+   "reason": "every row's loadgen.errors is 0 in bench/results/multihost-trace-gha-51688010696-20261224.json (claim 1 requires it)"
+  },
+  {
+   "context": "not met in 6 of 6; after the first 2 s,",
+   "number": "6",
+   "reason": "rows over the bound of 6 (scored.rows added_ms.b1_idle100 all over 5)"
+  },
+  {
+   "context": "so the predicted at most 5 ms is not met there either",
+   "number": "5",
+   "reason": "the prediction's bound (bench/predictions/2026-12-24-multihost-trace.md, claims 2 to 4)"
+  },
+  {
+   "context": "so the predicted at most 5 ms was not met in 6 of 6. From 2 s on",
+   "number": "5",
+   "reason": "the prediction's bound (bench/predictions/2026-12-24-multihost-trace.md, claims 2 to 4)"
+  },
+  {
+   "context": "so the predicted at most 5 ms was not met in 6 of 6. From 2 s on",
+   "number": "6",
+   "reason": "rows over the bound of 6 (scored.rows added_ms.b1_idle100 all over 5)"
+  },
+  {
+   "context": "The client starts about 1 s behind schedule (24 connects in a row)",
+   "number": "24",
+   "reason": "loadgen's connections, one per symbol (24 symbols)"
+  },
+  {
+   "context": "The load generator opens its 24 connections one after another",
+   "number": "24",
+   "reason": "loadgen's connections, one per symbol (24 symbols)"
+  },
+  {
+   "context": "Prediction (claim 1 of 5 held) and outcome:",
+   "number": "1",
+   "reason": "claims true in scored.claims of the multihost trace result"
+  },
+  {
+   "context": "Prediction (claim 1 of 5 held) and outcome:",
+   "number": "5",
+   "reason": "claims in bench/predictions/2026-12-24-multihost-trace.md"
+  },
+  {
+   "context": "connect all 24 before stamping the start",
+   "number": "24",
+   "reason": "loadgen's connections, one per symbol (24 symbols)"
+  },
+  {
    "context": "Without matching (the echo server) 2 of its 3",
    "number": "2",
    "reason": "count of the callback client's echo runs under 1 ms: 819.2 and 884.7 us of 819.2, 884.7, 1,245.2 (scored rows, cb1conn echo)"
@@ -15568,6 +15779,11 @@
  }
  ],
  "cross_machine": [
+  {
+   "label": "another pair of runners",
+   "reason": "the 2026-12-24 multihost trace result holds two machines (shards on an Intel Xeon Platinum 8573C runner, the client on an AMD EPYC 9V74 runner) and its row also quotes the 2026-12-17 run (EPYC 7763 shards, EPYC 9V74 client); the two runs are stated separately, each with its pair named, and their p99s are not set side by side as one comparison",
+   "models": ["AMD EPYC 7763 64-Core Processor", "AMD EPYC 9V74 80-Core Processor", "INTEL(R) XEON(R) PLATINUM 8573C"]
+  },
   {
    "label": "EPYC 9V74 client",
    "reason": "the multi-host cell's result holds two machines: remote rows span both (3 shards on an AMD EPYC 7763 runner, the client on an AMD EPYC 9V74 runner), local rows run on the EPYC 9V74 alone; readme_check attributes every row to both. Remote and local figures are stated separately and not compared with each other",
