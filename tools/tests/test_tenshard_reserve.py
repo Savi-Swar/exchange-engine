@@ -522,3 +522,29 @@ def test_sizing_counts_match_the_cpp_engine(tmp_path):
     doc = sizing.sizing(flow.read_bytes(), checkpoints=(200_000,))
     assert sum(doc["checkpoints"]["200000"]["resting"]) == cpp["resting_orders"]
     assert doc["events"] == cpp["events"]
+
+
+def test_aggregate_with_no_cell_file_scores_every_cell_void(tmp_path, monkeypatch):
+    """No cell wrote a file: the workflow's `cells/cell-*.json` reaches the scorer unmatched.
+    Every cell is void and every claim reads not held; it is not a refusal or a failure."""
+    rc, record, summary = aggregate(
+        tmp_path, [str(tmp_path / "cells" / "cell-*.json")], monkeypatch
+    )
+    assert rc == 0 and record["rc"] == 0
+    doc = json.loads((tmp_path / "tenshard-reserve-gha-1.json").read_text())
+    assert doc["cells_reported"] == []
+    assert [c["void"] for c in doc["cells"]] == [True] * 10
+    assert {c["why"] for c in doc["cells"]} == {"no result file"}
+    assert [c["held"] for c in doc["claims"].values()] == [False, False, False]
+    assert doc["claims"]["1_p99_under_2ms_every_cell"]["void_cells"] == list(range(10))
+    assert "REFUSED" not in summary and "MISSED" in summary
+
+
+def test_ci_runs_this_file_in_the_grpc_job():
+    """The live --book-stats tests need a gRPC build: CI's grpc-build job lists this file."""
+    import yaml
+
+    wf = yaml.safe_load((REPO / ".github" / "workflows" / "ci.yml").read_text())
+    runs = [st.get("run", "") for st in wf["jobs"]["grpc-build"]["steps"]]
+    lines = [ln for r in runs for ln in r.splitlines() if "uv run pytest" in ln]
+    assert any("tests/test_tenshard_reserve.py" in ln.split() for ln in lines), lines
