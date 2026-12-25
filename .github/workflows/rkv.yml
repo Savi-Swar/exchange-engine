@@ -8,6 +8,8 @@
 # state in the rkv cluster (exchange_server --store, rkv::RkvLogStore), through
 # scripts/rkv-replication-live.sh.
 #
+# It runs on every push to main (except one that changes only top-level *.md
+# or bench/), so main always runs the rkv-only tests ci.yml's grpc-build skips.
 # Run it: Actions -> rkv -> Run workflow, or add the label `rkv` to a pull
 # request (it then also runs on every push to that PR).
 #
@@ -20,11 +22,16 @@ name: rkv
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ["*.md", "bench/**"]
   pull_request:
     types: [labeled, synchronize]
 
+# A main push has a group of its own, so no main run is ever cancelled; a newer
+# push to a labelled PR cancels that PR's older run.
 concurrency:
-  group: rkv-${{ github.ref }}
+  group: ${{ github.event_name == 'push' && format('rkv-push-{0}', github.sha) || format('rkv-{0}', github.ref) }}
   cancel-in-progress: true
 
 permissions:
@@ -33,7 +40,7 @@ permissions:
 jobs:
   conformance:
     if: >-
-      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
       (github.event.action == 'labeled' && github.event.label.name == 'rkv') ||
       (github.event.action == 'synchronize' && contains(github.event.pull_request.labels.*.name, 'rkv'))
     runs-on: ubuntu-latest
@@ -91,7 +98,7 @@ jobs:
 
   replication-on-rkv:
     if: >-
-      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
       (github.event.action == 'labeled' && github.event.label.name == 'rkv') ||
       (github.event.action == 'synchronize' && contains(github.event.pull_request.labels.*.name, 'rkv'))
     runs-on: ubuntu-latest
