@@ -286,9 +286,10 @@ def test_a_slow_consumer_is_cut_off_and_the_others_get_everything(tmp_path, path
     finally:
         log = v.close()
     check_stream(fast_msgs, prices)
-    assert ended, "the gateway never closed the slow client"
-    assert bytes(slow.raw).endswith(CLOSE_1009)
-    assert exit_counts(log)["dropped"] == 1
+    why = f"slow client read {len(slow.raw)} bytes; gateway {exit_counts(log)}"
+    assert ended, "the gateway never closed the slow client: " + why
+    assert bytes(slow.raw).endswith(CLOSE_1009), why
+    assert exit_counts(log)["dropped"] == 1, why
 
 
 @pytest.mark.parametrize("path", PATHS)
