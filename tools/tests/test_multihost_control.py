@@ -31,32 +31,66 @@ probe = sys.modules["multihost_probe"]
 SLOW_S = 8.0  # longer than the old 5 s limit
 
 
-def slow_shard(delay_s: float) -> tuple[int, threading.Thread]:
+class SlowShard:
     """A loopback stand-in for shard_role's control loop: greets, then answers a stop
-    after delay_s."""
-    ls = socket.create_server(("127.0.0.1", 0))
-    port = ls.getsockname()[1]
+    after delay_s. close() wakes a pending stop early (no reply is sent then), joins the
+    thread and says whether it ended, so no test leaves it writing to a closed socket."""
 
-    def serve() -> None:
-        c, _ = ls.accept()
-        with c, ls:
+    def __init__(self, delay_s: float) -> None:
+        self.delay_s = delay_s
+        self.wake = threading.Event()
+        self.stop_replies = 0
+        self.ls = socket.create_server(("127.0.0.1", 0))
+        self.ls.settimeout(30)  # a test that never connects still ends the thread
+        self.port = self.ls.getsockname()[1]
+        self.thread = threading.Thread(target=self.serve, daemon=True)
+        self.thread.start()
+
+    def serve(self) -> None:
+        try:
+            c, _ = self.ls.accept()
+        except TimeoutError:
+            return
+        finally:
+            self.ls.close()
+        with c:
             cell.send(c, {"machine": {"cloud": "test"}})
             for msg in cell.lines(c):
                 if msg["cmd"] == "stop":
-                    time.sleep(delay_s)
+                    if self.wake.wait(self.delay_s):
+                        return
                     cell.send(c, {"load_1m": 0.1, "logs_replay_identical": [True] * 3})
+                    self.stop_replies += 1
                 elif msg["cmd"] == "bye":
                     cell.send(c, {"ok": True})
                     return
 
-    t = threading.Thread(target=serve, daemon=True)
-    t.start()
-    return port, t
+    def close(self) -> bool:
+        self.wake.set()
+        self.thread.join(5)
+        return not self.thread.is_alive()
 
 
-def test_a_slow_stop_reply_no_longer_times_out():
-    port, t = slow_shard(SLOW_S)
-    c = cell.control_channel("127.0.0.1", port, wait_s=10)
+@pytest.fixture
+def slow_shard():
+    """Starts SlowShard servers for one test; on teardown wakes and joins every one and
+    checks that no thread the test started is still running."""
+    before = set(threading.enumerate())
+    started: list[SlowShard] = []
+
+    def start(delay_s: float) -> SlowShard:
+        started.append(SlowShard(delay_s))
+        return started[-1]
+
+    yield start
+    ended = [s.close() for s in started]
+    assert all(ended), "a shard thread outlived its test"
+    assert set(threading.enumerate()) <= before
+
+
+def test_a_slow_stop_reply_no_longer_times_out(slow_shard):
+    shard = slow_shard(SLOW_S)
+    c = cell.control_channel("127.0.0.1", shard.port, wait_s=10)
     with c:
         inbox = cell.lines(c)
         assert next(inbox)["machine"] == {"cloud": "test"}
@@ -67,30 +101,31 @@ def test_a_slow_stop_reply_no_longer_times_out():
         assert reply["logs_replay_identical"] == [True, True, True]
         cell.send(c, {"cmd": "bye"})
         assert next(inbox) == {"ok": True}
-    t.join(5)
 
 
-def test_the_old_channel_times_out_on_the_same_reply():
-    """Without the bound, the channel keeps multihost_probe.connect's 5 s limit."""
-    port, _ = slow_shard(SLOW_S)
-    c = probe.connect("127.0.0.1", port, wait_s=10)
+def test_the_old_channel_times_out_on_the_same_reply(slow_shard):
+    """Without the bound, the channel keeps multihost_probe.connect's 5 s limit. The
+    shard thread is then woken before its reply is due and joined; it writes nothing."""
+    shard = slow_shard(SLOW_S)
+    c = probe.connect("127.0.0.1", shard.port, wait_s=10)
     with c:
         inbox = cell.lines(c)
         next(inbox)
         cell.send(c, {"cmd": "stop", "name": "diag-engine-0"})
         with pytest.raises(TimeoutError):
             next(inbox)
+    assert shard.close()  # woken before its reply was due, and joined
+    assert shard.stop_replies == 0  # nothing written to the closed socket
 
 
-def test_the_reply_wait_is_generous_and_bounded():
+def test_the_reply_wait_is_generous_and_bounded(slow_shard):
     assert 60 <= cell.CONTROL_REPLY_S <= 600  # minutes, never forever
-    port, t = slow_shard(0)
-    c = cell.control_channel("127.0.0.1", port, wait_s=10)
+    shard = slow_shard(0)
+    c = cell.control_channel("127.0.0.1", shard.port, wait_s=10)
     with c:
         assert c.gettimeout() == cell.CONTROL_REPLY_S
         cell.send(c, {"cmd": "bye"})
         assert json.loads(c.makefile().readline())["machine"] == {"cloud": "test"}
-    t.join(5)
 
 
 def test_client_role_opens_the_control_channel_with_the_bound(monkeypatch):
