@@ -882,6 +882,7 @@ def fake_client(monkeypatch, tmp_path, diag_blocks=2):
                             "rtt": {"count": 1980}, "connect_ns": 5}}  # fmt: skip
 
     monkeypatch.setattr(probe, "connect", lambda *a, **k: None)
+    monkeypatch.setattr(cell, "control_channel", lambda *a, **k: None)
     monkeypatch.setattr(cell, "lines", lambda c: iter(replies))
     monkeypatch.setattr(cell, "send", lambda c, obj: sent.append(obj))
     monkeypatch.setattr(cell, "pingpong", lambda ip, port: dict(IDLE100))
