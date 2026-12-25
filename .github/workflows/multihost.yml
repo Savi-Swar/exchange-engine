@@ -2,6 +2,10 @@
 # hole punch (scripts/multihost_cell.py). Since bench/predictions/2026-12-24-multihost-trace.md
 # it runs that prediction's design (CELL_FLAGS: remote rows only, loadgen --trace reduced on
 # the runner, the open-loop tunnel probe); the 2026-12-17 run used none of those flags.
+# Since bench/predictions/2026-12-25-multihost-connect-first.md it also passes the steady-window
+# rule (--steady-late-ms 50) and 2 diagnostic blocks after the scored rows (--diag-blocks 2: shard
+# --order-trace and path samplers on both runners, per-second aggregates only); loadgen opens every
+# connection before stamping its start (since PR 194).
 # Runs only on pushes to claude/multihost-run (or by hand), never on PRs or main.
 name: multihost
 on:
@@ -28,7 +32,8 @@ jobs:
       RUN: ${{ github.run_id }}
       CELL_FLAGS: >-
         --rows remote --trace --probe-hz 1000 --idle-probe-s 3 --steady-from-s 2
-        --prediction bench/predictions/2026-12-24-multihost-trace.md
+        --steady-late-ms 50 --diag-blocks 2
+        --prediction bench/predictions/2026-12-25-multihost-connect-first.md
     steps:
       - uses: actions/checkout@v4
       - name: Install gRPC, protobuf and WireGuard tools
