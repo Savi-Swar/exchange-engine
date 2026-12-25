@@ -181,7 +181,9 @@ struct Args {
   // that window. Not a tuning knob; 0 (the default) skips them.
   int test_delay_before_bind_ms = 0;
   int test_delay_after_bind_ms = 0;
-  int test_rkv_attempt_ms = 0;  // 0: RkvLogStore's own attempt_timeout
+  // Test only, with --store, and kept out of usage(): set by tools/tests only.
+  int test_rkv_attempt_ms = 0;     // 0: RkvLogStore's own attempt_timeout
+  int test_rkv_stop_grace_ms = 0;  // 0: RkvLogStore's own stop_grace (2 s)
   bool replicated() const { return !replicas.empty(); }
 };
 
@@ -208,9 +210,7 @@ struct Args {
                "[--image-version 2|3] [--image-on-loop] [--image-phase N] "
                "[--store rkv://h:p,h:p/NS[?cluster=N]]]\n"
                "       [--test-delay-before-bind-ms MS] [--test-delay-after-bind-ms MS] "
-               "(test only: a window for a SIGTERM during start-up)\n"
-               "       [--test-rkv-attempt-ms MS] (test only, with --store: one rkv request's "
-               "deadline, so a test knows when one ends)\n");
+               "(test only: a window for a SIGTERM during start-up)\n");
   std::exit(2);
 }
 
@@ -331,8 +331,10 @@ Args parse(int argc, char** argv) {
       a.test_delay_before_bind_ms = std::atoi(next().c_str());
     else if (s == "--test-delay-after-bind-ms")
       a.test_delay_after_bind_ms = std::atoi(next().c_str());
-    else if (s == "--test-rkv-attempt-ms")
+    else if (s == "--test-rkv-attempt-ms")  // test only: one rkv request's deadline
       a.test_rkv_attempt_ms = std::atoi(next().c_str());
+    else if (s == "--test-rkv-stop-grace-ms")  // test only: the rkv store's stop grace
+      a.test_rkv_stop_grace_ms = std::atoi(next().c_str());
     else
       usage();
   }
@@ -379,6 +381,9 @@ Args parse(int argc, char** argv) {
     usage();
   if (a.test_rkv_attempt_ms < 0 || a.test_rkv_attempt_ms > 60000 ||
       (a.test_rkv_attempt_ms > 0 && a.store.empty()))
+    usage();
+  if (a.test_rkv_stop_grace_ms < 0 || a.test_rkv_stop_grace_ms > 60000 ||
+      (a.test_rkv_stop_grace_ms > 0 && a.store.empty()))
     usage();
   const size_t need = exchange::min_id_history(a.peak_new_rate, a.retry_window_ms);
   if (need > exchange::IdHistory::kMaxN) {
@@ -1576,6 +1581,8 @@ int serve(const Args& a) {
       so.replica = a.replica_id;
       if (a.test_rkv_attempt_ms > 0)
         so.attempt_timeout = std::chrono::milliseconds(a.test_rkv_attempt_ms);
+      if (a.test_rkv_stop_grace_ms > 0)
+        so.stop_grace = std::chrono::milliseconds(a.test_rkv_stop_grace_ms);
       rc.store = std::make_shared<rkv::RkvLogStore>(std::move(so));
     }
     host = std::make_unique<RaftHost>(

@@ -2163,8 +2163,9 @@ No retry after that first failure runs past the grace, and the abandon line
 gives the measured time from it to the abandon.
 `tools/tests/test_replication.py` checks it in the rkv job: a leader with the
 store down, SIGTERM against a SIGKILL control (both restart and converge); a
-store back within the grace; and a stop with the store up and order streams
-open across it, which exits 0. Every other
+store back within the grace; a stop with the store up and order streams open
+across it, which exits 0; and an outage longer than the grace with no stop,
+which the leader rides out. Every other
 error, including a request over the 256 MiB frame limit, aborts. No fencing: two
 processes with the same shard and replica id write the same keys, and the same
 hole is open across a plain restart: a Put or Delete from the previous process

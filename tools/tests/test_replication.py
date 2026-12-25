@@ -3730,7 +3730,10 @@ ABANDONED = "the pending write is abandoned"
 # it (8 s here), while the real one gives up at the grace. Connection refused does not
 # end an attempt early: the client retries inside it until its deadline.
 ABANDON_ATTEMPT_S = 10.0
-MEASURE_SLACK_S = 2.0  # on the abandon line's own measure (a steady clock in the process)
+# The abandon line's own measure (a steady clock in the process) is the grace: never
+# less (the abandon waits for it), and over it only by the last capped request's return.
+# A half or a double grace (1 s, 4 s) or an uncapped retry (~10 s) falls outside.
+MEASURE_BELOW_S, MEASURE_ABOVE_S = 0.1, 0.7
 QUIET_TICK = ["--raft-tick-ms", "3000"]  # an election timeout of 30 s or more: never campaigns
 
 
@@ -3767,6 +3770,18 @@ class StoreDownCluster(Cluster):
             ) from None
         self.procs[i] = None
         return rc, time.monotonic() - t0
+
+
+def restart_with_a_fresh_follower(c: StoreDownCluster, stopped: int) -> None:
+    """Restart replica `stopped` (replica 0, the one that campaigns) after a clean stop
+    of replica 1 (rc 0) and its restart. A QUIET_TICK follower that heard from a leader
+    refuses pre-votes for its alive window (raft.cpp, handle_vote_request: 30 s at
+    3000 ms ticks); a restarted one knows no leader and grants at once."""
+    rc, took = c.signal_and_wait(1, signal.SIGTERM, ABANDON_WITHIN_S)
+    assert rc == 0 and ABANDONED not in c.stderr(1), (rc, c.diagnose())
+    assert took < CLEAN_STOP_S, f"replica 1 took {took:.2f} s to stop"
+    c.start(stopped)
+    c.start(1)
 
 
 class RkvNodes:
@@ -3847,7 +3862,8 @@ def test_a_leader_stopped_with_the_store_down_abandons_its_write_as_a_crash(tmp_
     exits 0 at once. SIGKILL is the control: after the store is back, both restart
     through load() and the group converges the same way, the unacknowledged order in
     every log or in none. The abandon line's measure (failed attempts after the stop
-    request, up to the abandon) is the grace, within MEASURE_SLACK_S; and the leader
+    request, up to the abandon) is the grace (the production default, 2 s), within
+    MEASURE_BELOW_S/MEASURE_ABOVE_S; and the leader
     exits within one request deadline + the grace of the write's start: an uncapped
     retry would add a whole ABANDON_ATTEMPT_S to both."""
     c = StoreDownCluster(tmp_path, ["--test-rkv-attempt-ms", str(int(ABANDON_ATTEMPT_S * 1000))])
@@ -3875,7 +3891,8 @@ def test_a_leader_stopped_with_the_store_down_abandons_its_write_as_a_crash(tmp_
             measured = int(m.group(1)) / 1000
             # The retries after the first failure end at the grace (the last one's
             # deadline is capped to it), never sooner.
-            assert STOP_GRACE_S - 0.05 <= measured <= STOP_GRACE_S + MEASURE_SLACK_S, (
+            low, high = STOP_GRACE_S - MEASURE_BELOW_S, STOP_GRACE_S + MEASURE_ABOVE_S
+            assert low <= measured <= high, (
                 measured,
                 c.diagnose(),
             )
@@ -3940,7 +3957,7 @@ def test_a_store_back_within_the_grace_completes_the_write_and_stops_clean(tmp_p
         assert back < STOP_GRACE_S / 2, f"the store restart took until {back:.2f} s"
         t.join(15)
 
-        c.start(0)
+        restart_with_a_fresh_follower(c, 0)
         converged_and_replayed(c, tmp_path, [1, 2])
     finally:
         store.restart_all()
@@ -3963,28 +3980,17 @@ def test_the_abandon_exit_code_is_4_and_no_other_exit_uses_it():
     assert EXIT_ABANDONED not in taken | {0}, taken
 
 
-def stop_one(c: Cluster, i: int) -> tuple[int, float]:
-    """SIGTERM replica i and wait for it: (rc, seconds)."""
-    p = c.procs[i]
-    t0 = time.monotonic()
-    p.send_signal(signal.SIGTERM)
-    try:
-        rc = p.wait(timeout=SHUTDOWN_S + ABANDON_WITHIN_S)
-    except subprocess.TimeoutExpired:
-        raise AssertionError(f"replica {i} still running\n{c.diagnose()}") from None
-    c.procs[i] = None
-    return rc, time.monotonic() - t0
-
-
 class OrderStreams:
-    """`n` SubmitStream calls to one replica, each with one order in flight, sending
-    until the call ends (the server's shutdown cancels it). Records each acknowledged
-    order id and when (time.monotonic())."""
+    """`n` SubmitStream calls to one replica, each with one order in flight and paced to
+    one order per `every_s`, until the call ends (a stop or a leader change ends it) or
+    stop() closes them. Records each acknowledged order id and when (time.monotonic())."""
 
-    def __init__(self, stub, n: int, first_id: int) -> None:
+    def __init__(self, stub, n: int, first_id: int, every_s: float = 0.01) -> None:
         self.acked: list[tuple[int, float]] = []
-        self.ended: list[str] = []
+        self.ended: list[tuple[str, float]] = []
         self.lock = threading.Lock()
+        self.closing = threading.Event()
+        self.every_s = every_s
         self.threads = [
             threading.Thread(target=self.run, args=(stub, first_id + j * 1_000_000), daemon=True)
             for j in range(n)
@@ -4003,12 +4009,18 @@ class OrderStreams:
 
         k = base + 1
         q.put(k)
+        sent = time.monotonic()
         try:
-            for resp in stub.SubmitStream(requests(), timeout=60):
+            for resp in stub.SubmitStream(requests(), timeout=120):
                 if resp.events and resp.events[0].type == ACCEPTED:
                     with self.lock:
                         self.acked.append((k, time.monotonic()))
+                if self.closing.is_set():
+                    q.put(None)  # the client is done writing: the server finishes the call
+                    continue
                 k += 1
+                time.sleep(max(0.0, sent + self.every_s - time.monotonic()))
+                sent = time.monotonic()
                 q.put(k)
             end = "OK"
         except grpc.RpcError as e:
@@ -4016,63 +4028,88 @@ class OrderStreams:
         finally:
             q.put(None)
         with self.lock:
-            self.ended.append(end)
+            self.ended.append((end, time.monotonic()))
 
-    def join(self, timeout: float) -> None:
+    def acked_between(self, t0: float, t1: float) -> list[float]:
+        with self.lock:
+            return [t for _, t in self.acked if t0 < t < t1]
+
+    def stop(self, timeout: float) -> None:
+        self.closing.set()
         for t in self.threads:
             t.join(timeout)
         assert not any(t.is_alive() for t in self.threads), "an order stream did not end"
+
+
+STREAMS_GRACE_S = 0.3  # --test-rkv-stop-grace-ms in the streams test, well under SHUTDOWN_S
+LATE_MARGIN_S = 0.5
 
 
 @pytest.mark.skipif(not STORE.startswith("rkv://"), reason="the rkv store's stop grace")
 @pytest.mark.parametrize("who", ["leader", "follower"])
 def test_a_stop_with_the_store_up_and_streams_open_is_clean(tmp_path, who):
     """The rkv store's stop grace applies only to a store that fails: with the store
-    up, a stop exits 0 however late its last write comes. Order streams to the leader
-    run across the SIGTERM; the stopped replica (the leader, whose shutdown lets those
-    streams run to SHUTDOWN_S, or a follower kept to SHUTDOWN_S by an open market data
-    stream while the leader's appends keep coming) writes to the store all through
-    its shutdown window. It exits 0 without the abandon line, and after a restart
-    every acknowledged order is in every replica's logs exactly once."""
-    c = Cluster(tmp_path)
+    up, a stop exits 0 however late its last write comes. A stop grace of 0.3 s
+    (--test-rkv-stop-grace-ms) leaves a wide window, up to the gRPC shutdown's
+    SHUTDOWN_S, in which the stopped replica still writes to a healthy store: the
+    leader, whose shutdown lets the order streams to it run until then, or a follower
+    held open until then by a market data stream while the leader's appends keep
+    coming. Premise, asserted: an order acknowledged later than the grace + a margin
+    after the SIGTERM and before the stopped replica exited. It exits 0 without the
+    abandon line; on a follower stop the streams to the leader run on through it; and
+    after restarts every acknowledged order is in every replica's logs exactly once.
+    Replica 0 leads and the others never campaign, so the leader does not move."""
+    c = StoreDownCluster(tmp_path, ["--test-rkv-stop-grace-ms", str(int(STREAMS_GRACE_S * 1000))])
     for i in range(3):
         c.start(i)
     md = None
+    streams = None
     try:
-        lead = c.leader(30)
-        submit_following_leader(c, 1, start=lead)
+        assert c.leader(30) == 0
+        submit_following_leader(c, 1)
         c.wait_converged(20)
-        target = lead if who == "leader" else (lead + 1) % 3
+        target = 0 if who == "leader" else 1
         if who == "follower":  # held open until the follower's shutdown cancels it
-            md = c.stubs[target].SubscribeMarketData(pb.MarketDataRequest(depth=10), timeout=60)
+            md = c.stubs[1].SubscribeMarketData(pb.MarketDataRequest(depth=10), timeout=120)
             next(md)  # the call is open: its first batch (the snapshot) came
-        streams = OrderStreams(c.stubs[lead], 4, 10_000)
+        streams = OrderStreams(c.stubs[0], 4, 10_000)
         time.sleep(0.5)
         with streams.lock:
             assert streams.acked, f"no order acknowledged before the stop: {streams.ended}"
         t_stop = time.monotonic()
-        rc, took = stop_one(c, target)
-        stderr = (tmp_path / f"r{target}" / "stderr.log").read_text(errors="replace")
-        assert rc == 0 and ABANDONED not in stderr, (rc, round(took, 2), c.diagnose())
-        if who == "leader":
-            streams.join(30)
+        rc, took = c.signal_and_wait(target, signal.SIGTERM, SHUTDOWN_S + ABANDON_WITHIN_S)
+        t_exit = t_stop + took
+        assert rc == 0 and ABANDONED not in c.stderr(target), (rc, round(took, 2), c.diagnose())
+        late = streams.acked_between(t_stop + STREAMS_GRACE_S + LATE_MARGIN_S, t_exit)
+        assert late, (
+            f"premise: no order acknowledged between {STREAMS_GRACE_S + LATE_MARGIN_S} s "
+            f"after the SIGTERM and the exit ({took:.2f} s); streams ended: {streams.ended}"
+        )
+        # The stopped replica's window really was open (a stop that cut the streams or
+        # the market data call at once would leave none to write in).
+        assert took >= SHUTDOWN_S - 0.2, f"stopped in {took:.2f} s: the window was not held open"
+        if who == "follower":
+            # The leader kept serving, and the follower kept receiving, through the window.
+            assert streams.acked_between(t_stop + SHUTDOWN_S - 0.5, t_exit), (
+                f"no order acknowledged in the last 0.5 s of the follower's window: {streams.ended}"
+            )
+            time.sleep(1.0)  # the leader goes on acknowledging with one follower
+            with streams.lock:
+                assert not streams.ended, f"streams to the leader ended: {streams.ended}"
+            streams.stop(30)
+            with streams.lock:
+                assert all(e == "OK" for e, _ in streams.ended), streams.ended
+            c.start(1)
         else:
-            time.sleep(1.0)  # the leader keeps acknowledging with one follower
-        with streams.lock:
-            late = [k for k, t in streams.acked if t > t_stop]
-        assert late, f"no order acknowledged after the SIGTERM (streams ended: {streams.ended})"
-        c.start(target)
+            streams.stop(30)  # ended by the leader's shutdown
+            restart_with_a_fresh_follower(c, 0)
         submit_following_leader(c, 2, timeout=30)
-        if who == "follower":  # the streams end with a (clean) stop of the leader
-            c.wait_converged(30)
-            rc_lead, _ = stop_one(c, lead)
-            assert rc_lead == 0, (rc_lead, c.diagnose())
-            streams.join(30)
-            c.start(lead)
         with streams.lock:
             acked = [k for k, _ in streams.acked]
+        # Paced: about 400 orders a second while the streams ran. A restarted replica
+        # catches up on all of them.
         c.leader(30)
-        c.wait_converged(30)
+        c.wait_converged(30 + len(acked) / 500)
         c.committed_logs_agree()
         killed = c.stop()
         assert not killed, killed
@@ -4084,5 +4121,57 @@ def test_a_stop_with_the_store_up_and_streams_open_is_clean(tmp_path, who):
     finally:
         if md is not None:
             md.cancel()
+        if streams is not None:
+            streams.closing.set()
+        killed = c.stop()
+    assert not killed, killed
+
+
+def test_the_stop_grace_is_2_s_unless_a_test_flag_sets_it():
+    """The production stop grace is RkvLogStore's default, 2 s (DESIGN.md); the server
+    overrides it only from --test-rkv-stop-grace-ms, which defaults to 0 (unset), is
+    left out of usage(), and is set by tests alone."""
+    assert STOP_GRACE_S == 2.0
+    main = (REPO / "src/server/server_main.cpp").read_text()
+    assert "int test_rkv_stop_grace_ms = 0;" in main
+    assert "if (a.test_rkv_stop_grace_ms > 0)" in main
+    usage = main[main.index("[[noreturn]] void usage()") :]
+    usage = usage[: usage.index("\n}\n")]
+    assert "test-rkv" not in usage, "a test-only rkv flag is in usage()"
+    users = subprocess.run(
+        ["git", "grep", "-l", "test-rkv-stop-grace-ms"], cwd=REPO, capture_output=True, text=True
+    ).stdout.split()
+    assert sorted(users) == ["src/server/server_main.cpp", "tools/tests/test_replication.py"], users
+
+
+@STORE_DOWN
+def test_a_running_leader_rides_out_a_store_outage_longer_than_the_grace(tmp_path):
+    """The grace is for a stop only: with no stop, an unavailable store is retried for
+    as long as it takes. The store is down for longer than one request and the grace
+    (200 ms requests, --test-rkv-attempt-ms); then it is back. The order sent during
+    the outage commits, the leader is still the leader and takes a new order, and a
+    stop afterwards is clean."""
+    attempt_s = 0.2
+    c = StoreDownCluster(tmp_path, ["--test-rkv-attempt-ms", str(int(attempt_s * 1000))])
+    store = RkvNodes()
+    for i in range(3):
+        c.start(i)
+    try:
+        assert c.leader(30) == 0
+        submit_following_leader(c, 1)
+        c.wait_converged(20)
+
+        store.kill_all()
+        t, out = submit_in_background(c, 2, timeout=10.0)
+        time.sleep(attempt_s + STOP_GRACE_S + 1.0)
+        assert c.procs[0].poll() is None, c.diagnose()
+        store.restart_all()
+        t.join(15)
+        at, ev = submit_following_leader(c, 3, timeout=10)
+        assert at == 0 and ev is not None and ev[0].type == ACCEPTED, (at, ev, c.diagnose())
+        assert ABANDONED not in c.stderr(0), c.diagnose()
+        converged_and_replayed(c, tmp_path, [1, 2, 3])
+    finally:
+        store.restart_all()
         killed = c.stop()
     assert not killed, killed
