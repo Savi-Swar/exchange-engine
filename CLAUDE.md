@@ -673,6 +673,10 @@ thread` hands them to `AsyncUdpPublisher` (`src/exchange/md_udp_async.h`, thread
   connection reset before accept (`tools/tests/test_listener.py`; a Raft follower
   stopped 120 s never rejoined, `scripts/pause_rejoin.py`). Linux gRPC 1.51 (CI, the
   image) was not affected. A new gRPC server uses OwnListener and joins that test.
+- Every server installs its SIGINT/SIGTERM handlers before it binds a port (since 2026-12-25):
+  harnesses SIGTERM as soon as a port connects, and a handler installed later let that kill the
+  server outright. A new server does the same and joins the start-up cases in
+  `tools/tests/test_server_stop.py` (`--test-delay-*-bind-ms`, test-only flags).
 - Every gRPC client of the venue caps its reconnect backoff (100 ms initial, 500 ms
   max): `src/server/channel_args.h` for C++, `exchange_sdk.client.CHANNEL_OPTIONS`/
   `channel()` for Python. gRPC's default (1 s x1.6 up to 120 s, shared by every
