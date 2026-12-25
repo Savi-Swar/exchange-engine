@@ -1,9 +1,11 @@
 """Per-second shard residence from an unreplicated shard's order trace (aggregates only).
 
 `exchange_server --order-trace --log-dir D` (no --replicas) writes D/order-trace.bin: one
-Serve record per read of a binary connection (server/order_trace.h), with the recv's
-return, the handler's return and the send's return on the shard's steady clock, and
-D/order-trace-clock.json, that clock read beside the wall clock. This reads them into
+Batch record per read of a binary connection (server/order_trace.h, kind 6, shared with
+scripts/tenshard_diag.py), with the recv's return, the batch applied and the send's
+return on the shard's steady clock, and D/order-trace-clock.json, that clock read beside
+the wall clock. The trace's other unreplicated kinds (LogWrite, LogFlush) are counted,
+not read. This reads them into
 the time a request spent in the shard, recv returned to send returned ("residence"),
 weighted by the requests in each read, and its quantiles over the whole run and per
 wall-clock second (Unix seconds, so a client on another machine can find the same
@@ -26,12 +28,14 @@ from pathlib import Path
 MAGIC = 0x3154524F44524F45  # "EORDROT1", OrderTrace::kMagic
 HEAD = struct.Struct("<4Q")
 REC = struct.Struct("<BBHIQQ5q")  # TraceRec: kind, type, peer, sym, idx, seq, t[5]
-SERVE = 6  # TraceKind::Serve
+BATCH = 6  # TraceKind::Batch
 QS = (("p50", 0.50), ("p99", 0.99), ("p999", 0.999))
 
 
 def read_serve(path: Path) -> tuple[list[tuple[int, int, int, int]], dict]:
-    """(recv_ns, handled_ns, sent_ns, requests) for every Serve record, plus counts."""
+    """(recv_ns, handled_ns, sent_ns, requests) for every Batch record, plus counts.
+    A Batch's t is {pass start, recv returned, applied, send returned, unsent}; idx
+    holds its requests."""
     b = path.read_bytes()
     magic, size, count, dropped = HEAD.unpack_from(b, 0)
     if magic != MAGIC or size != REC.size:
@@ -39,9 +43,9 @@ def read_serve(path: Path) -> tuple[list[tuple[int, int, int, int]], dict]:
     if len(b) != HEAD.size + count * size:
         raise ValueError(f"{path}: {count} records announced, {len(b) - HEAD.size} bytes follow")
     out, other = [], 0
-    for kind, _t, _p, _sym, _idx, seq, t0, t1, t2, _t3, _t4 in REC.iter_unpack(b[HEAD.size :]):
-        if kind == SERVE:
-            out.append((t0, t1, t2, seq))
+    for kind, _t, _p, _sym, idx, _seq, _t0, t1, t2, t3, _t4 in REC.iter_unpack(b[HEAD.size :]):
+        if kind == BATCH:
+            out.append((t1, t2, t3, idx))
         else:
             other += 1
     return out, {"records": count, "dropped": dropped, "other_kinds": other}

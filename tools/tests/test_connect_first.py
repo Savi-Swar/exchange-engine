@@ -1,5 +1,5 @@
 """The second cross-host attempt's harness: connect-first loadgen, the unreplicated shard's
-Serve trace and its summary, the path sampler, and the trace-cost A/B's summary.
+Batch trace and its summary, the path sampler, and the trace-cost A/B's summary.
 
 The loadgen and shard tests need the gRPC build (they skip without it; CI and offload
 run them); the rest are pure Python.
@@ -144,12 +144,12 @@ def test_connect_ns_is_zero_for_clients_that_connect_in_their_threads(tmp_path):
     assert json.loads(out.read_text())["connect_ns"] == 0
 
 
-# --- the unreplicated shard's Serve trace -----------------------------------------------
+# --- the unreplicated shard's Batch trace -----------------------------------------------
 
 
 @needs_build
 def test_an_unreplicated_shard_traces_every_request_it_answers(tmp_path):
-    """--order-trace without --replicas: one Serve record per read; their request counts
+    """--order-trace without --replicas: one Batch record per read; their request counts
     add up to every request loadgen sent, recv <= handled <= sent in each, the handler's
     stamp is taken before the send (a send() call lies between it and the last stamp),
     and the clock sidecar puts them on the wall clock inside the run."""
@@ -174,7 +174,11 @@ def test_an_unreplicated_shard_traces_every_request_it_answers(tmp_path):
     sent = lg["messages"]
     assert lg["binary_client"] == "shared" and lg["connect_ns"] > 0  # connected, and timed
     recs, counts = sts.read_serve(logs / "order-trace.bin")
-    assert counts["dropped"] == 0 and counts["other_kinds"] == 0
+    assert counts["dropped"] == 0
+    # the other records an unreplicated trace holds: LogWrite (7) and LogFlush (8), PR 186
+    raw = (logs / "order-trace.bin").read_bytes()
+    kinds = {r[0] for r in sts.REC.iter_unpack(raw[sts.HEAD.size :])}
+    assert sts.BATCH in kinds and kinds <= {sts.BATCH, 7, 8}, kinds
     assert sum(n for *_, n in recs) == sent == 3000
     assert all(a <= b <= c for a, b, c, _ in recs)
     # handled -> sent spans a send() syscall; stamped after the send (S5), the handler
@@ -219,8 +223,10 @@ def write_trace(d: Path, recs: list[tuple], *, steady=1_000_000_000_000, unix=No
 
 
 def serve(t0: int, res: int, n: int, handled: int | None = None) -> tuple:
+    """A Batch record: n requests read at t0 (the pass began 50 ns before), applied at
+    t0 + handled, sent at t0 + res; its first request's tag is 11, nothing left unsent."""
     h = t0 + (res // 2 if handled is None else handled)
-    return (sts.SERVE, 0, 0, 7, 0, n, t0, h, t0 + res, 0, 0)
+    return (sts.BATCH, 0, 0, 7, n, 11, t0 - 50, t0, h, t0 + res, 0)
 
 
 def test_residence_is_weighted_by_the_requests_in_each_read(tmp_path):
@@ -267,10 +273,10 @@ def test_a_file_that_is_not_an_order_trace_is_refused(tmp_path):
 
 
 def test_the_record_layout_matches_the_header():
-    """TraceRec in server/order_trace.h: 64 bytes, Serve = 6."""
+    """TraceRec in server/order_trace.h: 64 bytes, Batch = 6."""
     h = (REPO / "src" / "server" / "order_trace.h").read_text()
     assert "static_assert(sizeof(TraceRec) == 64);" in h and sts.REC.size == 64
-    assert re.search(r"Serve = 6,", h) and sts.SERVE == 6
+    assert re.search(r"Batch = 6,", h) and sts.BATCH == 6
     assert "0x3154524F'44524F45ULL" in h and sts.MAGIC == 0x3154524F44524F45
 
 

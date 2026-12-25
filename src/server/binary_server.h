@@ -166,6 +166,9 @@ class BasicBinaryServer {
   uint64_t requests() const { return requests_.load(); }
   uint64_t malformed() const { return malformed_.load(); }
   uint64_t paused() const { return paused_.load(); }  // passes a connection was not read: kMaxOut
+  // Batches the worker took trace times for (diagnostics: 0 unless an order trace was
+  // installed when the pass began; the test of the off path reads it)
+  uint64_t stamped_batches() const { return stamped_.load(); }
 
  private:
   struct Conn {
@@ -281,8 +284,12 @@ class BasicBinaryServer {
   }
 
   // One recv, every complete request in it, one handler call, then a send.
-  void on_readable(Conn& c, std::vector<Request>& reqs, std::vector<char>& buf) {
+  // t_pass: when this pass's poll returned, nonzero only while an order trace is on.
+  void on_readable(Conn& c, std::vector<Request>& reqs, std::vector<char>& buf, int64_t t_pass) {
     const ssize_t n = ::recv(c.fd, buf.data(), buf.size(), 0);
+    // The order trace's Batch record (unreplicated servers): one test per batch, outside
+    // the per-request loops, and false for good when no trace was set at start-up.
+    const int64_t t_recv = t_pass != 0 ? OrderTrace::now_ns() : 0;
     if (n == 0) {
       // No more requests. A replicated shard may still owe answers (a client that
       // half-closes after its last send reads them): close once they are sent.
@@ -294,8 +301,6 @@ class BasicBinaryServer {
       if (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) c.dead = true;
       return;
     }
-    auto* tr = async_ ? nullptr : order_trace();  // the replicated path records its own hops
-    const int64_t t_read = tr ? OrderTrace::now_ns() : 0;
     c.in.append(buf.data(), static_cast<size_t>(n));
     reqs.clear();
     size_t off = 0;
@@ -314,6 +319,7 @@ class BasicBinaryServer {
       off += used;
     }
     c.in.erase(0, off);
+    int64_t t_applied = 0;  // set only for a traced synchronous batch
     if (!reqs.empty()) {
       requests_ += reqs.size();
       if (c.trace_sym == UINT32_MAX) c.trace_sym = Codec::trace_symbol(reqs[0]);
@@ -324,18 +330,22 @@ class BasicBinaryServer {
         take_ready(c);  // what finished inline (a follower's NotLeader)
       } else {
         handler_(reqs.data(), reqs.size(), c.out);
+        if (t_pass != 0) t_applied = OrderTrace::now_ns();
       }
     }
-    const int64_t t_handled = tr ? OrderTrace::now_ns() : 0;
     flush(c);
-    if (tr && !reqs.empty())
-      tr->add({TraceKind::Serve,
-               0,
-               0,
-               c.trace_sym,
-               0,
-               reqs.size(),
-               {t_read, t_handled, OrderTrace::now_ns(), 0, 0}});
+    if (t_applied != 0) {  // stamped: the pass saw a trace installed (never on the off path)
+      if (auto* tr = order_trace())
+        tr->add(
+            {TraceKind::Batch,
+             0,
+             0,
+             Codec::trace_symbol(reqs[0]),
+             reqs.size(),
+             reqs[0].client_tag,
+             {t_pass, t_recv, t_applied, OrderTrace::now_ns(), static_cast<int64_t>(c.pending())}});
+      stamped_.fetch_add(1, std::memory_order_relaxed);  // after the record
+    }
     if (bad) {
       ++malformed_;
       c.dead = true;
@@ -368,6 +378,8 @@ class BasicBinaryServer {
         pfds.push_back({c->fd, ev, 0});
       }
       if (::poll(pfds.data(), static_cast<nfds_t>(pfds.size()), -1) < 0 && errno != EINTR) break;
+      // Batch records are for the unreplicated (synchronous) path; one test per pass.
+      const int64_t t_pass = !async_ && order_trace() ? OrderTrace::now_ns() : 0;
       if (pfds[0].revents) {
         char drain[64];
         while (::read(w.wake_r, drain, sizeof drain) > 0) {
@@ -404,9 +416,9 @@ class BasicBinaryServer {
                      released,
                      {t_take, OrderTrace::now_ns(), 0, 0, 0}});
         }
-        serve(conns, pfds, polled, reqs, buf);
+        serve(conns, pfds, polled, reqs, buf, t_pass);
       } else {
-        serve(conns, pfds, conns.size(), reqs, buf);
+        serve(conns, pfds, conns.size(), reqs, buf, t_pass);
       }
       std::erase_if(conns, [](const std::unique_ptr<Conn>& c) {
         if (c->dead) {
@@ -425,7 +437,7 @@ class BasicBinaryServer {
   }
 
   void serve(std::vector<std::unique_ptr<Conn>>& conns, const std::vector<pollfd>& pfds,
-             size_t polled, std::vector<Request>& reqs, std::vector<char>& buf) {
+             size_t polled, std::vector<Request>& reqs, std::vector<char>& buf, int64_t t_pass) {
     for (size_t i = 0; i < polled; ++i) {
       Conn& c = *conns[i];
       const short re = pfds[i + 1].revents;
@@ -433,7 +445,7 @@ class BasicBinaryServer {
       if (re & POLLOUT) flush(c);
       if (c.dead) continue;
       if (pfds[i + 1].events & POLLIN) {
-        if (re & (POLLIN | POLLHUP | POLLERR)) on_readable(c, reqs, buf);
+        if (re & (POLLIN | POLLHUP | POLLERR)) on_readable(c, reqs, buf, t_pass);
       } else if (re & (POLLHUP | POLLERR)) {
         c.dead = true;
       }
@@ -446,7 +458,7 @@ class BasicBinaryServer {
   std::thread acceptor_;
   int lfd_ = -1, stop_r_ = -1, stop_w_ = -1;
   std::atomic<bool> stopping_{false};
-  std::atomic<uint64_t> connections_{0}, requests_{0}, malformed_{0}, paused_{0};
+  std::atomic<uint64_t> connections_{0}, requests_{0}, malformed_{0}, paused_{0}, stamped_{0};
 };
 
 using BinaryServer = BasicBinaryServer<binentry::Codec>;

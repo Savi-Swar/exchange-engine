@@ -50,6 +50,10 @@ class OrderBook {
   }
 
   SymbolId symbol() const { return symbol_; }
+  // What the book holds before it grows: the order pool's capacity and the id map's
+  // slots (the map doubles past half full). Read from the containers, not the config.
+  size_t pool_capacity() const { return pool_.capacity(); }
+  size_t id_slots() const { return ids_.slots(); }
 
   void apply(const Message& m, EventSink& out) {
     switch (m.kind) {

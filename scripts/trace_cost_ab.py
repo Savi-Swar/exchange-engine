@@ -4,7 +4,7 @@ The cross-host cell's configuration on one machine: 3 unreplicated engine shards
 (binary entry, 24 symbols), the shared binary loadgen at 150,000 orders/s with --trace,
 all on one runner. Two arms:
   off: as the cell ran before;
-  on:  every shard with --order-trace (one Serve record per read), plus two
+  on:  every shard with --order-trace (one Batch record per read), plus two
        scripts/path_sampler.py processes at 10 Hz (one as the client side's, over the
        shards' ports as remote ports; one as the shard side's, over them as local
        ports), since on two hosts each runner runs one beside its processes.

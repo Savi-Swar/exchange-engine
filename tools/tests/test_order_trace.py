@@ -175,8 +175,8 @@ def test_live_group_every_order_attributed(tmp_path):
     assert rep["hops_sum_to_rtt"]
     client, head = otr.read(tmp_path / "lg-trace.bin", otr.CLIENT_MAGIC, otr.CLIENT_DT)
     reps = [otr.read(f, otr.SERVER_MAGIC, otr.SERVER_DT)[0] for f in files]
-    # the replicated path records its own hops; the unreplicated Serve kind (6, PR 194)
-    # never appears in a replica's trace
+    # the replicated path records its own hops; the unreplicated Batch kind (6) never
+    # appears in a replica's trace
     assert all(not (x["kind"] == 6).any() for x in reps), [np.unique(x["kind"]) for x in reps]
     a = otr.attribute(client, head[3], reps)
     for h in NON_NEGATIVE:
