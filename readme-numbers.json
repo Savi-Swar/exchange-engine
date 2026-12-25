@@ -13225,6 +13225,325 @@
    "number": "2",
    "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
    "path": "instrument.steady_from_s"
+  },
+  {
+   "context": "recovered in under 5 s cold: 192 of 192, at most 2.437 s",
+   "number": "192",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "claims.1_dep500_every_kill_under_5s.kills"
+  },
+  {
+   "context": "recovered in under 5 s cold: 192 of 192, at most 2.437 s",
+   "number": "2.437",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "claims.1_dep500_every_kill_under_5s.max_s"
+  },
+  {
+   "context": "recovered in under 5 s cold: 192 of 192, at most 2.437 s",
+   "number": "192,",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "claims.1_dep500_every_kill_under_5s.kills"
+  },
+  {
+   "context": "node that had just come up at most 2.322 s",
+   "number": "2.322",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "claims.1_dep500_every_kill_under_5s.first_kill_max_s"
+  },
+  {
+   "context": "Ready on 2 of 192 kills by containerd's exit event",
+   "number": "2",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "outcome.overlap.old_outlived_ready_containerd_exit"
+  },
+  {
+   "context": "Ready on 2 of 192 kills by containerd's exit event",
+   "number": "192",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "outcome.overlap.kills"
+  },
+  {
+   "context": "(at most 0.125 s after it)",
+   "number": "0.125",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "outcome.overlap.containerd_exit_max_s"
+  },
+  {
+   "context": "and on 20 of 192 by the API poll",
+   "number": "20",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "outcome.overlap.old_outlived_ready_api_poll"
+  },
+  {
+   "context": "and on 20 of 192 by the API poll",
+   "number": "192",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "outcome.overlap.kills"
+  },
+  {
+   "context": "reported stopped at most 2.648 s after it",
+   "number": "2.648",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "outcome.overlap.api_poll_max_s"
+  },
+  {
+   "context": "on all 192 kills, by 0.089 to 3.637 s",
+   "number": "192",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "outcome.overlap.api_stop_after_containerd_exit"
+  },
+  {
+   "context": "on all 192 kills, by 0.089 to 3.637 s",
+   "number": "0.089",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "outcome.overlap.api_stop_minus_containerd_exit_s.min"
+  },
+  {
+   "context": "on all 192 kills, by 0.089 to 3.637 s",
+   "number": "3.637",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "outcome.overlap.api_stop_minus_containerd_exit_s.max"
+  },
+  {
+   "context": "(median 0.1555 s, first kills 0.999 s)",
+   "number": "0.1555",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "outcome.overlap.api_stop_minus_containerd_exit_s.median"
+  },
+  {
+   "context": "(median 0.1555 s, first kills 0.999 s)",
+   "number": "0.999",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "outcome.overlap.api_stop_minus_containerd_exit_s.first_kills_median"
+  },
+  {
+   "context": "the larger of the two clocks' maxima, is therefore 2.648 s",
+   "number": "2.648",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "outcome.overlap.w_s"
+  },
+  {
+   "context": "the requests came to 2.45 CPUs with three 500m shards",
+   "number": "2.45",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.dep500.node_cpu_requests_total.0"
+  },
+  {
+   "context": "against 3.95 with three 1-CPU shards",
+   "number": "3.95",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.base.node_cpu_requests_total.0"
+  },
+  {
+   "context": "All 6 primary claims held",
+   "number": "6",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "primary_held"
+  },
+  {
+   "context": "(medians 1.5595 against 3.946 s, and 1.8495 against 5.666 s)",
+   "number": "1.5595",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "claims.2_dep500_first_kills_beat_base_each_order_and_runner.orders.ABCBCACAB.dep500_first_median_s"
+  },
+  {
+   "context": "(medians 1.5595 against 3.946 s, and 1.8495 against 5.666 s)",
+   "number": "3.946",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "claims.2_dep500_first_kills_beat_base_each_order_and_runner.orders.ABCBCACAB.base_first_median_s"
+  },
+  {
+   "context": "(medians 1.5595 against 3.946 s, and 1.8495 against 5.666 s)",
+   "number": "1.8495",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "claims.2_dep500_first_kills_beat_base_each_order_and_runner.orders.ACBCBABAC.dep500_first_median_s"
+  },
+  {
+   "context": "(medians 1.5595 against 3.946 s, and 1.8495 against 5.666 s)",
+   "number": "5.666",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "claims.2_dep500_first_kills_beat_base_each_order_and_runner.orders.ACBCBABAC.base_first_median_s"
+  },
+  {
+   "context": "Their first-kill median was 0.094 s above their later kills'",
+   "number": "0.094",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "claims.3_dep500_first_kill_near_its_later_kills.gap_s"
+  },
+  {
+   "context": "sandbox started at most 0.905 s after the delete",
+   "number": "0.905",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "claims.4_mechanism_replacement_starts_without_waiting.dep500_sandbox_max_s"
+  },
+  {
+   "context": "its sandbox at least 0.454 s after the old container's stop returned",
+   "number": "0.454",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "outcome.sts_sandbox_after_old_stop_min_s"
+  },
+  {
+   "context": "the 72 FailedScheduling events left out by the rule",
+   "number": "72",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "claims.7_dep500_replacement_never_unschedulable.other_failed_scheduling_events"
+  },
+  {
+   "context": "No kill lacked its containerd times (0 of 576)",
+   "number": "0",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "outcome.kills_without_containerd_times"
+  },
+  {
+   "context": "No kill lacked its containerd times (0 of 576)",
+   "number": "576",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "outcome.kills_total"
+  },
+  {
+   "context": "Claim 8's count, 10 of 192 default StatefulSet kills",
+   "number": "10",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.base.over_target"
+  },
+  {
+   "context": "Claim 8's count, 10 of 192 default StatefulSet kills",
+   "number": "192",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.base.kills"
+  },
+  {
+   "context": "median first kill was 0.106 s below the default's",
+   "number": "0.106",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "claims.5_sts500_first_kills_within_band_of_base.difference_s",
+   "scale": -1
+  },
+  {
+   "context": "| Default StatefulSet, 1 CPU request | 192 |",
+   "number": "192",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.base.kills"
+  },
+  {
+   "context": "| Default StatefulSet, 1 CPU request | 192 | 10 |",
+   "number": "10",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.base.over_target"
+  },
+  {
+   "context": "| StatefulSet, 500m request | 192 |",
+   "number": "192",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.sts500.kills"
+  },
+  {
+   "context": "| StatefulSet, 500m request | 192 | 9 |",
+   "number": "9",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.sts500.over_target"
+  },
+  {
+   "context": "| Per-shard Deployments, 500m request | 192 |",
+   "number": "192",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.dep500.kills"
+  },
+  {
+   "context": "| Per-shard Deployments, 500m request | 192 | 0 |",
+   "number": "0",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.dep500.over_target"
+  },
+  {
+   "context": "| Default StatefulSet, 1 CPU request | 192 | 10 | 1.945 s | 4.3435 / 7.187 s | 1.9255 / 4.294 s |",
+   "number": "1.945",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.base.median_s"
+  },
+  {
+   "context": "| Default StatefulSet, 1 CPU request | 192 | 10 | 1.945 s | 4.3435 / 7.187 s | 1.9255 / 4.294 s |",
+   "number": "4.3435",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.base.first_kill_median_s"
+  },
+  {
+   "context": "| Default StatefulSet, 1 CPU request | 192 | 10 | 1.945 s | 4.3435 / 7.187 s | 1.9255 / 4.294 s |",
+   "number": "7.187",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.base.first_kill_max_s"
+  },
+  {
+   "context": "| Default StatefulSet, 1 CPU request | 192 | 10 | 1.945 s | 4.3435 / 7.187 s | 1.9255 / 4.294 s |",
+   "number": "1.9255",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.base.later_kill_median_s"
+  },
+  {
+   "context": "| Default StatefulSet, 1 CPU request | 192 | 10 | 1.945 s | 4.3435 / 7.187 s | 1.9255 / 4.294 s |",
+   "number": "4.294",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.base.later_kill_max_s"
+  },
+  {
+   "context": "| StatefulSet, 500m request | 192 | 9 | 1.954 s | 4.238 / 6.289 s | 1.937 / 3.478 s |",
+   "number": "1.954",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.sts500.median_s"
+  },
+  {
+   "context": "| StatefulSet, 500m request | 192 | 9 | 1.954 s | 4.238 / 6.289 s | 1.937 / 3.478 s |",
+   "number": "4.238",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.sts500.first_kill_median_s"
+  },
+  {
+   "context": "| StatefulSet, 500m request | 192 | 9 | 1.954 s | 4.238 / 6.289 s | 1.937 / 3.478 s |",
+   "number": "6.289",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.sts500.first_kill_max_s"
+  },
+  {
+   "context": "| StatefulSet, 500m request | 192 | 9 | 1.954 s | 4.238 / 6.289 s | 1.937 / 3.478 s |",
+   "number": "1.937",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.sts500.later_kill_median_s"
+  },
+  {
+   "context": "| StatefulSet, 500m request | 192 | 9 | 1.954 s | 4.238 / 6.289 s | 1.937 / 3.478 s |",
+   "number": "3.478",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.sts500.later_kill_max_s"
+  },
+  {
+   "context": "| Per-shard Deployments, 500m request | 192 | 0 | 1.591 s | 1.679 / 2.322 s | 1.585 / 2.437 s |",
+   "number": "1.591",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.dep500.median_s"
+  },
+  {
+   "context": "| Per-shard Deployments, 500m request | 192 | 0 | 1.591 s | 1.679 / 2.322 s | 1.585 / 2.437 s |",
+   "number": "1.679",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.dep500.first_kill_median_s"
+  },
+  {
+   "context": "| Per-shard Deployments, 500m request | 192 | 0 | 1.591 s | 1.679 / 2.322 s | 1.585 / 2.437 s |",
+   "number": "2.322",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.dep500.first_kill_max_s"
+  },
+  {
+   "context": "| Per-shard Deployments, 500m request | 192 | 0 | 1.591 s | 1.679 / 2.322 s | 1.585 / 2.437 s |",
+   "number": "1.585",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.dep500.later_kill_median_s"
+  },
+  {
+   "context": "| Per-shard Deployments, 500m request | 192 | 0 | 1.591 s | 1.679 / 2.322 s | 1.585 / 2.437 s |",
+   "number": "2.437",
+   "file": "bench/results/podkill-variant-score-51713681072.json",
+   "path": "arms.dep500.later_kill_max_s"
   }
  ],
  "literal": [
@@ -17140,6 +17459,141 @@
    "context": "steady seconds over 70 ms, seconds 3 and 7 (99.9 and 108.1 ms)",
    "number": "70",
    "reason": "the outcome's reading threshold (per-second RTT p99 over 70 ms, bench/predictions/2026-12-24-multihost-trace.md), not a measurement"
+  },
+  {
+   "context": "The per-shard Deployments run (2026-12-25;",
+   "number": "2026",
+   "reason": "the run's date (2026-12-25 UTC)"
+  },
+  {
+   "context": "one-pod Deployments at a 500m CPU request",
+   "number": "500",
+   "reason": "the variant's CPU request, a config value in k8s/exchange-deployments.yaml"
+  },
+  {
+   "context": "and the same StatefulSet at 500m. On the node's",
+   "number": "500",
+   "reason": "the sts500 arm's CPU request, a config value (k8s/podkill_variant_cell.sh)"
+  },
+  {
+   "context": "The run used 8 runners of three CPU models",
+   "number": "8",
+   "reason": "the run's design: 8 runner cells (.github/workflows/podkill-variant.yml)"
+  },
+  {
+   "context": "Deployments at a 500m request (the non-default manifest)",
+   "number": "500",
+   "reason": "the variant's CPU request, a config value"
+  },
+  {
+   "context": "every pod kill recovered in under 5 s cold",
+   "number": "5",
+   "reason": "the roadmap's target, under 5 s"
+  },
+  {
+   "context": "the 24 first kills on a node",
+   "number": "24",
+   "reason": "the design: 8 runners x 3 dep500 blocks, one first kill each"
+  },
+  {
+   "context": "On the node's 4 allocatable CPUs",
+   "number": "4",
+   "reason": "allocatable CPUs of a 4-vCPU kind node (node facts in every block)"
+  },
+  {
+   "context": "with three 500m shards, in the Deployments arm and the 500m StatefulSet arm alike",
+   "number": "500",
+   "reason": "the variant's CPU request, a config value"
+  },
+  {
+   "context": "against 3.95 with three 1-CPU shards",
+   "number": "1",
+   "reason": "the default's CPU request, a config value in k8s/exchange.yaml"
+  },
+  {
+   "context": "no room for a fourth 1-CPU pod",
+   "number": "1",
+   "reason": "the default's CPU request, a config value"
+  },
+  {
+   "context": "and on each of the 8 runners of three CPU models",
+   "number": "8",
+   "reason": "the run's design: 8 runner cells"
+  },
+  {
+   "context": "local-path provisioner, 3 per block",
+   "number": "3",
+   "reason": "72 events over 24 dep500 blocks: outcome.dep500_other_failed_scheduling_by_pod"
+  },
+  {
+   "context": "| Arm, over the 8 runners of three CPU models | Kills | 5 s or more |",
+   "number": "8",
+   "reason": "the run's design: 8 runner cells"
+  },
+  {
+   "context": "| Arm, over the 8 runners of three CPU models | Kills | 5 s or more |",
+   "number": "5",
+   "reason": "the roadmap's target, under 5 s"
+  },
+  {
+   "context": "| Default StatefulSet, 1 CPU request |",
+   "number": "1",
+   "reason": "the default's CPU request, a config value"
+  },
+  {
+   "context": "| StatefulSet, 500m request |",
+   "number": "500",
+   "reason": "the sts500 arm's CPU request, a config value"
+  },
+  {
+   "context": "| Per-shard Deployments, 500m request |",
+   "number": "500",
+   "reason": "the variant's CPU request, a config value"
+  },
+  {
+   "context": "Claims 5 and 8 were secondary",
+   "number": "5",
+   "reason": "claim number in bench/predictions/2026-12-25-podkill-deployments.md"
+  },
+  {
+   "context": "Claims 5 and 8 were secondary",
+   "number": "8",
+   "reason": "claim number in the prediction"
+  },
+  {
+   "context": "Claim 8's count, 10 of 192",
+   "number": "8",
+   "reason": "claim number in the prediction"
+  },
+  {
+   "context": "kills at 5 s or more in this run over the 8 runners of three CPU models",
+   "number": "8",
+   "reason": "the run's design: 8 runner cells"
+  },
+  {
+   "context": "kills at 5 s or more in this run over the 8",
+   "number": "5",
+   "reason": "the roadmap's target, under 5 s"
+  },
+  {
+   "context": "wording. Claim 5: the 500m StatefulSet's",
+   "number": "5",
+   "reason": "claim number in the prediction"
+  },
+  {
+   "context": "Claim 5: the 500m StatefulSet's",
+   "number": "500",
+   "reason": "the sts500 arm's CPU request, a config value"
+  },
+  {
+   "context": "met after a 30 s node warm-up",
+   "number": "30",
+   "reason": "the warm-node run's design (bench/predictions/2026-12-21-podkill-warm.md)"
+  },
+  {
+   "context": "(arithmetic: no arm ran Deployments at 1 CPU)",
+   "number": "1",
+   "reason": "the default's CPU request, a config value in k8s/exchange.yaml"
   }
  ],
  "cross_machine": [
@@ -17475,6 +17929,15 @@
    "label": "another pair of runners",
    "reason": "the 2026-12-24 multihost trace result holds two machines (shards on an Intel Xeon Platinum 8573C runner, the client on an AMD EPYC 9V74 runner) and its row also quotes the 2026-12-17 run (EPYC 7763 shards, EPYC 9V74 client); the two runs are stated separately, each with its pair named, and their p99s are not set side by side as one comparison",
    "models": ["AMD EPYC 7763 64-Core Processor", "AMD EPYC 9V74 80-Core Processor", "INTEL(R) XEON(R) PLATINUM 8573C"]
+  },
+  {
+   "label": "8 runners of three CPU models",
+   "reason": "pod-kill variant run (bench/results/podkill-variant-score-51713681072.json): every figure is pooled over all 8 runners, or compares arms inside one run order or one runner's own paired blocks; no comparison between CPU models is made, and per-model counts stay in the result file",
+   "models": [
+    "AMD EPYC 7763 64-Core Processor",
+    "AMD EPYC 9V74 80-Core Processor",
+    "Intel(R) Xeon(R) 6975P-C"
+   ]
   }
  ],
  "site_literal": [
