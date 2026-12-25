@@ -74,6 +74,15 @@ python3 scripts/bx_replay_score.py build|check /tmp/inproc.json /tmp/e2e.json be
 #   feasibility probe (.github/workflows/multihost-probe.yml); scripts/multihost_cell.py --role shards|client is
 #   the cell (.github/workflows/multihost.yml, runs on pushes to claude/multihost-run); scored by
 #   scripts/multihost_score.py build|check. Regions vary per run (12 to 60 ms RTT): read RTT minus the tunnel's ping-pong
+#   since bench/predictions/2026-12-24-multihost-trace.md the workflow passes CELL_FLAGS (--rows remote --trace
+#   --probe-hz 1000): loadgen --trace is reduced on the runner to exact quantiles and deleted (aggregates only), an
+#   open-loop probe times the tunnel during and around each row; the punch falls back to one-sided (multihost_probe.plan:
+#   an endpoint-dependent NAT, e.g. an AWS-hosted runner, aims at the other side, which learns its address); every
+#   result records the NAT pair; a run with no tunnel writes tunnel_error and exits 0 (not a result, at most 3
+#   redispatches). Scored by scripts/multihost_trace_score.py build|check (client results only; claim 1 needs the
+#   predicted config incl. the input's sha256); the stopping rule over every dispatched attempt, in order:
+#   multihost_trace_score.py outcome build|check attempts.json (hand entries no_tunnel_report / tunnel_up_no_result;
+#   the client logs TUNNEL_UP). loadgen's seconds end at the last answer, before the trace write
 # gRPC vs binary A/B on a runner: scripts/e2e_profile.py ... --base-args '--binary-port {BPORT}' --change-args '--binary-port {BPORT}'
 #   --change-loadgen-args '--mode binary --targets 127.0.0.1:{BPORT}'; scored by scripts/binentry_score.py
 # end-to-end benchmark: starts shards, runs loadgen, replays every shard log, writes README block
