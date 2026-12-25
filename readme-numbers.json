@@ -13643,7 +13643,248 @@
   "number": "1.055",
   "file": "bench/results/tenshard-diag-outcome.json",
   "path": "jobs.51717784966.verdicts.buf1m_arm_p99_ratio"
- }
+ },
+  {
+   "context": "RTT p99 **MISSED** again, 113.2 ms on one runner against 0.26 to 1.38 ms on the other nine, where the claim needed every runner under 2 ms",
+   "number": "0.26",
+   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+   "path": "cells.7.rtt_ns.p99_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "RTT p99 **MISSED** again, 113.2 ms on one runner against 0.26 to 1.38 ms on the other nine, where the claim needed every runner under 2 ms",
+   "number": "1.38",
+   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+   "path": "cells.3.rtt_ns.p99_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "RTT p99 **MISSED** again, 113.2 ms on one runner against 0.26 to 1.38 ms on the other nine, where the claim needed every runner under 2 ms",
+   "number": "113.2",
+   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+   "path": "cells.0.rtt_ns.p99_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "**Claim 1 MISSED.** It needed RTT p99 at or under 1,900,544 ns in every cell. Cell 0's p99 was 113.2 ms, against 0.26 to 1.38 ms in the other nine cells (the run's 10 runners of six CPU models). Cell 0 is the only cell over the bound:",
+   "number": "113.2",
+   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+   "path": "cells.0.rtt_ns.p99_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "**Claim 1 MISSED.** It needed RTT p99 at or under 1,900,544 ns in every cell. Cell 0's p99 was 113.2 ms, against 0.26 to 1.38 ms in the other nine cells (the run's 10 runners of six CPU models). Cell 0 is the only cell over the bound:",
+   "number": "0.26",
+   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+   "path": "cells.7.rtt_ns.p99_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "**Claim 1 MISSED.** It needed RTT p99 at or under 1,900,544 ns in every cell. Cell 0's p99 was 113.2 ms, against 0.26 to 1.38 ms in the other nine cells (the run's 10 runners of six CPU models). Cell 0 is the only cell over the bound:",
+   "number": "1.38",
+   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+   "path": "cells.3.rtt_ns.p99_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "p50 0.88 ms, p90 46.1 ms, p99 113.2 ms, p99.9 125.8 ms, max 131.8 ms.",
+   "number": "0.88",
+   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+   "path": "cells.0.rtt_ns.p50_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "p50 0.88 ms, p90 46.1 ms, p99 113.2 ms, p99.9 125.8 ms, max 131.8 ms.",
+   "number": "46.1",
+   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+   "path": "cells.0.rtt_ns.p90_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "p50 0.88 ms, p90 46.1 ms, p99 113.2 ms, p99.9 125.8 ms, max 131.8 ms.",
+   "number": "113.2",
+   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+   "path": "cells.0.rtt_ns.p99_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "p50 0.88 ms, p90 46.1 ms, p99 113.2 ms, p99.9 125.8 ms, max 131.8 ms.",
+   "number": "125.8",
+   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+   "path": "cells.0.rtt_ns.p999_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "p50 0.88 ms, p90 46.1 ms, p99 113.2 ms, p99.9 125.8 ms, max 131.8 ms.",
+   "number": "131.8",
+   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+   "path": "cells.0.rtt_ns.max_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "a Xeon 6973P-C and a Xeon 6975P-C, were inside its 0.25 to 1.25 ms band, at 0.59 and 0.26 ms.",
+   "number": "0.59",
+   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+   "path": "cells.2.rtt_ns.p99_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "a Xeon 6973P-C and a Xeon 6975P-C, were inside its 0.25 to 1.25 ms band, at 0.59 and 0.26 ms.",
+   "number": "0.26",
+   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+   "path": "cells.7.rtt_ns.p99_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "server CPU 10.03 s over the round (10.00 to 10.01 s)",
+   "number": "10.03",
+   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+   "path": "raw.0.rounds.0.server_cpu_s"
+  },
+  {
+   "context": "server CPU 10.03 s over the round (10.00 to 10.01 s)",
+   "number": "10.00",
+   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+   "path": "raw.5.rounds.0.server_cpu_s"
+  },
+  {
+   "context": "server CPU 10.03 s over the round (10.00 to 10.01 s)",
+   "number": "10.01",
+   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+   "path": "raw.1.rounds.0.server_cpu_s"
+  },
+  {
+   "context": "load generator CPU 11.03 s (11.61 to 12.92 s)",
+   "number": "11.03",
+   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+   "path": "raw.0.rounds.0.loadgen_cpu_s"
+  },
+  {
+   "context": "load generator CPU 11.03 s (11.61 to 12.92 s)",
+   "number": "11.61",
+   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+   "path": "raw.3.rounds.0.loadgen_cpu_s"
+  },
+  {
+   "context": "load generator CPU 11.03 s (11.61 to 12.92 s)",
+   "number": "12.92",
+   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+   "path": "raw.5.rounds.0.loadgen_cpu_s"
+  },
+  {
+   "context": "busy cores 2.14 (2.18 to 2.33)",
+   "number": "2.14",
+   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+   "path": "raw.0.rounds.0.busy_cores"
+  },
+  {
+   "context": "busy cores 2.14 (2.18 to 2.33)",
+   "number": "2.18",
+   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+   "path": "raw.8.rounds.0.busy_cores"
+  },
+  {
+   "context": "busy cores 2.14 (2.18 to 2.33)",
+   "number": "2.33",
+   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+   "path": "raw.5.rounds.0.busy_cores"
+  },
+  {
+   "context": "MemAvailable at the shard's start 15,061,076 kB (14,899,940 to 15,064,928 kB)",
+   "number": "15,061,076",
+   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+   "path": "raw.0.rounds.0.mem_available_kb_at_start"
+  },
+  {
+   "context": "MemAvailable at the shard's start 15,061,076 kB (14,899,940 to 15,064,928 kB)",
+   "number": "14,899,940",
+   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+   "path": "raw.7.rounds.0.mem_available_kb_at_start"
+  },
+  {
+   "context": "MemAvailable at the shard's start 15,061,076 kB (14,899,940 to 15,064,928 kB)",
+   "number": "15,064,928",
+   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+   "path": "raw.9.rounds.0.mem_available_kb_at_start"
+  },
+  {
+   "context": "start-up 0.1026 s (0.1016 to 0.1021 s)",
+   "number": "0.1026",
+   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+   "path": "raw.0.rounds.0.startup_s"
+  },
+  {
+   "context": "start-up 0.1026 s (0.1016 to 0.1021 s)",
+   "number": "0.1016",
+   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+   "path": "raw.5.rounds.0.startup_s"
+  },
+  {
+   "context": "start-up 0.1026 s (0.1016 to 0.1021 s)",
+   "number": "0.1021",
+   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+   "path": "raw.3.rounds.0.startup_s"
+  },
+  {
+   "context": "answered 999,260/s (999,212 to 999,727/s)",
+   "number": "999,260",
+   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+   "path": "raw.0.rounds.0.answered_rate"
+  },
+  {
+   "context": "answered 999,260/s (999,212 to 999,727/s)",
+   "number": "999,212",
+   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+   "path": "raw.3.rounds.0.answered_rate"
+  },
+  {
+   "context": "answered 999,260/s (999,212 to 999,727/s)",
+   "number": "999,727",
+   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+   "path": "raw.7.rounds.0.answered_rate"
+  },
+  {
+   "context": "ready 67.6 s before the start instant (254.7 to 383.1 s)",
+   "number": "67.6",
+   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+   "path": "cells.0.ready_s_before_start"
+  },
+  {
+   "context": "ready 67.6 s before the start instant (254.7 to 383.1 s)",
+   "number": "254.7",
+   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+   "path": "cells.3.ready_s_before_start"
+  },
+  {
+   "context": "ready 67.6 s before the start instant (254.7 to 383.1 s)",
+   "number": "383.1",
+   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+   "path": "cells.5.ready_s_before_start"
+  },
+  {
+   "context": "**Claim 2 held: the reserve kept growth out of the round.** In all 80 books (8 in each of the 10 cells, on 10 runners of six CPU models), pool capacity stayed at 524,288 orders and id slots at 1,048,576, the sizes",
+   "number": "524,288",
+   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+   "path": "raw.0.rounds.0.books.0.pool_capacity"
+  },
+  {
+   "context": "**Claim 2 held: the reserve kept growth out of the round.** In all 80 books (8 in each of the 10 cells, on 10 runners of six CPU models), pool capacity stayed at 524,288 orders and id slots at 1,048,576, the sizes",
+   "number": "1,048,576,",
+   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+   "path": "raw.0.rounds.0.books.0.id_slots"
+  },
+  {
+   "context": "The largest peak was 401,724 resting orders, under 524,288;",
+   "number": "401,724",
+   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+   "path": "claims.2_no_growth_inside_the_reserve.peak_resting_max"
+  },
+  {
+   "context": "**Claim 3 held:** the largest shard peak RSS (VmHWM) was 335,444 kB, under 1 GiB (1,048,576 kB).",
+   "number": "335,444",
+   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+   "path": "claims.3_peak_rss_under_1gib_every_shard.max_vmhwm_kb"
+  }
  ],
  "literal": [
   {
@@ -17743,7 +17984,312 @@
   "context": "the larger reserve costs about 320 MiB per shard, 3.2 GiB across ten",
   "number": "3.2",
   "reason": "arithmetic: ten shards x 320 MiB"
- }
+ },
+  {
+   "context": "A scored rerun (2026-12-25) with every book reserved at 524,288 orders, on 10 runners of six CPU models",
+   "number": "2026",
+   "reason": "the run's date (2026-12-25 UTC)"
+  },
+  {
+   "context": "A scored rerun (2026-12-25) with every book reserved at 524,288 orders, on 10 runners of six CPU models",
+   "number": "524,288",
+   "reason": "the reserve the plan sets for every book (--initial-orders 524288; bench/predictions/2026-12-25-tenshard-reserve.md)"
+  },
+  {
+   "context": "A scored rerun (2026-12-25) with every book reserved at 524,288 orders, on 10 runners of six CPU models",
+   "number": "10",
+   "reason": "the run's ten cells, one runner each (cells_reported 0 to 9 in bench/results/tenshard-reserve-gha-51776372289.json)"
+  },
+  {
+   "context": "RTT p99 **MISSED** again, 113.2 ms on one runner against 0.26 to 1.38 ms on the other nine, where the claim needed every runner under 2 ms",
+   "number": "2",
+   "reason": "the claim's 2 ms (bench/predictions/2026-12-25-tenshard-reserve.md, claim 1)"
+  },
+  {
+   "context": "**The scored attempt with the larger reserve (2026-12-25): claim 1 MISSED; claims 2 and 3 held.**",
+   "number": "2026",
+   "reason": "the run's date (2026-12-25 UTC)"
+  },
+  {
+   "context": "**The scored attempt with the larger reserve (2026-12-25): claim 1 MISSED; claims 2 and 3 held.**",
+   "number": "1",
+   "reason": "claim number in bench/predictions/2026-12-25-tenshard-reserve.md"
+  },
+  {
+   "context": "**The scored attempt with the larger reserve (2026-12-25): claim 1 MISSED; claims 2 and 3 held.**",
+   "number": "2",
+   "reason": "claim number in bench/predictions/2026-12-25-tenshard-reserve.md"
+  },
+  {
+   "context": "**The scored attempt with the larger reserve (2026-12-25): claim 1 MISSED; claims 2 and 3 held.**",
+   "number": "3",
+   "reason": "claim number in bench/predictions/2026-12-25-tenshard-reserve.md"
+  },
+  {
+   "context": "ran the 1M/s round once more on 10 runners of six CPU models, each shard with every book reserved at 524,288 orders and 1,048,576 id slots.",
+   "number": "1",
+   "reason": "the offered rate per shard, 1,000,000 messages/s (bench/predictions/2026-12-25-tenshard-reserve.md)"
+  },
+  {
+   "context": "ran the 1M/s round once more on 10 runners of six CPU models, each shard with every book reserved at 524,288 orders and 1,048,576 id slots.",
+   "number": "10",
+   "reason": "the run's ten cells, one runner each (cells_reported 0 to 9 in bench/results/tenshard-reserve-gha-51776372289.json)"
+  },
+  {
+   "context": "ran the 1M/s round once more on 10 runners of six CPU models, each shard with every book reserved at 524,288 orders and 1,048,576 id slots.",
+   "number": "524,288",
+   "reason": "the reserve the plan sets for every book (--initial-orders 524288; bench/predictions/2026-12-25-tenshard-reserve.md)"
+  },
+  {
+   "context": "ran the 1M/s round once more on 10 runners of six CPU models, each shard with every book reserved at 524,288 orders and 1,048,576 id slots.",
+   "number": "1,048,576",
+   "reason": "the id slots that reserve gives every book (bench/predictions/2026-12-25-tenshard-reserve.md)"
+  },
+  {
+   "context": "the smoke, run 51774849976 (one runner",
+   "number": "51774849976",
+   "reason": "the smoke's GitHub Actions run id (the plan's step 2)"
+  },
+  {
+   "context": "then the scored run, run 51776372289, the one scored dispatch",
+   "number": "51776372289,",
+   "reason": "the scored run's GitHub Actions run id (the plan's step 3)"
+  },
+  {
+   "context": "No cell was void: all 10 answered 10,000,000 messages",
+   "number": "10",
+   "reason": "the run's ten cells, one runner each (cells_reported 0 to 9 in bench/results/tenshard-reserve-gha-51776372289.json)"
+  },
+  {
+   "context": "No cell was void: all 10 answered 10,000,000 messages",
+   "number": "10,000,000",
+   "reason": "every cell's raw.N.rounds.0.answered in bench/results/tenshard-reserve-gha-51776372289.json is 10,000,000, all ten (pinned in tools/tests/test_tenshard_reserve.py)"
+  },
+  {
+   "context": "**Claim 1 MISSED.** It needed RTT p99 at or under 1,900,544 ns in every cell. Cell 0's p99 was 113.2 ms, against 0.26 to 1.38 ms in the other nine cells (the run's 10 runners of six CPU models). Cell 0 is the only cell over the bound:",
+   "number": "1",
+   "reason": "claim number in bench/predictions/2026-12-25-tenshard-reserve.md"
+  },
+  {
+   "context": "**Claim 1 MISSED.** It needed RTT p99 at or under 1,900,544 ns in every cell. Cell 0's p99 was 113.2 ms, against 0.26 to 1.38 ms in the other nine cells (the run's 10 runners of six CPU models). Cell 0 is the only cell over the bound:",
+   "number": "1,900,544",
+   "reason": "claim 1's bound: the last 65,536 ns bucket wholly under 2 ms (bench/predictions/2026-12-25-tenshard-reserve.md)"
+  },
+  {
+   "context": "**Claim 1 MISSED.** It needed RTT p99 at or under 1,900,544 ns in every cell. Cell 0's p99 was 113.2 ms, against 0.26 to 1.38 ms in the other nine cells (the run's 10 runners of six CPU models). Cell 0 is the only cell over the bound:",
+   "number": "0",
+   "reason": "the cell's number (cells are 0 to 9)"
+  },
+  {
+   "context": "**Claim 1 MISSED.** It needed RTT p99 at or under 1,900,544 ns in every cell. Cell 0's p99 was 113.2 ms, against 0.26 to 1.38 ms in the other nine cells (the run's 10 runners of six CPU models). Cell 0 is the only cell over the bound:",
+   "number": "10",
+   "reason": "the run's ten cells, one runner each (cells_reported 0 to 9 in bench/results/tenshard-reserve-gha-51776372289.json)"
+  },
+  {
+   "context": "Its runner was an Intel Xeon Platinum 8370C.",
+   "number": "8370",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "a Xeon 6973P-C and a Xeon 6975P-C, were inside its 0.25 to 1.25 ms band, at 0.59 and 0.26 ms.",
+   "number": "6973",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "a Xeon 6973P-C and a Xeon 6975P-C, were inside its 0.25 to 1.25 ms band, at 0.59 and 0.26 ms.",
+   "number": "6975",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "a Xeon 6973P-C and a Xeon 6975P-C, were inside its 0.25 to 1.25 ms band, at 0.59 and 0.26 ms.",
+   "number": "0.25",
+   "reason": "claim 1's band for the three arm-job models (bench/predictions/2026-12-25-tenshard-reserve.md)"
+  },
+  {
+   "context": "a Xeon 6973P-C and a Xeon 6975P-C, were inside its 0.25 to 1.25 ms band, at 0.59 and 0.26 ms.",
+   "number": "1.25",
+   "reason": "claim 1's band for the three arm-job models (bench/predictions/2026-12-25-tenshard-reserve.md)"
+  },
+  {
+   "context": "had no band, and the plan scored them against 2 ms like every cell.",
+   "number": "2",
+   "reason": "the claim's 2 ms (bench/predictions/2026-12-25-tenshard-reserve.md, claim 1)"
+  },
+  {
+   "context": "They are cell 0 (Intel Xeon Platinum 8370C), cells 1, 4, 6 and 9 (Intel Xeon Platinum 8573C), cells 3 and 8 (AMD EPYC 7763) and cell 5 (AMD EPYC 9V45).",
+   "number": "0",
+   "reason": "a cell on a model none of the arm jobs ran on (cells[N].model_in_arm_jobs false in bench/results/tenshard-reserve-gha-51776372289.json; pinned in tools/tests/test_tenshard_reserve.py)"
+  },
+  {
+   "context": "They are cell 0 (Intel Xeon Platinum 8370C), cells 1, 4, 6 and 9 (Intel Xeon Platinum 8573C), cells 3 and 8 (AMD EPYC 7763) and cell 5 (AMD EPYC 9V45).",
+   "number": "1,",
+   "reason": "a cell on a model none of the arm jobs ran on (cells[N].model_in_arm_jobs false in bench/results/tenshard-reserve-gha-51776372289.json; pinned in tools/tests/test_tenshard_reserve.py)"
+  },
+  {
+   "context": "They are cell 0 (Intel Xeon Platinum 8370C), cells 1, 4, 6 and 9 (Intel Xeon Platinum 8573C), cells 3 and 8 (AMD EPYC 7763) and cell 5 (AMD EPYC 9V45).",
+   "number": "4,",
+   "reason": "a cell on a model none of the arm jobs ran on (cells[N].model_in_arm_jobs false in bench/results/tenshard-reserve-gha-51776372289.json; pinned in tools/tests/test_tenshard_reserve.py)"
+  },
+  {
+   "context": "They are cell 0 (Intel Xeon Platinum 8370C), cells 1, 4, 6 and 9 (Intel Xeon Platinum 8573C), cells 3 and 8 (AMD EPYC 7763) and cell 5 (AMD EPYC 9V45).",
+   "number": "6",
+   "reason": "a cell on a model none of the arm jobs ran on (cells[N].model_in_arm_jobs false in bench/results/tenshard-reserve-gha-51776372289.json; pinned in tools/tests/test_tenshard_reserve.py)"
+  },
+  {
+   "context": "They are cell 0 (Intel Xeon Platinum 8370C), cells 1, 4, 6 and 9 (Intel Xeon Platinum 8573C), cells 3 and 8 (AMD EPYC 7763) and cell 5 (AMD EPYC 9V45).",
+   "number": "9",
+   "reason": "a cell on a model none of the arm jobs ran on (cells[N].model_in_arm_jobs false in bench/results/tenshard-reserve-gha-51776372289.json; pinned in tools/tests/test_tenshard_reserve.py)"
+  },
+  {
+   "context": "They are cell 0 (Intel Xeon Platinum 8370C), cells 1, 4, 6 and 9 (Intel Xeon Platinum 8573C), cells 3 and 8 (AMD EPYC 7763) and cell 5 (AMD EPYC 9V45).",
+   "number": "3",
+   "reason": "a cell on a model none of the arm jobs ran on (cells[N].model_in_arm_jobs false in bench/results/tenshard-reserve-gha-51776372289.json; pinned in tools/tests/test_tenshard_reserve.py)"
+  },
+  {
+   "context": "They are cell 0 (Intel Xeon Platinum 8370C), cells 1, 4, 6 and 9 (Intel Xeon Platinum 8573C), cells 3 and 8 (AMD EPYC 7763) and cell 5 (AMD EPYC 9V45).",
+   "number": "8",
+   "reason": "a cell on a model none of the arm jobs ran on (cells[N].model_in_arm_jobs false in bench/results/tenshard-reserve-gha-51776372289.json; pinned in tools/tests/test_tenshard_reserve.py)"
+  },
+  {
+   "context": "They are cell 0 (Intel Xeon Platinum 8370C), cells 1, 4, 6 and 9 (Intel Xeon Platinum 8573C), cells 3 and 8 (AMD EPYC 7763) and cell 5 (AMD EPYC 9V45).",
+   "number": "5",
+   "reason": "a cell on a model none of the arm jobs ran on (cells[N].model_in_arm_jobs false in bench/results/tenshard-reserve-gha-51776372289.json; pinned in tools/tests/test_tenshard_reserve.py)"
+  },
+  {
+   "context": "They are cell 0 (Intel Xeon Platinum 8370C), cells 1, 4, 6 and 9 (Intel Xeon Platinum 8573C), cells 3 and 8 (AMD EPYC 7763) and cell 5 (AMD EPYC 9V45).",
+   "number": "8370",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "They are cell 0 (Intel Xeon Platinum 8370C), cells 1, 4, 6 and 9 (Intel Xeon Platinum 8573C), cells 3 and 8 (AMD EPYC 7763) and cell 5 (AMD EPYC 9V45).",
+   "number": "8573",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "They are cell 0 (Intel Xeon Platinum 8370C), cells 1, 4, 6 and 9 (Intel Xeon Platinum 8573C), cells 3 and 8 (AMD EPYC 7763) and cell 5 (AMD EPYC 9V45).",
+   "number": "7763",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "Cells 2 and 7 were the only banded cells.",
+   "number": "2",
+   "reason": "the cells whose model an arm job ran on (cells[N].model_in_arm_jobs true in bench/results/tenshard-reserve-gha-51776372289.json)"
+  },
+  {
+   "context": "Cells 2 and 7 were the only banded cells.",
+   "number": "7",
+   "reason": "the cells whose model an arm job ran on (cells[N].model_in_arm_jobs true in bench/results/tenshard-reserve-gha-51776372289.json)"
+  },
+  {
+   "context": "**Cell 0's tail is unexplained by any recorded field.** Cell 0 against the other nine (10 runners of six CPU models)",
+   "number": "0",
+   "reason": "the cell's number (cells are 0 to 9)"
+  },
+  {
+   "context": "**Cell 0's tail is unexplained by any recorded field.** Cell 0 against the other nine (10 runners of six CPU models)",
+   "number": "10",
+   "reason": "the run's ten cells, one runner each (cells_reported 0 to 9 in bench/results/tenshard-reserve-gha-51776372289.json)"
+  },
+  {
+   "context": "load average 1.05 when the cell was ready (1.05 to 1.20)",
+   "number": "1.05",
+   "reason": "1-minute load average in the cells' facts-N.txt artifacts of ten-shards run 51776372289 (taken when each cell was ready; not in the result JSON): cell 0 1.05, the other nine 1.05 (cell 2) to 1.20 (cell 4)"
+  },
+  {
+   "context": "load average 1.05 when the cell was ready (1.05 to 1.20)",
+   "number": "1.20",
+   "reason": "1-minute load average in the cells' facts-N.txt artifacts of ten-shards run 51776372289 (taken when each cell was ready; not in the result JSON): the other nine's largest, cell 4"
+  },
+  {
+   "context": "replay of the shard's input after the round 2.48M msgs/s (3.25M to 4.07M msgs/s)",
+   "number": "2.48",
+   "reason": "the single-thread replay of the cell's input after the round, raw.N.rounds.0.replay.stderr_tail in bench/results/tenshard-reserve-gha-51776372289.json: cell 0 2,475,790 msgs/s"
+  },
+  {
+   "context": "replay of the shard's input after the round 2.48M msgs/s (3.25M to 4.07M msgs/s)",
+   "number": "3.25",
+   "reason": "the single-thread replay of the cell's input after the round, raw.N.rounds.0.replay.stderr_tail in bench/results/tenshard-reserve-gha-51776372289.json: the other nine's slowest, 3,249,767 msgs/s (cell 1)"
+  },
+  {
+   "context": "replay of the shard's input after the round 2.48M msgs/s (3.25M to 4.07M msgs/s)",
+   "number": "4.07",
+   "reason": "the single-thread replay of the cell's input after the round, raw.N.rounds.0.replay.stderr_tail in bench/results/tenshard-reserve-gha-51776372289.json: the other nine's fastest, 4,068,085 msgs/s (cell 5)"
+  },
+  {
+   "context": "Cell 0 is outside the other nine's range on six of these",
+   "number": "0",
+   "reason": "the cell's number (cells are 0 to 9)"
+  },
+  {
+   "context": "NTP System time offset 0.9 µs (0.1 to 22.6 µs)",
+   "number": "0.9",
+   "reason": "chronyc tracking System time in the cells' facts-N.txt artifacts of ten-shards run 51776372289 (taken when each cell was ready; not in the result JSON): cell 0 0.870 µs"
+  },
+  {
+   "context": "NTP System time offset 0.9 µs (0.1 to 22.6 µs)",
+   "number": "0.1",
+   "reason": "chronyc tracking System time in the cells' facts-N.txt artifacts of ten-shards run 51776372289 (taken when each cell was ready; not in the result JSON): the other nine's smallest, 0.132 µs (cell 9)"
+  },
+  {
+   "context": "NTP System time offset 0.9 µs (0.1 to 22.6 µs)",
+   "number": "22.6",
+   "reason": "chronyc tracking System time in the cells' facts-N.txt artifacts of ten-shards run 51776372289 (taken when each cell was ready; not in the result JSON): the other nine's largest, 22.628 µs (cell 2)"
+  },
+  {
+   "context": "**Claim 2 held: the reserve kept growth out of the round.** In all 80 books (8 in each of the 10 cells, on 10 runners of six CPU models), pool capacity stayed at 524,288 orders and id slots at 1,048,576, the sizes",
+   "number": "2",
+   "reason": "claim number in bench/predictions/2026-12-25-tenshard-reserve.md"
+  },
+  {
+   "context": "**Claim 2 held: the reserve kept growth out of the round.** In all 80 books (8 in each of the 10 cells, on 10 runners of six CPU models), pool capacity stayed at 524,288 orders and id slots at 1,048,576, the sizes",
+   "number": "80",
+   "reason": "8 books in each of the 10 cells (raw.N.rounds.0.books in bench/results/tenshard-reserve-gha-51776372289.json; pinned in tools/tests/test_tenshard_reserve.py)"
+  },
+  {
+   "context": "**Claim 2 held: the reserve kept growth out of the round.** In all 80 books (8 in each of the 10 cells, on 10 runners of six CPU models), pool capacity stayed at 524,288 orders and id slots at 1,048,576, the sizes",
+   "number": "8",
+   "reason": "books per shard: the input's 8 symbols (bench/predictions/2026-12-25-tenshard-reserve.md)"
+  },
+  {
+   "context": "**Claim 2 held: the reserve kept growth out of the round.** In all 80 books (8 in each of the 10 cells, on 10 runners of six CPU models), pool capacity stayed at 524,288 orders and id slots at 1,048,576, the sizes",
+   "number": "10",
+   "reason": "the run's ten cells, one runner each (cells_reported 0 to 9 in bench/results/tenshard-reserve-gha-51776372289.json)"
+  },
+  {
+   "context": "The largest peak was 401,724 resting orders, under 524,288;",
+   "number": "524,288",
+   "reason": "the reserve the plan sets for every book (--initial-orders 524288; bench/predictions/2026-12-25-tenshard-reserve.md)"
+  },
+  {
+   "context": "**Claim 3 held:** the largest shard peak RSS (VmHWM) was 335,444 kB, under 1 GiB (1,048,576 kB).",
+   "number": "3",
+   "reason": "claim number in bench/predictions/2026-12-25-tenshard-reserve.md"
+  },
+  {
+   "context": "**Claim 3 held:** the largest shard peak RSS (VmHWM) was 335,444 kB, under 1 GiB (1,048,576 kB).",
+   "number": "1",
+   "reason": "claim 3's bound, 1 GiB (bench/predictions/2026-12-25-tenshard-reserve.md)"
+  },
+  {
+   "context": "**Claim 3 held:** the largest shard peak RSS (VmHWM) was 335,444 kB, under 1 GiB (1,048,576 kB).",
+   "number": "1,048,576",
+   "reason": "claim 3's bound, 1 GiB in kB (bench/predictions/2026-12-25-tenshard-reserve.md)"
+  },
+  {
+   "context": "the 2026-12-18 miss above stands, and this run, with the reserve, missed the 2 ms claim, on cell 0.",
+   "number": "2026",
+   "reason": "the earlier run's date (2026-12-18 prediction)"
+  },
+  {
+   "context": "the 2026-12-18 miss above stands, and this run, with the reserve, missed the 2 ms claim, on cell 0.",
+   "number": "2",
+   "reason": "the claim's 2 ms (bench/predictions/2026-12-25-tenshard-reserve.md, claim 1)"
+  },
+  {
+   "context": "the 2026-12-18 miss above stands, and this run, with the reserve, missed the 2 ms claim, on cell 0.",
+   "number": "0",
+   "reason": "the cell's number (cells are 0 to 9)"
+  }
  ],
  "cross_machine": [
   {
@@ -18098,7 +18644,32 @@
    "Intel(R) Xeon(R) 6973P-C",
    "Intel(R) Xeon(R) 6975P-C"
   ]
- }
+ },
+  {
+   "label": "10 runners of six CPU models",
+   "reason": "one coordinated run (ten-shards run 51776372289): every cell started on one instant, each range spans the cells' own runners, and the text names cell 0's model and the two banded models; no comparison between models is made",
+   "models": [
+    "AMD EPYC 7763 64-Core Processor",
+    "AMD EPYC 9V45 96-Core Processor",
+    "INTEL(R) XEON(R) PLATINUM 8573C",
+    "Intel(R) Xeon(R) 6973P-C",
+    "Intel(R) Xeon(R) 6975P-C",
+    "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz"
+   ]
+  },
+  {
+   "label": "A scored rerun (2026-12-25) with every book reserved",
+   "reason": "the row gives two runs: the 2026-12-18 run on 10 runners of 5 CPU models and the scored rerun (ten-shards run 51776372289) on 10 runners of six; each range spans one run's own runners, and the row names both",
+   "models": [
+    "AMD EPYC 7763 64-Core Processor",
+    "AMD EPYC 9V45 96-Core Processor",
+    "AMD EPYC 9V74 80-Core Processor",
+    "INTEL(R) XEON(R) PLATINUM 8573C",
+    "Intel(R) Xeon(R) 6973P-C",
+    "Intel(R) Xeon(R) 6975P-C",
+    "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz"
+   ]
+  }
  ],
  "site_literal": [
   {

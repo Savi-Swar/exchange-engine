@@ -1,0 +1,2775 @@
+{
+ "kind": "tenshard-reserve-score",
+ "prediction": "bench/predictions/2026-12-25-tenshard-reserve.md",
+ "run": "51776372289",
+ "commit": "0c1f92fc11c3b959fb340a9eff7cde34569ed8e0",
+ "cells_reported": [
+  0,
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9
+ ],
+ "cpu_models": [
+  "AMD EPYC 7763 64-Core Processor",
+  "AMD EPYC 9V45 96-Core Processor",
+  "INTEL(R) XEON(R) PLATINUM 8573C",
+  "Intel(R) Xeon(R) 6973P-C",
+  "Intel(R) Xeon(R) 6975P-C",
+  "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz"
+ ],
+ "ready_s_before_start_min_max": [
+  67.582,
+  383.064
+ ],
+ "cells": [
+  {
+   "cell": 0,
+   "void": false,
+   "cpu_model": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+   "ok": true,
+   "reserve_took_effect": true,
+   "started_on_the_common_instant": true,
+   "ready_s_before_start": 67.582,
+   "answered_rate": 999259.7,
+   "rtt_ns": {
+    "p50_ns": 884736,
+    "p90_ns": 46137344,
+    "p99_ns": 113246208,
+    "p999_ns": 125829120,
+    "max_ns": 131816473
+   },
+   "p99_bucket_ns": [
+    113246208,
+    117440512
+   ],
+   "books_reported": 8,
+   "book_ids_ok": true,
+   "book_fields_complete": true,
+   "books_grown": [],
+   "peak_resting_max": 401724,
+   "no_growth_inside_the_reserve": true,
+   "server_vmhwm_kb": 335444,
+   "mem_available_kb_at_start": 15061076,
+   "startup_s": 0.1026,
+   "model_in_arm_jobs": false,
+   "arm_p99_ns_same_model": null
+  },
+  {
+   "cell": 1,
+   "void": false,
+   "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+   "ok": true,
+   "reserve_took_effect": true,
+   "started_on_the_common_instant": true,
+   "ready_s_before_start": 314.729,
+   "answered_rate": 999465.5,
+   "rtt_ns": {
+    "p50_ns": 311296,
+    "p90_ns": 655360,
+    "p99_ns": 884736,
+    "p999_ns": 2097152,
+    "max_ns": 3840933
+   },
+   "p99_bucket_ns": [
+    884736,
+    917504
+   ],
+   "books_reported": 8,
+   "book_ids_ok": true,
+   "book_fields_complete": true,
+   "books_grown": [],
+   "peak_resting_max": 401724,
+   "no_growth_inside_the_reserve": true,
+   "server_vmhwm_kb": 334048,
+   "mem_available_kb_at_start": 15047504,
+   "startup_s": 0.1019,
+   "model_in_arm_jobs": false,
+   "arm_p99_ns_same_model": null
+  },
+  {
+   "cell": 2,
+   "void": false,
+   "cpu_model": "Intel(R) Xeon(R) 6973P-C",
+   "ok": true,
+   "reserve_took_effect": true,
+   "started_on_the_common_instant": true,
+   "ready_s_before_start": 349.115,
+   "answered_rate": 999618.5,
+   "rtt_ns": {
+    "p50_ns": 196608,
+    "p90_ns": 376832,
+    "p99_ns": 589824,
+    "p999_ns": 1900544,
+    "max_ns": 3398742
+   },
+   "p99_bucket_ns": [
+    589824,
+    622592
+   ],
+   "books_reported": 8,
+   "book_ids_ok": true,
+   "book_fields_complete": true,
+   "books_grown": [],
+   "peak_resting_max": 401724,
+   "no_growth_inside_the_reserve": true,
+   "server_vmhwm_kb": 334304,
+   "mem_available_kb_at_start": 15058408,
+   "startup_s": 0.1019,
+   "model_in_arm_jobs": true,
+   "arm_p99_ns_same_model": 360448
+  },
+  {
+   "cell": 3,
+   "void": false,
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "ok": true,
+   "reserve_took_effect": true,
+   "started_on_the_common_instant": true,
+   "ready_s_before_start": 254.659,
+   "answered_rate": 999212.2,
+   "rtt_ns": {
+    "p50_ns": 524288,
+    "p90_ns": 1114112,
+    "p99_ns": 1376256,
+    "p999_ns": 2490368,
+    "max_ns": 4442536
+   },
+   "p99_bucket_ns": [
+    1376256,
+    1441792
+   ],
+   "books_reported": 8,
+   "book_ids_ok": true,
+   "book_fields_complete": true,
+   "books_grown": [],
+   "peak_resting_max": 401724,
+   "no_growth_inside_the_reserve": true,
+   "server_vmhwm_kb": 334144,
+   "mem_available_kb_at_start": 15060416,
+   "startup_s": 0.1021,
+   "model_in_arm_jobs": false,
+   "arm_p99_ns_same_model": null
+  },
+  {
+   "cell": 4,
+   "void": false,
+   "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+   "ok": true,
+   "reserve_took_effect": true,
+   "started_on_the_common_instant": true,
+   "ready_s_before_start": 335.997,
+   "answered_rate": 999544.9,
+   "rtt_ns": {
+    "p50_ns": 311296,
+    "p90_ns": 655360,
+    "p99_ns": 1015808,
+    "p999_ns": 4194304,
+    "max_ns": 7621129
+   },
+   "p99_bucket_ns": [
+    1015808,
+    1048576
+   ],
+   "books_reported": 8,
+   "book_ids_ok": true,
+   "book_fields_complete": true,
+   "books_grown": [],
+   "peak_resting_max": 401724,
+   "no_growth_inside_the_reserve": true,
+   "server_vmhwm_kb": 334472,
+   "mem_available_kb_at_start": 14931308,
+   "startup_s": 0.102,
+   "model_in_arm_jobs": false,
+   "arm_p99_ns_same_model": null
+  },
+  {
+   "cell": 5,
+   "void": false,
+   "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+   "ok": true,
+   "reserve_took_effect": true,
+   "started_on_the_common_instant": true,
+   "ready_s_before_start": 383.064,
+   "answered_rate": 999383.3,
+   "rtt_ns": {
+    "p50_ns": 139264,
+    "p90_ns": 262144,
+    "p99_ns": 475136,
+    "p999_ns": 1835008,
+    "max_ns": 3832786
+   },
+   "p99_bucket_ns": [
+    475136,
+    491520
+   ],
+   "books_reported": 8,
+   "book_ids_ok": true,
+   "book_fields_complete": true,
+   "books_grown": [],
+   "peak_resting_max": 401724,
+   "no_growth_inside_the_reserve": true,
+   "server_vmhwm_kb": 334012,
+   "mem_available_kb_at_start": 15057964,
+   "startup_s": 0.1016,
+   "model_in_arm_jobs": false,
+   "arm_p99_ns_same_model": null
+  },
+  {
+   "cell": 6,
+   "void": false,
+   "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+   "ok": true,
+   "reserve_took_effect": true,
+   "started_on_the_common_instant": true,
+   "ready_s_before_start": 312.602,
+   "answered_rate": 999655.5,
+   "rtt_ns": {
+    "p50_ns": 221184,
+    "p90_ns": 557056,
+    "p99_ns": 1048576,
+    "p999_ns": 3670016,
+    "max_ns": 6547389
+   },
+   "p99_bucket_ns": [
+    1048576,
+    1114112
+   ],
+   "books_reported": 8,
+   "book_ids_ok": true,
+   "book_fields_complete": true,
+   "books_grown": [],
+   "peak_resting_max": 401724,
+   "no_growth_inside_the_reserve": true,
+   "server_vmhwm_kb": 334464,
+   "mem_available_kb_at_start": 15027680,
+   "startup_s": 0.102,
+   "model_in_arm_jobs": false,
+   "arm_p99_ns_same_model": null
+  },
+  {
+   "cell": 7,
+   "void": false,
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "ok": true,
+   "reserve_took_effect": true,
+   "started_on_the_common_instant": true,
+   "ready_s_before_start": 313.326,
+   "answered_rate": 999726.9,
+   "rtt_ns": {
+    "p50_ns": 86016,
+    "p90_ns": 155648,
+    "p99_ns": 262144,
+    "p999_ns": 1179648,
+    "max_ns": 2959132
+   },
+   "p99_bucket_ns": [
+    262144,
+    278528
+   ],
+   "books_reported": 8,
+   "book_ids_ok": true,
+   "book_fields_complete": true,
+   "books_grown": [],
+   "peak_resting_max": 401724,
+   "no_growth_inside_the_reserve": true,
+   "server_vmhwm_kb": 333804,
+   "mem_available_kb_at_start": 14899940,
+   "startup_s": 0.1021,
+   "model_in_arm_jobs": true,
+   "arm_p99_ns_same_model": 311296
+  },
+  {
+   "cell": 8,
+   "void": false,
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "ok": true,
+   "reserve_took_effect": true,
+   "started_on_the_common_instant": true,
+   "ready_s_before_start": 262.542,
+   "answered_rate": 999280.6,
+   "rtt_ns": {
+    "p50_ns": 524288,
+    "p90_ns": 983040,
+    "p99_ns": 1310720,
+    "p999_ns": 4063232,
+    "max_ns": 7719586
+   },
+   "p99_bucket_ns": [
+    1310720,
+    1376256
+   ],
+   "books_reported": 8,
+   "book_ids_ok": true,
+   "book_fields_complete": true,
+   "books_grown": [],
+   "peak_resting_max": 401724,
+   "no_growth_inside_the_reserve": true,
+   "server_vmhwm_kb": 334704,
+   "mem_available_kb_at_start": 14941704,
+   "startup_s": 0.1019,
+   "model_in_arm_jobs": false,
+   "arm_p99_ns_same_model": null
+  },
+  {
+   "cell": 9,
+   "void": false,
+   "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+   "ok": true,
+   "reserve_took_effect": true,
+   "started_on_the_common_instant": true,
+   "ready_s_before_start": 342.666,
+   "answered_rate": 999475.4,
+   "rtt_ns": {
+    "p50_ns": 294912,
+    "p90_ns": 622592,
+    "p99_ns": 786432,
+    "p999_ns": 1572864,
+    "max_ns": 3261189
+   },
+   "p99_bucket_ns": [
+    786432,
+    819200
+   ],
+   "books_reported": 8,
+   "book_ids_ok": true,
+   "book_fields_complete": true,
+   "books_grown": [],
+   "peak_resting_max": 401724,
+   "no_growth_inside_the_reserve": true,
+   "server_vmhwm_kb": 333956,
+   "mem_available_kb_at_start": 15064928,
+   "startup_s": 0.1018,
+   "model_in_arm_jobs": false,
+   "arm_p99_ns_same_model": null
+  }
+ ],
+ "claims": {
+  "1_p99_under_2ms_every_cell": {
+   "held": false,
+   "cells_ok": 10,
+   "void_cells": [],
+   "max_p99_ns": 113246208,
+   "bound_p99_ns": 1900544,
+   "bucket_ns_at_2ms": 65536
+  },
+  "2_no_growth_inside_the_reserve": {
+   "held": true,
+   "books_grown": {
+    "0": [],
+    "1": [],
+    "2": [],
+    "3": [],
+    "4": [],
+    "5": [],
+    "6": [],
+    "7": [],
+    "8": [],
+    "9": []
+   },
+   "cells_failing": [],
+   "peak_resting_max": 401724
+  },
+  "3_peak_rss_under_1gib_every_shard": {
+   "held": true,
+   "max_vmhwm_kb": 335444
+  }
+ },
+ "raw": {
+  "0": {
+   "kind": "ten-shards-cell",
+   "cell": 0,
+   "cpu_model": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+   "nproc": 4,
+   "input_messages": 10000000,
+   "symbols": 8,
+   "tick_us": 50.0,
+   "client": "binary",
+   "warmup": 0,
+   "server_args": [
+    "--initial-orders",
+    "524288",
+    "--book-stats"
+   ],
+   "cell_started_unix_ms": 1798198195438,
+   "rounds_spec": [
+    {
+     "cells": 10,
+     "rate": 1000000,
+     "seconds": 10.0
+    }
+   ],
+   "start_unix_ms": 1798198263020,
+   "period_s": 45.0,
+   "partial": false,
+   "rounds": [
+    {
+     "round": 0,
+     "cells": 10,
+     "rate": 1000000,
+     "count": 10000000,
+     "seconds": 10.0,
+     "idle": false,
+     "mem_available_kb_at_start": 15061076,
+     "startup_s": 0.1026,
+     "start_unix_ms": 1798198263020,
+     "cmd": "--targets 127.0.0.1:14949 --input /home/runner/work/_temp/flow.bin --count 10000000 --mode binary --binary-client tick --binary-tick-us 50.0 --rate 1000000 --pace file --json /home/runner/work/_temp/work/round0/loadgen.json --start-at-unix-ms 1798198263020",
+     "loadgen_cpu_before_start_s": 0.91,
+     "loadgen_rc": 0,
+     "loadgen_stderr_tail": "loadgen: 10000000 messages, 8 symbols -> 8 worker threads, 1 targets, mode binary, offered rate 1000000 msgs/s\nsent 10000000 in 10.01 s = 999260 msgs/s (offered 1000000), errors 0, rejects 0, trades 1527088\n  rtt      p50 884736 p99 113246208 p99.9 125829120 max 131816473 ns\n  response p50 917504 p99 113246208 p99.9 125829120 max 131863862 ns\n",
+     "loadgen": {
+      "mode": "binary",
+      "wait": "spin",
+      "binary_client": "tick",
+      "binary_tick_us": 50.0,
+      "binary_sends": 1597541,
+      "pace": "file",
+      "stream_client": "none",
+      "stream_pacers": 0,
+      "stream_channels": "none",
+      "targets": 1,
+      "workers": 8,
+      "messages": 10000000,
+      "warmup": 0,
+      "offered_rate": 1000000.0,
+      "achieved_rate": 999259.709736,
+      "seconds": 10.007408,
+      "start_unix_ns": 1798198263020000000,
+      "end_unix_ns": 1798198273027408387,
+      "start_steady_ns": 911740203070,
+      "errors": 0,
+      "status_frames": 0,
+      "streams_failed": 0,
+      "binary_stalled_connections": 0,
+      "binary_send_stalled_connections": 0,
+      "events": 11878185,
+      "trades": 1527088,
+      "rejects": 0,
+      "max_behind_schedule_ns": 273176,
+      "connect_ns": 412977,
+      "loops": 1,
+      "accepted": 7300958,
+      "rtt": {
+       "p50_ns": 884736,
+       "p90_ns": 46137344,
+       "p99_ns": 113246208,
+       "p999_ns": 125829120,
+       "max_ns": 131816473,
+       "mean_ns": 10817189.0,
+       "count": 10000000
+      },
+      "response_time": {
+       "p50_ns": 917504,
+       "p90_ns": 46137344,
+       "p99_ns": 113246208,
+       "p999_ns": 125829120,
+       "max_ns": 131863862,
+       "mean_ns": 10855388.3,
+       "count": 10000000
+      }
+     },
+     "loadgen_cpu_s": 11.032,
+     "server_cpu_s": 10.03,
+     "server_threads": {
+      "bin-accept": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "bin-work-0": {
+       "threads": 1,
+       "cores": 0.993
+      },
+      "default-executo": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "event_engine": {
+       "threads": 4,
+       "cores": 0.0
+      },
+      "exchange_server": {
+       "threads": 3,
+       "cores": 0.002
+      },
+      "grpc_global_tim": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "md-send-0": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "md-send-1": {
+       "threads": 1,
+       "cores": 0.001
+      },
+      "nexting_thread": {
+       "threads": 2,
+       "cores": 0.0
+      },
+      "resolver-execut": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "timer_manager": {
+       "threads": 1,
+       "cores": 0.0
+      }
+     },
+     "busy_cores": 2.14,
+     "wall_s": 10.065,
+     "server_vmhwm_kb": 335444,
+     "server_rc": 0,
+     "server_stderr_tail": "8576 id_initial 1048576\nexchange_server shard 0 book 4: resting 399960 peak 399965 pool_capacity 524288 pool_initial 524288 id_slots 1048576 id_initial 1048576\nexchange_server shard 0 book 5: resting 400978 peak 400980 pool_capacity 524288 pool_initial 524288 id_slots 1048576 id_initial 1048576\nexchange_server shard 0 book 6: resting 401404 peak 401404 pool_capacity 524288 pool_initial 524288 id_slots 1048576 id_initial 1048576\nexchange_server shard 0 book 7: resting 401724 peak 401724 pool_capacity 524288 pool_initial 524288 id_slots 1048576 id_initial 1048576\nexchange_server shard 0 stopped\n",
+     "books": [
+      {
+       "book": 0,
+       "resting": 400729,
+       "peak": 400729,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 1,
+       "resting": 401427,
+       "peak": 401428,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 2,
+       "resting": 401152,
+       "peak": 401155,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 3,
+       "resting": 401072,
+       "peak": 401072,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 4,
+       "resting": 399960,
+       "peak": 399965,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 5,
+       "resting": 400978,
+       "peak": 400980,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 6,
+       "resting": 401404,
+       "peak": 401404,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 7,
+       "resting": 401724,
+       "peak": 401724,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      }
+     ],
+     "book_reserve": {
+      "orders": 524288,
+      "id_slots": 1048576
+     },
+     "replay": {
+      "rc": 0,
+      "messages": 10000000,
+      "events": 11878185,
+      "events_sha256": "bcc3108c96fefcbc3f311a242a3206b8c08d818fac14e9ef78879966b1ba19bc",
+      "stderr_tail": "run 0: 10000000 msgs in 4.039 s = 2475790 msgs/s, 11878185 events, 1527088 trades, P-core -1.00\n",
+      "replayed_sha256": "bcc3108c96fefcbc3f311a242a3206b8c08d818fac14e9ef78879966b1ba19bc",
+      "identical": true
+     },
+     "answered": 10000000,
+     "answered_rate": 999259.7483784013,
+     "server_cpu_us_per_msg": 1.003,
+     "loadgen_cpu_us_per_msg": 1.1032
+    }
+   ]
+  },
+  "1": {
+   "kind": "ten-shards-cell",
+   "cell": 1,
+   "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+   "nproc": 4,
+   "input_messages": 10000000,
+   "symbols": 8,
+   "tick_us": 50.0,
+   "client": "binary",
+   "warmup": 0,
+   "server_args": [
+    "--initial-orders",
+    "524288",
+    "--book-stats"
+   ],
+   "cell_started_unix_ms": 1798197948291,
+   "rounds_spec": [
+    {
+     "cells": 10,
+     "rate": 1000000,
+     "seconds": 10.0
+    }
+   ],
+   "start_unix_ms": 1798198263020,
+   "period_s": 45.0,
+   "partial": false,
+   "rounds": [
+    {
+     "round": 0,
+     "cells": 10,
+     "rate": 1000000,
+     "count": 10000000,
+     "seconds": 10.0,
+     "idle": false,
+     "mem_available_kb_at_start": 15047504,
+     "startup_s": 0.1019,
+     "start_unix_ms": 1798198263020,
+     "cmd": "--targets 127.0.0.1:27160 --input /home/runner/work/_temp/flow.bin --count 10000000 --mode binary --binary-client tick --binary-tick-us 50.0 --rate 1000000 --pace file --json /home/runner/work/_temp/work/round0/loadgen.json --start-at-unix-ms 1798198263020",
+     "loadgen_cpu_before_start_s": 0.87,
+     "loadgen_rc": 0,
+     "loadgen_stderr_tail": "loadgen: 10000000 messages, 8 symbols -> 8 worker threads, 1 targets, mode binary, offered rate 1000000 msgs/s\nsent 10000000 in 10.01 s = 999465 msgs/s (offered 1000000), errors 0, rejects 0, trades 1527088\n  rtt      p50 311296 p99 884736 p99.9 2097152 max 3840933 ns\n  response p50 360448 p99 917504 p99.9 2097152 max 3894537 ns\n",
+     "loadgen": {
+      "mode": "binary",
+      "wait": "spin",
+      "binary_client": "tick",
+      "binary_tick_us": 50.0,
+      "binary_sends": 1590222,
+      "pace": "file",
+      "stream_client": "none",
+      "stream_pacers": 0,
+      "stream_channels": "none",
+      "targets": 1,
+      "workers": 8,
+      "messages": 10000000,
+      "warmup": 0,
+      "offered_rate": 1000000.0,
+      "achieved_rate": 999465.452893,
+      "seconds": 10.005348,
+      "start_unix_ns": 1798198263020000000,
+      "end_unix_ns": 1798198273025348330,
+      "start_steady_ns": 913779483272,
+      "errors": 0,
+      "status_frames": 0,
+      "streams_failed": 0,
+      "binary_stalled_connections": 0,
+      "binary_send_stalled_connections": 0,
+      "events": 11878185,
+      "trades": 1527088,
+      "rejects": 0,
+      "max_behind_schedule_ns": 205565,
+      "connect_ns": 306575,
+      "loops": 1,
+      "accepted": 7300958,
+      "rtt": {
+       "p50_ns": 311296,
+       "p90_ns": 655360,
+       "p99_ns": 884736,
+       "p999_ns": 2097152,
+       "max_ns": 3840933,
+       "mean_ns": 369548.7,
+       "count": 10000000
+      },
+      "response_time": {
+       "p50_ns": 360448,
+       "p90_ns": 720896,
+       "p99_ns": 917504,
+       "p999_ns": 2097152,
+       "max_ns": 3894537,
+       "mean_ns": 409748.6,
+       "count": 10000000
+      }
+     },
+     "loadgen_cpu_s": 11.81,
+     "server_cpu_s": 10.01,
+     "server_threads": {
+      "bin-accept": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "bin-work-0": {
+       "threads": 1,
+       "cores": 0.993
+      },
+      "default-executo": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "event_engine": {
+       "threads": 4,
+       "cores": 0.0
+      },
+      "exchange_server": {
+       "threads": 3,
+       "cores": 0.0
+      },
+      "grpc_global_tim": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "md-send-0": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "md-send-1": {
+       "threads": 1,
+       "cores": 0.001
+      },
+      "nexting_thread": {
+       "threads": 2,
+       "cores": 0.002
+      },
+      "resolver-execut": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "timer_manager": {
+       "threads": 1,
+       "cores": 0.0
+      }
+     },
+     "busy_cores": 2.205,
+     "wall_s": 10.046,
+     "server_vmhwm_kb": 334048,
+     "server_rc": 0,
+     "server_stderr_tail": "8576 id_initial 1048576\nexchange_server shard 0 book 4: resting 399960 peak 399965 pool_capacity 524288 pool_initial 524288 id_slots 1048576 id_initial 1048576\nexchange_server shard 0 book 5: resting 400978 peak 400980 pool_capacity 524288 pool_initial 524288 id_slots 1048576 id_initial 1048576\nexchange_server shard 0 book 6: resting 401404 peak 401404 pool_capacity 524288 pool_initial 524288 id_slots 1048576 id_initial 1048576\nexchange_server shard 0 book 7: resting 401724 peak 401724 pool_capacity 524288 pool_initial 524288 id_slots 1048576 id_initial 1048576\nexchange_server shard 0 stopped\n",
+     "books": [
+      {
+       "book": 0,
+       "resting": 400729,
+       "peak": 400729,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 1,
+       "resting": 401427,
+       "peak": 401428,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 2,
+       "resting": 401152,
+       "peak": 401155,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 3,
+       "resting": 401072,
+       "peak": 401072,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 4,
+       "resting": 399960,
+       "peak": 399965,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 5,
+       "resting": 400978,
+       "peak": 400980,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 6,
+       "resting": 401404,
+       "peak": 401404,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 7,
+       "resting": 401724,
+       "peak": 401724,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      }
+     ],
+     "book_reserve": {
+      "orders": 524288,
+      "id_slots": 1048576
+     },
+     "replay": {
+      "rc": 0,
+      "messages": 10000000,
+      "events": 11878185,
+      "events_sha256": "7f5b656f579139cffd2757cde99f2fb97ca6fe03a95de79684e905f71813da47",
+      "stderr_tail": "run 0: 10000000 msgs in 3.077 s = 3249767 msgs/s, 11878185 events, 1527088 trades, P-core -1.00\n",
+      "replayed_sha256": "7f5b656f579139cffd2757cde99f2fb97ca6fe03a95de79684e905f71813da47",
+      "identical": true
+     },
+     "answered": 10000000,
+     "answered_rate": 999465.4858581631,
+     "server_cpu_us_per_msg": 1.001,
+     "loadgen_cpu_us_per_msg": 1.181
+    }
+   ]
+  },
+  "2": {
+   "kind": "ten-shards-cell",
+   "cell": 2,
+   "cpu_model": "Intel(R) Xeon(R) 6973P-C",
+   "nproc": 4,
+   "input_messages": 10000000,
+   "symbols": 8,
+   "tick_us": 50.0,
+   "client": "binary",
+   "warmup": 0,
+   "server_args": [
+    "--initial-orders",
+    "524288",
+    "--book-stats"
+   ],
+   "cell_started_unix_ms": 1798197913905,
+   "rounds_spec": [
+    {
+     "cells": 10,
+     "rate": 1000000,
+     "seconds": 10.0
+    }
+   ],
+   "start_unix_ms": 1798198263020,
+   "period_s": 45.0,
+   "partial": false,
+   "rounds": [
+    {
+     "round": 0,
+     "cells": 10,
+     "rate": 1000000,
+     "count": 10000000,
+     "seconds": 10.0,
+     "idle": false,
+     "mem_available_kb_at_start": 15058408,
+     "startup_s": 0.1019,
+     "start_unix_ms": 1798198263020,
+     "cmd": "--targets 127.0.0.1:10974 --input /home/runner/work/_temp/flow.bin --count 10000000 --mode binary --binary-client tick --binary-tick-us 50.0 --rate 1000000 --pace file --json /home/runner/work/_temp/work/round0/loadgen.json --start-at-unix-ms 1798198263020",
+     "loadgen_cpu_before_start_s": 0.82,
+     "loadgen_rc": 0,
+     "loadgen_stderr_tail": "loadgen: 10000000 messages, 8 symbols -> 8 worker threads, 1 targets, mode binary, offered rate 1000000 msgs/s\nsent 10000000 in 10.00 s = 999618 msgs/s (offered 1000000), errors 0, rejects 0, trades 1527088\n  rtt      p50 196608 p99 589824 p99.9 1900544 max 3398742 ns\n  response p50 229376 p99 655360 p99.9 1966080 max 3457955 ns\n",
+     "loadgen": {
+      "mode": "binary",
+      "wait": "spin",
+      "binary_client": "tick",
+      "binary_tick_us": 50.0,
+      "binary_sends": 1597551,
+      "pace": "file",
+      "stream_client": "none",
+      "stream_pacers": 0,
+      "stream_channels": "none",
+      "targets": 1,
+      "workers": 8,
+      "messages": 10000000,
+      "warmup": 0,
+      "offered_rate": 1000000.0,
+      "achieved_rate": 999618.498399,
+      "seconds": 10.003816,
+      "start_unix_ns": 1798198263020000000,
+      "end_unix_ns": 1798198273023816472,
+      "start_steady_ns": 1220380839938,
+      "errors": 0,
+      "status_frames": 0,
+      "streams_failed": 0,
+      "binary_stalled_connections": 0,
+      "binary_send_stalled_connections": 0,
+      "events": 11878185,
+      "trades": 1527088,
+      "rejects": 0,
+      "max_behind_schedule_ns": 210644,
+      "connect_ns": 337605,
+      "loops": 1,
+      "accepted": 7300958,
+      "rtt": {
+       "p50_ns": 196608,
+       "p90_ns": 376832,
+       "p99_ns": 589824,
+       "p999_ns": 1900544,
+       "max_ns": 3398742,
+       "mean_ns": 221706.8,
+       "count": 10000000
+      },
+      "response_time": {
+       "p50_ns": 229376,
+       "p90_ns": 409600,
+       "p99_ns": 655360,
+       "p999_ns": 1966080,
+       "max_ns": 3457955,
+       "mean_ns": 259406.2,
+       "count": 10000000
+      }
+     },
+     "loadgen_cpu_s": 11.991,
+     "server_cpu_s": 10.01,
+     "server_threads": {
+      "bin-accept": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "bin-work-0": {
+       "threads": 1,
+       "cores": 0.994
+      },
+      "default-executo": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "event_engine": {
+       "threads": 4,
+       "cores": 0.0
+      },
+      "exchange_server": {
+       "threads": 3,
+       "cores": 0.001
+      },
+      "grpc_global_tim": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "md-send-0": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "md-send-1": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "nexting_thread": {
+       "threads": 2,
+       "cores": 0.0
+      },
+      "resolver-execut": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "timer_manager": {
+       "threads": 1,
+       "cores": 0.0
+      }
+     },
+     "busy_cores": 2.219,
+     "wall_s": 10.044,
+     "server_vmhwm_kb": 334304,
+     "server_rc": 0,
+     "server_stderr_tail": "8576 id_initial 1048576\nexchange_server shard 0 book 4: resting 399960 peak 399965 pool_capacity 524288 pool_initial 524288 id_slots 1048576 id_initial 1048576\nexchange_server shard 0 book 5: resting 400978 peak 400980 pool_capacity 524288 pool_initial 524288 id_slots 1048576 id_initial 1048576\nexchange_server shard 0 book 6: resting 401404 peak 401404 pool_capacity 524288 pool_initial 524288 id_slots 1048576 id_initial 1048576\nexchange_server shard 0 book 7: resting 401724 peak 401724 pool_capacity 524288 pool_initial 524288 id_slots 1048576 id_initial 1048576\nexchange_server shard 0 stopped\n",
+     "books": [
+      {
+       "book": 0,
+       "resting": 400729,
+       "peak": 400729,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 1,
+       "resting": 401427,
+       "peak": 401428,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 2,
+       "resting": 401152,
+       "peak": 401155,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 3,
+       "resting": 401072,
+       "peak": 401072,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 4,
+       "resting": 399960,
+       "peak": 399965,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 5,
+       "resting": 400978,
+       "peak": 400980,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 6,
+       "resting": 401404,
+       "peak": 401404,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 7,
+       "resting": 401724,
+       "peak": 401724,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      }
+     ],
+     "book_reserve": {
+      "orders": 524288,
+      "id_slots": 1048576
+     },
+     "replay": {
+      "rc": 0,
+      "messages": 10000000,
+      "events": 11878185,
+      "events_sha256": "6143153000681e6769b9406b46d54472a97172743494b8587d3336af992f389d",
+      "stderr_tail": "run 0: 10000000 msgs in 2.994 s = 3340312 msgs/s, 11878185 events, 1527088 trades, P-core -1.00\n",
+      "replayed_sha256": "6143153000681e6769b9406b46d54472a97172743494b8587d3336af992f389d",
+      "identical": true
+     },
+     "answered": 10000000,
+     "answered_rate": 999618.5455630131,
+     "server_cpu_us_per_msg": 1.001,
+     "loadgen_cpu_us_per_msg": 1.1991
+    }
+   ]
+  },
+  "3": {
+   "kind": "ten-shards-cell",
+   "cell": 3,
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "nproc": 4,
+   "input_messages": 10000000,
+   "symbols": 8,
+   "tick_us": 50.0,
+   "client": "binary",
+   "warmup": 0,
+   "server_args": [
+    "--initial-orders",
+    "524288",
+    "--book-stats"
+   ],
+   "cell_started_unix_ms": 1798198008361,
+   "rounds_spec": [
+    {
+     "cells": 10,
+     "rate": 1000000,
+     "seconds": 10.0
+    }
+   ],
+   "start_unix_ms": 1798198263020,
+   "period_s": 45.0,
+   "partial": false,
+   "rounds": [
+    {
+     "round": 0,
+     "cells": 10,
+     "rate": 1000000,
+     "count": 10000000,
+     "seconds": 10.0,
+     "idle": false,
+     "mem_available_kb_at_start": 15060416,
+     "startup_s": 0.1021,
+     "start_unix_ms": 1798198263020,
+     "cmd": "--targets 127.0.0.1:24663 --input /home/runner/work/_temp/flow.bin --count 10000000 --mode binary --binary-client tick --binary-tick-us 50.0 --rate 1000000 --pace file --json /home/runner/work/_temp/work/round0/loadgen.json --start-at-unix-ms 1798198263020",
+     "loadgen_cpu_before_start_s": 0.89,
+     "loadgen_rc": 0,
+     "loadgen_stderr_tail": "loadgen: 10000000 messages, 8 symbols -> 8 worker threads, 1 targets, mode binary, offered rate 1000000 msgs/s\nsent 10000000 in 10.01 s = 999212 msgs/s (offered 1000000), errors 0, rejects 0, trades 1527088\n  rtt      p50 524288 p99 1376256 p99.9 2490368 max 4442536 ns\n  response p50 589824 p99 1441792 p99.9 2490368 max 4541066 ns\n",
+     "loadgen": {
+      "mode": "binary",
+      "wait": "spin",
+      "binary_client": "tick",
+      "binary_tick_us": 50.0,
+      "binary_sends": 1513684,
+      "pace": "file",
+      "stream_client": "none",
+      "stream_pacers": 0,
+      "stream_channels": "none",
+      "targets": 1,
+      "workers": 8,
+      "messages": 10000000,
+      "warmup": 0,
+      "offered_rate": 1000000.0,
+      "achieved_rate": 999212.225777,
+      "seconds": 10.007884,
+      "start_unix_ns": 1798198263020000000,
+      "end_unix_ns": 1798198273027883953,
+      "start_steady_ns": 1161465338002,
+      "errors": 0,
+      "status_frames": 0,
+      "streams_failed": 0,
+      "binary_stalled_connections": 0,
+      "binary_send_stalled_connections": 0,
+      "events": 11878185,
+      "trades": 1527088,
+      "rejects": 0,
+      "max_behind_schedule_ns": 332985,
+      "connect_ns": 498033,
+      "loops": 1,
+      "accepted": 7300958,
+      "rtt": {
+       "p50_ns": 524288,
+       "p90_ns": 1114112,
+       "p99_ns": 1376256,
+       "p999_ns": 2490368,
+       "max_ns": 4442536,
+       "mean_ns": 620817.6,
+       "count": 10000000
+      },
+      "response_time": {
+       "p50_ns": 589824,
+       "p90_ns": 1114112,
+       "p99_ns": 1441792,
+       "p999_ns": 2490368,
+       "max_ns": 4541066,
+       "mean_ns": 670817.1,
+       "count": 10000000
+      }
+     },
+     "loadgen_cpu_s": 11.611,
+     "server_cpu_s": 10.01,
+     "server_threads": {
+      "bin-accept": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "bin-work-0": {
+       "threads": 1,
+       "cores": 0.992
+      },
+      "default-executo": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "event_engine": {
+       "threads": 4,
+       "cores": 0.0
+      },
+      "exchange_server": {
+       "threads": 3,
+       "cores": 0.001
+      },
+      "grpc_global_tim": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "md-send-0": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "md-send-1": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "nexting_thread": {
+       "threads": 2,
+       "cores": 0.0
+      },
+      "resolver-execut": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "timer_manager": {
+       "threads": 1,
+       "cores": 0.0
+      }
+     },
+     "busy_cores": 2.188,
+     "wall_s": 10.076,
+     "server_vmhwm_kb": 334144,
+     "server_rc": 0,
+     "server_stderr_tail": "8576 id_initial 1048576\nexchange_server shard 0 book 4: resting 399960 peak 399965 pool_capacity 524288 pool_initial 524288 id_slots 1048576 id_initial 1048576\nexchange_server shard 0 book 5: resting 400978 peak 400980 pool_capacity 524288 pool_initial 524288 id_slots 1048576 id_initial 1048576\nexchange_server shard 0 book 6: resting 401404 peak 401404 pool_capacity 524288 pool_initial 524288 id_slots 1048576 id_initial 1048576\nexchange_server shard 0 book 7: resting 401724 peak 401724 pool_capacity 524288 pool_initial 524288 id_slots 1048576 id_initial 1048576\nexchange_server shard 0 stopped\n",
+     "books": [
+      {
+       "book": 0,
+       "resting": 400729,
+       "peak": 400729,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 1,
+       "resting": 401427,
+       "peak": 401428,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 2,
+       "resting": 401152,
+       "peak": 401155,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 3,
+       "resting": 401072,
+       "peak": 401072,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 4,
+       "resting": 399960,
+       "peak": 399965,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 5,
+       "resting": 400978,
+       "peak": 400980,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 6,
+       "resting": 401404,
+       "peak": 401404,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 7,
+       "resting": 401724,
+       "peak": 401724,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      }
+     ],
+     "book_reserve": {
+      "orders": 524288,
+      "id_slots": 1048576
+     },
+     "replay": {
+      "rc": 0,
+      "messages": 10000000,
+      "events": 11878185,
+      "events_sha256": "74a6f2d42b74d39597ce7ace9c7753e7f92015394374e18795f12defc8120e8b",
+      "stderr_tail": "run 0: 10000000 msgs in 2.666 s = 3750535 msgs/s, 11878185 events, 1527088 trades, P-core -1.00\n",
+      "replayed_sha256": "74a6f2d42b74d39597ce7ace9c7753e7f92015394374e18795f12defc8120e8b",
+      "identical": true
+     },
+     "answered": 10000000,
+     "answered_rate": 999212.2210848966,
+     "server_cpu_us_per_msg": 1.001,
+     "loadgen_cpu_us_per_msg": 1.1611
+    }
+   ]
+  },
+  "4": {
+   "kind": "ten-shards-cell",
+   "cell": 4,
+   "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+   "nproc": 4,
+   "input_messages": 10000000,
+   "symbols": 8,
+   "tick_us": 50.0,
+   "client": "binary",
+   "warmup": 0,
+   "server_args": [
+    "--initial-orders",
+    "524288",
+    "--book-stats"
+   ],
+   "cell_started_unix_ms": 1798197927023,
+   "rounds_spec": [
+    {
+     "cells": 10,
+     "rate": 1000000,
+     "seconds": 10.0
+    }
+   ],
+   "start_unix_ms": 1798198263020,
+   "period_s": 45.0,
+   "partial": false,
+   "rounds": [
+    {
+     "round": 0,
+     "cells": 10,
+     "rate": 1000000,
+     "count": 10000000,
+     "seconds": 10.0,
+     "idle": false,
+     "mem_available_kb_at_start": 14931308,
+     "startup_s": 0.102,
+     "start_unix_ms": 1798198263020,
+     "cmd": "--targets 127.0.0.1:16653 --input /home/runner/work/_temp/flow.bin --count 10000000 --mode binary --binary-client tick --binary-tick-us 50.0 --rate 1000000 --pace file --json /home/runner/work/_temp/work/round0/loadgen.json --start-at-unix-ms 1798198263020",
+     "loadgen_cpu_before_start_s": 0.89,
+     "loadgen_rc": 0,
+     "loadgen_stderr_tail": "loadgen: 10000000 messages, 8 symbols -> 8 worker threads, 1 targets, mode binary, offered rate 1000000 msgs/s\nsent 10000000 in 10.00 s = 999545 msgs/s (offered 1000000), errors 0, rejects 0, trades 1527088\n  rtt      p50 311296 p99 1015808 p99.9 4194304 max 7621129 ns\n  response p50 360448 p99 1048576 p99.9 4456448 max 7660731 ns\n",
+     "loadgen": {
+      "mode": "binary",
+      "wait": "spin",
+      "binary_client": "tick",
+      "binary_tick_us": 50.0,
+      "binary_sends": 1594424,
+      "pace": "file",
+      "stream_client": "none",
+      "stream_pacers": 0,
+      "stream_channels": "none",
+      "targets": 1,
+      "workers": 8,
+      "messages": 10000000,
+      "warmup": 0,
+      "offered_rate": 1000000.0,
+      "achieved_rate": 999544.860846,
+      "seconds": 10.004553,
+      "start_unix_ns": 1798198263020000000,
+      "end_unix_ns": 1798198273024553464,
+      "start_steady_ns": 908817156654,
+      "errors": 0,
+      "status_frames": 0,
+      "streams_failed": 0,
+      "binary_stalled_connections": 0,
+      "binary_send_stalled_connections": 0,
+      "events": 11878185,
+      "trades": 1527088,
+      "rejects": 0,
+      "max_behind_schedule_ns": 267840,
+      "connect_ns": 216685,
+      "loops": 1,
+      "accepted": 7300958,
+      "rtt": {
+       "p50_ns": 311296,
+       "p90_ns": 655360,
+       "p99_ns": 1015808,
+       "p999_ns": 4194304,
+       "max_ns": 7621129,
+       "mean_ns": 381177.2,
+       "count": 10000000
+      },
+      "response_time": {
+       "p50_ns": 360448,
+       "p90_ns": 688128,
+       "p99_ns": 1048576,
+       "p999_ns": 4456448,
+       "max_ns": 7660731,
+       "mean_ns": 420637.9,
+       "count": 10000000
+      }
+     },
+     "loadgen_cpu_s": 11.804,
+     "server_cpu_s": 10.01,
+     "server_threads": {
+      "bin-accept": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "bin-work-0": {
+       "threads": 1,
+       "cores": 0.993
+      },
+      "default-executo": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "event_engine": {
+       "threads": 4,
+       "cores": 0.0
+      },
+      "exchange_server": {
+       "threads": 3,
+       "cores": 0.001
+      },
+      "grpc_global_tim": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "md-send-0": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "md-send-1": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "nexting_thread": {
+       "threads": 2,
+       "cores": 0.001
+      },
+      "resolver-execut": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "timer_manager": {
+       "threads": 1,
+       "cores": 0.0
+      }
+     },
+     "busy_cores": 2.21,
+     "wall_s": 10.049,
+     "server_vmhwm_kb": 334472,
+     "server_rc": 0,
+     "server_stderr_tail": "8576 id_initial 1048576\nexchange_server shard 0 book 4: resting 399960 peak 399965 pool_capacity 524288 pool_initial 524288 id_slots 1048576 id_initial 1048576\nexchange_server shard 0 book 5: resting 400978 peak 400980 pool_capacity 524288 pool_initial 524288 id_slots 1048576 id_initial 1048576\nexchange_server shard 0 book 6: resting 401404 peak 401404 pool_capacity 524288 pool_initial 524288 id_slots 1048576 id_initial 1048576\nexchange_server shard 0 book 7: resting 401724 peak 401724 pool_capacity 524288 pool_initial 524288 id_slots 1048576 id_initial 1048576\nexchange_server shard 0 stopped\n",
+     "books": [
+      {
+       "book": 0,
+       "resting": 400729,
+       "peak": 400729,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 1,
+       "resting": 401427,
+       "peak": 401428,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 2,
+       "resting": 401152,
+       "peak": 401155,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 3,
+       "resting": 401072,
+       "peak": 401072,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 4,
+       "resting": 399960,
+       "peak": 399965,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 5,
+       "resting": 400978,
+       "peak": 400980,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 6,
+       "resting": 401404,
+       "peak": 401404,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 7,
+       "resting": 401724,
+       "peak": 401724,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      }
+     ],
+     "book_reserve": {
+      "orders": 524288,
+      "id_slots": 1048576
+     },
+     "replay": {
+      "rc": 0,
+      "messages": 10000000,
+      "events": 11878185,
+      "events_sha256": "ddef38c68c62dbdb4c6bfbb01e5541f4b319f50c56f4b25d2802d48e2dfc8f0b",
+      "stderr_tail": "run 0: 10000000 msgs in 3.065 s = 3262986 msgs/s, 11878185 events, 1527088 trades, P-core -1.00\n",
+      "replayed_sha256": "ddef38c68c62dbdb4c6bfbb01e5541f4b319f50c56f4b25d2802d48e2dfc8f0b",
+      "identical": true
+     },
+     "answered": 10000000,
+     "answered_rate": 999544.9072037502,
+     "server_cpu_us_per_msg": 1.001,
+     "loadgen_cpu_us_per_msg": 1.1804
+    }
+   ]
+  },
+  "5": {
+   "kind": "ten-shards-cell",
+   "cell": 5,
+   "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+   "nproc": 4,
+   "input_messages": 10000000,
+   "symbols": 8,
+   "tick_us": 50.0,
+   "client": "binary",
+   "warmup": 0,
+   "server_args": [
+    "--initial-orders",
+    "524288",
+    "--book-stats"
+   ],
+   "cell_started_unix_ms": 1798197879956,
+   "rounds_spec": [
+    {
+     "cells": 10,
+     "rate": 1000000,
+     "seconds": 10.0
+    }
+   ],
+   "start_unix_ms": 1798198263020,
+   "period_s": 45.0,
+   "partial": false,
+   "rounds": [
+    {
+     "round": 0,
+     "cells": 10,
+     "rate": 1000000,
+     "count": 10000000,
+     "seconds": 10.0,
+     "idle": false,
+     "mem_available_kb_at_start": 15057964,
+     "startup_s": 0.1016,
+     "start_unix_ms": 1798198263020,
+     "cmd": "--targets 127.0.0.1:12814 --input /home/runner/work/_temp/flow.bin --count 10000000 --mode binary --binary-client tick --binary-tick-us 50.0 --rate 1000000 --pace file --json /home/runner/work/_temp/work/round0/loadgen.json --start-at-unix-ms 1798198263020",
+     "loadgen_cpu_before_start_s": 0.56,
+     "loadgen_rc": 0,
+     "loadgen_stderr_tail": "loadgen: 10000000 messages, 8 symbols -> 8 worker threads, 1 targets, mode binary, offered rate 1000000 msgs/s\nsent 10000000 in 10.01 s = 999383 msgs/s (offered 1000000), errors 0, rejects 0, trades 1527088\n  rtt      p50 139264 p99 475136 p99.9 1835008 max 3832786 ns\n  response p50 180224 p99 524288 p99.9 1900544 max 3895322 ns\n",
+     "loadgen": {
+      "mode": "binary",
+      "wait": "spin",
+      "binary_client": "tick",
+      "binary_tick_us": 50.0,
+      "binary_sends": 1597536,
+      "pace": "file",
+      "stream_client": "none",
+      "stream_pacers": 0,
+      "stream_channels": "none",
+      "targets": 1,
+      "workers": 8,
+      "messages": 10000000,
+      "warmup": 0,
+      "offered_rate": 1000000.0,
+      "achieved_rate": 999383.272288,
+      "seconds": 10.006171,
+      "start_unix_ns": 1798198263020000000,
+      "end_unix_ns": 1798198273026171083,
+      "start_steady_ns": 906446359538,
+      "errors": 0,
+      "status_frames": 0,
+      "streams_failed": 0,
+      "binary_stalled_connections": 0,
+      "binary_send_stalled_connections": 0,
+      "events": 11878185,
+      "trades": 1527088,
+      "rejects": 0,
+      "max_behind_schedule_ns": 326320,
+      "connect_ns": 370960,
+      "loops": 1,
+      "accepted": 7300958,
+      "rtt": {
+       "p50_ns": 139264,
+       "p90_ns": 262144,
+       "p99_ns": 475136,
+       "p999_ns": 1835008,
+       "max_ns": 3832786,
+       "mean_ns": 159859.6,
+       "count": 10000000
+      },
+      "response_time": {
+       "p50_ns": 180224,
+       "p90_ns": 294912,
+       "p99_ns": 524288,
+       "p999_ns": 1900544,
+       "max_ns": 3895322,
+       "mean_ns": 203212.3,
+       "count": 10000000
+      }
+     },
+     "loadgen_cpu_s": 12.92,
+     "server_cpu_s": 10.0,
+     "server_threads": {
+      "bin-accept": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "bin-work-0": {
+       "threads": 1,
+       "cores": 0.991
+      },
+      "default-executo": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "event_engine": {
+       "threads": 4,
+       "cores": 0.0
+      },
+      "exchange_server": {
+       "threads": 3,
+       "cores": 0.001
+      },
+      "grpc_global_tim": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "md-send-0": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "md-send-1": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "nexting_thread": {
+       "threads": 2,
+       "cores": 0.0
+      },
+      "resolver-execut": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "timer_manager": {
+       "threads": 1,
+       "cores": 0.0
+      }
+     },
+     "busy_cores": 2.328,
+     "wall_s": 10.066,
+     "server_vmhwm_kb": 334012,
+     "server_rc": 0,
+     "server_stderr_tail": "8576 id_initial 1048576\nexchange_server shard 0 book 4: resting 399960 peak 399965 pool_capacity 524288 pool_initial 524288 id_slots 1048576 id_initial 1048576\nexchange_server shard 0 book 5: resting 400978 peak 400980 pool_capacity 524288 pool_initial 524288 id_slots 1048576 id_initial 1048576\nexchange_server shard 0 book 6: resting 401404 peak 401404 pool_capacity 524288 pool_initial 524288 id_slots 1048576 id_initial 1048576\nexchange_server shard 0 book 7: resting 401724 peak 401724 pool_capacity 524288 pool_initial 524288 id_slots 1048576 id_initial 1048576\nexchange_server shard 0 stopped\n",
+     "books": [
+      {
+       "book": 0,
+       "resting": 400729,
+       "peak": 400729,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 1,
+       "resting": 401427,
+       "peak": 401428,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 2,
+       "resting": 401152,
+       "peak": 401155,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 3,
+       "resting": 401072,
+       "peak": 401072,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 4,
+       "resting": 399960,
+       "peak": 399965,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 5,
+       "resting": 400978,
+       "peak": 400980,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 6,
+       "resting": 401404,
+       "peak": 401404,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 7,
+       "resting": 401724,
+       "peak": 401724,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      }
+     ],
+     "book_reserve": {
+      "orders": 524288,
+      "id_slots": 1048576
+     },
+     "replay": {
+      "rc": 0,
+      "messages": 10000000,
+      "events": 11878185,
+      "events_sha256": "5b45fa98c3b33c2efe4a0d745d59885f205c88b435237f704f982f011f9ea610",
+      "stderr_tail": "run 0: 10000000 msgs in 2.458 s = 4068085 msgs/s, 11878185 events, 1527088 trades, P-core -1.00\n",
+      "replayed_sha256": "5b45fa98c3b33c2efe4a0d745d59885f205c88b435237f704f982f011f9ea610",
+      "identical": true
+     },
+     "answered": 10000000,
+     "answered_rate": 999383.2805775555,
+     "server_cpu_us_per_msg": 1.0,
+     "loadgen_cpu_us_per_msg": 1.292
+    }
+   ]
+  },
+  "6": {
+   "kind": "ten-shards-cell",
+   "cell": 6,
+   "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+   "nproc": 4,
+   "input_messages": 10000000,
+   "symbols": 8,
+   "tick_us": 50.0,
+   "client": "binary",
+   "warmup": 0,
+   "server_args": [
+    "--initial-orders",
+    "524288",
+    "--book-stats"
+   ],
+   "cell_started_unix_ms": 1798197950418,
+   "rounds_spec": [
+    {
+     "cells": 10,
+     "rate": 1000000,
+     "seconds": 10.0
+    }
+   ],
+   "start_unix_ms": 1798198263020,
+   "period_s": 45.0,
+   "partial": false,
+   "rounds": [
+    {
+     "round": 0,
+     "cells": 10,
+     "rate": 1000000,
+     "count": 10000000,
+     "seconds": 10.0,
+     "idle": false,
+     "mem_available_kb_at_start": 15027680,
+     "startup_s": 0.102,
+     "start_unix_ms": 1798198263020,
+     "cmd": "--targets 127.0.0.1:29660 --input /home/runner/work/_temp/flow.bin --count 10000000 --mode binary --binary-client tick --binary-tick-us 50.0 --rate 1000000 --pace file --json /home/runner/work/_temp/work/round0/loadgen.json --start-at-unix-ms 1798198263020",
+     "loadgen_cpu_before_start_s": 0.86,
+     "loadgen_rc": 0,
+     "loadgen_stderr_tail": "loadgen: 10000000 messages, 8 symbols -> 8 worker threads, 1 targets, mode binary, offered rate 1000000 msgs/s\nsent 10000000 in 10.00 s = 999656 msgs/s (offered 1000000), errors 0, rejects 0, trades 1527088\n  rtt      p50 221184 p99 1048576 p99.9 3670016 max 6547389 ns\n  response p50 262144 p99 1114112 p99.9 3670016 max 6581465 ns\n",
+     "loadgen": {
+      "mode": "binary",
+      "wait": "spin",
+      "binary_client": "tick",
+      "binary_tick_us": 50.0,
+      "binary_sends": 1508576,
+      "pace": "file",
+      "stream_client": "none",
+      "stream_pacers": 0,
+      "stream_channels": "none",
+      "targets": 1,
+      "workers": 8,
+      "messages": 10000000,
+      "warmup": 0,
+      "offered_rate": 1000000.0,
+      "achieved_rate": 999655.500821,
+      "seconds": 10.003446,
+      "start_unix_ns": 1798198263020000000,
+      "end_unix_ns": 1798198273023446179,
+      "start_steady_ns": 1160794094401,
+      "errors": 0,
+      "status_frames": 0,
+      "streams_failed": 0,
+      "binary_stalled_connections": 0,
+      "binary_send_stalled_connections": 0,
+      "events": 11878185,
+      "trades": 1527088,
+      "rejects": 0,
+      "max_behind_schedule_ns": 685711,
+      "connect_ns": 340009,
+      "loops": 1,
+      "accepted": 7300958,
+      "rtt": {
+       "p50_ns": 221184,
+       "p90_ns": 557056,
+       "p99_ns": 1048576,
+       "p999_ns": 3670016,
+       "max_ns": 6547389,
+       "mean_ns": 287989.4,
+       "count": 10000000
+      },
+      "response_time": {
+       "p50_ns": 262144,
+       "p90_ns": 589824,
+       "p99_ns": 1114112,
+       "p999_ns": 3670016,
+       "max_ns": 6581465,
+       "mean_ns": 335709.0,
+       "count": 10000000
+      }
+     },
+     "loadgen_cpu_s": 12.204,
+     "server_cpu_s": 10.01,
+     "server_threads": {
+      "bin-accept": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "bin-work-0": {
+       "threads": 1,
+       "cores": 0.993
+      },
+      "default-executo": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "event_engine": {
+       "threads": 4,
+       "cores": 0.0
+      },
+      "exchange_server": {
+       "threads": 3,
+       "cores": 0.001
+      },
+      "grpc_global_tim": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "md-send-0": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "md-send-1": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "nexting_thread": {
+       "threads": 2,
+       "cores": 0.0
+      },
+      "resolver-execut": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "timer_manager": {
+       "threads": 1,
+       "cores": 0.0
+      }
+     },
+     "busy_cores": 2.253,
+     "wall_s": 10.048,
+     "server_vmhwm_kb": 334464,
+     "server_rc": 0,
+     "server_stderr_tail": "8576 id_initial 1048576\nexchange_server shard 0 book 4: resting 399960 peak 399965 pool_capacity 524288 pool_initial 524288 id_slots 1048576 id_initial 1048576\nexchange_server shard 0 book 5: resting 400978 peak 400980 pool_capacity 524288 pool_initial 524288 id_slots 1048576 id_initial 1048576\nexchange_server shard 0 book 6: resting 401404 peak 401404 pool_capacity 524288 pool_initial 524288 id_slots 1048576 id_initial 1048576\nexchange_server shard 0 book 7: resting 401724 peak 401724 pool_capacity 524288 pool_initial 524288 id_slots 1048576 id_initial 1048576\nexchange_server shard 0 stopped\n",
+     "books": [
+      {
+       "book": 0,
+       "resting": 400729,
+       "peak": 400729,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 1,
+       "resting": 401427,
+       "peak": 401428,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 2,
+       "resting": 401152,
+       "peak": 401155,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 3,
+       "resting": 401072,
+       "peak": 401072,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 4,
+       "resting": 399960,
+       "peak": 399965,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 5,
+       "resting": 400978,
+       "peak": 400980,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 6,
+       "resting": 401404,
+       "peak": 401404,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 7,
+       "resting": 401724,
+       "peak": 401724,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      }
+     ],
+     "book_reserve": {
+      "orders": 524288,
+      "id_slots": 1048576
+     },
+     "replay": {
+      "rc": 0,
+      "messages": 10000000,
+      "events": 11878185,
+      "events_sha256": "7eee929bc48dec267d46683ee7942c06b1037984db1e8d77435d970d9b00ca2a",
+      "stderr_tail": "run 0: 10000000 msgs in 3.002 s = 3331482 msgs/s, 11878185 events, 1527088 trades, P-core -1.00\n",
+      "replayed_sha256": "7eee929bc48dec267d46683ee7942c06b1037984db1e8d77435d970d9b00ca2a",
+      "identical": true
+     },
+     "answered": 10000000,
+     "answered_rate": 999655.5187082532,
+     "server_cpu_us_per_msg": 1.001,
+     "loadgen_cpu_us_per_msg": 1.2204
+    }
+   ]
+  },
+  "7": {
+   "kind": "ten-shards-cell",
+   "cell": 7,
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "nproc": 4,
+   "input_messages": 10000000,
+   "symbols": 8,
+   "tick_us": 50.0,
+   "client": "binary",
+   "warmup": 0,
+   "server_args": [
+    "--initial-orders",
+    "524288",
+    "--book-stats"
+   ],
+   "cell_started_unix_ms": 1798197949694,
+   "rounds_spec": [
+    {
+     "cells": 10,
+     "rate": 1000000,
+     "seconds": 10.0
+    }
+   ],
+   "start_unix_ms": 1798198263020,
+   "period_s": 45.0,
+   "partial": false,
+   "rounds": [
+    {
+     "round": 0,
+     "cells": 10,
+     "rate": 1000000,
+     "count": 10000000,
+     "seconds": 10.0,
+     "idle": false,
+     "mem_available_kb_at_start": 14899940,
+     "startup_s": 0.1021,
+     "start_unix_ms": 1798198263020,
+     "cmd": "--targets 127.0.0.1:27385 --input /home/runner/work/_temp/flow.bin --count 10000000 --mode binary --binary-client tick --binary-tick-us 50.0 --rate 1000000 --pace file --json /home/runner/work/_temp/work/round0/loadgen.json --start-at-unix-ms 1798198263020",
+     "loadgen_cpu_before_start_s": 0.74,
+     "loadgen_rc": 0,
+     "loadgen_stderr_tail": "loadgen: 10000000 messages, 8 symbols -> 8 worker threads, 1 targets, mode binary, offered rate 1000000 msgs/s\nsent 10000000 in 10.00 s = 999727 msgs/s (offered 1000000), errors 0, rejects 0, trades 1527088\n  rtt      p50 86016 p99 262144 p99.9 1179648 max 2959132 ns\n  response p50 122880 p99 311296 p99.9 1179648 max 3011758 ns\n",
+     "loadgen": {
+      "mode": "binary",
+      "wait": "spin",
+      "binary_client": "tick",
+      "binary_tick_us": 50.0,
+      "binary_sends": 1597904,
+      "pace": "file",
+      "stream_client": "none",
+      "stream_pacers": 0,
+      "stream_channels": "none",
+      "targets": 1,
+      "workers": 8,
+      "messages": 10000000,
+      "warmup": 0,
+      "offered_rate": 1000000.0,
+      "achieved_rate": 999726.85203,
+      "seconds": 10.002732,
+      "start_unix_ns": 1798198263020000000,
+      "end_unix_ns": 1798198273022732226,
+      "start_steady_ns": 1052900380465,
+      "errors": 0,
+      "status_frames": 0,
+      "streams_failed": 0,
+      "binary_stalled_connections": 0,
+      "binary_send_stalled_connections": 0,
+      "events": 11878185,
+      "trades": 1527088,
+      "rejects": 0,
+      "max_behind_schedule_ns": 204534,
+      "connect_ns": 251364,
+      "loops": 1,
+      "accepted": 7300958,
+      "rtt": {
+       "p50_ns": 86016,
+       "p90_ns": 155648,
+       "p99_ns": 262144,
+       "p999_ns": 1179648,
+       "max_ns": 2959132,
+       "mean_ns": 99096.3,
+       "count": 10000000
+      },
+      "response_time": {
+       "p50_ns": 122880,
+       "p90_ns": 196608,
+       "p99_ns": 311296,
+       "p999_ns": 1179648,
+       "max_ns": 3011758,
+       "mean_ns": 135124.5,
+       "count": 10000000
+      }
+     },
+     "loadgen_cpu_s": 12.86,
+     "server_cpu_s": 10.0,
+     "server_threads": {
+      "bin-accept": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "bin-work-0": {
+       "threads": 1,
+       "cores": 0.995
+      },
+      "default-executo": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "event_engine": {
+       "threads": 4,
+       "cores": 0.0
+      },
+      "exchange_server": {
+       "threads": 3,
+       "cores": 0.0
+      },
+      "grpc_global_tim": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "md-send-0": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "md-send-1": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "nexting_thread": {
+       "threads": 2,
+       "cores": 0.0
+      },
+      "resolver-execut": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "timer_manager": {
+       "threads": 1,
+       "cores": 0.0
+      }
+     },
+     "busy_cores": 2.317,
+     "wall_s": 10.042,
+     "server_vmhwm_kb": 333804,
+     "server_rc": 0,
+     "server_stderr_tail": "8576 id_initial 1048576\nexchange_server shard 0 book 4: resting 399960 peak 399965 pool_capacity 524288 pool_initial 524288 id_slots 1048576 id_initial 1048576\nexchange_server shard 0 book 5: resting 400978 peak 400980 pool_capacity 524288 pool_initial 524288 id_slots 1048576 id_initial 1048576\nexchange_server shard 0 book 6: resting 401404 peak 401404 pool_capacity 524288 pool_initial 524288 id_slots 1048576 id_initial 1048576\nexchange_server shard 0 book 7: resting 401724 peak 401724 pool_capacity 524288 pool_initial 524288 id_slots 1048576 id_initial 1048576\nexchange_server shard 0 stopped\n",
+     "books": [
+      {
+       "book": 0,
+       "resting": 400729,
+       "peak": 400729,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 1,
+       "resting": 401427,
+       "peak": 401428,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 2,
+       "resting": 401152,
+       "peak": 401155,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 3,
+       "resting": 401072,
+       "peak": 401072,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 4,
+       "resting": 399960,
+       "peak": 399965,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 5,
+       "resting": 400978,
+       "peak": 400980,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 6,
+       "resting": 401404,
+       "peak": 401404,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 7,
+       "resting": 401724,
+       "peak": 401724,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      }
+     ],
+     "book_reserve": {
+      "orders": 524288,
+      "id_slots": 1048576
+     },
+     "replay": {
+      "rc": 0,
+      "messages": 10000000,
+      "events": 11878185,
+      "events_sha256": "51457401f422544621a73058aef06c1a4029934c07625383ab3b90a666319e1e",
+      "stderr_tail": "run 0: 10000000 msgs in 2.631 s = 3800169 msgs/s, 11878185 events, 1527088 trades, P-core -1.00\n",
+      "replayed_sha256": "51457401f422544621a73058aef06c1a4029934c07625383ab3b90a666319e1e",
+      "identical": true
+     },
+     "answered": 10000000,
+     "answered_rate": 999726.8746178544,
+     "server_cpu_us_per_msg": 1.0,
+     "loadgen_cpu_us_per_msg": 1.286
+    }
+   ]
+  },
+  "8": {
+   "kind": "ten-shards-cell",
+   "cell": 8,
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "nproc": 4,
+   "input_messages": 10000000,
+   "symbols": 8,
+   "tick_us": 50.0,
+   "client": "binary",
+   "warmup": 0,
+   "server_args": [
+    "--initial-orders",
+    "524288",
+    "--book-stats"
+   ],
+   "cell_started_unix_ms": 1798198000478,
+   "rounds_spec": [
+    {
+     "cells": 10,
+     "rate": 1000000,
+     "seconds": 10.0
+    }
+   ],
+   "start_unix_ms": 1798198263020,
+   "period_s": 45.0,
+   "partial": false,
+   "rounds": [
+    {
+     "round": 0,
+     "cells": 10,
+     "rate": 1000000,
+     "count": 10000000,
+     "seconds": 10.0,
+     "idle": false,
+     "mem_available_kb_at_start": 14941704,
+     "startup_s": 0.1019,
+     "start_unix_ms": 1798198263020,
+     "cmd": "--targets 127.0.0.1:29982 --input /home/runner/work/_temp/flow.bin --count 10000000 --mode binary --binary-client tick --binary-tick-us 50.0 --rate 1000000 --pace file --json /home/runner/work/_temp/work/round0/loadgen.json --start-at-unix-ms 1798198263020",
+     "loadgen_cpu_before_start_s": 0.88,
+     "loadgen_rc": 0,
+     "loadgen_stderr_tail": "loadgen: 10000000 messages, 8 symbols -> 8 worker threads, 1 targets, mode binary, offered rate 1000000 msgs/s\nsent 10000000 in 10.01 s = 999281 msgs/s (offered 1000000), errors 0, rejects 0, trades 1527088\n  rtt      p50 524288 p99 1310720 p99.9 4063232 max 7719586 ns\n  response p50 557056 p99 1310720 p99.9 4194304 max 7817019 ns\n",
+     "loadgen": {
+      "mode": "binary",
+      "wait": "spin",
+      "binary_client": "tick",
+      "binary_tick_us": 50.0,
+      "binary_sends": 1535881,
+      "pace": "file",
+      "stream_client": "none",
+      "stream_pacers": 0,
+      "stream_channels": "none",
+      "targets": 1,
+      "workers": 8,
+      "messages": 10000000,
+      "warmup": 0,
+      "offered_rate": 1000000.0,
+      "achieved_rate": 999280.662419,
+      "seconds": 10.007199,
+      "start_unix_ns": 1798198263020000000,
+      "end_unix_ns": 1798198273027198554,
+      "start_steady_ns": 1537293399953,
+      "errors": 0,
+      "status_frames": 0,
+      "streams_failed": 0,
+      "binary_stalled_connections": 0,
+      "binary_send_stalled_connections": 0,
+      "events": 11878185,
+      "trades": 1527088,
+      "rejects": 0,
+      "max_behind_schedule_ns": 550844,
+      "connect_ns": 505194,
+      "loops": 1,
+      "accepted": 7300958,
+      "rtt": {
+       "p50_ns": 524288,
+       "p90_ns": 983040,
+       "p99_ns": 1310720,
+       "p999_ns": 4063232,
+       "max_ns": 7719586,
+       "mean_ns": 584090.1,
+       "count": 10000000
+      },
+      "response_time": {
+       "p50_ns": 557056,
+       "p90_ns": 1015808,
+       "p99_ns": 1310720,
+       "p999_ns": 4194304,
+       "max_ns": 7817019,
+       "mean_ns": 633132.2,
+       "count": 10000000
+      }
+     },
+     "loadgen_cpu_s": 11.651,
+     "server_cpu_s": 10.01,
+     "server_threads": {
+      "bin-accept": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "bin-work-0": {
+       "threads": 1,
+       "cores": 0.993
+      },
+      "default-executo": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "event_engine": {
+       "threads": 4,
+       "cores": 0.0
+      },
+      "exchange_server": {
+       "threads": 3,
+       "cores": 0.001
+      },
+      "grpc_global_tim": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "md-send-0": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "md-send-1": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "nexting_thread": {
+       "threads": 2,
+       "cores": 0.0
+      },
+      "resolver-execut": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "timer_manager": {
+       "threads": 1,
+       "cores": 0.0
+      }
+     },
+     "busy_cores": 2.182,
+     "wall_s": 10.065,
+     "server_vmhwm_kb": 334704,
+     "server_rc": 0,
+     "server_stderr_tail": "8576 id_initial 1048576\nexchange_server shard 0 book 4: resting 399960 peak 399965 pool_capacity 524288 pool_initial 524288 id_slots 1048576 id_initial 1048576\nexchange_server shard 0 book 5: resting 400978 peak 400980 pool_capacity 524288 pool_initial 524288 id_slots 1048576 id_initial 1048576\nexchange_server shard 0 book 6: resting 401404 peak 401404 pool_capacity 524288 pool_initial 524288 id_slots 1048576 id_initial 1048576\nexchange_server shard 0 book 7: resting 401724 peak 401724 pool_capacity 524288 pool_initial 524288 id_slots 1048576 id_initial 1048576\nexchange_server shard 0 stopped\n",
+     "books": [
+      {
+       "book": 0,
+       "resting": 400729,
+       "peak": 400729,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 1,
+       "resting": 401427,
+       "peak": 401428,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 2,
+       "resting": 401152,
+       "peak": 401155,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 3,
+       "resting": 401072,
+       "peak": 401072,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 4,
+       "resting": 399960,
+       "peak": 399965,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 5,
+       "resting": 400978,
+       "peak": 400980,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 6,
+       "resting": 401404,
+       "peak": 401404,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 7,
+       "resting": 401724,
+       "peak": 401724,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      }
+     ],
+     "book_reserve": {
+      "orders": 524288,
+      "id_slots": 1048576
+     },
+     "replay": {
+      "rc": 0,
+      "messages": 10000000,
+      "events": 11878185,
+      "events_sha256": "11499d8dc576b761087cedcf8312f3eb2f9940c5f2ea0259955e415b27353cc3",
+      "stderr_tail": "run 0: 10000000 msgs in 2.731 s = 3661737 msgs/s, 11878185 events, 1527088 trades, P-core -1.00\n",
+      "replayed_sha256": "11499d8dc576b761087cedcf8312f3eb2f9940c5f2ea0259955e415b27353cc3",
+      "identical": true
+     },
+     "answered": 10000000,
+     "answered_rate": 999280.6178831859,
+     "server_cpu_us_per_msg": 1.001,
+     "loadgen_cpu_us_per_msg": 1.1651
+    }
+   ]
+  },
+  "9": {
+   "kind": "ten-shards-cell",
+   "cell": 9,
+   "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+   "nproc": 4,
+   "input_messages": 10000000,
+   "symbols": 8,
+   "tick_us": 50.0,
+   "client": "binary",
+   "warmup": 0,
+   "server_args": [
+    "--initial-orders",
+    "524288",
+    "--book-stats"
+   ],
+   "cell_started_unix_ms": 1798197920354,
+   "rounds_spec": [
+    {
+     "cells": 10,
+     "rate": 1000000,
+     "seconds": 10.0
+    }
+   ],
+   "start_unix_ms": 1798198263020,
+   "period_s": 45.0,
+   "partial": false,
+   "rounds": [
+    {
+     "round": 0,
+     "cells": 10,
+     "rate": 1000000,
+     "count": 10000000,
+     "seconds": 10.0,
+     "idle": false,
+     "mem_available_kb_at_start": 15064928,
+     "startup_s": 0.1018,
+     "start_unix_ms": 1798198263020,
+     "cmd": "--targets 127.0.0.1:30623 --input /home/runner/work/_temp/flow.bin --count 10000000 --mode binary --binary-client tick --binary-tick-us 50.0 --rate 1000000 --pace file --json /home/runner/work/_temp/work/round0/loadgen.json --start-at-unix-ms 1798198263020",
+     "loadgen_cpu_before_start_s": 0.87,
+     "loadgen_rc": 0,
+     "loadgen_stderr_tail": "loadgen: 10000000 messages, 8 symbols -> 8 worker threads, 1 targets, mode binary, offered rate 1000000 msgs/s\nsent 10000000 in 10.01 s = 999475 msgs/s (offered 1000000), errors 0, rejects 0, trades 1527088\n  rtt      p50 294912 p99 786432 p99.9 1572864 max 3261189 ns\n  response p50 344064 p99 819200 p99.9 1572864 max 3333764 ns\n",
+     "loadgen": {
+      "mode": "binary",
+      "wait": "spin",
+      "binary_client": "tick",
+      "binary_tick_us": 50.0,
+      "binary_sends": 1593741,
+      "pace": "file",
+      "stream_client": "none",
+      "stream_pacers": 0,
+      "stream_channels": "none",
+      "targets": 1,
+      "workers": 8,
+      "messages": 10000000,
+      "warmup": 0,
+      "offered_rate": 1000000.0,
+      "achieved_rate": 999475.355696,
+      "seconds": 10.005249,
+      "start_unix_ns": 1798198263020000000,
+      "end_unix_ns": 1798198273025249197,
+      "start_steady_ns": 974810061358,
+      "errors": 0,
+      "status_frames": 0,
+      "streams_failed": 0,
+      "binary_stalled_connections": 0,
+      "binary_send_stalled_connections": 0,
+      "events": 11878185,
+      "trades": 1527088,
+      "rejects": 0,
+      "max_behind_schedule_ns": 198367,
+      "connect_ns": 315197,
+      "loops": 1,
+      "accepted": 7300958,
+      "rtt": {
+       "p50_ns": 294912,
+       "p90_ns": 622592,
+       "p99_ns": 786432,
+       "p999_ns": 1572864,
+       "max_ns": 3261189,
+       "mean_ns": 345416.7,
+       "count": 10000000
+      },
+      "response_time": {
+       "p50_ns": 344064,
+       "p90_ns": 655360,
+       "p99_ns": 819200,
+       "p999_ns": 1572864,
+       "max_ns": 3333764,
+       "mean_ns": 385020.8,
+       "count": 10000000
+      }
+     },
+     "loadgen_cpu_s": 11.854,
+     "server_cpu_s": 10.0,
+     "server_threads": {
+      "bin-accept": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "bin-work-0": {
+       "threads": 1,
+       "cores": 0.994
+      },
+      "default-executo": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "event_engine": {
+       "threads": 4,
+       "cores": 0.0
+      },
+      "exchange_server": {
+       "threads": 3,
+       "cores": 0.001
+      },
+      "grpc_global_tim": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "md-send-0": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "md-send-1": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "nexting_thread": {
+       "threads": 2,
+       "cores": 0.001
+      },
+      "resolver-execut": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "timer_manager": {
+       "threads": 1,
+       "cores": 0.0
+      }
+     },
+     "busy_cores": 2.201,
+     "wall_s": 10.045,
+     "server_vmhwm_kb": 333956,
+     "server_rc": 0,
+     "server_stderr_tail": "8576 id_initial 1048576\nexchange_server shard 0 book 4: resting 399960 peak 399965 pool_capacity 524288 pool_initial 524288 id_slots 1048576 id_initial 1048576\nexchange_server shard 0 book 5: resting 400978 peak 400980 pool_capacity 524288 pool_initial 524288 id_slots 1048576 id_initial 1048576\nexchange_server shard 0 book 6: resting 401404 peak 401404 pool_capacity 524288 pool_initial 524288 id_slots 1048576 id_initial 1048576\nexchange_server shard 0 book 7: resting 401724 peak 401724 pool_capacity 524288 pool_initial 524288 id_slots 1048576 id_initial 1048576\nexchange_server shard 0 stopped\n",
+     "books": [
+      {
+       "book": 0,
+       "resting": 400729,
+       "peak": 400729,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 1,
+       "resting": 401427,
+       "peak": 401428,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 2,
+       "resting": 401152,
+       "peak": 401155,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 3,
+       "resting": 401072,
+       "peak": 401072,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 4,
+       "resting": 399960,
+       "peak": 399965,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 5,
+       "resting": 400978,
+       "peak": 400980,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 6,
+       "resting": 401404,
+       "peak": 401404,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      },
+      {
+       "book": 7,
+       "resting": 401724,
+       "peak": 401724,
+       "pool_capacity": 524288,
+       "pool_initial": 524288,
+       "id_slots": 1048576,
+       "id_initial": 1048576
+      }
+     ],
+     "book_reserve": {
+      "orders": 524288,
+      "id_slots": 1048576
+     },
+     "replay": {
+      "rc": 0,
+      "messages": 10000000,
+      "events": 11878185,
+      "events_sha256": "76e095721228034627784509334598aa8d0eb4980d4d79af8ad5fc2ebd72646b",
+      "stderr_tail": "run 0: 10000000 msgs in 3.041 s = 3288461 msgs/s, 11878185 events, 1527088 trades, P-core -1.00\n",
+      "replayed_sha256": "76e095721228034627784509334598aa8d0eb4980d4d79af8ad5fc2ebd72646b",
+      "identical": true
+     },
+     "answered": 10000000,
+     "answered_rate": 999475.3753754655,
+     "server_cpu_us_per_msg": 1.0,
+     "loadgen_cpu_us_per_msg": 1.1854
+    }
+   ]
+  }
+ }
+}

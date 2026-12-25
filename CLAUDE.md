@@ -87,6 +87,7 @@ cd tools && uv run python ../scripts/tenshard_diag.py build OUT.json --commit SH
 #   step summary, rc + output in tenshard-reserve-gha-RUN.rc.json, job stays green; any other failure fails it)
 gh workflow run ten-shards.yml --ref tenshard-reserve-pin -f cells=10 -f rounds=10@1000000 -f seconds=10 -f server_args="--initial-orders 524288 --book-stats" -f omit_host=true -f scorer=tenshard_reserve
 cd tools && uv run python ../scripts/tenshard_reserve_score.py build OUT.json --run RUN --commit SHA cell-*.json | check OUT.json
+#   the scored run's outcome: bench/results/tenshard-reserve-gha-51776372289.json (the workflow's aggregate, byte for byte; check repeats it)
 cd tools && uv run python ../scripts/tenshard_reserve_sizing.py FLOW.bin --out OUT.json   # per-book peaks, reference book (the plan's table)
 # the 3-shard gRPC run (bench/predictions/2026-12-20-grpc-shards.md): the same cells with --client grpc
 #   (callback stream client, per-target channel, --wait sleep, --warmup 30000), 3 runners, 50k/s each;
@@ -113,6 +114,11 @@ python3 scripts/bx_replay_score.py build|check /tmp/inproc.json /tmp/e2e.json be
 #   predicted config incl. the input's sha256); the stopping rule over every dispatched attempt, in order:
 #   multihost_trace_score.py outcome build|check attempts.json (hand entries no_tunnel_report / tunnel_up_no_result;
 #   the client logs TUNNEL_UP). loadgen's seconds end at the last answer, before the trace write
+#   since bench/predictions/2026-12-25-multihost-connect-first.md CELL_FLAGS add --steady-late-ms 50 (steady window
+#   opens at the first second k >= 2 whose second k - 1 sent nothing over 50 ms late, by loadgen's own schedule) and
+#   --diag-blocks 2 (4 rows after the scored 6 with shard --order-trace + path samplers, residence per second;
+#   clocks compared over the control channel); scored by scripts/multihost_connect_score.py build|check|outcome
+#   (claim 6 is three-valued: True held, False not held, None void with claim6.reason)
 # gRPC vs binary A/B on a runner: scripts/e2e_profile.py ... --base-args '--binary-port {BPORT}' --change-args '--binary-port {BPORT}'
 #   --change-loadgen-args '--mode binary --targets 127.0.0.1:{BPORT}'; scored by scripts/binentry_score.py
 # end-to-end benchmark: starts shards, runs loadgen, replays every shard log, writes README block

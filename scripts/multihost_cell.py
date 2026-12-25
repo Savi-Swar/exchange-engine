@@ -33,6 +33,19 @@ Since bench/predictions/2026-12-24-multihost-trace.md:
                    on their own TCP connection to the shard runner's echo server, during
                    each remote loadgen run (concurrent) and for --idle-probe-s before and
                    after it (idle); the 100 closed-loop ping-pongs stay as they were
+Since bench/predictions/2026-12-25-multihost-connect-first.md:
+  --steady-late-ms L  the steady window of a row opens at the first whole second k >= 2
+                   after the first send such that every order sent in second k - 1 went
+                   out at most L ms after its intended time (loadgen's schedule, read from
+                   its start_steady_ns and workers: message i of a connection is due at
+                   start + i / (rate / workers)); the trace also records every second's
+                   sends (warmup included), its largest lateness and per-Unix-second RTT
+  --diag-blocks N  after the scored rows, N blocks of diagnostic rows (engine and echo)
+                   that also run the shards with --order-trace and scripts/path_sampler.py
+                   on both runners; only per-second aggregates leave either runner
+                   (scripts/serve_trace_summary.py), and the two runners' wall clocks
+                   are compared over the control channel before the first row and after
+                   the last
 The tunnel's punch follows multihost_probe.plan (an endpoint-dependent NAT on one side
 is punched through from that side, the other learns its address), and the NAT pair
 drawn is recorded. A tunnel that never comes up is written as data (`tunnel_error`, no
@@ -65,6 +78,10 @@ spec = importlib.util.spec_from_file_location("multihost_probe", HERE / "multiho
 probe = importlib.util.module_from_spec(spec)
 sys.modules["multihost_probe"] = probe
 spec.loader.exec_module(probe)
+_sts = importlib.util.spec_from_file_location("serve_trace_summary",
+                                              HERE / "serve_trace_summary.py")  # fmt: skip
+serve_trace = importlib.util.module_from_spec(_sts)
+_sts.loader.exec_module(serve_trace)
 
 SHARD_IP, CLIENT_IP = probe.TUNNEL["a"], probe.TUNNEL["b"]
 CONTROL_PORT, ECHO_PORT = 40200, 40100
@@ -134,8 +151,10 @@ def wait_port(port: int, proc: subprocess.Popen, timeout: float = 20) -> None:
 class Shards:
     """3 exchange_server processes with fresh log directories."""
 
-    def __init__(self, build: Path, work: Path, name: str, arm: str, ports: dict, symbols: int):
+    def __init__(self, build: Path, work: Path, name: str, arm: str, ports: dict, symbols: int,
+                 trace: bool = False):  # fmt: skip
         self.build, self.arm, self.dirs, self.procs = build, arm, [], []
+        self.trace = trace
         self.bports = [ports["binary"] + i for i in range(3)]
         for i in range(3):
             d = work / f"{name}-s{i}"
@@ -157,6 +176,8 @@ class Shards:
             ]
             if arm == "echo":
                 args.append("--echo")
+            if trace:
+                args.append("--order-trace")  # writes into the log directory at shutdown
             p = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
             self.dirs.append(d)
             self.procs.append(p)
@@ -195,6 +216,12 @@ class Shards:
                     and (d / "replayed.bin").read_bytes() == (d / "events.bin").read_bytes()
                 )
             out["logs_replay_identical"] = same
+        if self.trace:
+            # per-second residence on this runner; the per-read records go with the dirs
+            try:
+                out["residence"] = serve_trace.summarize(self.dirs)
+            except (OSError, ValueError, KeyError) as e:
+                out["residence_error"] = f"{type(e).__name__}: {e}"
         for d in self.dirs:
             shutil.rmtree(d, ignore_errors=True)
         return out
@@ -268,12 +295,33 @@ TRACE_MAGIC = 0x31494C4344524F45  # "EORDCLI1"
 TRACE_REC = struct.Struct("<IIQqq")  # symbol, pad, sequence on its connection, sent, got
 
 
-def trace_summary(path: Path, steady_from_s: float, hist: dict | None = None) -> dict:
+def steady_start(late_by_second: dict[int, int], steady_from_s: float, whole: int,
+                 late_limit_ns: int) -> int | None:  # fmt: skip
+    """The first whole second k >= steady_from_s (and k <= whole, the run's last whole
+    second boundary) such that second k - 1 sent at least one order and none of its
+    orders went out more than late_limit_ns after its intended time; None if none."""
+    k = max(1, -(-int(steady_from_s * 1e9) // 1_000_000_000))
+    while k <= whole:
+        late = late_by_second.get(k - 1)
+        if late is not None and late <= late_limit_ns:
+            return k
+        k += 1
+    return None
+
+
+def trace_summary(path: Path, steady_from_s: float, hist: dict | None = None,
+                  sched: dict | None = None) -> dict:  # fmt: skip
     """Exact RTT quantiles from loadgen --trace (steady_clock ns; RTT = answer received
     minus the stamp taken just before the request's send(), as loadgen's histogram has
     it). Measured = sequence >= the warmup per connection, as loadgen counts. t0 is the
     first send of the run, warmup included; `steady` = measured orders sent at or after
-    t0 + steady_from_s, `first` = measured orders sent before it."""
+    t0 + steady_from_s, `first` = measured orders sent before it.
+
+    With `sched` (--steady-late-ms): `steady` opens at steady_start's second instead
+    (`steady_from_s_effective`; no steady orders if it is None), `first` stays before
+    t0 + steady_from_s, and the summary adds each second's sends, warmup included, with
+    the largest lateness among them, and measured RTT per Unix second (loadgen's
+    start_unix_ns minus start_steady_ns converts the trace's clock)."""
     b = path.read_bytes()
     magic, size, n, warm = struct.unpack_from("<4Q", b, 0)
     if magic != TRACE_MAGIC or size != TRACE_REC.size or len(b) != 32 + n * size:
@@ -286,12 +334,48 @@ def trace_summary(path: Path, steady_from_s: float, hist: dict | None = None) ->
     t0 = min(r[3] for r in recs)
     last = max(r[3] for r in recs)
     cut = t0 + int(steady_from_s * 1e9)
+    extra: dict = {}
+    if sched is not None:
+        # sched: loadgen's start_steady_ns and start_unix_ns, its per-connection rate
+        # (rate / workers) and the lateness limit of the steady-window rule
+        start, prate = sched["start_steady_ns"], sched["per_connection_rate"]
+        to_unix = sched["start_unix_ns"] - start
+        sends: dict[int, int] = {}
+        late_s: dict[int, int] = {}
+        for _sym, _pad, seq, sent, _got in recs:
+            k = (sent - t0) // 1_000_000_000
+            late = max(0, sent - (start + int(seq * 1e9 / prate)))
+            sends[k] = sends.get(k, 0) + 1
+            late_s[k] = max(late_s.get(k, 0), late)
+        whole = (last - t0) // 1_000_000_000
+        k_star = steady_start(late_s, steady_from_s, whole, int(sched["late_limit_ms"] * 1e6))
+        cut = t0 + k_star * 1_000_000_000 if k_star is not None else last + 1
+        extra = {
+            "steady_from_s_effective": k_star,
+            "late_limit_ms": sched["late_limit_ms"],
+            "whole_seconds": whole,
+            "max_late_ns": max(late_s.values()),
+            "t0_unix_ns": t0 + to_unix,
+            "last_send_unix_ns": last + to_unix,
+            "sends_per_second": [
+                {"second": k, "sends": sends[k], "max_late_ns": late_s[k]} for k in sorted(sends)
+            ],
+        }
+        per_unix: dict[int, list[int]] = {}
+    first_cut = t0 + int(steady_from_s * 1e9)
     for _sym, _pad, seq, sent, got in recs:
         if seq < warm:
             continue
         x = got - sent
         rtt.append(x)
-        (steady if sent >= cut else first).append(x)
+        if sched is None:
+            (steady if sent >= cut else first).append(x)
+        else:
+            if sent >= cut:
+                steady.append(x)
+            if sent < first_cut:
+                first.append(x)
+            per_unix.setdefault((sent + to_unix) // 1_000_000_000, []).append(x)
         per.setdefault((sent - t0) // 1_000_000_000, []).append(x)
     out = {
         "records": n,
@@ -313,7 +397,14 @@ def trace_summary(path: Path, steady_from_s: float, hist: dict | None = None) ->
             }
             for k in sorted(per)
         ],  # fmt: skip
+        **extra,
     }
+    if sched is not None:
+        out["per_unix_second"] = [
+            {"unix_s": u, **{q: v for q, v in quantiles(per_unix[u]).items()
+                             if q in ("p99_ns", "max_ns", "count")}}
+            for u in sorted(per_unix)
+        ]  # fmt: skip
     if hist:
         out["histogram_count_agrees"] = hist.get("count") == len(rtt)
         out["histogram_bucket_agrees"] = {
@@ -385,6 +476,19 @@ class Prober:
             [r for t, r in self.samples if (lo is None or t >= lo) and (hi is None or t <= hi)]
         )
 
+    def per_unix_second(self, lo: int, hi: int, to_unix: int) -> list[dict]:
+        """p99, max and count of the samples sent in [lo, hi] (monotonic ns), per Unix
+        second of their send time (monotonic + to_unix)."""
+        by: dict[int, list[int]] = {}
+        for t, r in self.samples:
+            if lo <= t <= hi:
+                by.setdefault((t + to_unix) // 1_000_000_000, []).append(r)
+        return [
+            {"unix_s": u, **{q: v for q, v in quantiles(by[u]).items()
+                             if q in ("p99_ns", "max_ns", "count")}}
+            for u in sorted(by)
+        ]  # fmt: skip
+
 
 PROBE_SETTLE_S = 0.5  # a new probe connection's first sends wait on TCP's opening window
 
@@ -427,6 +531,52 @@ def loadgen(build: Path, ip: str, ports: list[int], a, js: Path, trace: Path | N
         "loadgen": lg,
         "loadgen_tail": (r.stdout + r.stderr)[-1500:] if r.returncode else "",
     }
+
+
+class Sampler:
+    """scripts/path_sampler.py beside one diagnostic row, until stop(): per-second
+    counters only (ss's lines, which name both ends, never leave it). Its stderr is
+    discarded, so nothing it might print reaches a log."""
+
+    def __init__(self, work: Path, name: str, ports: list[int], local: bool):
+        self.out = work / f"{name}-path.json"
+        args = [sys.executable, "-I", str(HERE / "path_sampler.py"), "--out", str(self.out),
+                "--ports", ",".join(str(p) for p in ports), "--wg", "wg0"]  # fmt: skip
+        if local:
+            args.append("--local")
+        self.p = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def stop(self) -> dict:
+        self.p.send_signal(signal.SIGTERM)
+        try:
+            self.p.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            self.p.kill()
+            self.p.wait()
+        try:
+            d = json.loads(self.out.read_text())
+        except (OSError, ValueError) as e:
+            d = {"error": type(e).__name__}
+        self.out.unlink(missing_ok=True)
+        d["rc"] = self.p.returncode
+        return d
+
+
+def clock_offset(c: socket.socket, inbox, n: int = 5) -> dict:
+    """The shard runner's wall clock minus this one's, over the control channel: n
+    exchanges, the one with the shortest round trip kept. offset = shard time minus
+    the midpoint of the client's send and receive; its error is at most half that
+    round trip (`bound_ns`)."""
+    best = None
+    for _ in range(n):
+        t1 = time.time_ns()
+        send(c, {"cmd": "clock"})
+        t = next(inbox)["unix_ns"]
+        t2 = time.time_ns()
+        if best is None or t2 - t1 < best[1] - best[0]:
+            best = (t1, t2, t)
+    t1, t2, t = best
+    return {"offset_ns": t - (t1 + t2) // 2, "bound_ns": (t2 - t1 + 1) // 2, "n": n}
 
 
 def tunnel(a, side: str, info: dict) -> dict:
@@ -494,11 +644,16 @@ def shard_role(a, work: Path) -> dict:
     ls.settimeout(a.peer_wait_s)
     c, _ = ls.accept()
     send(c, {"machine": machine()})
-    current, served = None, []
+    current, served, sampler = None, [], None
     for msg in lines(c):
-        if msg["cmd"] == "start":
+        if msg["cmd"] == "clock":
+            send(c, {"unix_ns": time.time_ns()})
+        elif msg["cmd"] == "start":
             try:
-                current = Shards(a.build, work, msg["name"], msg["arm"], REMOTE_PORTS, a.symbols)
+                diag = bool(msg.get("diag"))
+                current = Shards(a.build, work, msg["name"], msg["arm"], REMOTE_PORTS, a.symbols,
+                                 trace=diag)  # fmt: skip
+                sampler = Sampler(work, msg["name"], current.bports, local=True) if diag else None
                 send(
                     c,
                     {
@@ -510,7 +665,11 @@ def shard_role(a, work: Path) -> dict:
             except RuntimeError as e:
                 send(c, {"ok": False, "error": str(e)})
         elif msg["cmd"] == "stop":
+            path = sampler.stop() if sampler else None
+            sampler = None
             res = current.stop() if current else {"error": "no shards running"}
+            if path is not None:
+                res["path_shards"] = path
             res["load_1m"] = round(os.getloadavg()[0], 2)
             current = None
             served.append(msg["name"])
@@ -527,9 +686,13 @@ def client_role(a, work: Path, info: dict) -> dict:
     shard_machine = next(inbox)["machine"]
     me = machine()
     rows = []
+    diag_blocks = getattr(a, "diag_blocks", 0)
+    late_ms = getattr(a, "steady_late_ms", None)
+    clocks = {"before": clock_offset(c, inbox)} if diag_blocks else None
     plan_ = remote_order(a.blocks) if a.rows == "remote" else order(a.blocks)
-    for block, where, arm in plan_:
-        name = f"{where}-{arm}-{block}"
+    plan_ = [(*x, False) for x in plan_] + [(*x, True) for x in remote_order(diag_blocks)]
+    for block, where, arm, diag in plan_:
+        name = f"{'diag' if diag else where}-{arm}-{block}"
         js = work / f"{name}.json"
         row = {
             "block": block,
@@ -537,12 +700,14 @@ def client_role(a, work: Path, info: dict) -> dict:
             "arm": arm,
             "load_1m_before": round(os.getloadavg()[0], 2),
         }
+        if diag:
+            row["diag"] = True
         if where == "remote":
             row["tunnel_before"] = pingpong(SHARD_IP, ECHO_PORT)
             if a.probe_hz:
                 row["probe_idle_before"] = idle_probe(SHARD_IP, ECHO_PORT, a.probe_hz,
                                                       a.idle_probe_s)  # fmt: skip
-            send(c, {"cmd": "start", "name": name, "arm": arm})
+            send(c, {"cmd": "start", "name": name, "arm": arm, **({"diag": True} if diag else {})})
             started = next(inbox)
             if not started.get("ok"):
                 raise RuntimeError(f"{name}: {started}")
@@ -551,17 +716,28 @@ def client_role(a, work: Path, info: dict) -> dict:
             pr = Prober(SHARD_IP, ECHO_PORT, a.probe_hz) if a.probe_hz else None
             if pr is not None:
                 time.sleep(2 * PROBE_SETTLE_S)  # the probe's own window opens before loadgen
+            smp = Sampler(work, name, started["ports"], local=False) if diag else None
             try:
                 row.update(loadgen(a.build, SHARD_IP, started["ports"], a, js, tr))
             finally:
                 counts = pr.stop() if pr else None
+                if smp is not None:
+                    row["path_client"] = smp.stop()
             send(c, {"cmd": "stop", "name": name})
             stopped = next(inbox)
             row["shard_load_1m_after"] = stopped.pop("load_1m")
             row.update(stopped)
+            lg = row.get("loadgen") or {}
+            sched = None
+            if late_ms is not None and lg.get("workers"):
+                sched = {
+                    "start_steady_ns": lg["start_steady_ns"],
+                    "start_unix_ns": lg["start_unix_ns"],
+                    "per_connection_rate": a.rate / lg["workers"],
+                    "late_limit_ms": late_ms,
+                }
             if tr is not None and tr.exists():
-                row["trace"] = trace_summary(tr, a.steady_from_s,
-                                             (row.get("loadgen") or {}).get("rtt"))  # fmt: skip
+                row["trace"] = trace_summary(tr, a.steady_from_s, lg.get("rtt"), sched)
                 tr.unlink()  # per-order records never leave the runner
             if pr is not None:
                 cut = {"probe": counts}
@@ -569,12 +745,20 @@ def client_role(a, work: Path, info: dict) -> dict:
                     t0, last = row["trace"]["t0_ns"], row["trace"]["last_send_ns"]
                     mid = t0 + int(a.steady_from_s * 1e9)
                     sends = [t for t, _ in pr.samples]
+                    steady_lo = mid
+                    if sched is not None:
+                        k = row["trace"]["steady_from_s_effective"]
+                        steady_lo = t0 + k * 1_000_000_000 if k is not None else last + 1
                     cut.update(
                         covers_run=bool(sends) and min(sends) <= t0 and max(sends) >= last,
                         run=pr.window(t0, last),
-                        steady=pr.window(mid, last),
+                        steady=pr.window(steady_lo, last),
                         first=pr.window(t0, mid - 1),
                     )
+                    if sched is not None:
+                        cut["per_unix_second"] = pr.per_unix_second(
+                            t0, last, sched["start_unix_ns"] - sched["start_steady_ns"]
+                        )
                 else:
                     cut["all"] = pr.window()
                 row["probe_concurrent"] = cut
@@ -590,9 +774,14 @@ def client_role(a, work: Path, info: dict) -> dict:
         rows.append(row)
         print("ROUND_JSON " + json.dumps(row), flush=True)
         a.out.write_text(json.dumps(doc(a, info, me, shard_machine, rows), indent=1) + "\n")
+    if clocks is not None:
+        clocks["after"] = clock_offset(c, inbox)
     send(c, {"cmd": "bye"})
     next(inbox, None)
-    return doc(a, info, me, shard_machine, rows)
+    out = doc(a, info, me, shard_machine, rows)
+    if clocks is not None:
+        out["clock_offset"] = clocks
+    return out
 
 
 def input_detail(path: Path | None) -> dict | None:
@@ -626,6 +815,8 @@ def doc(a, info: dict, me: dict, shard_machine: dict, rows: list) -> dict:
             "probe_hz": a.probe_hz,
             "idle_probe_s": a.idle_probe_s,
             "steady_from_s": a.steady_from_s,
+            "steady_late_ms": getattr(a, "steady_late_ms", None),
+            "diag_blocks": getattr(a, "diag_blocks", 0),
             # loadgen: RTT from the stamp just before each request's send() to its answer;
             # response time from the request's intended send time
             "rtt_from": "actual send",
@@ -656,6 +847,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--probe-hz", type=float, default=0)
     ap.add_argument("--idle-probe-s", type=float, default=3.0)
     ap.add_argument("--steady-from-s", type=float, default=2.0)
+    ap.add_argument("--steady-late-ms", type=float, default=None)
+    ap.add_argument("--diag-blocks", type=int, default=0)
     ap.add_argument("--prediction", default="bench/predictions/2026-12-17-multihost-cell.md")
     a = ap.parse_args(argv)
     if a.role == "client" and not a.input:

@@ -204,7 +204,11 @@ class Cluster:
             try:
                 with grpc.insecure_channel(self.addrs[i], FRESH) as ch:
                     x = rpc.ExchangeStub(ch).Info(pb.InfoRequest(), timeout=2.0)
-                out.append(f"r{i}: new channel: {x.role} commit {x.commit_index}")
+                out.append(
+                    f"r{i}: new channel: {x.role} commit {x.commit_index} snapshot_index "
+                    f"{x.snapshot_index} snapshots_taken {x.snapshots_taken} "
+                    f"snapshots_installed {x.snapshots_installed}"
+                )
             except grpc.RpcError as e:
                 out.append(f"r{i}: new channel: {e.code().name}")
         return "\n".join(out)
@@ -2035,6 +2039,19 @@ def wait_for(ok, what: str, c: Cluster, timeout: float = 10.0) -> None:
         time.sleep(0.02)
 
 
+def holds_an_image(x, every: int) -> bool:
+    """Replica Info x holds a state image, and one this replica took itself unless its
+    image came from the leader (InstallSnapshot). On the loop path a replica compacts
+    only once it has applied `every` entries past its image (replica.h:751-752), so a
+    replica sent an image near the last entry has none of its own due until more
+    entries come: it passes only while commit < snapshot_index + every."""
+    if x.snapshot_index == 0:
+        return False
+    if x.snapshots_installed == 0:
+        return x.snapshots_taken >= 1
+    return x.commit_index < x.snapshot_index + every
+
+
 SWAP_PARTS = ("rewrite_create", "rewrite_write", "rewrite_flush", "rewrite_aside", "rewrite_rename")
 # The least share of a rewrite step's active time (wall less run-queue wait) that its
 # timed parts must cover: NUM / DEN. Measured per replica-run (offload 51345281060,
@@ -2147,14 +2164,19 @@ def check_image_path(tmp_path: Path, image: list[str]) -> None:
 @IMAGE_PATHS
 @FSYNC_MODES
 def test_snapshots_compact_install_and_restore(tmp_path, fsync, image):
-    """--snapshot-every 40: every replica compacts its Raft log into a state image.
+    """--snapshot-every 40: after 200 orders every replica holds a state image. Each
+    replica that was sent no image compacted its Raft log into one of its own; a
+    replica whose image came from the leader (a lagging live follower can be sent
+    one) passes only while its commit index is under that image's index + 40, where
+    the loop path has no image of its own due yet (replica.h:751-752; holds_an_image).
     A follower that is down while the leader compacts past it gets the image
     (InstallSnapshot), restores the books from it, and from then on applies the
     same entries with the same results: its log segment (starting at logs.base)
     matches the leader's logs at that offset. A full restart then restores every
     replica from its own image and replays only the entries after it, keeping the
     log files byte for byte."""
-    c = image_cluster(tmp_path, ["--snapshot-every", "40", "--keep-history", *fsync], image)
+    every = 40
+    c = image_cluster(tmp_path, ["--snapshot-every", str(every), "--keep-history", *fsync], image)
     for i in range(3):
         c.start(i)
     try:
@@ -2171,9 +2193,12 @@ def test_snapshots_compact_install_and_restore(tmp_path, fsync, image):
             submit_following_leader(c, k)
         c.wait_converged()
         leader = c.leader()
+        # Not "every replica took an image": a replica sent the leader's image near the
+        # last entry has none of its own due (CI run 51796430124 failed this wait at
+        # 8ca9afd under the old condition; its diagnose() did not print which replica).
         wait_for(
-            lambda: all(x.snapshots_taken >= 1 and x.snapshot_index > 0 for x in answered(c)),
-            "a replica took no image",
+            lambda: all(holds_an_image(x, every) for x in answered(c)),
+            "a replica holds no image, or none of its own when one was due",
             c,
         )
         # The old raft.snap and raft.log are unlinked a little after the swap.
@@ -3032,6 +3057,37 @@ def test_a_replica_stops_promptly_with_its_peers_streams_open(tmp_path, transpor
         assert took < 1.5, f"a follower took {took:.2f} s to stop"
         run_orders_after = c.leader()
         submit_following_leader(c, 11, start=run_orders_after)
+    finally:
+        killed = c.stop()
+    assert not killed, killed
+
+
+def test_a_follower_sent_the_leaders_image_takes_its_own_after_snapshot_every_more(tmp_path):
+    """The case holds_an_image allows, on the loop path: a follower down for orders
+    1 to 200 comes back, is sent the leader's image (at 162 or later, since the leader
+    compacts once it has applied 40 past its last image) and applies the rest, under
+    40 entries: it has taken no image of its own and passes. 40 more orders take it
+    past its image + 40, and it takes its own (replica.h:751-752)."""
+    every = 40
+    c = image_cluster(tmp_path, ["--snapshot-every", str(every)], ["--image-on-loop"])
+    for i in range(3):
+        c.start(i)
+    try:
+        lead = c.leader()
+        follower = (lead + 1) % 3
+        c.kill(follower)
+        for k in range(1, 201):
+            submit_following_leader(c, k)
+        c.start(follower)
+        c.wait_converged(timeout=15)
+        f = c.answer(follower)
+        assert (f.snapshots_installed, f.snapshots_taken) == (1, 0), c.diagnose()
+        assert f.commit_index < f.snapshot_index + every, c.diagnose()
+        assert all(holds_an_image(x, every) for x in answered(c)), c.diagnose()
+        for k in range(201, 201 + every):
+            submit_following_leader(c, k)
+        wait_for(lambda: c.answer(follower).snapshots_taken >= 1, "no image of its own", c)
+        assert all(holds_an_image(x, every) for x in answered(c)), c.diagnose()
     finally:
         killed = c.stop()
     assert not killed, killed
