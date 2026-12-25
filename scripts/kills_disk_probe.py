@@ -93,11 +93,14 @@ def backing_disks(path: Path, sys_root: Path = Path("/sys")) -> list[dict] | Non
     each partition's parent disk. One {"name", "model"} per disk, sorted by name, model
     None where the disk names none. A plain partition gives its one disk; a
     device-mapper root over two NVMe devices gives both.
-    [] when the walk completes and finds no disk: a cycle of stacked devices, or slaves
-    that all lead nowhere (a dangling link or a link to itself is skipped, the same on
-    every Python version). None when the walk cannot be made: no sysfs entry for the
-    file's device (or that entry leads nowhere), or any error while walking (an
-    unreadable directory, a model file that is not UTF-8).
+    [] when the walk completes and finds no disk: a cycle of stacked devices, a start
+    entry that resolves outside sys_root, or slaves that all lead nowhere (a slave link
+    that follow() cannot resolve, whether dangling, linked to itself or behind an
+    unreadable directory, is skipped the same way on every Python version). None when
+    the walk cannot be made: no sysfs entry for the file's device (or that entry cannot
+    be resolved), an unlistable slaves/ directory, a model file that is not UTF-8, or
+    any other error while walking. A model file that cannot be read gives that disk's
+    model None, not a None field.
     Only the first line of the model string is read: no serial, WWN or other identifier.
     Recorded only, never gated on, so this field can never stop the probe before its
     start line."""
@@ -111,9 +114,10 @@ def backing_disks(path: Path, sys_root: Path = Path("/sys")) -> list[dict] | Non
 
 
 def follow(link: Path) -> Path | None:
-    """link fully resolved, or None if it leads nowhere (dangling, or a loop). Strict
-    resolution, so the answer does not depend on the Python version: a self-link raises
-    RuntimeError up to 3.12 and OSError from 3.13 under strict=True."""
+    """link fully resolved, or None for any link it cannot resolve: dangling, a loop, or
+    behind a directory it may not read. Strict resolution, so the answer does not depend
+    on the Python version: a self-link raises RuntimeError up to 3.12 and OSError from
+    3.13 under strict=True."""
     try:
         return link.resolve(strict=True)
     except (OSError, RuntimeError):
@@ -127,7 +131,7 @@ def disks_under(start: Path, root: Path | None = None) -> list[dict]:
     todo, seen = [start], set()
     while todo:
         node = todo.pop()
-        if node in seen or not node.is_dir():  # a cycle, or a link to nothing
+        if node in seen or not node.is_dir():  # a cycle, or a slave that is not a device directory
             continue
         if root is not None and not node.is_relative_to(root):  # escaped /sys
             continue

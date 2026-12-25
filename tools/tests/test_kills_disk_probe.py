@@ -360,3 +360,22 @@ def test_a_node_directly_under_the_sysfs_root_does_not_take_the_root_as_its_disk
     node.mkdir()
     (node / "partition").write_text("1\n")
     assert probe.disks_under(node.resolve()) == [{"name": "sda1", "model": None}]
+
+
+def test_follow_treats_runtime_error_as_leading_nowhere(tmp_path, monkeypatch):
+    # Up to 3.12 a strict self-link raises RuntimeError; pin that branch on any Python.
+    def boom(self, strict=False):
+        raise RuntimeError("Symlink loop")
+
+    monkeypatch.setattr(probe.Path, "resolve", boom)
+    assert probe.follow(tmp_path / "x") is None
+
+
+def test_a_slave_that_is_a_plain_file_is_not_a_disk(tmp_path):
+    nv = disk(tmp_path, "nvme0n1", "M")
+    dm = stacked(tmp_path, "dm-0", [nv])
+    (tmp_path / "junk").write_text("x")
+    (dm / "slaves" / "junk").symlink_to(tmp_path / "junk")
+    assert probe.backing_disks(linked(tmp_path, dm), sys_root=tmp_path) == [
+        {"name": "nvme0n1", "model": "M"}
+    ]
