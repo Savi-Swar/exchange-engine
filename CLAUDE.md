@@ -78,6 +78,16 @@ cd tools && uv run python ../scripts/tenshard_diag.py build OUT.json --commit SH
 #   read back from the books; each log's buffer size) or the arm reads void and build refuses the job
 #   --pace file (shared client): message n of the input at start + n / rate, symbols interleaved as in the file
 #   (the default paces each symbol at rate / symbols; a real day's symbols have unequal counts)
+# the scored ten-shard attempt with the order reserve set for the run's size (bench/predictions/2026-12-25-tenshard-reserve.md):
+#   one ten-shards.yml dispatch at the pin tag, ten cells at once, one 10M-message round at 1M/s, every shard at
+#   --initial-orders 524288 --book-stats (exchange_server prints per book at shutdown: resting, peak = pool size, pool
+#   capacity and id slots, beside the capacity and slots the book was built with; growth = they differ; no counters on
+#   the order path); inputs server_args / omit_host / scorer (defaults = the 12-18 run); ten_shards_cell.py
+#   --server-arg ARG (repeat) --omit-host; the workflow runs the scorer's `aggregate` (exit 2 = refused: REFUSED in the
+#   step summary, rc + output in tenshard-reserve-gha-RUN.rc.json, job stays green; any other failure fails it)
+gh workflow run ten-shards.yml --ref tenshard-reserve-pin -f cells=10 -f rounds=10@1000000 -f seconds=10 -f server_args="--initial-orders 524288 --book-stats" -f omit_host=true -f scorer=tenshard_reserve
+cd tools && uv run python ../scripts/tenshard_reserve_score.py build OUT.json --run RUN --commit SHA cell-*.json | check OUT.json
+cd tools && uv run python ../scripts/tenshard_reserve_sizing.py FLOW.bin --out OUT.json   # per-book peaks, reference book (the plan's table)
 # the 3-shard gRPC run (bench/predictions/2026-12-20-grpc-shards.md): the same cells with --client grpc
 #   (callback stream client, per-target channel, --wait sleep, --warmup 30000), 3 runners, 50k/s each;
 #   .github/workflows/grpc-shards.yml, scored by scripts/grpc_shards_score.py build|check
