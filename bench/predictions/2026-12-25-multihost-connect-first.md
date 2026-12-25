@@ -233,7 +233,9 @@ reads the 4 diagnostic rows.
      - either kernel's handling of the 24 connections.
      Held puts a spike outside the shard's process, without saying which of the other
      two. Not held puts the shard process in the window, without proving it caused the
-     spike.
+     spike. On engine rows the residence includes the trace's own work between its
+     stamps (the traced apply path's log-write checks and LogWrite records), so a not
+     held there may come from the trace itself.
 
 How sure:
 
@@ -280,8 +282,9 @@ cross-host row. The 12-17 and 12-24 misses stay.
 - **The probe is Python**, as on 12-24: its own scheduling adds to its readings, which
   makes claims 3, 4 and 5b easier.
 - **The diagnostic rows carry the trace and sampler cost** (1.2 ms of p99 on a
-  saturated single host). Across hosts the shards have their own runner, so the cost
-  there is unmeasured.
+  saturated single host, measured on the pre-merge Serve-only trace; main's trace does
+  more and its cost is unmeasured). Across hosts the shards have their own runner, so
+  the cost there is unmeasured too.
 - **The diagnostic rows run after the scored rows**, minutes later on the same pair.
   The path can change in between, so a spike in a diagnostic row is not the same event
   as one in a scored row.
