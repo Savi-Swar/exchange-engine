@@ -89,22 +89,28 @@ def backing_disks(path: Path, sys_root: Path = Path("/sys")) -> list[dict] | Non
     each partition's parent disk. One {"name", "model"} per disk, sorted by name, model
     None where the disk names none. A plain partition gives its one disk; a
     device-mapper root over two NVMe devices gives both. None if sysfs has no entry.
-    Only the model string is read: no serial, WWN or other identifier."""
+    Only the first line of the model string is read: no serial, WWN or other identifier.
+    Recorded only, never gated on: any failure of the walk gives None, so this field can
+    never stop the probe before its start line."""
     try:
+        root = sys_root.resolve()
         dev = os.stat(path).st_dev
-        start = (sys_root / "dev" / "block" / f"{os.major(dev)}:{os.minor(dev)}").resolve()
-    except OSError:
+        start = (root / "dev" / "block" / f"{os.major(dev)}:{os.minor(dev)}").resolve()
+        return disks_under(start, root) if start.exists() else None
+    except Exception:  # noqa: BLE001 - a recorded-only field must not stop the probe
         return None
-    return disks_under(start) if start.exists() else None
 
 
-def disks_under(start: Path) -> list[dict]:
-    """backing_disks from a resolved /sys block device node."""
+def disks_under(start: Path, root: Path | None = None) -> list[dict]:
+    """backing_disks from a resolved /sys block device node. With root, a link that
+    resolves outside root is not followed."""
     disks: dict[str, str | None] = {}
     todo, seen = [start], set()
     while todo:
         node = todo.pop()
         if node in seen or not node.is_dir():  # a cycle, or a link to nothing
+            continue
+        if root is not None and not node.is_relative_to(root):  # escaped /sys
             continue
         seen.add(node)
         slaves = node / "slaves"
@@ -117,7 +123,8 @@ def disks_under(start: Path) -> list[dict]:
         part = (node / "partition").exists() and (node.parent / "dev").exists()
         disk = node.parent if part else node
         try:
-            model = (disk / "device" / "model").read_text().strip() or None
+            lines = (disk / "device" / "model").read_text().strip().splitlines()
+            model = lines[0].strip() if lines else None  # after strip(), line 0 is non-blank
         except OSError:
             model = None
         disks[disk.name] = model

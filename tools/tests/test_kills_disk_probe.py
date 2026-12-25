@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import sys
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location(
@@ -98,18 +101,21 @@ def test_backing_disks_is_none_without_a_sysfs_entry(tmp_path):
 
 
 def test_the_start_line_carries_backing_disks(tmp_path, monkeypatch):
-    monkeypatch.setattr(
-        probe, "backing_disks", lambda p: [{"name": "sda", "model": "Virtual Disk"}]
-    )
+    seen = []
+
+    def stub(p):
+        seen.append(p)
+        return [{"name": "sda", "model": "Virtual Disk"}]
+
+    monkeypatch.setattr(probe, "backing_disks", stub)
     out = tmp_path / "out.jsonl"
     p = probe.Probe(tmp_path / "d.dat", out, 10.0, 10.0)
     p.stop = True  # one start line, no loop
     p.run()
-    import json
-
     first = json.loads(out.read_text().splitlines()[0])
     assert first["type"] == "start"
     assert first["backing_disks"] == [{"name": "sda", "model": "Virtual Disk"}]
+    assert seen == [tmp_path / "d.dat"]  # the data file, not another path
 
 
 def test_a_blank_model_file_reads_as_none(tmp_path):
@@ -186,3 +192,73 @@ def test_the_failover_scorer_reads_old_and_new_start_lines_alike():
         blocks, {0: [new]}, 0
     )
     assert score.runner_problems(blocks, {0: [new]}, 0) == {b: [] for b in range(score.BLOCKS)}
+
+
+def linked(sysfs: Path, node: Path) -> Path:
+    """A file whose st_dev's /sys/dev/block entry (under sysfs) links to node."""
+    f = sysfs / "probe.dat"
+    f.write_bytes(b"x")
+    dev = f.stat().st_dev
+    link = sysfs / "dev" / "block" / f"{probe.os.major(dev)}:{probe.os.minor(dev)}"
+    link.parent.mkdir(parents=True, exist_ok=True)
+    link.symlink_to(node)
+    return f
+
+
+def test_a_model_that_is_not_utf8_gives_none_not_an_exception(tmp_path):
+    nv = disk(tmp_path, "nvme0n1", None)
+    (nv / "device" / "model").write_bytes(b"\xff\xfe bad \x80\n")
+    assert probe.backing_disks(linked(tmp_path, nv), sys_root=tmp_path) is None
+
+
+def test_a_slaves_directory_that_cannot_be_listed_gives_none(tmp_path):
+    nv = disk(tmp_path, "nvme0n1", "M")
+    dm = stacked(tmp_path, "dm-0", [nv])
+    f = linked(tmp_path, dm)
+    (dm / "slaves").chmod(0)
+    try:
+        if probe.os.access(dm / "slaves", probe.os.R_OK):
+            pytest.skip("running as a user that can read a mode-0 directory")
+        assert probe.backing_disks(f, sys_root=tmp_path) is None
+    finally:
+        (dm / "slaves").chmod(0o755)
+
+
+def test_a_slave_linking_to_itself_gives_none(tmp_path):
+    dm = stacked(tmp_path, "dm-0", [])
+    (dm / "slaves" / "loop").symlink_to(dm / "slaves" / "loop")
+    assert probe.backing_disks(linked(tmp_path, dm), sys_root=tmp_path) is None
+
+
+def test_the_probe_still_writes_its_start_line_when_the_walk_raises(tmp_path, monkeypatch):
+    def boom(*a, **k):
+        raise RuntimeError("symlink loop")
+
+    monkeypatch.setattr(probe, "disks_under", boom)
+    nv = disk(tmp_path, "nvme0n1", "M")
+    linked(tmp_path, nv)
+    real = probe.backing_disks
+    monkeypatch.setattr(probe, "backing_disks", lambda p: real(p, sys_root=tmp_path))
+    out = tmp_path / "out.jsonl"
+    p = probe.Probe(tmp_path / "probe.dat", out, 10.0, 10.0)
+    p.stop = True
+    p.run()
+    first = json.loads(out.read_text().splitlines()[0])
+    assert first["type"] == "start" and first["backing_disks"] is None
+
+
+def test_a_slave_link_outside_the_sysfs_root_is_not_followed(tmp_path):
+    sysfs = tmp_path / "sys"
+    outside = tmp_path / "elsewhere" / "block" / "evil"
+    (outside / "device").mkdir(parents=True)
+    (outside / "device" / "model").write_text("SECRET\n")
+    nv = disk(sysfs, "nvme0n1", "M")
+    dm = stacked(sysfs, "dm-0", [nv, outside])
+    got = probe.backing_disks(linked(sysfs, dm), sys_root=sysfs)
+    assert got == [{"name": "nvme0n1", "model": "M"}]
+
+
+def test_only_the_first_line_of_a_model_is_kept(tmp_path):
+    nv = disk(tmp_path, "nvme0n1", None)
+    (nv / "device" / "model").write_text("Model A  \nsecond line\n")
+    assert probe.disks_under(nv.resolve()) == [{"name": "nvme0n1", "model": "Model A"}]
