@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -128,7 +129,12 @@ def test_a_cycle_of_stacked_devices_ends_with_no_disk(tmp_path):
     a = stacked(tmp_path, "dm-0", [])
     b = stacked(tmp_path, "dm-1", [a])
     (a / "slaves" / "dm-1").symlink_to(b)
-    assert probe.disks_under(a.resolve()) == []
+    got = []
+    t = threading.Thread(target=lambda: got.append(probe.disks_under(a.resolve())), daemon=True)
+    t.start()
+    t.join(timeout=5.0)  # a walk that loops fails here in seconds, not at the job's limit
+    assert not t.is_alive(), "the walk did not end within 5 s"
+    assert got == [[]]
 
 
 def test_a_dangling_slave_link_is_skipped(tmp_path):
@@ -262,3 +268,64 @@ def test_only_the_first_line_of_a_model_is_kept(tmp_path):
     nv = disk(tmp_path, "nvme0n1", None)
     (nv / "device" / "model").write_text("Model A  \nsecond line\n")
     assert probe.disks_under(nv.resolve()) == [{"name": "nvme0n1", "model": "Model A"}]
+
+
+def old_disk_model_read(disk: Path) -> str:
+    """disk_model's model read before the first-line rule (d05c016)."""
+    return (disk / "device" / "model").read_text().strip()
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "Virtual Disk    \n",
+        "MSFT NVMe Accelerator v1.0\n",
+        "Amazon Elastic Block Store              \n",
+        "  M  ",
+    ],
+)
+def test_disk_model_reads_a_one_line_model_exactly_as_before(tmp_path, raw):
+    nv = disk(tmp_path, "nvme0n1", None, ("nvme0n1p1",))
+    (nv / "device" / "model").write_text(raw)
+    got = probe.disk_model(linked(tmp_path, nv / "nvme0n1p1"), sys_root=tmp_path)
+    assert got == old_disk_model_read(nv) and got.encode() == old_disk_model_read(nv).encode()
+
+
+def test_disk_model_keeps_a_models_first_line_and_blank_stays_empty(tmp_path):
+    nv = disk(tmp_path, "nvme0n1", None)
+    (nv / "device" / "model").write_text("Model A  \nsecond line\n")
+    assert probe.disk_model(linked(tmp_path, nv), sys_root=tmp_path) == "Model A"
+    (nv / "device" / "model").write_text("   \n")
+    assert probe.disk_model(tmp_path / "probe.dat", sys_root=tmp_path) == ""
+
+
+def test_disk_model_with_a_non_utf8_model_gives_none(tmp_path):
+    nv = disk(tmp_path, "nvme0n1", None)
+    (nv / "device" / "model").write_bytes(b"\xff\xfe bad \x80\n")
+    assert probe.disk_model(linked(tmp_path, nv), sys_root=tmp_path) is None
+
+
+def test_the_start_line_is_written_when_the_probe_files_own_disk_has_a_bad_model(
+    tmp_path, monkeypatch
+):
+    nv = disk(tmp_path, "nvme0n1", None)
+    (nv / "device" / "model").write_bytes(b"\xff\xfe bad \x80\n")
+    data = linked(tmp_path, nv)
+    real_dm, real_bd = probe.disk_model, probe.backing_disks
+    monkeypatch.setattr(probe, "disk_model", lambda p: real_dm(p, sys_root=tmp_path))
+    monkeypatch.setattr(probe, "backing_disks", lambda p: real_bd(p, sys_root=tmp_path))
+    out = tmp_path / "out.jsonl"
+    p = probe.Probe(data, out, 10.0, 10.0)
+    p.stop = True
+    p.run()
+    first = json.loads(out.read_text().splitlines()[0])
+    assert first["type"] == "start"
+    assert first["disk_model"] is None and first["backing_disks"] is None
+
+
+def test_a_node_directly_under_the_sysfs_root_does_not_take_the_root_as_its_disk(tmp_path):
+    (tmp_path / "dev" / "block").mkdir(parents=True)  # sysfs has a dev directory at its root
+    node = tmp_path / "sda1"
+    node.mkdir()
+    (node / "partition").write_text("1\n")
+    assert probe.disks_under(node.resolve()) == [{"name": "sda1", "model": None}]

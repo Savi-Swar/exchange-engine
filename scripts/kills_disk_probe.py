@@ -70,16 +70,20 @@ def mount_of(path: Path) -> dict | None:
     return best
 
 
-def disk_model(path: Path) -> str | None:
+def disk_model(path: Path, sys_root: Path = Path("/sys")) -> str | None:
     """The model of the disk holding path, from /sys/dev/block/MAJ:MIN of its st_dev
     (the mount's device may be /dev/root, which names no disk). None on a stacked
-    device (device-mapper, md), which has no model of its own: see backing_disks."""
+    device (device-mapper, md), which has no model of its own: see backing_disks.
+    Only the model file's first line is kept (a one-line model reads as before; a blank
+    one is still ""). Any failure gives None, so it can never stop the probe before its
+    start line."""
     try:
         dev = os.stat(path).st_dev
-        node = Path(f"/sys/dev/block/{os.major(dev)}:{os.minor(dev)}").resolve()
+        node = (sys_root / "dev" / "block" / f"{os.major(dev)}:{os.minor(dev)}").resolve()
         disk = node.parent if (node / "partition").exists() else node
-        return (disk / "device" / "model").read_text().strip()
-    except OSError:
+        lines = (disk / "device" / "model").read_text().strip().splitlines()
+        return lines[0].strip() if lines else ""
+    except Exception:  # noqa: BLE001 - a recorded-only field must not stop the probe
         return None
 
 
@@ -120,7 +124,7 @@ def disks_under(start: Path, root: Path | None = None) -> list[dict]:
             continue
         # A partition's disk is its parent directory, when that is a block device
         # (has a dev file); otherwise the node stands for itself.
-        part = (node / "partition").exists() and (node.parent / "dev").exists()
+        part = (node / "partition").exists() and (node.parent / "dev").is_file()
         disk = node.parent if part else node
         try:
             lines = (disk / "device" / "model").read_text().strip().splitlines()
