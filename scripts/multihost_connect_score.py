@@ -35,9 +35,9 @@ Claims (claims 2 to 6 need claim 1; a figure a row did not record makes its clai
     orders sent; engine rows' 3 shard logs replay identically; the trace's measured
     count equals loadgen's; the concurrent probe covers the run and every probe
     (concurrent, both idle) came back; both 100-ping references; loadgen records
-    connect_ns (the connect-first build); the trace records the steady rule's figures;
-    no scored row carries the shard trace or a sampler; the configuration is the
-    prediction's (CONFIG)
+    connect_ns above 0 (the connect-first build; other clients record 0); the trace
+    records the steady rule's figures; no scored row carries the shard trace or a
+    sampler; the configuration is the prediction's (CONFIG)
   2 B1 (PRIMARY): every scored row, exact RTT p99 minus idle100 p99 <= 5 ms
   3 B2: every scored row, exact RTT p99 minus the concurrent probe's run p99 <= 5 ms
   4 B3: every scored row, steady RTT p99 minus the probe's steady p99 <= 5 ms
@@ -165,7 +165,7 @@ def per_row(r: dict) -> dict:
         and tb.get("n") == 100
         and ta.get("n") == 100
         and isinstance(lg.get("connect_ns"), int)
-        and lg["connect_ns"] >= 0
+        and lg["connect_ns"] > 0
         and "steady_from_s_effective" in tr
         and tr.get("late_limit_ms") == BEHIND_LIMIT_MS
         and not any(k in r for k in DIAG_ONLY)
@@ -298,11 +298,9 @@ def claim6(d: dict, sound: bool) -> dict:
     out: dict = {"spikes": [], "steady_seconds": 0, "unresolved_seconds": 0}
     bound = clock_bound_ns(d)
     out["clock_bound_ms"] = ms(bound)
-    rows_ok = (
-        len(cell) == len(diag) == len(DIAG_BLOCKS) * len(ARMS)
-        and set(cell) == {(b, a) for b in DIAG_BLOCKS for a in ARMS}
-        and all(r.get("where") == "remote" for r in diag)
-    )
+    rows_ok = len(cell) == len(diag) == len(DIAG_BLOCKS) * len(ARMS) and set(cell) == {
+        (b, a) for b in DIAG_BLOCKS for a in ARMS
+    }  # a diagnostic row that is not remote already fails claim 1
     if not sound:
         return {**out, "value": None, "reason": "void: claim 1 not met"}
     if not rows_ok or not all(diag_sound(r) for r in diag):

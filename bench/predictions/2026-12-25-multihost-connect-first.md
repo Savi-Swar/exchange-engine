@@ -153,7 +153,8 @@ reads the 4 diagnostic rows.
    - the concurrent probe covers the run, and every probe (concurrent, both idle) came
      back;
    - both 100-ping references present (n = 100);
-   - loadgen records `connect_ns` (the connect-first build);
+   - loadgen records `connect_ns` above 0 (the connect-first shared client; other
+     clients record 0);
    - the trace records the steady rule's figures with the 50 ms limit;
    - no scored row carries the shard trace or a sampler;
    - the configuration is this file's: rate 150,000, warmup 30,000, rows remote, trace

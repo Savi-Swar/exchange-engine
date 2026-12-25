@@ -258,6 +258,8 @@ def first_scored(r):
     lambda r: first_scored(r)["tunnel_before"].update(n=99),
     lambda r: first_scored(r)["loadgen"].pop("connect_ns"),
     lambda r: first_scored(r)["loadgen"].update(connect_ns=-1),
+    lambda r: first_scored(r)["loadgen"].update(connect_ns=0),
+    lambda r: first_scored(r).update(probe_idle_before={}),
     lambda r: first_scored(r)["trace"].pop("steady_from_s_effective"),
     lambda r: first_scored(r)["trace"].update(late_limit_ms=100.0),
     lambda r: first_scored(r).update(residence={"shards": 3}),
@@ -271,6 +273,37 @@ def first_scored(r):
 ])  # fmt: skip
 def test_soundness_needs_each_check(mutate):
     assert unsound(mutate)
+
+
+def test_a_probe_of_one_sent_and_back_is_sound():
+    r = result()
+    r["rows"][0]["probe_idle_after"].update(sent=1, received=1)
+    assert cs.score(r)["claims"][N[0]] is True
+
+
+def test_a_missing_100_ping_p99_fails_b1_and_records_no_reference():
+    r = result()
+    r["rows"][2]["tunnel_after"].pop("p99_ms")
+    s = cs.score(r)
+    assert s["claims"][N[0]] is True and s["claims"][N[1]] is False
+    assert s["rows"][2]["idle100_p99_ms"] is None and s["rows"][2]["added_ms"]["b1_idle100"] is None
+
+
+def test_the_reported_send_range_covers_the_whole_seconds():
+    s = score({(1, "engine"): {"sends": {0: 142_500, 12: 157_500, 13: 1}}})
+    assert s["rows"][3]["sends_whole_seconds"] == [142_500, 157_500]
+    r = result()
+    r["rows"][3]["trace"]["sends_per_second"][4]["sends"] = None
+    assert cs.score(r)["rows"][3]["sends_whole_seconds"] is None
+
+
+def test_a_run_with_one_whole_second_is_judged_on_it():
+    r = result()
+    tr = r["rows"][0]["trace"]
+    tr["whole_seconds"], tr["sends_per_second"] = 1, [{"second": 0, "sends": 150_000}]
+    assert cs.sends_in_band(tr) is True
+    tr["sends_per_second"][0]["sends"] = 142_499
+    assert cs.sends_in_band(tr) is False
 
 
 def test_the_99_percent_edge():
@@ -408,7 +441,7 @@ def test_the_steady_window_follows_the_rule_s_second():
     x = c6({(0, "echo"): {"spikes": {U0 + 2: (60.0, 38.0)}, "k": 3}})
     assert x["value"] is None  # the window opens at U0 + 3
     y = c6({(0, "echo"): {"spikes": {U0 + 2: (60.0, 38.0)}, "k": None}})
-    assert y["value"] is None and y["steady_seconds"] == 33
+    assert y["value"] is None and y["steady_seconds"] == 33 and y["unresolved_seconds"] == 0
 
 
 @pytest.mark.parametrize("clock", [
@@ -471,6 +504,12 @@ def test_a_dry_diagnostic_row_cannot_score_held():
     assert s["claims"][N[5]] is None and s["claim6"]["reason"] == "void: diagnostic rows unsound"
 
 
+def test_a_shard_entry_with_no_request_count_counts_none():
+    r = result(diag_over=SPIKE)
+    diag_rows(r)[0]["residence"]["per_shard"] = [{"requests": 1_999_999}, {}]
+    assert cs.score(r)["claim6"]["reason"] == "void: diagnostic rows unsound"
+
+
 def test_a_partial_diagnostic_row_cannot_score_held():
     """Residence from fewer requests than were sent (a shard whose trace stopped early):
     void, never held, even with every recorded second under 1 ms."""
@@ -492,6 +531,86 @@ def test_samplers_are_not_read_by_any_claim():
         x["path_client"] = {"error": "OSError", "rc": 1}
         x.pop("path_shards")
     assert cs.score(r)["claims"] == dict.fromkeys(N, True)
+
+
+def test_a_local_diagnostic_row_fails_claim_1_first():
+    r = result(diag_over=SPIKE)
+    diag_rows(r)[0]["where"] = "local"
+    s = cs.score(r)
+    assert s["claims"][N[0]] is False and s["claim6"]["reason"] == "void: claim 1 not met"
+
+
+def test_a_last_send_on_a_second_boundary_keeps_that_second():
+    r = result(diag_over={(0, "echo"): {"spikes": {U0 + 12: (60.0, 38.0)}}})
+    d = next(x for x in diag_rows(r) if (x["block"], x["arm"]) == (0, "echo"))
+    d["trace"]["last_send_unix_ns"] = (U0 + 13) * S
+    assert cs.score(r)["claim6"]["value"] is True
+    d["trace"]["last_send_unix_ns"] = (U0 + 13) * S - 1
+    assert cs.score(r)["claim6"]["value"] is None
+
+
+def test_a_probe_second_with_no_record_or_no_p99_is_unresolved():
+    r = result(diag_over=SPIKE)
+    d = diag_rows(r)[0]
+    d["probe_concurrent"]["per_unix_second"] = [
+        x for x in d["probe_concurrent"]["per_unix_second"] if x["unix_s"] != U0 + 5
+    ]
+    x = cs.score(r)["claim6"]
+    assert x["value"] is None and x["unresolved_seconds"] == 1
+    r = result(diag_over=SPIKE)
+    d = diag_rows(r)[0]
+    next(y for y in d["probe_concurrent"]["per_unix_second"] if y["unix_s"] == U0 + 5).pop("p99_ns")
+    x = cs.score(r)["claim6"]
+    assert x["value"] is None and x["unresolved_seconds"] == 1
+
+
+def test_an_order_second_with_no_p99_is_not_a_spike():
+    r = result(diag_over=SPIKE)
+    d = diag_rows(r)[0]
+    next(y for y in d["trace"]["per_unix_second"] if y["unix_s"] == U0 + 5).pop("p99_ns")
+    x = cs.score(r)["claim6"]
+    assert x["value"] is None and x["unresolved_seconds"] == 0
+
+
+def test_a_clock_reading_with_no_bound_voids_claim_6():
+    clock = {"before": {"offset_ns": 0, "n": 5}, "after": {"offset_ns": 0, "bound_ns": 1, "n": 5}}
+    assert c6(SPIKE, clock)["reason"].startswith("void: clock")
+
+
+def test_the_pair_and_the_ranges_are_reported():
+    s = score({(0, "engine"): {"behind": 12_345_678}, (2, "echo"): {"behind": 3_000_001}})
+    assert s["pair"]["nat"] == {"mode": "both"}
+    assert s["pair"]["shards"]["region"] == "eastus"
+    assert s["ranges_ms"]["max_behind"] == [3.0, 12.346]
+    assert s["ranges_ms"]["added_b1_idle100"] == [3.0, 3.0]
+    r = result()
+    for x in r["rows"]:
+        x["loadgen"].pop("connect_ns")
+    assert cs.score(r)["ranges_ms"]["connect"] is None
+
+
+@pytest.mark.parametrize("argv", [[], ["build"], ["nope", "x"], ["outcome", "nope", "x"],
+                                  ["outcome", "build"], ["check", "a", "b"]])  # fmt: skip
+def test_main_prints_usage_and_returns_2_on_bad_arguments(argv, capsys):
+    assert cs.main(argv) == 2
+    assert "multihost_connect_score.py build RESULT.json" in capsys.readouterr().err
+
+
+def test_the_script_runs_as_a_command(tmp_path):
+    p = tmp_path / "r.json"
+    p.write_text(json.dumps(result(diag_over=SPIKE)))
+    script = str(REPO / "scripts" / "multihost_connect_score.py")
+    b = subprocess.run([sys.executable, "-I", script, "build", str(p)], capture_output=True,
+                       text=True)  # fmt: skip
+    assert b.returncode == 0 and p.read_text().startswith('{\n "')
+    c = subprocess.run([sys.executable, "-I", script, "check", str(p)], capture_output=True,
+                       text=True)  # fmt: skip
+    assert c.returncode == 0 and "matches" in c.stdout
+    q = tmp_path / "a.json"
+    q.write_text(json.dumps({"attempts": [{"run_id": 3, "no_tunnel_report": "x"}]}))
+    o = subprocess.run([sys.executable, "-I", script, "outcome", "build", str(q)],
+                       capture_output=True, text=True)  # fmt: skip
+    assert o.returncode == 0 and q.read_text().startswith('{\n "')
 
 
 def test_build_then_check_round_trips(tmp_path):
