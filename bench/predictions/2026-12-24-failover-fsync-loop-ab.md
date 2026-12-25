@@ -635,3 +635,34 @@ in some blocks; the pooled p99 per arm is the same under either rule.
    wide (28.2 to 31.8 s) and measured from each block's kill 0. 12-22's worst kill (23.9 s)
    falls only inside the wider window. So the expectations given (about 0.07, 1.4 and 3.4)
    are arithmetic on a window drawn after the fact, not a test.
+
+**Correction: the Raft files A/B's run date and disks (2026-12-25, after review; no claim changes).**
+
+1. The Raft files A/B cited here was predicted on 2026-12-23
+   (`2026-12-23-raft-files-ab.md`), but its three scored runs were made on 2026-12-24. Their
+   `createdAt` times in the offload repo were 05:31:07Z (51518343797), 05:53:26Z (51521586800)
+   and 06:15:54Z (51524956481). Wherever this file calls that run "12-23", read "the Raft
+   files A/B (predicted 2026-12-23, run 2026-12-24)":
+   - line 492 ("the 12-23 Raft files A/B");
+   - line 544 (the heading "The same configuration on 12-23", "The 12-23 Raft files A/B"
+     and "12-23 seeded each gap");
+   - line 605 (the alignment list's "12-23" item);
+   - line 614 ("12-23: 13 of 600 kills");
+   - line 633 ("the 12-22 and 12-23 alignments").
+2. All three of that A/B's scored runners had the MSFT NVMe Accelerator v1.0 disk, and only
+   one of them had slow kills (`bench/results/raft-files-ab-gha-3e55b61/0{3,4,6}-*/raft-files-ab.json`,
+   v2 arm):
+   - folder 03, an AMD EPYC 9V74: 13 of its 200 v2 kills at 100 ms or more;
+   - folder 04, an AMD EPYC 9V74: 0 of 200;
+   - folder 06, an Intel Xeon Platinum 8573C: 0 of 200.
+
+   Its three gated-out draws had Virtual Disk: folders 01 and 02, AMD EPYC 7763, and folder
+   05, Xeon 8573C. So line 492's "the disk on which the 12-23 Raft files A/B saw its stalls"
+   is a disk all three of its scored runners had; two of those had no slow kill in 200.
+   Neither the disk model nor the CPU model separates the runner with slow kills from the
+   other two. Line 544 already gave the per-runner counts and disks correctly.
+3. That A/B ran through the offload repo (Savi-Swar/offload, ubuntu-latest, gated on the
+   disk model), not through this repo's `soaks.yml`.
+4. The probe spans given as "about 65 minutes per runner" (line 548) were 66.3, 66.0 and
+   68.1 minutes, by the probe files' own first and last records. No rate in this file was
+   computed from 65.
