@@ -19,7 +19,7 @@ leader kills, and shards on Kubernetes.
 
 ## Headline results
 
-Misses stay in the table, marked in their rows: 4 rows say **not met**, one says **not reachable**, two report a pre-registered claim missed (tick to trade, Raft log files), and the ten-shards row gives its RTT p99 against a predicted 2 ms. The rows under "Platform and services" keep their earlier order and wording.
+Misses stay in the table, marked in their rows: 4 rows say **not met**, one says **not reachable**, three report a pre-registered claim missed (tick to trade, Raft log files, websocket fan-out), and the ten-shards row gives its RTT p99 against a predicted 2 ms. The rows under "Platform and services" keep their earlier order and wording.
 
 | | Result |
 |---|---|
@@ -39,6 +39,7 @@ Misses stay in the table, marked in their rows: 4 rows say **not met**, one says
 | Failover, kill to the next accepted order (3 x 1,000 kills on Actions); target: every one under 100 ms, **not met** | fsync on, v1 Raft files, the code of 2026-12-22 (`3d87352`, pre-registered, three runners, two CPU models): median 65.8 to 68.3 ms, p99 93.4 to 99.8 ms; **2,986 of 3,000** under 100 ms, 12 of the 14 slower ones with a replica's loop stalled. No runner was an AMD EPYC 9V74, the model on which those stalls were most common in exploration, so this figure may be the better side of the runner draw; the first scored run, before a Raft TCP fix, is in Failover tail. Fsync on, v2 Raft files (the server's default since 2026-12-24; `85233c1`, 2026-12-24, pre-registered A/B, three runners, two CPU models): this run met the row, **3,000 of 3,000** under 100 ms, median 63.6 ms, p99 90.6 ms, max 96.8 ms. Its runners were two AWS Xeon 6975P-C (root on device-mapper over Amazon EBS and EC2 instance-store NVMe) and one Azure EPYC 7763 (Virtual Disk), none with the MSFT NVMe Accelerator disk that all three scored runners of the Raft files A/B (predicted 2026-12-23, run 2026-12-24) had (the 2026-12-22 run's disk model is not recorded); the fsync probe saw 2, 0 and 7 syncs of 20 ms or more in 66 to 68 minutes of probing each. The same server, store and fsync flags had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B, all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups ([Raft files A/B](bench/predictions/2026-12-23-raft-files-ab.md#outcome-2026-12-24-three-scored-runners-at-3e55b61)), so the row is not met. Fsync off the loop (`--raft-fsync-async`), same run: 2,999 of 3,000; the one slower kill, 133.7 ms, classed disk ([outcome](bench/predictions/2026-12-24-failover-fsync-loop-ab.md#outcome-2026-12-24-run-51657856929-at-85233c1)). Fsync off (`48ec449`, 2026-12-07): median 65.5 to 65.9 ms, p99 91.8 to 93.9 ms; 2,994 of 3,000 under 100 ms, including all 2,986 in which no replica's loop stalled (see Failover tail) |
 | **Ten shards, one per machine**: 10 GitHub runners (4 vCPUs each, 10 runners of 5 CPU models), one shard and its load generator on each, binary protocol over loopback, every load generator started on one wall-clock instant | **9,964,045 orders/s** answered together in one 10.036 s window at 1M/s per shard, every shard log replayed identically. RTT p99 62.9 to 218.1 ms at that rate, against a predicted 2 ms (see Ten shards, one per runner). A scored rerun (2026-12-25) with every book reserved at 524,288 orders, on 10 runners of six CPU models: RTT p99 **MISSED** again, 113.2 ms on one runner against 0.26 to 1.38 ms on the other nine, where the claim needed every runner under 2 ms; no book grew |
 | Market-data fan-out to 1,000 subscribers over the shard's UDP multicast feed, pre-registered on 8 runners of four CPU models (4 vCPUs each; the subscribers share the shard's runner, loopback) | **p99 under 2 ms on all 8 runners**: 0.70 to 1.65 ms at 100 orders/s, every update delivered. On loopback the shard makes all 1,000 copies, where a network switch would make them, so its side is an upper bound; 2 of 12 unscored probes the same day missed (see the fan-out section) |
+| Market-data fan-out to 1,000 subscribers over the **websocket gateway**, pre-registered on 8 runners of five CPU models (4 vCPUs each; the shard, the gateway and the subscribers share one runner, loopback) | **MISSED**: the claim that every runner is under 2 ms was not held (forecast 0.02); 0 of 8 runners under 2 ms. Runner p99 (worst of 3) 2.603 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763, at 100 orders/s, every update delivered (see the fan-out section) |
 | Auction service: the roadmap's target of 1M auctions/s through the service | **Not reachable over unary gRPC on a 4-CPU runner**: at most about 100,000/s by the cheapest measured CPU cost (one unscored run). On the 3 A/B runners the gRPC callback server's ceiling was 34,029 to 48,885/s, 1.44 to 1.66 times the sync server's 20,610 to 33,684/s in the same jobs; one unscored change arm on an EPYC 9V45 reached 72,044/s. **Restated** as 1M/s per core in process, **met** at 1,356,080 to 1,831,483/s on one CPU on 4 runners, plus the service's throughput per runner with its server CPU per auction, 24 to 35 µs at the ceiling on the 3 A/B runners ([ceiling run](bench/results/ceiling-auction-gha-49431811810-20261215.json), [callback A/B](bench/results/callback-auction-ab-gha-49619212732-20261215.json); see Auction service). Load generator sending in bursts of its thread count (`--schedule burst`) |
 | Auction service over binary entry: the same target, 2 shards and the load generator on one 4-vCPU runner | **Met** on 3 runners: 1,049,960 to 1,049,980 auctions/s answered at 1.05M/s offered, every answer equal to its shard's log; server CPU 1.061 to 1.789 µs per auction, 0.045 to 0.057 of the gRPC front end's in the same jobs. Bidders in process ([result](bench/results/eba1-auction-1m-gha-50266799034-50266822357-50266846485-20261218.json), `bench/predictions/2026-12-17-auction-1m.md`, 7 of 7 claims held; see Auction service). The gRPC comparison's load generator sent in bursts of its thread count (`--schedule burst`) |
 | Auction service under bidder faults: a 7-day week through the gRPC exchange at 2,000 auctions/s, with one healthy, one flaky (5% of calls dropped), one hung then killed and one always-slow (80 ms) remote bidder; pre-registered, on three runners of three CPU models (4 vCPUs each, loopback) | **11 of 11 claims held on all 3 runners**: budget pacing within 1% of each day's target on 49 of 49 advertiser-days per runner (worst 0.280%, none overspent), read from the exchange's log; a bidder hang cost 136 to 141 timeouts and a bidder kill 69 to 78 errors over each 40 s fault (the breaker open for nearly all of it), and the healthy bidder never failed; every auction answered and the log replayed identically ([score](bench/results/faults-week-auction-score-gha-51284793698-51289663917-51294615086.json), `bench/predictions/2026-12-23-auction-faults.md`). A day here is 400,000 auctions, not 24 hours |
@@ -1280,7 +1281,9 @@ on one host, where a network switch would make them; the first scored UDP run mi
 AMD EPYC 9V45, and 2 of 12 unscored probes earlier the same day missed. UDP and websocket:
 the last paragraphs of this section. gRPC: see the end of this section: in the timing trace the
 largest stage was the server's write pass to the 1,000 streams, and a client at about half the
-CPU cost lowered p99 to 4.1 ms at best, at 100 orders/s).
+CPU cost lowered p99 to 4.1 ms at best, at 100 orders/s). The websocket gateway's own
+pre-registered run on 8 runners **MISSED** on 2026-12-25, with no runner under 2 ms (the last
+paragraphs of this section).
 
 gRPC fan-out misses the roadmap target (1,000 subscribers at p99 under 2 ms) by
 far. On one 4-vCPU GitHub Actions runner holding the shard, the order sender and
@@ -1457,6 +1460,42 @@ next is the clients and the gateway sharing one runner. Prediction (7 of 7 held 
 the EPYC 7763, 6 of 7 on each Xeon: two writers missed the predicted 0.7× in at least one
 run order there) and outcome: `bench/predictions/2026-12-12-ws-writers.md`. Results:
 `bench/results/wswriters-gha-48936715255-20261212.json`.
+
+**Websocket fan-out on 8 runners, pre-registered (2026-12-25): MISSED.** The claim that every
+runner is under 2 ms was not held: 0 of 8 runners were under 2 ms (forecast 0.02). The best
+runner was a Xeon 6973P-C at 2.603 ms and the worst an EPYC 7763 at 6.101 ms. The bench is
+the one above (1,000 connections at 100 orders/s for 20 s, 3 client reader threads) with 4
+gateway writers, and two writer paths alternating, 3 repeats each per runner: the original
+(poll, a copy of each frame per connection) and the opt-in path added on 2026-12-25 (epoll,
+one writev per connection per batch from the shared frames). A runner's p99 is the worst of
+its 3 exact p99s on the new path. The 8 jobs ran one at a time at one commit, on 8 runners of
+five CPU models, and every job counted. The other four claims held. No runner was under 2 ms,
+with all 8 whole (forecast 0.70). The new path's p99 was no worse than the original's, at a
+median paired ratio of 0.975 and 0.966 in the two run orders (forecast 0.35). Its gateway CPU
+per delivery was at least 0.90× the original's, at a median paired ratio of 0.959 and 0.963
+(forecast 0.80). Every runner returned 3 whole runs of each path (forecast 0.85).
+
+| Dispatch | CPU (8 runners of five CPU models) | New path p99 | Original p99 |
+| -------- | ---------------------------------- | ------------ | ------------ |
+| 1        | Xeon Platinum 8573C                | 4.320 ms     | 4.360 ms     |
+| 2        | Xeon 6975P-C                       | 3.297 ms     | 3.444 ms     |
+| 3        | Xeon 6973P-C                       | 2.603 ms     | 2.889 ms     |
+| 4        | EPYC 7763                          | 6.101 ms     | 5.752 ms     |
+| 5        | EPYC 9V45                          | 4.697 ms     | 4.793 ms     |
+| 6        | EPYC 9V45                          | 4.249 ms     | 4.194 ms     |
+| 7        | Xeon Platinum 8573C                | 3.613 ms     | 3.741 ms     |
+| 8        | EPYC 9V45                          | 4.546 ms     | 4.128 ms     |
+
+Expected figures (not scored): the prediction's bands held where it gave them, 2.8 to 3.6
+ms on the Xeon 6975P-C and 5.5 to 6.9 ms on the EPYC 7763. Also seen, not scored, on the 8
+runners of five CPU models: the new path's p99 was higher than the original's on 3 of them,
+and 2 of the 24 paired CPU ratios were below 0.90 (0.889 and 0.896); claim 4 is scored on
+the median of each run order.
+No cause is claimed for any difference between runners. Limits: loopback on one runner,
+where the shard, the gateway, the order sender and the 1,000 subscribers share 4 vCPUs.
+Prediction, the readings recorded before the run, and outcome:
+`bench/predictions/2026-12-25-ws-target.md`. Result:
+`bench/results/ws-target-score-20261225.json`.
 
 FIX 4.4 gateway (session layer in `src/fix/`, acceptor in `src/server/fix_gateway_main.cpp`):
 

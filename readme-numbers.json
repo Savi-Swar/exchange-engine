@@ -13884,6 +13884,320 @@
    "number": "335,444",
    "file": "bench/results/tenshard-reserve-gha-51776372289.json",
    "path": "claims.3_peak_rss_under_1gib_every_shard.max_vmhwm_kb"
+  },
+  {
+   "context": "Market-data fan-out to 1,000 subscribers over the **websocket gateway**, pre-registered on 8 runners of five CPU models (4 vCPUs each;",
+   "number": "1,000",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "raw.51827127530.wstarget.runs.0.subscribers"
+  },
+  {
+   "context": "Market-data fan-out to 1,000 subscribers over the **websocket gateway**, pre-registered on 8 runners of five CPU models (4 vCPUs each;",
+   "number": "8",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "dispatched"
+  },
+  {
+   "context": "Market-data fan-out to 1,000 subscribers over the **websocket gateway**, pre-registered on 8 runners of five CPU models (4 vCPUs each;",
+   "number": "4",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "raw.51827127530.wstarget.machine.cores"
+  },
+  {
+   "context": "**MISSED**: the claim that every runner is under 2 ms was not held (forecast 0.02); 0 of 8 runners under 2 ms. Runner p99 (worst of 3) 2.603 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763, at 100 orders/s, every update delivered",
+   "number": "0",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "under_target"
+  },
+  {
+   "context": "**MISSED**: the claim that every runner is under 2 ms was not held (forecast 0.02); 0 of 8 runners under 2 ms. Runner p99 (worst of 3) 2.603 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763, at 100 orders/s, every update delivered",
+   "number": "8",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "dispatched"
+  },
+  {
+   "context": "**MISSED**: the claim that every runner is under 2 ms was not held (forecast 0.02); 0 of 8 runners under 2 ms. Runner p99 (worst of 3) 2.603 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763, at 100 orders/s, every update delivered",
+   "number": "3",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "raw.51827127530.wstarget.repeats"
+  },
+  {
+   "context": "**MISSED**: the claim that every runner is under 2 ms was not held (forecast 0.02); 0 of 8 runners under 2 ms. Runner p99 (worst of 3) 2.603 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763, at 100 orders/s, every update delivered",
+   "number": "2.603",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "runners.2.p99_us",
+   "scale": 0.001
+  },
+  {
+   "context": "**MISSED**: the claim that every runner is under 2 ms was not held (forecast 0.02); 0 of 8 runners under 2 ms. Runner p99 (worst of 3) 2.603 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763, at 100 orders/s, every update delivered",
+   "number": "6.101",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "runners.3.p99_us",
+   "scale": 0.001
+  },
+  {
+   "context": "**MISSED**: the claim that every runner is under 2 ms was not held (forecast 0.02); 0 of 8 runners under 2 ms. Runner p99 (worst of 3) 2.603 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763, at 100 orders/s, every update delivered",
+   "number": "100",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "raw.51827127530.wstarget.runs.0.offered_rate"
+  },
+  {
+   "context": "**Websocket fan-out on 8 runners, pre-registered (2026-12-25): MISSED.** The claim that every runner is under 2 ms was not held: 0 of 8 runners were under 2 ms (forecast 0.02). The best runner was a Xeon 6973P-C at 2.603 ms and the worst an EPYC 7763 at 6.101 ms.",
+   "number": "8",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "dispatched"
+  },
+  {
+   "context": "**Websocket fan-out on 8 runners, pre-registered (2026-12-25): MISSED.** The claim that every runner is under 2 ms was not held: 0 of 8 runners were under 2 ms (forecast 0.02). The best runner was a Xeon 6973P-C at 2.603 ms and the worst an EPYC 7763 at 6.101 ms.",
+   "number": "0",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "under_target"
+  },
+  {
+   "context": "**Websocket fan-out on 8 runners, pre-registered (2026-12-25): MISSED.** The claim that every runner is under 2 ms was not held: 0 of 8 runners were under 2 ms (forecast 0.02). The best runner was a Xeon 6973P-C at 2.603 ms and the worst an EPYC 7763 at 6.101 ms.",
+   "number": "2.603",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "runners.2.p99_us",
+   "scale": 0.001
+  },
+  {
+   "context": "**Websocket fan-out on 8 runners, pre-registered (2026-12-25): MISSED.** The claim that every runner is under 2 ms was not held: 0 of 8 runners were under 2 ms (forecast 0.02). The best runner was a Xeon 6973P-C at 2.603 ms and the worst an EPYC 7763 at 6.101 ms.",
+   "number": "6.101",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "runners.3.p99_us",
+   "scale": 0.001
+  },
+  {
+   "context": "The bench is the one above (1,000 connections at 100 orders/s for 20 s, 3 client reader threads) with 4 gateway writers, and two writer paths alternating, 3 repeats each per runner",
+   "number": "1,000",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "raw.51827127530.wstarget.runs.0.subscribers"
+  },
+  {
+   "context": "The bench is the one above (1,000 connections at 100 orders/s for 20 s, 3 client reader threads) with 4 gateway writers, and two writer paths alternating, 3 repeats each per runner",
+   "number": "100",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "raw.51827127530.wstarget.runs.0.offered_rate"
+  },
+  {
+   "context": "The bench is the one above (1,000 connections at 100 orders/s for 20 s, 3 client reader threads) with 4 gateway writers, and two writer paths alternating, 3 repeats each per runner",
+   "number": "20",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "raw.51827127530.wstarget.seconds"
+  },
+  {
+   "context": "The bench is the one above (1,000 connections at 100 orders/s for 20 s, 3 client reader threads) with 4 gateway writers, and two writer paths alternating, 3 repeats each per runner",
+   "number": "3",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "raw.51827127530.wstarget.runs.0.ws_threads"
+  },
+  {
+   "context": "The bench is the one above (1,000 connections at 100 orders/s for 20 s, 3 client reader threads) with 4 gateway writers, and two writer paths alternating, 3 repeats each per runner",
+   "number": "3",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "raw.51827127530.wstarget.repeats"
+  },
+  {
+   "context": "A runner's p99 is the worst of its 3 exact p99s on the new path. The 8 jobs ran one at a time at one commit, on 8 runners of five CPU models, and every job counted.",
+   "number": "3",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "raw.51827127530.wstarget.repeats"
+  },
+  {
+   "context": "A runner's p99 is the worst of its 3 exact p99s on the new path. The 8 jobs ran one at a time at one commit, on 8 runners of five CPU models, and every job counted.",
+   "number": "8",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "dispatched"
+  },
+  {
+   "context": "A runner's p99 is the worst of its 3 exact p99s on the new path. The 8 jobs ran one at a time at one commit, on 8 runners of five CPU models, and every job counted.",
+   "number": "8",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "dispatched"
+  },
+  {
+   "context": "No runner was under 2 ms, with all 8 whole (forecast 0.70). The new path's p99 was no worse than the original's, at a median paired ratio of 0.975 and 0.966 in the two run orders (forecast 0.35). Its gateway CPU per delivery was at least 0.90× the original's, at a median paired ratio of 0.959 and 0.963 (forecast 0.80). Every runner returned 3 whole runs of each path (forecast 0.85).",
+   "number": "8",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "dispatched"
+  },
+  {
+   "context": "No runner was under 2 ms, with all 8 whole (forecast 0.70). The new path's p99 was no worse than the original's, at a median paired ratio of 0.975 and 0.966 in the two run orders (forecast 0.35). Its gateway CPU per delivery was at least 0.90× the original's, at a median paired ratio of 0.959 and 0.963 (forecast 0.80). Every runner returned 3 whole runs of each path (forecast 0.85).",
+   "number": "0.975",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "claims.3_new_p99_no_worse_in_each_order.median_ratio.old_first"
+  },
+  {
+   "context": "No runner was under 2 ms, with all 8 whole (forecast 0.70). The new path's p99 was no worse than the original's, at a median paired ratio of 0.975 and 0.966 in the two run orders (forecast 0.35). Its gateway CPU per delivery was at least 0.90× the original's, at a median paired ratio of 0.959 and 0.963 (forecast 0.80). Every runner returned 3 whole runs of each path (forecast 0.85).",
+   "number": "0.966",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "claims.3_new_p99_no_worse_in_each_order.median_ratio.new_first"
+  },
+  {
+   "context": "No runner was under 2 ms, with all 8 whole (forecast 0.70). The new path's p99 was no worse than the original's, at a median paired ratio of 0.975 and 0.966 in the two run orders (forecast 0.35). Its gateway CPU per delivery was at least 0.90× the original's, at a median paired ratio of 0.959 and 0.963 (forecast 0.80). Every runner returned 3 whole runs of each path (forecast 0.85).",
+   "number": "0.959",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "claims.4_new_cpu_per_delivery_at_least_0_90x_in_each_order.median_ratio.old_first"
+  },
+  {
+   "context": "No runner was under 2 ms, with all 8 whole (forecast 0.70). The new path's p99 was no worse than the original's, at a median paired ratio of 0.975 and 0.966 in the two run orders (forecast 0.35). Its gateway CPU per delivery was at least 0.90× the original's, at a median paired ratio of 0.959 and 0.963 (forecast 0.80). Every runner returned 3 whole runs of each path (forecast 0.85).",
+   "number": "0.963",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "claims.4_new_cpu_per_delivery_at_least_0_90x_in_each_order.median_ratio.new_first"
+  },
+  {
+   "context": "No runner was under 2 ms, with all 8 whole (forecast 0.70). The new path's p99 was no worse than the original's, at a median paired ratio of 0.975 and 0.966 in the two run orders (forecast 0.35). Its gateway CPU per delivery was at least 0.90× the original's, at a median paired ratio of 0.959 and 0.963 (forecast 0.80). Every runner returned 3 whole runs of each path (forecast 0.85).",
+   "number": "3",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "raw.51827127530.wstarget.repeats"
+  },
+  {
+   "context": "| Dispatch | CPU (8 runners of five CPU models) | New path p99 | Original p99 |",
+   "number": "8",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "dispatched"
+  },
+  {
+   "context": "Also seen, not scored, on the 8 runners of five CPU models: the new path's p99 was higher than the original's on 3 of them, and 2 of the 24 paired CPU ratios were below 0.90 (0.889 and 0.896); claim 4 is scored on the median of each run order.",
+   "number": "8",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "dispatched"
+  },
+  {
+   "context": "Also seen, not scored, on the 8 runners of five CPU models: the new path's p99 was higher than the original's on 3 of them, and 2 of the 24 paired CPU ratios were below 0.90 (0.889 and 0.896); claim 4 is scored on the median of each run order.",
+   "number": "0.889",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "runners.2.pairs.0.cpu_ratio"
+  },
+  {
+   "context": "Also seen, not scored, on the 8 runners of five CPU models: the new path's p99 was higher than the original's on 3 of them, and 2 of the 24 paired CPU ratios were below 0.90 (0.889 and 0.896); claim 4 is scored on the median of each run order.",
+   "number": "0.896",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "runners.6.pairs.1.cpu_ratio"
+  },
+  {
+   "context": "Limits: loopback on one runner, where the shard, the gateway, the order sender and the 1,000 subscribers share 4 vCPUs.",
+   "number": "1,000",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "raw.51827127530.wstarget.runs.0.subscribers"
+  },
+  {
+   "context": "Limits: loopback on one runner, where the shard, the gateway, the order sender and the 1,000 subscribers share 4 vCPUs.",
+   "number": "4",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "raw.51827127530.wstarget.machine.cores"
+  },
+  {
+   "context": "| 1 | Xeon Platinum 8573C | 4.320 ms | 4.360 ms |",
+   "number": "4.320",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "runners.0.p99_us",
+   "scale": 0.001
+  },
+  {
+   "context": "| 1 | Xeon Platinum 8573C | 4.320 ms | 4.360 ms |",
+   "number": "4.360",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "runners.0.old_p99_us",
+   "scale": 0.001
+  },
+  {
+   "context": "| 2 | Xeon 6975P-C | 3.297 ms | 3.444 ms |",
+   "number": "3.297",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "runners.1.p99_us",
+   "scale": 0.001
+  },
+  {
+   "context": "| 2 | Xeon 6975P-C | 3.297 ms | 3.444 ms |",
+   "number": "3.444",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "runners.1.old_p99_us",
+   "scale": 0.001
+  },
+  {
+   "context": "| 3 | Xeon 6973P-C | 2.603 ms | 2.889 ms |",
+   "number": "2.603",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "runners.2.p99_us",
+   "scale": 0.001
+  },
+  {
+   "context": "| 3 | Xeon 6973P-C | 2.603 ms | 2.889 ms |",
+   "number": "2.889",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "runners.2.old_p99_us",
+   "scale": 0.001
+  },
+  {
+   "context": "| 4 | EPYC 7763 | 6.101 ms | 5.752 ms |",
+   "number": "6.101",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "runners.3.p99_us",
+   "scale": 0.001
+  },
+  {
+   "context": "| 4 | EPYC 7763 | 6.101 ms | 5.752 ms |",
+   "number": "5.752",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "runners.3.old_p99_us",
+   "scale": 0.001
+  },
+  {
+   "context": "| 5 | EPYC 9V45 | 4.697 ms | 4.793 ms |",
+   "number": "4.697",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "runners.4.p99_us",
+   "scale": 0.001
+  },
+  {
+   "context": "| 5 | EPYC 9V45 | 4.697 ms | 4.793 ms |",
+   "number": "4.793",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "runners.4.old_p99_us",
+   "scale": 0.001
+  },
+  {
+   "context": "| 6 | EPYC 9V45 | 4.249 ms | 4.194 ms |",
+   "number": "4.249",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "runners.5.p99_us",
+   "scale": 0.001
+  },
+  {
+   "context": "| 6 | EPYC 9V45 | 4.249 ms | 4.194 ms |",
+   "number": "4.194",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "runners.5.old_p99_us",
+   "scale": 0.001
+  },
+  {
+   "context": "| 7 | Xeon Platinum 8573C | 3.613 ms | 3.741 ms |",
+   "number": "3.613",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "runners.6.p99_us",
+   "scale": 0.001
+  },
+  {
+   "context": "| 7 | Xeon Platinum 8573C | 3.613 ms | 3.741 ms |",
+   "number": "3.741",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "runners.6.old_p99_us",
+   "scale": 0.001
+  },
+  {
+   "context": "| 8 | EPYC 9V45 | 4.546 ms | 4.128 ms |",
+   "number": "4.546",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "runners.7.p99_us",
+   "scale": 0.001
+  },
+  {
+   "context": "| 8 | EPYC 9V45 | 4.546 ms | 4.128 ms |",
+   "number": "4.128",
+   "file": "bench/results/ws-target-score-20261225.json",
+   "path": "runners.7.old_p99_us",
+   "scale": 0.001
   }
  ],
  "literal": [
@@ -18289,6 +18603,226 @@
    "context": "the 2026-12-18 miss above stands, and this run, with the reserve, missed the 2 ms claim, on cell 0.",
    "number": "0",
    "reason": "the cell's number (cells are 0 to 9)"
+  },
+  {
+   "context": "**MISSED**: the claim that every runner is under 2 ms was not held (forecast 0.02); 0 of 8 runners under 2 ms. Runner p99 (worst of 3) 2.603 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763, at 100 orders/s, every update delivered",
+   "number": "2",
+   "reason": "the roadmap target in the pre-registered rule, bench/predictions/2026-12-25-ws-target.md"
+  },
+  {
+   "context": "**MISSED**: the claim that every runner is under 2 ms was not held (forecast 0.02); 0 of 8 runners under 2 ms. Runner p99 (worst of 3) 2.603 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763, at 100 orders/s, every update delivered",
+   "number": "0.02",
+   "reason": "the claim's forecast probability, written before the run in bench/predictions/2026-12-25-ws-target.md"
+  },
+  {
+   "context": "**MISSED**: the claim that every runner is under 2 ms was not held (forecast 0.02); 0 of 8 runners under 2 ms. Runner p99 (worst of 3) 2.603 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763, at 100 orders/s, every update delivered",
+   "number": "6973",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "**MISSED**: the claim that every runner is under 2 ms was not held (forecast 0.02); 0 of 8 runners under 2 ms. Runner p99 (worst of 3) 2.603 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763, at 100 orders/s, every update delivered",
+   "number": "7763,",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "The websocket gateway's own pre-registered run on 8 runners **MISSED** on 2026-12-25, with no runner under 2 ms",
+   "number": "8",
+   "reason": "the runner count the prediction fixes, bench/predictions/2026-12-25-ws-target.md"
+  },
+  {
+   "context": "The websocket gateway's own pre-registered run on 8 runners **MISSED** on 2026-12-25, with no runner under 2 ms",
+   "number": "2026",
+   "reason": "date of the scored run"
+  },
+  {
+   "context": "The websocket gateway's own pre-registered run on 8 runners **MISSED** on 2026-12-25, with no runner under 2 ms",
+   "number": "2",
+   "reason": "the roadmap target in the pre-registered rule, bench/predictions/2026-12-25-ws-target.md"
+  },
+  {
+   "context": "**Websocket fan-out on 8 runners, pre-registered (2026-12-25): MISSED.** The claim that every runner is under 2 ms was not held: 0 of 8 runners were under 2 ms (forecast 0.02). The best runner was a Xeon 6973P-C at 2.603 ms and the worst an EPYC 7763 at 6.101 ms.",
+   "number": "2026",
+   "reason": "date of the scored run"
+  },
+  {
+   "context": "**Websocket fan-out on 8 runners, pre-registered (2026-12-25): MISSED.** The claim that every runner is under 2 ms was not held: 0 of 8 runners were under 2 ms (forecast 0.02). The best runner was a Xeon 6973P-C at 2.603 ms and the worst an EPYC 7763 at 6.101 ms.",
+   "number": "2",
+   "reason": "the roadmap target in the pre-registered rule, bench/predictions/2026-12-25-ws-target.md"
+  },
+  {
+   "context": "**Websocket fan-out on 8 runners, pre-registered (2026-12-25): MISSED.** The claim that every runner is under 2 ms was not held: 0 of 8 runners were under 2 ms (forecast 0.02). The best runner was a Xeon 6973P-C at 2.603 ms and the worst an EPYC 7763 at 6.101 ms.",
+   "number": "0.02",
+   "reason": "the claim's forecast probability, written before the run in bench/predictions/2026-12-25-ws-target.md"
+  },
+  {
+   "context": "**Websocket fan-out on 8 runners, pre-registered (2026-12-25): MISSED.** The claim that every runner is under 2 ms was not held: 0 of 8 runners were under 2 ms (forecast 0.02). The best runner was a Xeon 6973P-C at 2.603 ms and the worst an EPYC 7763 at 6.101 ms.",
+   "number": "6973",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "**Websocket fan-out on 8 runners, pre-registered (2026-12-25): MISSED.** The claim that every runner is under 2 ms was not held: 0 of 8 runners were under 2 ms (forecast 0.02). The best runner was a Xeon 6973P-C at 2.603 ms and the worst an EPYC 7763 at 6.101 ms.",
+   "number": "7763",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "The bench is the one above (1,000 connections at 100 orders/s for 20 s, 3 client reader threads) with 4 gateway writers, and two writer paths alternating, 3 repeats each per runner",
+   "number": "4",
+   "reason": "config value: --gateway-writers 4 in both variants (the w4 in old_w4c3 and new_w4c3)"
+  },
+  {
+   "context": "the opt-in path added on 2026-12-25 (epoll,",
+   "number": "2026",
+   "reason": "date PR 200 merged the opt-in path"
+  },
+  {
+   "context": "No runner was under 2 ms, with all 8 whole (forecast 0.70). The new path's p99 was no worse than the original's, at a median paired ratio of 0.975 and 0.966 in the two run orders (forecast 0.35). Its gateway CPU per delivery was at least 0.90× the original's, at a median paired ratio of 0.959 and 0.963 (forecast 0.80). Every runner returned 3 whole runs of each path (forecast 0.85).",
+   "number": "2",
+   "reason": "the roadmap target in the pre-registered rule, bench/predictions/2026-12-25-ws-target.md"
+  },
+  {
+   "context": "No runner was under 2 ms, with all 8 whole (forecast 0.70). The new path's p99 was no worse than the original's, at a median paired ratio of 0.975 and 0.966 in the two run orders (forecast 0.35). Its gateway CPU per delivery was at least 0.90× the original's, at a median paired ratio of 0.959 and 0.963 (forecast 0.80). Every runner returned 3 whole runs of each path (forecast 0.85).",
+   "number": "0.70",
+   "reason": "the claim's forecast probability, written before the run in bench/predictions/2026-12-25-ws-target.md"
+  },
+  {
+   "context": "No runner was under 2 ms, with all 8 whole (forecast 0.70). The new path's p99 was no worse than the original's, at a median paired ratio of 0.975 and 0.966 in the two run orders (forecast 0.35). Its gateway CPU per delivery was at least 0.90× the original's, at a median paired ratio of 0.959 and 0.963 (forecast 0.80). Every runner returned 3 whole runs of each path (forecast 0.85).",
+   "number": "0.35",
+   "reason": "the claim's forecast probability, written before the run in bench/predictions/2026-12-25-ws-target.md"
+  },
+  {
+   "context": "No runner was under 2 ms, with all 8 whole (forecast 0.70). The new path's p99 was no worse than the original's, at a median paired ratio of 0.975 and 0.966 in the two run orders (forecast 0.35). Its gateway CPU per delivery was at least 0.90× the original's, at a median paired ratio of 0.959 and 0.963 (forecast 0.80). Every runner returned 3 whole runs of each path (forecast 0.85).",
+   "number": "0.90",
+   "reason": "the claim 4 bound, bench/predictions/2026-12-25-ws-target.md"
+  },
+  {
+   "context": "No runner was under 2 ms, with all 8 whole (forecast 0.70). The new path's p99 was no worse than the original's, at a median paired ratio of 0.975 and 0.966 in the two run orders (forecast 0.35). Its gateway CPU per delivery was at least 0.90× the original's, at a median paired ratio of 0.959 and 0.963 (forecast 0.80). Every runner returned 3 whole runs of each path (forecast 0.85).",
+   "number": "0.80",
+   "reason": "the claim's forecast probability, written before the run in bench/predictions/2026-12-25-ws-target.md"
+  },
+  {
+   "context": "No runner was under 2 ms, with all 8 whole (forecast 0.70). The new path's p99 was no worse than the original's, at a median paired ratio of 0.975 and 0.966 in the two run orders (forecast 0.35). Its gateway CPU per delivery was at least 0.90× the original's, at a median paired ratio of 0.959 and 0.963 (forecast 0.80). Every runner returned 3 whole runs of each path (forecast 0.85).",
+   "number": "0.85",
+   "reason": "the claim's forecast probability, written before the run in bench/predictions/2026-12-25-ws-target.md"
+  },
+  {
+   "context": "Expected figures (not scored): the prediction's bands held where it gave them, 2.8 to 3.6 ms on the Xeon 6975P-C and 5.5 to 6.9 ms on the EPYC 7763.",
+   "number": "2.8",
+   "reason": "expected band, not scored, bench/predictions/2026-12-25-ws-target.md"
+  },
+  {
+   "context": "Expected figures (not scored): the prediction's bands held where it gave them, 2.8 to 3.6 ms on the Xeon 6975P-C and 5.5 to 6.9 ms on the EPYC 7763.",
+   "number": "3.6",
+   "reason": "expected band, not scored, bench/predictions/2026-12-25-ws-target.md"
+  },
+  {
+   "context": "Expected figures (not scored): the prediction's bands held where it gave them, 2.8 to 3.6 ms on the Xeon 6975P-C and 5.5 to 6.9 ms on the EPYC 7763.",
+   "number": "6975",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "Expected figures (not scored): the prediction's bands held where it gave them, 2.8 to 3.6 ms on the Xeon 6975P-C and 5.5 to 6.9 ms on the EPYC 7763.",
+   "number": "5.5",
+   "reason": "expected band, not scored, bench/predictions/2026-12-25-ws-target.md"
+  },
+  {
+   "context": "Expected figures (not scored): the prediction's bands held where it gave them, 2.8 to 3.6 ms on the Xeon 6975P-C and 5.5 to 6.9 ms on the EPYC 7763.",
+   "number": "6.9",
+   "reason": "expected band, not scored, bench/predictions/2026-12-25-ws-target.md"
+  },
+  {
+   "context": "Expected figures (not scored): the prediction's bands held where it gave them, 2.8 to 3.6 ms on the Xeon 6975P-C and 5.5 to 6.9 ms on the EPYC 7763.",
+   "number": "7763",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "Also seen, not scored, on the 8 runners of five CPU models: the new path's p99 was higher than the original's on 3 of them, and 2 of the 24 paired CPU ratios were below 0.90 (0.889 and 0.896); claim 4 is scored on the median of each run order.",
+   "number": "3",
+   "reason": "count of the table's rows with the new path's p99 above the original's; pinned by tools/tests/test_ws_target_result.py"
+  },
+  {
+   "context": "Also seen, not scored, on the 8 runners of five CPU models: the new path's p99 was higher than the original's on 3 of them, and 2 of the 24 paired CPU ratios were below 0.90 (0.889 and 0.896); claim 4 is scored on the median of each run order.",
+   "number": "2",
+   "reason": "count of paired CPU ratios below 0.90 in the result; pinned by tools/tests/test_ws_target_result.py"
+  },
+  {
+   "context": "Also seen, not scored, on the 8 runners of five CPU models: the new path's p99 was higher than the original's on 3 of them, and 2 of the 24 paired CPU ratios were below 0.90 (0.889 and 0.896); claim 4 is scored on the median of each run order.",
+   "number": "24",
+   "reason": "8 runners x 3 paired repeats; pinned by tools/tests/test_ws_target_result.py"
+  },
+  {
+   "context": "Also seen, not scored, on the 8 runners of five CPU models: the new path's p99 was higher than the original's on 3 of them, and 2 of the 24 paired CPU ratios were below 0.90 (0.889 and 0.896); claim 4 is scored on the median of each run order.",
+   "number": "0.90",
+   "reason": "the claim 4 bound, bench/predictions/2026-12-25-ws-target.md"
+  },
+  {
+   "context": "Also seen, not scored, on the 8 runners of five CPU models: the new path's p99 was higher than the original's on 3 of them, and 2 of the 24 paired CPU ratios were below 0.90 (0.889 and 0.896); claim 4 is scored on the median of each run order.",
+   "number": "4",
+   "reason": "the claim's number in the prediction"
+  },
+  {
+   "context": "| 1 | Xeon Platinum 8573C | 4.320 ms | 4.360 ms |",
+   "number": "1",
+   "reason": "dispatch number, in the order of the run ids in the result"
+  },
+  {
+   "context": "| 1 | Xeon Platinum 8573C | 4.320 ms | 4.360 ms |",
+   "number": "8573",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "| 2 | Xeon 6975P-C | 3.297 ms | 3.444 ms |",
+   "number": "2",
+   "reason": "dispatch number, in the order of the run ids in the result"
+  },
+  {
+   "context": "| 2 | Xeon 6975P-C | 3.297 ms | 3.444 ms |",
+   "number": "6975",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "| 3 | Xeon 6973P-C | 2.603 ms | 2.889 ms |",
+   "number": "3",
+   "reason": "dispatch number, in the order of the run ids in the result"
+  },
+  {
+   "context": "| 3 | Xeon 6973P-C | 2.603 ms | 2.889 ms |",
+   "number": "6973",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "| 4 | EPYC 7763 | 6.101 ms | 5.752 ms |",
+   "number": "4",
+   "reason": "dispatch number, in the order of the run ids in the result"
+  },
+  {
+   "context": "| 4 | EPYC 7763 | 6.101 ms | 5.752 ms |",
+   "number": "7763",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "| 5 | EPYC 9V45 | 4.697 ms | 4.793 ms |",
+   "number": "5",
+   "reason": "dispatch number, in the order of the run ids in the result"
+  },
+  {
+   "context": "| 6 | EPYC 9V45 | 4.249 ms | 4.194 ms |",
+   "number": "6",
+   "reason": "dispatch number, in the order of the run ids in the result"
+  },
+  {
+   "context": "| 7 | Xeon Platinum 8573C | 3.613 ms | 3.741 ms |",
+   "number": "7",
+   "reason": "dispatch number, in the order of the run ids in the result"
+  },
+  {
+   "context": "| 7 | Xeon Platinum 8573C | 3.613 ms | 3.741 ms |",
+   "number": "8573",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "| 8 | EPYC 9V45 | 4.546 ms | 4.128 ms |",
+   "number": "8",
+   "reason": "dispatch number, in the order of the run ids in the result"
   }
  ],
  "cross_machine": [
@@ -18668,6 +19202,17 @@
     "Intel(R) Xeon(R) 6973P-C",
     "Intel(R) Xeon(R) 6975P-C",
     "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz"
+   ]
+  },
+  {
+   "label": "8 runners of five CPU models",
+   "reason": "the websocket fan-out outcome (bench/results/ws-target-score-20261225.json): one figure per runner, each runner's own, on the 8 runners of the pre-registered run; no cause is claimed for differences between them",
+   "models": [
+    "AMD EPYC 7763 64-Core Processor",
+    "AMD EPYC 9V45 96-Core Processor",
+    "INTEL(R) XEON(R) PLATINUM 8573C",
+    "Intel(R) Xeon(R) 6973P-C",
+    "Intel(R) Xeon(R) 6975P-C"
    ]
   }
  ],

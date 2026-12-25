@@ -254,6 +254,10 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
 # UDP fan-out target on 8 runners (bench/predictions/2026-12-21-udp-target.md): 8 offload jobs at one commit, each
 #   CONFIGS=target scripts/udp_cost_profile.sh build OUT/udptarget.json 20 3 (1,000 subscribers, exact p99 from
 #   md_fanout's latency_exact_us); scripts/udp_target_score.py build OUT --commit SHA RUN=FILE... (RUN=- if none) | check
+# websocket fan-out target on 8 runners (bench/predictions/2026-12-25-ws-target.md): 8 offload jobs at the pin, one at
+#   a time, each bash scripts/ws_target_job.sh (old_w4c3 poll+copy vs new_w4c3 epoll+shared, 3 repeats, alternating);
+#   scripts/ws_target_score.py build OUT --commit SHA RUNID=DIR... | check OUT;
+#   the committed result: bench/results/ws-target-score-20261225.json (MISSED, 0 of 8 under 2 ms; keeps each runner's raw files)
 # shard scaling 1 to 10 (bench/predictions/2026-12-21-scaling.md): ten-shards.yml with the rounds in
 #   scripts/scaling_score.py ROUNDS (each count twice, 2.5M/s offered per shard, saturating), scored from the cell
 #   artifacts by scripts/scaling_score.py build OUT --cells 10 --run RUN --commit SHA cell-*.json | check
