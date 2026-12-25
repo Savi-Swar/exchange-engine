@@ -187,7 +187,9 @@ def test_an_unreplicated_shard_traces_every_request_it_answers(tmp_path):
     assert sum(n for *_, n in recs) == sent == 3000
     assert all(a <= b <= c for a, b, c, _ in recs)
     # handled -> sent spans a send() syscall; stamped after the send (S5), the handler
-    # time sits one clock read before the last stamp. Medians of this gap, per run:
+    # time sits one clock read before the last stamp. Medians of this gap, per run
+    # (pre-merge figures, measured on Serve's handled -> sent gap; Batch stamps the same
+    # two points, applied -> send returned):
     #   hosted Linux runner (offload 51716039794): 5.4 to 6.3 us, smallest gap 2.9 us
     #   (10 runs); with S5, 27 to 31 ns (5 runs, so the assert fails there);
     #   Mac: about 1.2 to 4.5 us, smallest 666 ns; with S5, 0 (41.67 ns clock ticks).

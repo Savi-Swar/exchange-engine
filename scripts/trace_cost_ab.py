@@ -12,6 +12,11 @@ Each round runs an A/B block (off, on, on, off; on, off, off, on in odd rounds) 
 A/A block of the same shape with both arms off (aa_x, aa_y), so the A/A's spread is the
 noise floor of the same statistic as the A/B's.
 
+The committed result (bench/results/trace-cost-ab-offload-51697055827-20261225.json) was
+run on the pre-merge, Serve-only trace (f09db3a: one Serve record per read and nothing
+else). On code merged with PR 186, --order-trace also writes LogWrite and LogFlush records
+and takes the traced apply path, so that result does not describe it.
+
 Per run: the client's exact RTT quantiles from its trace (warmup excluded), CPU per order
 (the shards' CPU from /proc, loadgen's from wait4, the samplers' own; total over orders
 sent), and in the on arm the shards' residence quantiles (scripts/serve_trace_summary.py).

@@ -54,7 +54,7 @@ cd tools && uv run pytest -q tests/test_binary_entry.py   # same events as Submi
 #   start_unix_ns/end_unix_ns in every run's JSON
 #   shared and tick open every connection before stamping the start (since 2026-12-25; connect_ns in the JSON),
 #   so 24 slow connects across hosts are no longer a backlog sent at the start of the run
-# per-read shard residence on an unreplicated shard: exchange_server --order-trace (needs --log-dir; off by default)
+# per-read shard residence on an unreplicated shard: exchange_server --order-trace (needs --log-dir for the clock file; off by default)
 #   writes Batch records + order-trace-clock.json; scripts/serve_trace_summary.py DIR... gives per-second quantiles.
 #   scripts/path_sampler.py: TCP/ss/wg counters at 10 Hz per second (aggregates only, never ss's lines).
 #   scripts/trace_cost_ab.py: their cost single host, A/B plus A/A blocks (offload; tools' uv env for numpy)
