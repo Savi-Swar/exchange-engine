@@ -451,6 +451,50 @@ def test_help_documents_the_close_timeout():
     assert "0 = wait" in r.stdout, r.stdout
 
 
+# -- shutdown ---------------------------------------------------------------------------
+# On SIGTERM the gateway cancels its upstream calls, so it stops whatever the shard is
+# doing. Before 2026-12-25 a reader blocked in Read() until its shard sent something:
+# with the shard up but silent the gateway never exited (a hosted runner, offload
+# 51715593683: not exited 10 s after TERM; flowing 0.16 to 0.21 s; 0.063 s after the
+# silence ended). SHUTDOWN_BOUND_S is that flowing time with margin for a slow runner.
+SHUTDOWN_BOUND_S = 3.0
+
+
+@needs_build
+@pytest.mark.parametrize("upstream", ["flowing", "silent", "dead", "between-streams"])
+def test_the_gateway_stops_on_sigterm_whatever_its_upstream_does(tmp_path, upstream):
+    v = Venue(tmp_path, [])
+    try:
+        c = StalledClient(v.ws)
+        v.rest(10, 10000)
+        if upstream == "silent":
+            v.silence()
+        elif upstream in ("dead", "between-streams"):
+            v.srv.kill()
+            v.srv.wait()
+            # between-streams: TERM the moment the reader saw its stream end (it is in the
+            # reconnect wait); dead: after several reconnects to a closed port
+            deadline = time.monotonic() + SOCKETS_S
+            while "ended" not in v.log.read_text() and time.monotonic() < deadline:
+                time.sleep(0.01)
+            assert "ended" in v.log.read_text(), v.log.read_text()
+            if upstream == "dead":
+                time.sleep(1.0)
+        t0 = time.monotonic()
+        v.gw.terminate()
+        try:
+            rc = v.gw.wait(timeout=SHUTDOWN_BOUND_S)
+        except subprocess.TimeoutExpired:
+            rc = None
+        took = time.monotonic() - t0
+        c.s.close()
+    finally:
+        log = v.close()
+    assert rc == 0, f"md_ws_gateway not stopped {SHUTDOWN_BOUND_S} s after SIGTERM ({upstream})"
+    assert "updates received" in log, log
+    print(f"{upstream}: exited {took:.3f} s after SIGTERM")
+
+
 def test_no_harness_sets_the_test_hooks():
     """EXCHANGE_TEST_WS_SNDBUF shrinks every client socket's send buffer and
     EXCHANGE_TEST_MD_STALL_FILE stops the shard's market data: a timing run with either

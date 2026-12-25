@@ -63,6 +63,7 @@
 #include <vector>
 
 #include "exchange.grpc.pb.h"
+#include "server/cancel_slots.h"
 #include "server/channel_args.h"
 
 namespace xv1 = exchange::v1;
@@ -289,7 +290,8 @@ class Gateway {
         args_.port, args_.targets.size(), args_.symbols, args_.writers);
     for (size_t i = 0; i < workers_.size(); ++i)
       workers_[i]->th = std::thread([this, i] { writer(i); });
-    for (const std::string& t : args_.targets) readers_.emplace_back([this, t] { reader(t); });
+    for (size_t i = 0; i < args_.targets.size(); ++i)
+      readers_.emplace_back([this, i] { reader(i, args_.targets[i]); });
 
     // This thread only accepts; connection i goes to writer i mod K, which owns
     // it from then on: handshake, reads, frames, writes, close.
@@ -319,6 +321,10 @@ class Gateway {
     for (auto& w : workers_) w->wake();
     for (auto& w : workers_) w->th.join();
     close(lfd);
+    // A reader blocks in Read() until its shard sends something; a shard that is up but
+    // silent would hold it, and this join, for ever. stop_ is set by now (the signal
+    // handler only sets it): cancel every open call here, never from the handler.
+    reader_calls_.cancel_all();
     for (auto& t : readers_) t.join();
     uint64_t frames = 0, served = 0, dropped = 0, close_timeouts = 0;
     for (auto& w : workers_) {
@@ -452,7 +458,7 @@ class Gateway {
 
   // gRPC reader: one shard's stream in, books updated, each update framed once
   // and queued to every writer.
-  void reader(const std::string& target) {
+  void reader(size_t idx, const std::string& target) {
     while (!stop_.load()) {
       // A new channel on every resubscribe, so a restarted shard is reached within the
       // test's bound even with gRPC's default backoff (tools/tests/evidence/
@@ -464,6 +470,9 @@ class Gateway {
       xv1::MarketDataRequest req;
       req.set_depth(args_.depth);
       auto stream = stub->SubscribeMarketData(&ctx, req);
+      // Held for cancel_all() until the end of this scope; declared after ctx, so cleared
+      // before ctx dies. A stop already under way cancels the call at once.
+      auto held = reader_calls_.hold(idx, ctx);
       {  // a (re)subscription starts with a full snapshot: forget the old books
         std::lock_guard<std::mutex> lk(books_mu_);
         for (Book& b : books_) {
@@ -684,6 +693,9 @@ class Gateway {
   Args args_;
   std::atomic<bool> stop_{false};
   std::vector<std::thread> readers_;
+  // Reader i's open call. TryCancel is thread-safe; grpcpp/client_context.h (gRPC 1.85.4):
+  // "This method is thread-safe, and can be called multiple times from any thread."
+  exchange::net::CancelSlots<grpc::ClientContext> reader_calls_{args_.targets.size()};
   std::mutex books_mu_;
   std::vector<Book> books_;
   std::vector<std::unique_ptr<Worker>> workers_;

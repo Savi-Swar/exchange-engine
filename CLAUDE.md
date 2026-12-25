@@ -503,7 +503,10 @@ thread` hands them to `AsyncUdpPublisher` (`src/exchange/md_udp_async.h`, thread
   close frame, is out. Before 2026-12-25 only the next batch's flush sent it, so with the upstream
   silent it never went out and the writer spun on POLLOUT/POLLERR (`test_md_ws_slow_consumer.py`,
   which silences the shard with `EXCHANGE_TEST_MD_STALL_FILE`; `EXCHANGE_TEST_WS_SNDBUF` sets
-  SO_SNDBUF on every client socket, test only).
+  SO_SNDBUF on every client socket, test only). On SIGTERM run() cancels each reader's open
+  call through `CancelSlots` (`src/server/cancel_slots.h`, gtest `CancelSlots.*`): a reader holds
+  its ClientContext with a guard declared after it, and a hold after the stop cancels at once;
+  before 2026-12-25 a shard that was up but silent held the shutdown for ever.
   Websocket tests must use a second account for
   the aggressor or self-trade prevention cancels the resting order instead of trading.
 - Auction exchange: bids are sorted by advertiser before the auction because
