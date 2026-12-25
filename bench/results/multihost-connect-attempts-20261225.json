@@ -1,0 +1,53 @@
+{
+ "attempts": [
+  {
+   "run_id": 51816551771,
+   "result": "multihost-connect-gha-51816551771-20261225.json"
+  }
+ ],
+ "outcome": {
+  "prediction": "bench/predictions/2026-12-25-multihost-connect-first.md",
+  "verdict": "scored",
+  "scored": {
+   "run_id": 51816551771,
+   "claims": {
+    "1_sound": true,
+    "2_b1_idle100_le_5ms": false,
+    "3_b2_concurrent_le_5ms": true,
+    "4_b3_steady_le_5ms": true,
+    "5_connect_fix_works": false,
+    "6_diagnostic_spikes_outside_the_shard": null
+   }
+  },
+  "attempts": [
+   {
+    "run_id": 51816551771,
+    "kind": "result",
+    "measured": true,
+    "pair": {
+     "nat": {
+      "mode": "both",
+      "self": {
+       "mapping": "endpoint-independent",
+       "cloud": "azure"
+      },
+      "peer": {
+       "mapping": "endpoint-independent",
+       "cloud": "azure"
+      }
+     },
+     "client": {
+      "cloud": "azure",
+      "region": "northcentralus",
+      "cpu_model": "AMD EPYC 9V74 80-Core Processor"
+     },
+     "shards": {
+      "cloud": "azure",
+      "region": "eastus",
+      "cpu_model": "AMD EPYC 9V45 96-Core Processor"
+     }
+    }
+   }
+  ]
+ }
+}

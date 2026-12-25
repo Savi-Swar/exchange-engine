@@ -1069,3 +1069,154 @@ def test_ci_runs_this_file_in_the_grpc_job():
     text = (REPO / ".github" / "workflows" / "ci.yml").read_text()
     lines = [x for x in text.splitlines() if "tests/test_connect_first.py" in x]
     assert len(lines) == 1 and "tests/test_multihost_connect.py" in lines[0].split()
+
+
+# Outcome (2026-12-25): the scored run 51816551771 at multihost-connect-first-pin
+
+RESULTS = REPO / "bench" / "results"
+OUT_RESULT = RESULTS / "multihost-connect-gha-51816551771-20261225.json"
+OUT_ATTEMPTS = RESULTS / "multihost-connect-attempts-20261225.json"
+SCORED_CLAIMS = {
+    "1_sound": True,
+    "2_b1_idle100_le_5ms": False,
+    "3_b2_concurrent_le_5ms": True,
+    "4_b3_steady_le_5ms": True,
+    "5_connect_fix_works": False,
+    "6_diagnostic_spikes_outside_the_shard": None,
+}
+
+
+def test_outcome_records_the_scored_run_claim_for_claim():
+    lst = json.loads(OUT_ATTEMPTS.read_text())
+    o = cs.outcome(lst, RESULTS)
+    assert o["verdict"] == "scored" and o["scored"]["run_id"] == 51816551771
+    assert o["scored"]["claims"] == SCORED_CLAIMS
+    assert [a["kind"] for a in o["attempts"]] == ["result"]  # one dispatch, nothing after it
+    assert lst["outcome"] == json.loads(json.dumps(o))
+    d = json.loads(OUT_RESULT.read_text())
+    assert d["scored"] == json.loads(json.dumps(cs.score(d)))
+    assert d["scored"]["claims"] == SCORED_CLAIMS and d["scored"]["config_mismatch"] == []
+    assert d["run_id"] == "51816551771"
+    assert d["commit"] == "d2f3e1d83fdcbabb8d3de7499af993d38b77dc53"  # the tag's commit
+
+
+def test_the_committed_result_is_the_download_plus_build_s_score():
+    """Without "scored", the file is the client job's artifact byte for byte."""
+    import hashlib
+
+    d = json.loads(OUT_RESULT.read_text())
+    d.pop("scored")
+    raw = (json.dumps(d, indent=1) + "\n").encode()
+    want = "d5dd7d0f6be6fefa473adc48b0cc28bd00d490878cd00f9a00819eeb04813063"
+    assert hashlib.sha256(raw).hexdigest() == want
+
+
+def test_claim_6_is_void_because_the_diagnostic_rows_never_came():
+    d = json.loads(OUT_RESULT.read_text())
+    assert len(d["rows"]) == 6 and not any(r.get("diag") for r in d["rows"])
+    assert "clock_offset" not in d  # written only after the last row; the client timed out
+    assert d["scored"]["claim6"]["value"] is None
+    assert d["scored"]["claim6"]["reason"] == "void: diagnostic rows unsound"
+
+
+def _readme_prose() -> str:
+    return re.sub(r"\s+", " ", (REPO / "README.md").read_text())
+
+
+def test_the_readme_s_per_row_figures_are_the_result_s():
+    s = json.loads(OUT_RESULT.read_text())["scored"]
+    text = _readme_prose()
+    b1 = [r["added_ms"]["b1_idle100"] for r in s["rows"]]
+    for r, v in zip(s["rows"], b1, strict=True):
+        assert f"block {r['block']} {r['arm']} {v:.2f} ms" in text
+    over = [r for r, v in zip(s["rows"], b1, strict=True) if v > cs.ADDED_LIMIT_MS]
+    assert len(over) == 5 and "over 5 ms in 5 of 6 runs" in text
+    assert [(r["block"], r["arm"]) for r in s["rows"] if r not in over] == [(0, "echo")]
+    late = [r for r in s["rows"] if r["max_behind_ms"] > cs.BEHIND_LIMIT_MS]
+    assert len(late) == 4 and "over 50 ms in 4 of 6 rows" in text
+    for r in late:
+        assert f"block {r['block']} {r['arm']} {r['max_behind_ms']:.1f} ms" in text
+    assert "**B1 MISSED**" in text and "B1 MISSED.**" in text  # the row and the section lead
+
+
+def test_the_readme_s_sound_figures_hold_in_every_row():
+    d = json.loads(OUT_RESULT.read_text())
+    assert all(r["loadgen"]["errors"] == 0 for r in d["rows"])
+    assert all(r["loadgen"]["messages"] == 2_000_000 for r in d["rows"])
+    engine = [r["logs_replay_identical"] for r in d["rows"] if r["arm"] == "engine"]
+    assert len(engine) == 3 and all(x == [True, True, True] for x in engine)
+    assert "0 errors, all 2,000,000 orders sent in each" in _readme_prose()
+
+
+def test_the_readme_gives_each_claim_s_forecast_as_the_prediction_does():
+    pred = re.sub(r"\s+", " ", (REPO / cs.PREDICTION).read_text())
+    for line in (
+        "Claim 1: about 80%",
+        "Claim 2: **about 30%** (25 to 35%)",
+        "Claim 3: about 35%",
+        "Claim 4: about 55%",
+        "Claim 5: about 55%",
+        "Claim 6: about 45% held, 25% not held, 30% void",
+    ):
+        assert line in pred
+    text = (REPO / "README.md").read_text()
+    for line in (
+        "1_sound                                 met       forecast about 80%",
+        "2_b1_idle100_le_5ms (primary)           MISSED    forecast about 30% (25 to 35%)",
+        "3_b2_concurrent_le_5ms                  met       forecast about 35%",
+        "4_b3_steady_le_5ms                      met       forecast about 55%",
+        "5_connect_fix_works                     MISSED    forecast about 55%",
+        "6_diagnostic_spikes_outside_the_shard   void      forecast 45% held, 25% not held, "
+        "30% void",
+    ):
+        assert line in text
+
+
+def test_the_prediction_s_pushed_text_is_a_byte_prefix_and_the_outcome_follows():
+    """The text as pushed and cleared (sha256 e20f1281..., 18,601 bytes) stays a byte
+    prefix; the dated outcome is appended after it, never above."""
+    import hashlib
+
+    raw = (REPO / cs.PREDICTION).read_bytes()
+    pushed, rest = raw[:18_601], raw[18_601:].decode()
+    want = "e20f128116673c8a8886cd2c5eb924d7f874fd5640d2df6fdbcea3e335927838"
+    assert hashlib.sha256(pushed).hexdigest() == want
+    # the outcome as pushed at 66f25ec (23,202 bytes) is frozen too; notes go below it
+    with_outcome = "8968ff031e75b4c84ab9d5817fb2f41a28d961ce6090187614cd25b279bb612f"
+    assert hashlib.sha256(raw[:23_202]).hexdigest() == with_outcome
+    assert (
+        raw[23_202:]
+        .decode()
+        .startswith("\n## Note 2026-12-25: on the claim 5 reading quoted in the outcome\n")
+    )
+    assert rest.startswith("\n## Outcome 2026-12-25: run 51816551771\n")
+    assert "claim 2 (B1, primary) MISSED" in rest and "### Claim 6: void" in rest
+    assert "d2f3e1d83fdcbabb8d3de7499af993d38b77dc53" in rest
+    s = json.loads(OUT_RESULT.read_text())["scored"]
+    for r in s["rows"]:
+        a = r["added_ms"]
+        assert (
+            f"| block {r['block']} {r['arm']} | {a['b1_idle100']:.2f} | {a['b2_concurrent']:.2f} "
+            f"| {a['b3_steady']:.2f} | {a['first']:.2f} | {r['max_behind_ms']:.1f} |"
+        ) in rest
+
+
+def test_the_note_on_the_claim_5_reading_is_derived_from_the_result():
+    """B2 met in every row, and B1's two largest excesses sit in the two rows least behind
+    schedule: the README and the prediction's note give the same two rows as the file."""
+    s = json.loads(OUT_RESULT.read_text())["scored"]
+    rows = s["rows"]
+    assert all(r["added_ms"]["b2_concurrent"] <= cs.ADDED_LIMIT_MS for r in rows)
+    big = sorted(rows, key=lambda r: -r["added_ms"]["b1_idle100"])[:2]
+    least = sorted(rows, key=lambda r: r["max_behind_ms"])[:2]
+    assert {(r["block"], r["arm"]) for r in big} == {(r["block"], r["arm"]) for r in least}
+    b1 = " and ".join(f"{r['added_ms']['b1_idle100']:.2f}" for r in big)
+    behind = " and ".join(f"{r['max_behind_ms']:.1f}" for r in big)  # the same rows, same order
+    sentence = (
+        f"On this run's figures B2 was met in every row, and B1's two largest excesses "
+        f"({b1} ms) were in the two rows least behind schedule ({behind} ms), so the second "
+        f"half of that reading is not borne out here."
+    )
+    readme = re.sub(r"\s+", " ", (REPO / "README.md").read_text())
+    note = (REPO / cs.PREDICTION).read_bytes()[23_202:].decode()
+    assert sentence in readme and sentence in re.sub(r"\s+", " ", note)

@@ -446,6 +446,26 @@ deployment and README figure uses it.
 - **Status:** proposed by the ten-shard lane, 2026-12-25; not adopted.
 - Savi:
 
+## D22. The cross-host cell after the connect-first run (record)
+
+The third cross-host prediction (`bench/predictions/2026-12-25-multihost-connect-first.md`)
+is scored. This entry records what it leaves; no default changes.
+
+- **Outcome of the scored run (2026-12-25, run 51816551771 at `multihost-connect-first-pin`,
+  `d2f3e1d`):** B1, the primary claim, MISSED: RTT p99 was 4.62 to 7.66 ms over the
+  tunnel's own p99 against at most 5 ms, over in 5 of 6 rows. Sound met; B2 and B3 met
+  (secondary, not the target); the connect fix MISSED on part a (30.9 to 159.4 ms behind
+  schedule against at most 50 ms); the diagnostic is void. Pair: AMD EPYC 9V74 client in
+  Azure northcentralus, AMD EPYC 9V45 shards in Azure eastus. Result:
+  `bench/results/multihost-connect-gha-51816551771-20261225.json`.
+- **What stays:** the README's cross-host row stays missed. The prediction allows nothing
+  after its scored run, so there is no further attempt under it; a new cross-host run needs
+  a fresh prediction.
+- **Open:** the client's control socket gives the shard runner 5 s to answer a stop, and
+  the traced diagnostic stop took longer, which voided claim 6. A separate change gives that
+  reply a longer, still bounded, wait.
+- Savi:
+
 ## Proposed for the next steps (not built yet)
 
 - **D12, the truth check (step 2):** count executions whose named order is at the
