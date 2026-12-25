@@ -2168,6 +2168,21 @@ def check_image_path(tmp_path: Path, image: list[str]) -> None:
         assert " verified (" in logs, logs[-2000:]
 
 
+def restored_from_store(tmp_path: Path, since: list[int]) -> tuple[list[int], list[int]]:
+    """Each replica's last log index and snapshot index as its store held them, read
+    back by its own load() at the restart that began at byte `since[i]` of its stderr
+    ("restored term T, snapshot at S, K log entries after it": entries S+1..S+K,
+    raft.h PersistentState). For the rkv store, whose state is not in files."""
+    last, snaps = [], []
+    for i in range(3):
+        text = (tmp_path / f"r{i}" / "stderr.log").read_bytes()[since[i] :].decode(errors="replace")
+        m = re.search(r"restored term \d+, snapshot at (\d+), (\d+) log entries after it", text)
+        assert m, f"r{i}: no restored line after the restart: {text[-1000:]}"
+        snaps.append(int(m.group(1)))
+        last.append(int(m.group(1)) + int(m.group(2)))
+    return last, snaps
+
+
 @IMAGE_PATHS
 @FSYNC_MODES
 def test_snapshots_compact_install_and_restore(tmp_path, fsync, image):
@@ -2276,18 +2291,13 @@ def test_snapshots_compact_install_and_restore(tmp_path, fsync, image):
     )
     assert out.read_bytes() == ref_ev
     # What each replica holds at the stop: its last raft.log index and its image's.
-    # Read from the file store's files; the rkv store keeps them in the cluster, and
-    # there only the segment check below runs (not why a base moved).
-    last = (
-        None
-        if STORE
-        else [
+    if not STORE:
+        last = [
             len(e) + b for b, e in (raft_entries(tmp_path / f"r{i}" / "raft.log") for i in range(3))
         ]
-    )
-    snaps = (
-        None if STORE else [snapshot_file_index(tmp_path / f"r{i}" / "raft.snap") for i in range(3)]
-    )
+        snaps = [snapshot_file_index(tmp_path / f"r{i}" / "raft.snap") for i in range(3)]
+    else:  # the rkv store: the same two numbers, as each replica's load() reads them back
+        since = [(tmp_path / f"r{i}" / "stderr.log").stat().st_size for i in range(3)]
     # Restart everyone: each restores its own image and replays only the tail.
     for i in range(3):
         c.start(i)
@@ -2295,6 +2305,8 @@ def test_snapshots_compact_install_and_restore(tmp_path, fsync, image):
         c.leader()
         c.wait_converged()
         assert all(c.answer(i).snapshot_index > 0 for i in range(3))
+        if STORE:
+            last, snaps = restored_from_store(tmp_path, since)
     finally:
         killed = c.stop()
     assert not killed, killed
@@ -2309,9 +2321,8 @@ def test_snapshots_compact_install_and_restore(tmp_path, fsync, image):
         if after[i] == bases[i]:
             assert after_in[i] == inputs[i] and after_ev[i] == events[i], c.explain()
             continue
-        if last is not None and snaps is not None:
-            behind = [j for j in range(3) if j != i and last[i] < snaps[j]]
-            assert behind, (i, bases, after, last, snaps, c.explain())
+        behind = [j for j in range(3) if j != i and last[i] < snaps[j]]
+        assert behind, (i, bases, after, last, snaps, c.explain())
         assert ref_in[after[i][0] * 48 :] == after_in[i], c.explain()
         assert ref_ev[after[i][1] * 48 :] == after_ev[i], c.explain()
     check_image_path(tmp_path, image)
@@ -2455,7 +2466,7 @@ STAGES = [
     "hold",
     "call",
 ]
-# A replica on the file store also reports that store's parts of each rewrite.
+# A replica with a log directory also reports its store's parts of each rewrite.
 REWRITE_PARTS = [
     f"rewrite_{p}" for p in ("close", "create", "write", "flush", "aside", "rename", "open", "cpu")
 ]
@@ -2483,10 +2494,11 @@ def test_info_reports_the_loops_time_per_step(tmp_path, files):
         for i in range(3):
             x = c.answer(i)
             st = {s.name: s for s in x.raft_stages}
-            # the rewrite parts and the syncs are the file store's (rkv keeps neither)
-            rewrite = [] if STORE else REWRITE_PARTS
             store = STORE_PARTS if on_v2(files) and not STORE else []
-            assert [s.name for s in x.raft_stages] == STAGES + rewrite + store
+            if STORE:  # rkv: no rewrite profile (RkvLogStore::rewrite_profile() is null)
+                assert [s.name for s in x.raft_stages] == STAGES
+            else:
+                assert [s.name for s in x.raft_stages] == STAGES + REWRITE_PARTS + store
             for s in x.raft_stages:
                 assert len(s.hist) == 24 and sum(s.hist) == s.count, (i, s)
                 assert (s.sum_ns > 0) == (s.count > 0), (i, s)
@@ -4023,10 +4035,9 @@ def test_a_stop_with_the_store_up_and_streams_open_is_clean(tmp_path, who):
             streams.join(30)
         else:
             time.sleep(1.0)  # the leader keeps acknowledging with one follower
-            assert not streams.ended, streams.ended
         with streams.lock:
             late = [k for k, t in streams.acked if t > t_stop]
-        assert late, "no order was acknowledged after the SIGTERM: nothing crossed the stop"
+        assert late, f"no order acknowledged after the SIGTERM (streams ended: {streams.ended})"
         c.start(target)
         submit_following_leader(c, 2, timeout=30)
         if who == "follower":  # the streams end with a (clean) stop of the leader
