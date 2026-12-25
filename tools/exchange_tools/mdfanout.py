@@ -420,15 +420,25 @@ def ws_gateway_port(client_args: list[str] | None) -> int | None:
     return None
 
 
+# variant flag -> md_ws_gateway flag
+GATEWAY_FLAGS = {
+    "--gateway-writers": "--writers",
+    "--gateway-wait": "--writer-wait",  # poll (default) | epoll
+    "--gateway-write": "--write-mode",  # copy (default) | shared
+}
+
+
 def split_gateway_args(client_args: list[str] | None) -> tuple[list[str], list[str]]:
     """A variant's args split into md_fanout's and md_ws_gateway's: `--gateway-writers
-    K` is for the gateway (its --writers), everything else goes to md_fanout."""
+    K`, `--gateway-wait poll|epoll` and `--gateway-write copy|shared` are for the
+    gateway (its --writers, --writer-wait, --write-mode), everything else goes to
+    md_fanout."""
     out, gw = [], []
     args = list(client_args or [])
     i = 0
     while i < len(args):
-        if args[i] == "--gateway-writers" and i + 1 < len(args):
-            gw += ["--writers", args[i + 1]]
+        if args[i] in GATEWAY_FLAGS and i + 1 < len(args):
+            gw += [GATEWAY_FLAGS[args[i]], args[i + 1]]
             i += 2
         else:
             out.append(args[i])
@@ -463,6 +473,29 @@ def gateway_counts(text: str) -> dict | None:
     w = re.search(r"dropped \(slow\), (\d+) writer", text)
     if w:
         out["writers"] = int(w.group(1))
+    m = re.search(r"writer\(s\), wait (\w+), write (\w+)", text)
+    if m:  # since the epoll/shared paths
+        out["wait"], out["write"] = m.group(1), m.group(2)
+    stats = [writer_stats(x) for x in re.findall(r"md_ws_gateway: writer \d+ passes .*", text)]
+    if stats:
+        out["writer_stats"] = stats
+    return out
+
+
+def writer_stats(line: str) -> dict:
+    """One `writer <i> passes ...` exit line as numbers: pass count, sampled passes,
+    and per pass (microseconds) wall p50/p99/max, thread CPU, wake to first write,
+    queue to wake, the loop's own work; write calls and short writes."""
+    f = line.split()
+    out: dict = {"writer": int(f[f.index("writer") + 1])}
+    for key in ("passes", "sampled", "writes", "short"):
+        out[key] = int(f[f.index(key) + 1])
+    for key in ("pass_us", "cpu_us", "first_write_us", "queue_wake_us", "loop_us"):
+        i = f.index(key)
+        j = i + 1
+        while j + 1 < len(f) and f[j] in ("p50", "p99", "max"):
+            out[f"{key[:-3]}_{f[j]}_us"] = float(f[j + 1])
+            j += 2
     return out
 
 
@@ -492,12 +525,17 @@ def client_mismatch(r: dict, client_args: list[str]) -> str | None:
         return (
             f"asked for --udp-threads {want['udp_threads']}, md_fanout ran {r.get('udp_threads')!r}"
         )
-    if "--gateway-writers" in client_args:
-        i = client_args.index("--gateway-writers")
-        k = client_args[i + 1] if i + 1 < len(client_args) else None
-        got = (r.get("ws_gateway") or {}).get("writers")
-        if str(got) != k:
-            return f"asked for --gateway-writers {k}, md_ws_gateway ran {got!r}"
+    for flag, key in (
+        ("--gateway-writers", "writers"),
+        ("--gateway-wait", "wait"),
+        ("--gateway-write", "write"),
+    ):
+        if flag in client_args:
+            i = client_args.index(flag)
+            k = client_args[i + 1] if i + 1 < len(client_args) else None
+            got = (r.get("ws_gateway") or {}).get(key)
+            if str(got) != k:
+                return f"asked for {flag} {k}, md_ws_gateway ran {got!r}"
     if want["client"] == "ws" and want["ws_threads"] is None:
         want["ws_threads"] = "1"
     if want["client"] == "ws" and str(r.get("ws_threads")) != want["ws_threads"]:
@@ -594,6 +632,34 @@ def main(argv: list[str] | None = None) -> int:
     rates = [int(x) for x in str(a.rate).split(",")]
     counts = [int(x) for x in a.subscribers.split(",")]
     runs, ok = [], True
+
+    def document() -> dict:
+        with_load = getattr(os, "getloadavg", None)
+        d = {
+            "utc": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
+            "commit": os.environ.get("EXCHANGE_COMMIT") or git_commit(REPO),
+            "machine": machine,
+            "load_avg_1m_before": load_before,
+            "load_avg_1m_after": round(with_load()[0], 1) if with_load else None,
+            "symbols": a.symbols,
+            "channels": a.channels,
+            "offered_rates": rates,
+            "seconds": a.seconds,
+            "repeats": a.repeat,
+            "variants": [{"name": n, "server": p, "client_args": c} for n, p, c in variants],
+            # variant names in the order they ran in every cell of each repeat
+            "variant_order": [[v[0] for v in variant_order(variants, k)] for k in range(a.repeat)],
+            "runs": runs,
+            "summary": summarize(runs),
+        }
+        d["highest_rate_meeting_target"] = highest_rate_meeting_target(
+            d["summary"], TARGET_SUBSCRIBERS
+        )
+        for k in ("GITHUB_RUN_ID", "GITHUB_SHA", "RUNNER_NAME"):
+            if os.environ.get(k):
+                d.setdefault("ci", {})[k.lower()] = os.environ[k]
+        return d
+
     for rep in range(a.repeat):
         for rate in rates:
             for n in counts:
@@ -613,28 +679,9 @@ def main(argv: list[str] | None = None) -> int:
                     r["achieved_rate"] = achieved_rate(r)
                     r["sender_saturated"] = sender_saturated(r)
                     runs.append(r)
-    with_load = getattr(os, "getloadavg", None)
-    d = {
-        "utc": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
-        "commit": os.environ.get("EXCHANGE_COMMIT") or git_commit(REPO),
-        "machine": machine,
-        "load_avg_1m_before": load_before,
-        "load_avg_1m_after": round(with_load()[0], 1) if with_load else None,
-        "symbols": a.symbols,
-        "channels": a.channels,
-        "offered_rates": rates,
-        "seconds": a.seconds,
-        "repeats": a.repeat,
-        "variants": [{"name": n, "server": p, "client_args": c} for n, p, c in variants],
-        # variant names in the order they ran in every cell of each repeat
-        "variant_order": [[v[0] for v in variant_order(variants, k)] for k in range(a.repeat)],
-        "runs": runs,
-        "summary": summarize(runs),
-    }
-    d["highest_rate_meeting_target"] = highest_rate_meeting_target(d["summary"], TARGET_SUBSCRIBERS)
-    for k in ("GITHUB_RUN_ID", "GITHUB_SHA", "RUNNER_NAME"):
-        if os.environ.get(k):
-            d.setdefault("ci", {})[k.lower()] = os.environ[k]
+                    if a.out:  # every finished run is on disk: a killed job keeps them
+                        a.out.write_text(json.dumps(document(), indent=1))
+    d = document()
     if a.out:
         a.out.write_text(json.dumps(d, indent=1))
     print(markdown(d))
