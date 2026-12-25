@@ -379,3 +379,44 @@ def test_a_slave_that_is_a_plain_file_is_not_a_disk(tmp_path):
     assert probe.backing_disks(linked(tmp_path, dm), sys_root=tmp_path) == [
         {"name": "nvme0n1", "model": "M"}
     ]
+
+
+def test_the_start_line_carries_the_probe_files_disk_model(tmp_path, monkeypatch):
+    nv = disk(tmp_path, "nvme0n1", "Model A")
+    data = linked(tmp_path, nv)
+    real_dm, real_bd = probe.disk_model, probe.backing_disks
+    monkeypatch.setattr(probe, "disk_model", lambda p: real_dm(p, sys_root=tmp_path))
+    monkeypatch.setattr(probe, "backing_disks", lambda p: real_bd(p, sys_root=tmp_path))
+    out = tmp_path / "out.jsonl"
+    p = probe.Probe(data, out, 10.0, 10.0)
+    p.stop = True
+    p.run()
+    first = json.loads(out.read_text().splitlines()[0])
+    assert first["disk_model"] == "Model A" == real_dm(data, sys_root=tmp_path)
+
+
+def test_cpu_model_gives_none_on_an_unreadable_or_non_utf8_cpuinfo(tmp_path):
+    f = tmp_path / "cpuinfo"
+    f.write_text("processor : 0\nmodel name\t: Test CPU  \n")
+    assert probe.cpu_model(f) == "Test CPU"
+    f.write_bytes(b"model name : \xff\xfe\n")
+    assert probe.cpu_model(f) is None
+    assert probe.cpu_model(tmp_path / "missing") is None
+
+
+def test_mount_of_skips_short_lines_and_gives_none_on_a_bad_file(tmp_path):
+    f = tmp_path / "mounts"
+    (tmp_path / "mnt" / "x").mkdir(parents=True)
+    target = tmp_path / "mnt" / "x" / "probe.dat"
+    target.write_text("")
+    f.write_text(f"short line\n/dev/a / ext4 rw 0 0\n/dev/b {tmp_path / 'mnt'} ext4 ro 0 0\n")
+    got = probe.mount_of(target, f)
+    assert got == {
+        "device": "/dev/b",
+        "mount": str(tmp_path / "mnt"),
+        "fstype": "ext4",
+        "options": "ro",
+    }
+    f.write_bytes(b"/dev/a / ext4 \xff 0 0\n")
+    assert probe.mount_of(target, f) is None
+    assert probe.mount_of(target, tmp_path / "missing") is None
