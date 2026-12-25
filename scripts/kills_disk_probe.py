@@ -88,7 +88,8 @@ def backing_disks(path: Path, sys_root: Path = Path("/sys")) -> list[dict] | Non
     from the block device of its st_dev down through `slaves/` (device-mapper, md) to
     each partition's parent disk. One {"name", "model"} per disk, sorted by name, model
     None where the disk names none. A plain partition gives its one disk; a
-    device-mapper root over two NVMe devices gives both. None if sysfs has no entry."""
+    device-mapper root over two NVMe devices gives both. None if sysfs has no entry.
+    Only the model string is read: no serial, WWN or other identifier."""
     try:
         dev = os.stat(path).st_dev
         start = (sys_root / "dev" / "block" / f"{os.major(dev)}:{os.minor(dev)}").resolve()
@@ -103,7 +104,7 @@ def disks_under(start: Path) -> list[dict]:
     todo, seen = [start], set()
     while todo:
         node = todo.pop()
-        if node in seen:
+        if node in seen or not node.is_dir():  # a cycle, or a link to nothing
             continue
         seen.add(node)
         slaves = node / "slaves"
@@ -111,7 +112,10 @@ def disks_under(start: Path) -> list[dict]:
         if under:  # a stacked device: walk to what it is built on
             todo.extend(s.resolve() for s in under)
             continue
-        disk = node.parent if (node / "partition").exists() else node
+        # A partition's disk is its parent directory, when that is a block device
+        # (has a dev file); otherwise the node stands for itself.
+        part = (node / "partition").exists() and (node.parent / "dev").exists()
+        disk = node.parent if part else node
         try:
             model = (disk / "device" / "model").read_text().strip() or None
         except OSError:

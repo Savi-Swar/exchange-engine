@@ -19,11 +19,13 @@ def disk(sysfs: Path, name: str, model: str | None, parts: tuple[str, ...] = ())
     """/sys/devices/.../block/NAME with device/model and partitions NAMEpN."""
     d = sysfs / "devices" / "pci0000:00" / "block" / name
     (d / "device").mkdir(parents=True)
+    (d / "dev").write_text("259:0\n")
     if model is not None:
         (d / "device" / "model").write_text(model + "    \n")
     for p in parts:
         (d / p).mkdir()
         (d / p / "partition").write_text("1\n")
+        (d / p / "dev").write_text("259:1\n")
     return d
 
 
@@ -31,6 +33,7 @@ def stacked(sysfs: Path, name: str, under: list[Path]) -> Path:
     """/sys/devices/virtual/block/NAME with slaves/ linking to the nodes under it."""
     d = sysfs / "devices" / "virtual" / "block" / name
     (d / "slaves").mkdir(parents=True)
+    (d / "dev").write_text("252:0\n")
     for u in under:
         (d / "slaves" / u.name).symlink_to(u)
     return d
@@ -113,3 +116,73 @@ def test_a_blank_model_file_reads_as_none(tmp_path):
     d = disk(tmp_path, "vda", None)
     (d / "device" / "model").write_text("   \n")
     assert probe.disks_under(d.resolve()) == [{"name": "vda", "model": None}]
+
+
+def test_a_cycle_of_stacked_devices_ends_with_no_disk(tmp_path):
+    a = stacked(tmp_path, "dm-0", [])
+    b = stacked(tmp_path, "dm-1", [a])
+    (a / "slaves" / "dm-1").symlink_to(b)
+    assert probe.disks_under(a.resolve()) == []
+
+
+def test_a_dangling_slave_link_is_skipped(tmp_path):
+    nv = disk(tmp_path, "nvme0n1", "M")
+    dm = stacked(tmp_path, "dm-0", [nv])
+    (dm / "slaves" / "gone").symlink_to(tmp_path / "devices" / "virtual" / "block" / "nowhere")
+    assert probe.disks_under(dm.resolve()) == [{"name": "nvme0n1", "model": "M"}]
+
+
+def test_nested_device_mapper_over_md_over_partitions(tmp_path):
+    a = disk(tmp_path, "nvme0n1", "A", ("nvme0n1p1",))
+    b = disk(tmp_path, "nvme1n1", "B", ("nvme1n1p1",))
+    md = stacked(tmp_path, "md127", [a / "nvme0n1p1", b / "nvme1n1p1"])
+    inner = stacked(tmp_path, "dm-1", [md])
+    outer = stacked(tmp_path, "dm-2", [inner])
+    assert probe.disks_under(outer.resolve()) == [
+        {"name": "nvme0n1", "model": "A"},
+        {"name": "nvme1n1", "model": "B"},
+    ]
+
+
+def test_a_partition_whose_parent_is_not_a_block_device_stands_for_itself(tmp_path):
+    loose = tmp_path / "devices" / "virtual" / "block" / "loop0p1"
+    (loose / "device").mkdir(parents=True)
+    (loose / "partition").write_text("1\n")
+    (loose / "device" / "model").write_text("L\n")
+    assert probe.disks_under(loose.resolve()) == [{"name": "loop0p1", "model": "L"}]
+
+
+def test_only_the_model_string_is_recorded(tmp_path):
+    nv = disk(tmp_path, "nvme0n1", "M")
+    (nv / "device" / "serial").write_text("SERIAL123\n")
+    (nv / "wwid").write_text("eui.0123456789abcdef\n")
+    (nv / "device" / "wwid").write_text("eui.0123456789abcdef\n")
+    got = probe.disks_under(nv.resolve())
+    assert got == [{"name": "nvme0n1", "model": "M"}]
+    assert all(set(d) == {"name", "model"} for d in got)
+    assert "SERIAL123" not in repr(got) and "eui." not in repr(got)
+
+
+def test_the_failover_scorer_reads_old_and_new_start_lines_alike():
+    """Old probe files (no backing_disks) and new ones give the scorer the same answer."""
+    sspec = importlib.util.spec_from_file_location(
+        "failover_ab_score_for_probe_test", ROOT / "scripts/failover_ab_score.py"
+    )
+    score = importlib.util.module_from_spec(sspec)
+    sspec.loader.exec_module(score)
+    ab = {"host": "h", "gh_run_id": "1"}
+    blocks = {(0, b): {"cpu_model": "C", "ab": ab} for b in range(score.BLOCKS)}
+    old = {
+        "type": "start",
+        "t_ns": 1,
+        "matrix_run": 0,
+        "host": "h",
+        "gh_run_id": "1",
+        "cpu_model": "C",
+        "disk_model": None,
+    }
+    new = {**old, "backing_disks": [{"name": "nvme0n1", "model": "Amazon Elastic Block Store"}]}
+    assert score.runner_problems(blocks, {0: [old]}, 0) == score.runner_problems(
+        blocks, {0: [new]}, 0
+    )
+    assert score.runner_problems(blocks, {0: [new]}, 0) == {b: [] for b in range(score.BLOCKS)}
