@@ -585,3 +585,90 @@ def test_gateway_counts_reads_the_writer_count():
         "0 dropped (slow), 4 writer(s)\n"
     )
     assert gateway_counts(line)["writers"] == 4
+
+
+def test_gateway_wait_and_write_go_to_the_gateway():
+    from exchange_tools.mdfanout import split_gateway_args
+
+    args = ["--client", "ws", "--gateway-wait", "epoll", "--ws-threads", "2"]
+    args += ["--gateway-write", "shared", "--gateway-writers", "3"]
+    fanout, gw = split_gateway_args(args)
+    assert fanout == ["--client", "ws", "--ws-threads", "2"]
+    assert gw == ["--writer-wait", "epoll", "--write-mode", "shared", "--writers", "3"]
+
+
+GW_LOG = (
+    "md_ws_gateway: 5 updates received, 9 frames sent, 3 clients served, "
+    "0 dropped (slow), 2 writer(s), wait epoll, write shared\n"
+    "md_ws_gateway: clients per writer: 2,1\n"
+    "md_ws_gateway: writer 0 passes 300 sampled 300 pass_us p50 812.5 p99 1500.2 max 2100.0 "
+    "cpu_us p50 700.0 p99 1400.0 first_write_us p50 1.8 p99 8.0 queue_wake_us p50 10.0 "
+    "p99 109.6 loop_us p50 0.4 p99 1.4 writes 4610 short 146\n"
+    "md_ws_gateway: writer 1 passes 299 sampled 299 pass_us p50 1.0 p99 2.0 max 3.0 "
+    "cpu_us p50 4.0 p99 5.0 first_write_us p50 6.0 p99 7.0 queue_wake_us p50 8.0 "
+    "p99 9.0 loop_us p50 10.0 p99 11.0 writes 12 short 0\n"
+)
+
+
+def test_gateway_counts_reads_the_path_and_each_writers_pass_stats():
+    from exchange_tools.mdfanout import gateway_counts
+
+    g = gateway_counts(GW_LOG)
+    assert (g["writers"], g["wait"], g["write"]) == (2, "epoll", "shared")
+    w0, w1 = g["writer_stats"]
+    assert w0 == {
+        "writer": 0,
+        "passes": 300,
+        "sampled": 300,
+        "writes": 4610,
+        "short": 146,
+        "pass_p50_us": 812.5,
+        "pass_p99_us": 1500.2,
+        "pass_max_us": 2100.0,
+        "cpu_p50_us": 700.0,
+        "cpu_p99_us": 1400.0,
+        "first_write_p50_us": 1.8,
+        "first_write_p99_us": 8.0,
+        "queue_wake_p50_us": 10.0,
+        "queue_wake_p99_us": 109.6,
+        "loop_p50_us": 0.4,
+        "loop_p99_us": 1.4,
+    }
+    assert (w1["writer"], w1["passes"], w1["loop_p99_us"], w1["short"]) == (1, 299, 11.0, 0)
+    # an older gateway's line has neither
+    old = gateway_counts(GW_LOG.splitlines()[0].split(", wait")[0] + "\n")
+    assert "wait" not in old and "writer_stats" not in old
+
+
+def test_client_mismatch_checks_the_gateway_wait_and_write():
+    from exchange_tools.mdfanout import client_mismatch
+
+    args = ["--client", "ws", "--gateway-wait", "epoll", "--gateway-write", "shared"]
+    ok = {"client": "ws", "ws_threads": 1, "ws_gateway": {"wait": "epoll", "write": "shared"}}
+    assert client_mismatch(ok, args) is None
+    assert client_mismatch({**ok, "ws_gateway": {"wait": "poll", "write": "shared"}}, args)
+    assert client_mismatch({**ok, "ws_gateway": {"wait": "epoll", "write": "copy"}}, args)
+    assert client_mismatch({**ok, "ws_gateway": {"writers": 1}}, args)  # an older gateway
+
+
+def test_main_writes_the_json_after_every_run(tmp_path, monkeypatch):
+    """A job killed mid-sweep keeps every finished run: --out is rewritten after each."""
+    import json
+
+    from exchange_tools import mdfanout
+
+    out = tmp_path / "r.json"
+    seen = []
+
+    def fake_run_one(server, fanout, n, rate, a, client_args=None):
+        seen.append(len(json.loads(out.read_text())["runs"]) if out.exists() else 0)
+        run = {**_run("?", n, 1000.0, rate=rate), "orders": 20000, "drive_s": 20.0}
+        return {**run, "skew_us": {"p99": 1.0}}, ""
+
+    monkeypatch.setattr(mdfanout, "run_one", fake_run_one)
+    monkeypatch.setattr(mdfanout, "machine_info", lambda: {"cores": 4, "state": {}})
+    monkeypatch.setattr(mdfanout, "git_commit", lambda _: "abcdef0")
+    rc = mdfanout.main(["--subscribers", "10", "--repeat", "3", "--out", str(out)])
+    assert rc == 0
+    assert seen == [0, 1, 2]
+    assert len(json.loads(out.read_text())["runs"]) == 3

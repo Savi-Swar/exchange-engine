@@ -163,7 +163,13 @@ class Venue:
         killed += procstop.stop([("exchange_server", self.srv)], 10)
         self.chan.close()
         assert not killed, killed
-        return self.log.read_text()
+        log = self.log.read_text()
+        # CI runs this file again with the gateway's path set by environment: make sure the
+        # gateway took it, or that run would test the default path twice.
+        for var, word in (("EXCHANGE_WS_WRITER_WAIT", "wait"), ("EXCHANGE_WS_WRITE_MODE", "write")):
+            if os.environ.get(var):
+                assert f"{word} {os.environ[var]}" in log, f"{var} not taken: {log[-300:]}"
+        return log
 
 
 class StalledClient:
@@ -201,10 +207,15 @@ class StalledClient:
         return bytes([0x89, 0x80]) + os.urandom(4)
 
     def keep_sending(self, stop: threading.Event) -> None:
-        """Pings every millisecond until stop, never blocking (a full socket drops them)."""
+        """Pings every millisecond until stop, never blocking (a full socket drops them);
+        ends early if the gateway has closed the connection (macOS, see the cut test)."""
         while not stop.is_set():
-            with contextlib.suppress(BlockingIOError, InterruptedError):
+            try:
                 self.s.send(self.ping_frame(), socket.MSG_DONTWAIT)
+            except (BlockingIOError, InterruptedError):
+                pass
+            except (BrokenPipeError, ConnectionResetError):
+                return
             time.sleep(0.001)
 
     def reset(self) -> None:
