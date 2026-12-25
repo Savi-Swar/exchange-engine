@@ -621,3 +621,53 @@ def test_the_readme_states_the_scored_run_as_scored():
     # no pass count for claim 1: the bound was every cell
     assert not re.search(r"\b(9|nine) (of|out of) (10|ten)\b", text, re.IGNORECASE)
     assert "other nine cells passed" not in text
+    assert "No recorded field establishes a cause" in text
+
+
+def test_the_readme_lists_every_cell_outside_the_evidence():
+    """The plan: a cell on a model none of the arm jobs ran on has no band, and the outcome
+    lists it as outside the evidence. Every such cell, from model_in_arm_jobs, is named
+    with its model; the banded ones are named as banded."""
+    d = json.loads(RESULT.read_text())
+    text = (REPO / "README.md").read_text()
+    outside: dict[str, list[int]] = {}
+    for c in d["cells"]:
+        if not c["model_in_arm_jobs"]:
+            outside.setdefault(c["cpu_model"], []).append(c["cell"])
+    assert sorted(x for v in outside.values() for x in v) == [0, 1, 3, 4, 5, 6, 8, 9]
+    assert len(outside) == 4
+    names = {
+        "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz": "Intel Xeon Platinum 8370C",
+        "INTEL(R) XEON(R) PLATINUM 8573C": "Intel Xeon Platinum 8573C",
+        "AMD EPYC 7763 64-Core Processor": "AMD EPYC 7763",
+        "AMD EPYC 9V45 96-Core Processor": "AMD EPYC 9V45",
+    }
+    assert set(outside) == set(names)
+    for model, cs in outside.items():
+        nums = [str(c) for c in cs]
+        listed = nums[0] if len(nums) == 1 else ", ".join(nums[:-1]) + " and " + nums[-1]
+        word = "cell" if len(nums) == 1 else "cells"
+        assert f"{word} {listed} ({names[model]})" in text, (model, listed)
+    banded = [c["cell"] for c in d["cells"] if c["model_in_arm_jobs"]]
+    assert banded == [2, 7] and "Cells 2 and 7 were the only banded cells." in text
+    assert (
+        "eight cells, on four models none of the diagnosis's three reserve-arm jobs ran on" in text
+    )
+
+
+def test_the_readme_gives_the_replay_rate_of_every_cell():
+    """Each cell's replay of the input after the round (raw.N.rounds.0.replay.stderr_tail):
+    cell 0 is the slowest of the ten, and the README's figures are those rates."""
+    d = json.loads(RESULT.read_text())
+    rates = {}
+    for c in range(10):
+        tail = d["raw"][str(c)]["rounds"][0]["replay"]["stderr_tail"]
+        rates[c] = int(re.search(r"= (\d+) msgs/s", tail).group(1))
+    assert min(rates, key=rates.get) == 0
+    rest = [rates[c] for c in range(1, 10)]
+    shown = (
+        f"{rates[0] / 1e6:.2f}M msgs/s ({min(rest) / 1e6:.2f}M to {max(rest) / 1e6:.2f}M msgs/s)"
+    )
+    assert shown == "2.48M msgs/s (3.25M to 4.07M msgs/s)"
+    text = (REPO / "README.md").read_text()
+    assert f"replay of the shard's input after the round {shown}" in text

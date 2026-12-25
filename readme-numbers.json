@@ -18111,14 +18111,74 @@
    "reason": "claim 1's band for the three arm-job models (bench/predictions/2026-12-25-tenshard-reserve.md)"
   },
   {
-   "context": "The Xeon Platinum 8370C is outside the plan's evidence",
+   "context": "had no band, and the plan scored them against 2 ms like every cell.",
+   "number": "2",
+   "reason": "the claim's 2 ms (bench/predictions/2026-12-25-tenshard-reserve.md, claim 1)"
+  },
+  {
+   "context": "They are cell 0 (Intel Xeon Platinum 8370C), cells 1, 4, 6 and 9 (Intel Xeon Platinum 8573C), cells 3 and 8 (AMD EPYC 7763) and cell 5 (AMD EPYC 9V45).",
+   "number": "0",
+   "reason": "a cell on a model none of the arm jobs ran on (cells[N].model_in_arm_jobs false in bench/results/tenshard-reserve-gha-51776372289.json; pinned in tools/tests/test_tenshard_reserve.py)"
+  },
+  {
+   "context": "They are cell 0 (Intel Xeon Platinum 8370C), cells 1, 4, 6 and 9 (Intel Xeon Platinum 8573C), cells 3 and 8 (AMD EPYC 7763) and cell 5 (AMD EPYC 9V45).",
+   "number": "1,",
+   "reason": "a cell on a model none of the arm jobs ran on (cells[N].model_in_arm_jobs false in bench/results/tenshard-reserve-gha-51776372289.json; pinned in tools/tests/test_tenshard_reserve.py)"
+  },
+  {
+   "context": "They are cell 0 (Intel Xeon Platinum 8370C), cells 1, 4, 6 and 9 (Intel Xeon Platinum 8573C), cells 3 and 8 (AMD EPYC 7763) and cell 5 (AMD EPYC 9V45).",
+   "number": "4,",
+   "reason": "a cell on a model none of the arm jobs ran on (cells[N].model_in_arm_jobs false in bench/results/tenshard-reserve-gha-51776372289.json; pinned in tools/tests/test_tenshard_reserve.py)"
+  },
+  {
+   "context": "They are cell 0 (Intel Xeon Platinum 8370C), cells 1, 4, 6 and 9 (Intel Xeon Platinum 8573C), cells 3 and 8 (AMD EPYC 7763) and cell 5 (AMD EPYC 9V45).",
+   "number": "6",
+   "reason": "a cell on a model none of the arm jobs ran on (cells[N].model_in_arm_jobs false in bench/results/tenshard-reserve-gha-51776372289.json; pinned in tools/tests/test_tenshard_reserve.py)"
+  },
+  {
+   "context": "They are cell 0 (Intel Xeon Platinum 8370C), cells 1, 4, 6 and 9 (Intel Xeon Platinum 8573C), cells 3 and 8 (AMD EPYC 7763) and cell 5 (AMD EPYC 9V45).",
+   "number": "9",
+   "reason": "a cell on a model none of the arm jobs ran on (cells[N].model_in_arm_jobs false in bench/results/tenshard-reserve-gha-51776372289.json; pinned in tools/tests/test_tenshard_reserve.py)"
+  },
+  {
+   "context": "They are cell 0 (Intel Xeon Platinum 8370C), cells 1, 4, 6 and 9 (Intel Xeon Platinum 8573C), cells 3 and 8 (AMD EPYC 7763) and cell 5 (AMD EPYC 9V45).",
+   "number": "3",
+   "reason": "a cell on a model none of the arm jobs ran on (cells[N].model_in_arm_jobs false in bench/results/tenshard-reserve-gha-51776372289.json; pinned in tools/tests/test_tenshard_reserve.py)"
+  },
+  {
+   "context": "They are cell 0 (Intel Xeon Platinum 8370C), cells 1, 4, 6 and 9 (Intel Xeon Platinum 8573C), cells 3 and 8 (AMD EPYC 7763) and cell 5 (AMD EPYC 9V45).",
+   "number": "8",
+   "reason": "a cell on a model none of the arm jobs ran on (cells[N].model_in_arm_jobs false in bench/results/tenshard-reserve-gha-51776372289.json; pinned in tools/tests/test_tenshard_reserve.py)"
+  },
+  {
+   "context": "They are cell 0 (Intel Xeon Platinum 8370C), cells 1, 4, 6 and 9 (Intel Xeon Platinum 8573C), cells 3 and 8 (AMD EPYC 7763) and cell 5 (AMD EPYC 9V45).",
+   "number": "5",
+   "reason": "a cell on a model none of the arm jobs ran on (cells[N].model_in_arm_jobs false in bench/results/tenshard-reserve-gha-51776372289.json; pinned in tools/tests/test_tenshard_reserve.py)"
+  },
+  {
+   "context": "They are cell 0 (Intel Xeon Platinum 8370C), cells 1, 4, 6 and 9 (Intel Xeon Platinum 8573C), cells 3 and 8 (AMD EPYC 7763) and cell 5 (AMD EPYC 9V45).",
    "number": "8370",
    "reason": "part of the CPU model name"
   },
   {
-   "context": "the plan scored it against 2 ms like every cell",
+   "context": "They are cell 0 (Intel Xeon Platinum 8370C), cells 1, 4, 6 and 9 (Intel Xeon Platinum 8573C), cells 3 and 8 (AMD EPYC 7763) and cell 5 (AMD EPYC 9V45).",
+   "number": "8573",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "They are cell 0 (Intel Xeon Platinum 8370C), cells 1, 4, 6 and 9 (Intel Xeon Platinum 8573C), cells 3 and 8 (AMD EPYC 7763) and cell 5 (AMD EPYC 9V45).",
+   "number": "7763",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "Cells 2 and 7 were the only banded cells.",
    "number": "2",
-   "reason": "the claim's 2 ms (bench/predictions/2026-12-25-tenshard-reserve.md, claim 1)"
+   "reason": "the cells whose model an arm job ran on (cells[N].model_in_arm_jobs true in bench/results/tenshard-reserve-gha-51776372289.json)"
+  },
+  {
+   "context": "Cells 2 and 7 were the only banded cells.",
+   "number": "7",
+   "reason": "the cells whose model an arm job ran on (cells[N].model_in_arm_jobs true in bench/results/tenshard-reserve-gha-51776372289.json)"
   },
   {
    "context": "**Cell 0's tail is unexplained by any recorded field.** Cell 0 against the other nine (10 runners of six CPU models)",
@@ -18139,6 +18199,26 @@
    "context": "load average 1.05 when the cell was ready (1.05 to 1.20)",
    "number": "1.20",
    "reason": "1-minute load average in the cells' facts-N.txt artifacts of ten-shards run 51776372289 (taken when each cell was ready; not in the result JSON): the other nine's largest, cell 4"
+  },
+  {
+   "context": "replay of the shard's input after the round 2.48M msgs/s (3.25M to 4.07M msgs/s)",
+   "number": "2.48",
+   "reason": "the single-thread replay of the cell's input after the round, raw.N.rounds.0.replay.stderr_tail in bench/results/tenshard-reserve-gha-51776372289.json: cell 0 2,475,790 msgs/s"
+  },
+  {
+   "context": "replay of the shard's input after the round 2.48M msgs/s (3.25M to 4.07M msgs/s)",
+   "number": "3.25",
+   "reason": "the single-thread replay of the cell's input after the round, raw.N.rounds.0.replay.stderr_tail in bench/results/tenshard-reserve-gha-51776372289.json: the other nine's slowest, 3,249,767 msgs/s (cell 1)"
+  },
+  {
+   "context": "replay of the shard's input after the round 2.48M msgs/s (3.25M to 4.07M msgs/s)",
+   "number": "4.07",
+   "reason": "the single-thread replay of the cell's input after the round, raw.N.rounds.0.replay.stderr_tail in bench/results/tenshard-reserve-gha-51776372289.json: the other nine's fastest, 4,068,085 msgs/s (cell 5)"
+  },
+  {
+   "context": "Cell 0 is outside the other nine's range on six of these",
+   "number": "0",
+   "reason": "the cell's number (cells are 0 to 9)"
   },
   {
    "context": "NTP System time offset 0.9 µs (0.1 to 22.6 µs)",
