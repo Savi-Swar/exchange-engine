@@ -147,7 +147,9 @@ CASES = [
     "exchange_server-before-bind",
     "exchange_server-replicated-after-bind",
     "auction_server-after-bind",
+    "auction_server-before-bind",
     "bidder_sim-after-bind",
+    "bidder_sim-before-bind",
 ]
 
 
@@ -155,7 +157,12 @@ CASES = [
 def test_a_sigterm_during_start_up_ends_in_the_normal_shutdown(tmp_path, case):
     """SIGTERM the moment the last port connects (or, before-bind, while the server
     waits to bind): the server must exit 0 through its own shutdown, not die of the
-    signal (-15, the order before 2026-12-25)."""
+    signal (-15, the order before 2026-12-25).
+
+    Each server prints "test: hold over" when its hold ends. If that line is already
+    there right after the SIGTERM, the signal may have landed after the window (the test
+    stalled over a second between seeing the port and signalling), so the case is
+    skipped: a skip is not a pass. Expected about never: 0 in every run so far."""
     port, bport = free_port(), free_port()
     also = ""
     hold = ["--test-delay-before-bind-ms" if "before" in case else "--test-delay-after-bind-ms",
@@ -209,6 +216,7 @@ def test_a_sigterm_during_start_up_ends_in_the_normal_shutdown(tmp_path, case):
         else:
             wait_port(last, timeout=30)  # every port listens; the loop has not started
         p.send_signal(signal.SIGTERM)
+        in_window = "test: hold over" not in err.read_text(errors="replace")
         rc = p.wait(timeout=30)  # a failure bound: the window is 1.5 s
     finally:
         if p.poll() is None:
@@ -218,3 +226,5 @@ def test_a_sigterm_during_start_up_ends_in_the_normal_shutdown(tmp_path, case):
     assert rc == 0, (rc, text[-1500:])
     assert stopped in text, text[-1500:]
     assert also in text, text[-1500:]
+    if not in_window:
+        pytest.skip("the hold was over before the SIGTERM was checked: where it landed is unknown")

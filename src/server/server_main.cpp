@@ -1461,6 +1461,7 @@ int serve(const Args& a) {
     std::fprintf(stderr, "exchange_server: test: %d ms before binding\n",
                  a.test_delay_before_bind_ms);
     std::this_thread::sleep_for(std::chrono::milliseconds(a.test_delay_before_bind_ms));
+    std::fprintf(stderr, "exchange_server: test: hold over\n");
   }
   if (!listener.bind(a.port, &bind_err)) {
     std::fprintf(stderr, "failed to bind %s: %s\n", addr.c_str(), bind_err.c_str());
@@ -1529,8 +1530,10 @@ int serve(const Args& a) {
                                  std::to_string(a.replicas.size()))
                                     .c_str()
                               : "");
-  if (a.test_delay_after_bind_ms > 0)
+  if (a.test_delay_after_bind_ms > 0) {
     std::this_thread::sleep_for(std::chrono::milliseconds(a.test_delay_after_bind_ms));
+    std::fprintf(stderr, "exchange_server: test: hold over\n");
+  }
   while (!g_stop) {
     if (g_wake[0] >= 0) {
       pollfd p{g_wake[0], POLLIN, 0};
