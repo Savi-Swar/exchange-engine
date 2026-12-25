@@ -554,3 +554,68 @@ Inference, labelled as one: the slow-disk tail was not drawn, so this A/B says n
 **A new observation, not a claim.** This is the first failover run with v2 Raft files and the disk probe on AWS Xeon 6975P-C runners (the 12-21 run at `bfb5d50`, v1 files and before the Raft TCP fix, drew one such runner, with no probe). On their device-mapper roots over EBS and instance-store NVMe the probe saw 2 and 0 syncs of 20 ms or more in about 65 minutes each, and their 4,000 kills (2,000 per arm) had none of 100 ms or more. The next prediction's gate will depend on which runners stall, so this is recorded.
 
 **Record.** The README keeps the `3d87352` line, now labelled v1 Raft files, and adds this run's sync result (v2 Raft files) and the async result as their own dated lines. The README Limits sentence on fsync off the loop stays as it is: this prediction updates it only "if the async arm meets the row here", and it did not. No rerun is scored against this prediction. Follow-up for the next prediction's harness: the probe should resolve the devices behind a device-mapper root, so the disk model is in the result file rather than only in the job log.
+
+## Observations after scoring (2026-12-25; no claim changes)
+
+These were found after the score was recorded. They are observations: no cause is named,
+and no claim's score changes.
+
+**The one slow kill and the stalls around it (exact).** Block files carry `t_kill_ns` and
+the probe carries `t_ns` on the same clock (`time.monotonic_ns()`, which the scorer also
+uses), so these times are exact.
+
+- The 133.7 ms kill was kill 14 of runner 2's block 2 (async), 28.2 s after that block's
+  kill 0. The probe's four syncs of 10 ms or more in that block (12.7, 29.7, 38.4 and
+  83.9 ms) began 32, 55, 95 and 144 ms after the kill.
+- During the election, the survivor that became candidate (replica 1, term 16) logged a
+  29 ms loop pass 56.4 ms after the kill, of which 28,985 µs was its meta part (the term and
+  vote save).
+- Of the run's 9 probe syncs of 20 ms or more, 8 fell 28.2 to 31.8 s after a block's kill 0:
+  - runner 2: block 1 (91.4 ms, 0.33 s after kill 16), block 2 (the three above that reach
+    20 ms), block 3 (25.9 and 87.6 ms, 0.22 and 0.26 s after kill 15);
+  - runner 0: blocks 1 and 3 (33.2 and 23.2 ms, 0.80 and 0.70 s before kill 16).
+
+  The ninth was runner 2's 36.5 ms stall near the end of block 0, 24.2 s before block 1's
+  kill 0. None followed block 0's start on any runner.
+
+**What the code does with the meta save under `--raft-fsync-async` (at `85233c1`).**
+- `src/server/server_main.cpp:252-253`: the flag sets both `raft_fsync` and
+  `raft_fsync_async`, so the store's `fsync` option is on (`src/server/replica.h:195`, 208).
+- `src/server/replica.h:1243-1250`: `persist()`, which `loop()` calls on the Raft loop
+  thread (`replica.h:286`, 638), saves the term and vote inline through `save_meta` whenever
+  either changed, and times it as the pass's meta part.
+- `src/raft/file_log_store.h:482-494`: v2's `save_meta` writes the slot, then fdatasyncs it on
+  the calling thread when `fsync` is on.
+- Only appended entries are synced by the `LogSyncer` thread (`file_log_store.h:6-7`, 146,
+  205).
+
+So the slow kill's 29 ms pass was a save that this option leaves on the loop. That is one
+pass in one kill, and nothing more is concluded from it here.
+
+**The same window in the earlier runs (from the committed kill lists; no probe).** These
+times are seconds from the chaos run's start (each kill's entry in `kills`), not the probe's
+clock. The windows and expectations:
+
+- 12-22 (`3d87352`, v1 files; `bench/results/soaks-kills1000-50984031518-{0,1,2}.json`): 3 of
+  its 14 kills of 100 ms or more fell 23.9 to 30.6 s into a run: run 1's kill 12 (23.9 s,
+  1,065.6 ms) and kill 15 (30.6 s, 145.0 ms), and run 2's kill 15 (29.9 s, 282.3 ms). Those
+  are the run's two worst. The expectation is 14 kills spread uniformly over each run's span
+  (about 2,000 s, the time of its last kill), times the window's share: a 10 s window
+  (22 to 32 s) is about 0.5%, so about 0.07 kills.
+- 12-23 (`3e55b61`; `bench/results/raft-files-ab-gha-3e55b61/0{3,4,6}-*/raft-files-ab.json`,
+  failover phase, 50-kill groups of about 95 s, the last kill's time):
+  - v2: its 13 kills of 100 ms or more fell at 3.2, 14.2, 32.2, 38.8, 40.9, 57.9, 61.1,
+    61.4, 67.2, 69.7, 83.2, 84.7 and 87.5 s. One (32.2 s) is at the edge of the 22 to 32 s
+    window. Uniform expectation: 13 x 10/95, about 1.4. No start-of-group excess.
+  - v1: 8 of its 32 fell in 22 to 32 s (22.2, 24.1, 24.4, 25.4, 26.4, 27.2, 28.7, 30.4 s).
+    Uniform expectation: 32 x 10/95, about 3.4.
+
+**What this touches.** No claim's score changes. The README's citation for the header
+(12-23: 13 of 600 kills of 100 ms or more with the same server, store and fsync flags) is
+about v2 on the MSFT NVMe Accelerator disk, whose slow kills are spread through the group,
+so it stands. Whatever the ~30 s event is, the README names nothing until an exploration
+says what it is.
+
+**The per-block table's p99.** It uses the scorer's rule, Python's `statistics.quantiles`
+default (exclusive method, n=100, the 99th cut). A nearest-rank p99 reads up to 2.1 ms lower
+in some blocks; the pooled p99 per arm is the same under either rule.
