@@ -414,3 +414,84 @@ The text above, up to and including the 04:07 addendum, was pushed and stays a b
   That is above every runner on record (the Accelerator-like ones: about 2,000 to 4,000 per hour)
   and against 0 in the loaded 129.6 s. So the three quiet readings, and the odds that use them,
   stand as stated.
+
+
+## Addendum (2026-12-25 12:02 UTC, before any kills_floor run and before the pin)
+
+The text above, up to and including the 05:05 addendum, was pushed and stays a byte prefix.
+Verifier 2's scorer pass before the pin found five items and four remarks. What follows changes
+the scorer and the harness, and says how the text above is read where it left a choice open. No
+band, cap or threshold changes.
+
+- **A missing gate result, or a file the scorer did not read, is a run problem.** The scorer
+  recomputes each job's gate with `kills_floor_gate.judge` from the gate block and the probe, and
+  compares it with the stored gate result. Any of these is a run problem:
+  - a missing gate block, gate result or probe;
+  - a stored result whose pass or stall count differs from the recomputed one;
+  - scored blocks behind a failed gate.
+  A job is "gated out" only when none of these holds. Before, a job whose gate result was missing
+  read "gated out", with no problem.
+  - The scorer finds files by name anywhere under a dispatch directory. So the layout
+    `gh run download` writes (one subdirectory per artifact) loads as a flat directory does.
+    Before, that layout loaded nothing and every job read "gated out".
+  - Any kills-floor file no job read, including a second copy of one name, is a run problem.
+    Tests cover both layouts.
+- **The election rule compares equal minutes.** It pools the kill-free blocks of informative
+  jobs whose three kill-free blocks are all usable; a job with any unusable block adds none.
+  Before, one unusable block left unequal minutes. Example: 15 short minutes against 5 async
+  minutes at equal true rates (48 per hour) gives 12 against 4, a split of p = 0.038, which read
+  "unusable". "Fewer jobs" in the election rule above means fewer jobs with all three blocks
+  usable.
+- **Two claims are description, not scored.** The text above never says how "F (floor), async
+  arm, per class" is decided per class. Nor does it say how "E1 to E4 of the 12-24 prediction
+  apply to the short arm too, scaled to its kills" scale. A scaling chosen now would be a new
+  threshold, so both are reported and not scored:
+  - F is scored pooled over informative jobs only, as above. For each job, the scorer reports the
+    async arm's μ_lo, μ_hi and slow kills, with the job's CPU and disk model.
+  - For the short arm, with async beside it, the scorer reports E1 to E4's counts over the scored
+    blocks of informative jobs. It counts every kill of each block, each block being a fresh
+    group, as the 12-24 scorer does:
+    - extra elections between kills;
+    - extra elections inside a failover;
+    - their sum;
+    - terms per kill.
+  - Beside these it gives per-kill rates for reference:
+    - the 12-24 baseline's: 38 and 5 per 3,000 kills, and 1.0143 terms per kill;
+    - the 12-24 bounds': 62 and 12 per 3,000 kills, and 1.0247 terms per kill.
+  - These lines sit in the scorer's output under "description", marked as such, and are never on
+    the verdict line. A test changes everything they read, then checks that the verdict, every
+    claim and the pooled arms are unchanged. The scorer's "every claim is decided here" now reads
+    "every scored claim".
+- **No replica outlives a block.** `chaos.Group.stop_all` sends SIGTERM and waits up to 10 s for
+  every replica. It then SIGKILLs any still alive, waits for it, and records the replica, pid and
+  signal. Before, a replica still alive after 10 s raised an error and kept running into the
+  next block on the same disk, where the scorer never saw it. The records (`stop_sigkill`) are
+  kept in the kill-free blocks and in every chaos and chaos-soak result. The scorer reports
+  them per block as description. A test uses a real child process that ignores SIGTERM.
+- **Rules now pinned by tests**, each one a hand mutant that had survived:
+  - the sync-only fallback also needs the stall counts to be 20 or more apart, not only the rates
+    to be outside 0.5x to 2x;
+  - a kill-free block counts only at exactly 300 s, so a dry suite's 30 s block does not;
+  - F0's touch window is the whole failover, not the instant of the kill;
+  - the probe must reach the end of a block;
+  - μ_lo / 1.5 of exactly 3 makes F testable;
+  - exactly 100 stalls per hour is informative.
+
+Remarks:
+
+- The job keeps its data under `/mnt/kills-floor`, not `/mnt/kills-ab` as "What runs" says. It is
+  the same root ext4.
+- The tick-2 worked figures floor F0 − 36 ms at 20 ms (`f0_min_ms` in the committed series). The
+  text did not say so. Without that floor, moderate's μ_hi reads 0.69, not 0.70; quiet's μ_lo
+  reads 0.013, not 0.014, and its μ_hi 0.039, not 0.040. The table gives the floored figures.
+- The scorer prints the unexcluded reading per arm (slow kills including each group's first
+  60 s), pooled over informative jobs, as well as per block. It is secondary and never on the
+  verdict line.
+- The scorer checks every job against the commit it is given. Checking that commit against this
+  PR's squash commit is a step done by hand. Runbook:
+  1. After the merge, read main's head with `git ls-remote`. Confirm it is this PR's merge commit
+     (`gh pr view 198 --json mergeCommit`).
+  2. Dispatch `soaks.yml` with `suites=kills_floor` on main at that commit.
+  3. Download each dispatch with `gh run download RUN -D DIR/RUN`.
+  4. Run `python3 scripts/failover_floor_score.py build OUT --commit SHA DIR`, with SHA the commit
+     from step 1, then `check OUT`.
