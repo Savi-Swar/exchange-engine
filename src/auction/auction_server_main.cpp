@@ -87,6 +87,10 @@ struct Args {
   // this much later than the auction's, so the deadline timer settles the auction
   // with the late calls still in flight (tools/tests/test_auction_deadline_timer.py).
   uint32_t test_rpc_extra_ms = 0;
+  // Test only: sleep this long once every port listens, a window for a SIGTERM
+  // during start-up (tools/tests/test_server_stop.py). Not a tuning knob; 0 skips it.
+  int test_delay_after_bind_ms = 0;
+  int test_delay_before_bind_ms = 0;  // test only: the same, just before the first bind
 };
 
 [[noreturn]] void usage() {
@@ -95,7 +99,9 @@ struct Args {
       "usage: auction_server --port P [--bidders h:p[@budget],...] [--local-bidders N] [--budget "
       "MICROS] "
       "[--tmax-ms M] [--auctions-per-day N] [--pacing-interval N] [--breaker-failures N] "
-      "[--breaker-ms M] [--log-dir DIR] [--seed S] [--binary-port P [--binary-threads K]]\n");
+      "[--breaker-ms M] [--log-dir DIR] [--seed S] [--binary-port P [--binary-threads K]]\n"
+      "       [--test-delay-before-bind-ms MS] [--test-delay-after-bind-ms MS] (test only: a "
+      "window for a SIGTERM during start-up)\n");
   std::exit(2);
 }
 
@@ -130,8 +136,15 @@ Args parse(int argc, char** argv) {
       a.binary_port = std::atoi(next().c_str());
     else if (s == "--binary-threads")
       a.binary_threads = static_cast<unsigned>(std::atoi(next().c_str()));
+    else if (s == "--test-delay-after-bind-ms")
+      a.test_delay_after_bind_ms = std::atoi(next().c_str());
+    else if (s == "--test-delay-before-bind-ms")
+      a.test_delay_before_bind_ms = std::atoi(next().c_str());
     else usage();
   }
+  if (a.test_delay_after_bind_ms < 0 || a.test_delay_after_bind_ms > 60000 ||
+      a.test_delay_before_bind_ms < 0 || a.test_delay_before_bind_ms > 60000)
+    usage();
   if (const char* e = std::getenv("AUCTION_TEST_RPC_DEADLINE_EXTRA_MS")) {
     a.test_rpc_extra_ms = static_cast<uint32_t>(std::atoi(e));
     std::fprintf(stderr,
@@ -638,6 +651,11 @@ int main(int argc, char** argv) {
                  "auction_server: --binary-port serves in-process bidders only; drop --bidders\n");
     return 2;
   }
+  // Stop handlers before any port is bound: a SIGTERM sent once the port connects must
+  // find them (until 2026-12-25 they came after the ports listened). A signal during
+  // start-up only sets g_stop; start-up runs to the end and the loop below is skipped.
+  std::signal(SIGINT, on_signal);
+  std::signal(SIGTERM, on_signal);
   Service service(a);
   service.set_binary(a.binary_port != 0);
   for (uint32_t k = 0; k < static_cast<uint32_t>(std::max(0, a.local_bidders)); ++k)
@@ -657,6 +675,12 @@ int main(int argc, char** argv) {
   std::string addr = "0.0.0.0:" + std::to_string(a.port);
   exchange::net::OwnListener listener;  // own accept loop: see server/own_listener.h
   std::string bind_err;
+  if (a.test_delay_before_bind_ms > 0) {
+    std::fprintf(stderr, "auction_server: test: %d ms before binding\n",
+                 a.test_delay_before_bind_ms);
+    std::this_thread::sleep_for(std::chrono::milliseconds(a.test_delay_before_bind_ms));
+    std::fprintf(stderr, "auction_server: test: hold over\n");
+  }
   if (!listener.bind(a.port, &bind_err)) {
     std::fprintf(stderr, "auction_server: failed to listen on %s: %s\n", addr.c_str(),
                  bind_err.c_str());
@@ -701,8 +725,10 @@ int main(int argc, char** argv) {
                addr.c_str(), a.tmax_ms, a.bidders.size(), a.local_bidders,
                a.log_dir.empty() ? "(off)" : a.log_dir.c_str(),
                a.binary_port ? std::to_string(a.binary_port).c_str() : "(off)");
-  std::signal(SIGINT, on_signal);
-  std::signal(SIGTERM, on_signal);
+  if (a.test_delay_after_bind_ms > 0) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(a.test_delay_after_bind_ms));
+    std::fprintf(stderr, "auction_server: test: hold over\n");
+  }
   while (!g_stop.load()) std::this_thread::sleep_for(std::chrono::milliseconds(50));
   if (binary) {
     binary->stop();
