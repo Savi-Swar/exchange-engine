@@ -619,3 +619,19 @@ says what it is.
 **The per-block table's p99.** It uses the scorer's rule, Python's `statistics.quantiles`
 default (exclusive method, n=100, the 99th cut). A nearest-rank p99 reads up to 2.1 ms lower
 in some blocks; the pooled p99 per arm is the same under either rule.
+
+**Corrections to the observations above (2026-12-25, after review; no claim changes).**
+
+1. The slow kill (kill 14 of runner 2's block 2) was 28.13 s after that block's kill 0,
+   not 28.2 s. 28.19 s is when the first probe sync of 20 ms or more after it began
+   (the 29.7 ms one), and that start is the lower bound of the 28.2 to 31.8 s window.
+2. That block had six probe syncs of 10 ms or more, not four. The four listed are the ones
+   around the kill; two more, of 12.6 ms each, began about 829 s after it.
+3. "Those are the run's two worst" is wrong as placed after a list of three kills. Of
+   12-22's 14 kills of 100 ms or more, 1,065.6 and 282.3 ms are the two worst; 145.0 ms is
+   the fourth (150.0 ms, run 1's kill 229 at 450.6 s, is the third).
+4. The 22 to 32 s window used for the 12-22 and 12-23 alignments is 10 s wide, measured from
+   the chaos run's start, and was chosen after looking at the data. Today's window is 3.6 s
+   wide (28.2 to 31.8 s) and measured from each block's kill 0. 12-22's worst kill (23.9 s)
+   falls only inside the wider window. So the expectations given (about 0.07, 1.4 and 3.4)
+   are arithmetic on a window drawn after the fact, not a test.
