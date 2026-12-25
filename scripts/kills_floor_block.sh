@@ -3,6 +3,8 @@
 # (bench/predictions/2026-12-25-failover-shared-disk-floor.md):
 #
 #   scripts/kills_floor_block.sh RUN BLOCK OUTDIR
+#   scripts/kills_floor_block.sh RUN gate OUTDIR    (the gate: an unscored sync block of
+#                                                    GATE_KILLS, default 90, kills)
 #
 # soaks.yml's kills_floor job calls it six times per runner (BLOCK 0..5), only after the
 # runner passed the gate. The arm comes from a Latin square by RUN mod 3:
@@ -26,7 +28,12 @@ kills=${KILLS:-540}
 short_tick=${SHORT_TICK:?SHORT_TICK not set}
 order=$(scripts/kills_floor_order.py "$run")
 read -r -a arms <<<"$order"
-arm=${arms[$block]}
+if [ "$block" = gate ]; then
+  arm=sync
+  kills=${GATE_KILLS:-90}
+else
+  arm=${arms[$block]}
+fi
 case $arm in
   sync) flags=(--fsync) ;;
   async) flags=(--fsync-async) ;;
@@ -34,6 +41,7 @@ case $arm in
 esac
 logs=/mnt/kills-floor/b$block
 f="$out/kills-floor-$run-$block-$arm.json"
+[ "$block" = gate ] && f="$out/kills-floor-$run-gate.json"
 mkdir -p "$out"
 echo "kills_floor run $run block $block: $arm (order $order), $kills kills, logs $logs"
 (
@@ -50,7 +58,7 @@ p, run, block, arm, order, rc, tick = sys.argv[1:]
 d = json.load(open(p))
 d["commit"] = os.environ.get("HEAD_SHA")
 pred = open("bench/predictions/2026-12-25-failover-shared-disk-floor.md", "rb").read()
-d["floor"] = {"run": int(run), "block": int(block), "arm": arm, "order": order.split(), "rc": int(rc),
+d["floor"] = {"run": int(run), "block": block if block == "gate" else int(block), "arm": arm, "order": order.split(), "rc": int(rc),
               "short_tick_ms": int(tick), "host": socket.gethostname(), "gh_run_id": os.environ.get("GITHUB_RUN_ID"),
               "prediction": {"sha256": hashlib.sha256(pred).hexdigest(), "bytes": len(pred)}}
 tmp = p + ".stamp"

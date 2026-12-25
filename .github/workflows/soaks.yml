@@ -514,9 +514,7 @@ jobs:
         id: gate
         if: ${{ !cancelled() }}
         run: |
-          mkdir -p floor
-          (cd sdk/python && uv run chaos --build ../../build --kills 90 --logs /mnt/kills-floor/gate --fsync \
-            --raft-files v2 --slow-pass-ms 20 --out "$GITHUB_WORKSPACE/floor/kills-floor-${{ matrix.run }}-gate.json") || true
+          scripts/kills_floor_block.sh ${{ matrix.run }} gate "$GITHUB_WORKSPACE/floor"
           python3 scripts/kills_floor_gate.py "floor/kills-floor-${{ matrix.run }}-gate.json" \
             "kills-floor-probe-${{ matrix.run }}.jsonl" "floor/kills-floor-${{ matrix.run }}-gate-result.json" >> "$GITHUB_OUTPUT"
           cat "floor/kills-floor-${{ matrix.run }}-gate-result.json"

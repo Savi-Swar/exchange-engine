@@ -460,6 +460,15 @@ def test_the_harness_runs_what_the_scorer_expects():
             f"scripts/kills_floor_block.sh ${{{{ matrix.run }}}} {b} "
             '"$GITHUB_WORKSPACE/floor-blocks"' in wf
         )
+    # the gate: an unscored sync block of 90 kills, through the same script, before the gate check
+    assert "arm=sync" in src and "kills=${GATE_KILLS:-90}" in src
+    assert 'f="$out/kills-floor-$run-gate.json"' in src
+    gate = wf.index('scripts/kills_floor_block.sh ${{ matrix.run }} gate "$GITHUB_WORKSPACE/floor"')
+    assert (
+        gate
+        < wf.index("python3 scripts/kills_floor_gate.py")
+        < wf.index("kills_floor_block.sh ${{ matrix.run }} 0")
+    )
     kf = (REPO / "scripts" / "kills_floor_killfree.py").read_text()
     assert "default=300.0" in kf and fs.KILLFREE_S == 300.0
 
