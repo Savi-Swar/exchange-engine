@@ -3896,9 +3896,21 @@ def test_a_leader_stopped_with_the_store_down_abandons_its_write_as_a_crash(tmp_
                 measured,
                 c.diagnose(),
             )
-            # The first attempt failed at its deadline, after the SIGTERM (3 s in); the
-            # grace; the exit.
-            assert since_write <= ABANDON_ATTEMPT_S + STOP_GRACE_S + 3.0, (since_write, took)
+            # The test's own clock, which does not trust the logged figure. The write
+            # starts with order 2 (t_write); its first attempt fails at its deadline,
+            # ABANDON_ATTEMPT_S (10 s) later; the SIGTERM came 3 s in (the submit's
+            # timeout). Capped: the retries end STOP_GRACE_S (2 s) after that failure,
+            # so the exit is ~12 s after t_write and ~9 s after the SIGTERM. Uncapped:
+            # the retry after the failure runs a whole attempt, exit ~20 s after
+            # t_write and ~17 s after the SIGTERM. Bound: attempt + grace + 3 s = 15 s
+            # from the SIGTERM (and so from t_write too).
+            assert took < ABANDON_ATTEMPT_S + STOP_GRACE_S + 3.0, (took, since_write)
+            assert since_write < ABANDON_ATTEMPT_S + STOP_GRACE_S + 3.0, (took, since_write)
+            # And the logged figure matches it: from the first failure (t_write + the
+            # attempt) to the exit is the logged time, within -0.5 s (the failure comes
+            # a little after t_write + attempt) and +2 s (the exit after the abandon).
+            after_failure = since_write - ABANDON_ATTEMPT_S
+            assert measured - 0.5 <= after_failure <= measured + 2.0, (after_failure, measured)
         else:
             rc, took = c.signal_and_wait(0, signal.SIGKILL, CLEAN_STOP_S)
             assert rc == -signal.SIGKILL
