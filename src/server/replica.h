@@ -298,6 +298,8 @@ class RaftHost {
     if (store_) store_->request_stop();
   }
 
+  // Call request_stop() first (exchange_server does, before its gRPC shutdown): with
+  // a store write pending on a store that is down, the join below waits until then.
   void stop() {
     if (!started_ || stopped_.exchange(true)) return;  // never started, or stopped
     running_ = false;
@@ -311,7 +313,6 @@ class RaftHost {
       if (q->tcp) q->tcp->stop();
     }
     tcp_listener_.stop();  // no step() after this
-    request_stop();        // the join below would otherwise wait for such a write forever
     if (loop_.joinable()) loop_.join();
     {
       std::lock_guard<std::mutex> g(img_mu_);
