@@ -1510,6 +1510,11 @@ std::atomic<bool> g_stop{false};
 // A clean stop exits 0; 1, 2 and 3 are taken (errors, usage, refused logs), 5 by a
 // test-only crash (RaftHost's exit after publish).
 constexpr int kExitStopAbandonedWrite = 4;
+// How long a stop lets open calls run (order and market data streams) before the
+// gRPC server cancels them. The Raft loop keeps going meanwhile, so a store write
+// can start this late in a stop; with the store down it then takes up to one rkv
+// attempt plus the stop grace to give up (DESIGN.md, the rkv store's Limits).
+constexpr std::chrono::seconds kShutdownDeadline{2};
 // SIGTERM/SIGINT set g_stop and write a byte here, so the main loop wakes at once
 // instead of at its next 200 ms flush (a pod's shard stops sooner; k8s/podkill_phases.py).
 // A signal handled on the main thread also ends its poll() with EINTR (sleep_for resumed
@@ -1730,7 +1735,7 @@ int serve(const Args& a) {
   }
   listener.stop();
   if (raft_service) raft_service->stop();
-  server->Shutdown(std::chrono::system_clock::now() + std::chrono::seconds(2));
+  server->Shutdown(std::chrono::system_clock::now() + kShutdownDeadline);
   listener.report("exchange_server");
   bool abandoned = false;
   if (host) {

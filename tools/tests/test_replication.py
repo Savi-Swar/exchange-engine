@@ -10,6 +10,7 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import queue
 import re
 import signal
 import socket
@@ -2074,6 +2075,11 @@ def schedstat_off() -> bool:
     "rename", [pytest.param([], id="swap"), pytest.param(["--raft-rename-over"], id="rename-over")]
 )
 @FILES
+@pytest.mark.skipif(
+    bool(STORE),
+    reason="times the file store's log rewrite (raft/rewrite_profile.h: rewrite_close, "
+    "rewrite_write, ...); the rkv store keeps no rewrite profile",
+)
 def test_info_times_each_part_of_every_log_rewrite(tmp_path, rename, files):
     """--snapshot-every 40: each image is followed by a rewrite of the log (the
     loop's `rewrite` step). The store times its parts (raft/rewrite_profile.h):
@@ -2270,10 +2276,18 @@ def test_snapshots_compact_install_and_restore(tmp_path, fsync, image):
     )
     assert out.read_bytes() == ref_ev
     # What each replica holds at the stop: its last raft.log index and its image's.
-    last = [
-        len(e) + b for b, e in (raft_entries(tmp_path / f"r{i}" / "raft.log") for i in range(3))
-    ]
-    snaps = [snapshot_file_index(tmp_path / f"r{i}" / "raft.snap") for i in range(3)]
+    # Read from the file store's files; the rkv store keeps them in the cluster, and
+    # there only the segment check below runs (not why a base moved).
+    last = (
+        None
+        if STORE
+        else [
+            len(e) + b for b, e in (raft_entries(tmp_path / f"r{i}" / "raft.log") for i in range(3))
+        ]
+    )
+    snaps = (
+        None if STORE else [snapshot_file_index(tmp_path / f"r{i}" / "raft.snap") for i in range(3)]
+    )
     # Restart everyone: each restores its own image and replays only the tail.
     for i in range(3):
         c.start(i)
@@ -2295,8 +2309,9 @@ def test_snapshots_compact_install_and_restore(tmp_path, fsync, image):
         if after[i] == bases[i]:
             assert after_in[i] == inputs[i] and after_ev[i] == events[i], c.explain()
             continue
-        behind = [j for j in range(3) if j != i and last[i] < snaps[j]]
-        assert behind, (i, bases, after, last, snaps, c.explain())
+        if last is not None and snaps is not None:
+            behind = [j for j in range(3) if j != i and last[i] < snaps[j]]
+            assert behind, (i, bases, after, last, snaps, c.explain())
         assert ref_in[after[i][0] * 48 :] == after_in[i], c.explain()
         assert ref_ev[after[i][1] * 48 :] == after_ev[i], c.explain()
     check_image_path(tmp_path, image)
@@ -2440,7 +2455,7 @@ STAGES = [
     "hold",
     "call",
 ]
-# A replica with a log directory also reports its store's parts of each rewrite.
+# A replica on the file store also reports that store's parts of each rewrite.
 REWRITE_PARTS = [
     f"rewrite_{p}" for p in ("close", "create", "write", "flush", "aside", "rename", "open", "cpu")
 ]
@@ -2468,8 +2483,10 @@ def test_info_reports_the_loops_time_per_step(tmp_path, files):
         for i in range(3):
             x = c.answer(i)
             st = {s.name: s for s in x.raft_stages}
+            # the rewrite parts and the syncs are the file store's (rkv keeps neither)
+            rewrite = [] if STORE else REWRITE_PARTS
             store = STORE_PARTS if on_v2(files) and not STORE else []
-            assert [s.name for s in x.raft_stages] == STAGES + REWRITE_PARTS + store
+            assert [s.name for s in x.raft_stages] == STAGES + rewrite + store
             for s in x.raft_stages:
                 assert len(s.hist) == 24 and sum(s.hist) == s.count, (i, s)
                 assert (s.sum_ns > 0) == (s.count > 0), (i, s)
@@ -3687,11 +3704,13 @@ def source_int(path: str, pattern: str) -> int:
 
 STOP_GRACE_S = source_int("src/rkv/rkv_log_store.h", r"stop_grace\{(\d+)\}") / 1000
 ATTEMPT_S = source_int("src/rkv/rkv_log_store.h", r"attempt_timeout\{(\d+)\}") / 1000
+SHUTDOWN_S = source_int("src/server/server_main.cpp", r"kShutdownDeadline\{(\d+)\}")
 EXIT_ABANDONED = source_int("src/server/server_main.cpp", r"kExitStopAbandonedWrite = (\d+);")
-# The request in flight at the stop runs to its own deadline (up to one attempt), the
-# grace runs from the stop, then the process exits: under grace + attempt, plus slack
-# for the exit and a loaded runner.
-ABANDON_WITHIN_S = STOP_GRACE_S + ATTEMPT_S + 3.0
+# A store write can start as late as the gRPC shutdown's deadline (open streams run
+# until then, and the Raft loop with them); its first failing attempt runs to its own
+# deadline, then the grace; then the process exits. Slack for the exit and a loaded
+# runner.
+ABANDON_WITHIN_S = SHUTDOWN_S + ATTEMPT_S + STOP_GRACE_S + 3.0
 CLEAN_STOP_S = 1.0  # a stop with no store write pending: well under the grace
 ABANDONED = "the pending write is abandoned"
 QUIET_TICK = ["--raft-tick-ms", "3000"]  # an election timeout of 30 s or more: never campaigns
@@ -3890,5 +3909,146 @@ def test_a_store_back_within_the_grace_completes_the_write_and_stops_clean(tmp_p
         converged_and_replayed(c, tmp_path, [1, 2])
     finally:
         store.restart_all()
+        killed = c.stop()
+    assert not killed, killed
+
+
+def test_the_abandon_exit_code_is_4_and_no_other_exit_uses_it():
+    """kExitStopAbandonedWrite is 4 (DESIGN.md says so, and scripts may key on it), and
+    no other exit of the server or its host uses 4. The taken codes are read from the
+    source, so the regexes are checked against the ones known to be there."""
+    assert EXIT_ABANDONED == 4
+    taken: set[int] = set()
+    for f in ("src/server/server_main.cpp", "src/server/replica.h"):
+        text = (REPO / f).read_text()
+        taken |= {int(x) for x in re.findall(r"std::_?[Ee]xit\((\d+)\)", text)}
+        for a, b in re.findall(r"refuse = a\.resume \? (\d+) : (\d+);", text):
+            taken |= {int(a), int(b)}
+    assert {1, 2, 3, 5} <= taken, taken  # errors, usage, refused logs, a test-only crash
+    assert EXIT_ABANDONED not in taken | {0}, taken
+
+
+def stop_one(c: Cluster, i: int) -> tuple[int, float]:
+    """SIGTERM replica i and wait for it: (rc, seconds)."""
+    p = c.procs[i]
+    t0 = time.monotonic()
+    p.send_signal(signal.SIGTERM)
+    try:
+        rc = p.wait(timeout=SHUTDOWN_S + ABANDON_WITHIN_S)
+    except subprocess.TimeoutExpired:
+        raise AssertionError(f"replica {i} still running\n{c.diagnose()}") from None
+    c.procs[i] = None
+    return rc, time.monotonic() - t0
+
+
+class OrderStreams:
+    """`n` SubmitStream calls to one replica, each with one order in flight, sending
+    until the call ends (the server's shutdown cancels it). Records each acknowledged
+    order id and when (time.monotonic())."""
+
+    def __init__(self, stub, n: int, first_id: int) -> None:
+        self.acked: list[tuple[int, float]] = []
+        self.ended: list[str] = []
+        self.lock = threading.Lock()
+        self.threads = [
+            threading.Thread(target=self.run, args=(stub, first_id + j * 1_000_000), daemon=True)
+            for j in range(n)
+        ]
+        for t in self.threads:
+            t.start()
+
+    def run(self, stub, base: int) -> None:
+        q: queue.Queue = queue.Queue()
+
+        def requests():
+            while (k := q.get()) is not None:
+                yield pb.OrderRequest(
+                    kind=0, side=k % 2, symbol=k % 2, order_id=k, account=1, price=100, qty=1
+                )
+
+        k = base + 1
+        q.put(k)
+        try:
+            for resp in stub.SubmitStream(requests(), timeout=60):
+                if resp.events and resp.events[0].type == ACCEPTED:
+                    with self.lock:
+                        self.acked.append((k, time.monotonic()))
+                k += 1
+                q.put(k)
+            end = "OK"
+        except grpc.RpcError as e:
+            end = e.code().name
+        finally:
+            q.put(None)
+        with self.lock:
+            self.ended.append(end)
+
+    def join(self, timeout: float) -> None:
+        for t in self.threads:
+            t.join(timeout)
+        assert not any(t.is_alive() for t in self.threads), "an order stream did not end"
+
+
+@pytest.mark.skipif(not STORE.startswith("rkv://"), reason="the rkv store's stop grace")
+@pytest.mark.parametrize("who", ["leader", "follower"])
+def test_a_stop_with_the_store_up_and_streams_open_is_clean(tmp_path, who):
+    """The rkv store's stop grace applies only to a store that fails: with the store
+    up, a stop exits 0 however late its last write comes. Order streams to the leader
+    run across the SIGTERM; the stopped replica (the leader, whose shutdown lets those
+    streams run to SHUTDOWN_S, or a follower kept to SHUTDOWN_S by an open market data
+    stream while the leader's appends keep coming) writes to the store all through
+    its shutdown window. It exits 0 without the abandon line, and after a restart
+    every acknowledged order is in every replica's logs exactly once."""
+    c = Cluster(tmp_path)
+    for i in range(3):
+        c.start(i)
+    md = None
+    try:
+        lead = c.leader(30)
+        submit_following_leader(c, 1, start=lead)
+        c.wait_converged(20)
+        target = lead if who == "leader" else (lead + 1) % 3
+        if who == "follower":  # held open until the follower's shutdown cancels it
+            md = c.stubs[target].SubscribeMarketData(pb.MarketDataRequest(depth=10), timeout=60)
+            next(md)  # the call is open: its first batch (the snapshot) came
+        streams = OrderStreams(c.stubs[lead], 4, 10_000)
+        time.sleep(0.5)
+        with streams.lock:
+            assert streams.acked, f"no order acknowledged before the stop: {streams.ended}"
+        t_stop = time.monotonic()
+        rc, took = stop_one(c, target)
+        stderr = (tmp_path / f"r{target}" / "stderr.log").read_text(errors="replace")
+        assert rc == 0 and ABANDONED not in stderr, (rc, round(took, 2), c.diagnose())
+        if who == "leader":
+            streams.join(30)
+        else:
+            time.sleep(1.0)  # the leader keeps acknowledging with one follower
+            assert not streams.ended, streams.ended
+        with streams.lock:
+            late = [k for k, t in streams.acked if t > t_stop]
+        assert late, "no order was acknowledged after the SIGTERM: nothing crossed the stop"
+        c.start(target)
+        submit_following_leader(c, 2, timeout=30)
+        if who == "follower":  # the streams end with a (clean) stop of the leader
+            c.wait_converged(30)
+            rc_lead, _ = stop_one(c, lead)
+            assert rc_lead == 0, (rc_lead, c.diagnose())
+            streams.join(30)
+            c.start(lead)
+        with streams.lock:
+            acked = [k for k, _ in streams.acked]
+        c.leader(30)
+        c.wait_converged(30)
+        c.committed_logs_agree()
+        killed = c.stop()
+        assert not killed, killed
+        inputs, events = c.logs("input.bin"), c.logs("events.bin")
+        assert len(set(inputs)) == 1 and len(set(events)) == 1, c.explain()
+        accepted = accepted_counts(events[0])
+        missing = [k for k in [1, 2, *acked] if accepted.get(k) != 1]
+        assert not missing, f"acknowledged orders missing or doubled: {missing[:10]}"
+    finally:
+        if md is not None:
+            md.cancel()
         killed = c.stop()
     assert not killed, killed

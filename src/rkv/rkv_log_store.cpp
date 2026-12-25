@@ -151,32 +151,23 @@ void RkvLogStore::request_stop() {
   stop_at_ns_.compare_exchange_strong(none, now == 0 ? 1 : now);
 }
 
-std::optional<Clock::time_point> RkvLogStore::stop_deadline() const {
+std::optional<Clock::time_point> RkvLogStore::stop_requested_at() const {
   const std::int64_t at = stop_at_ns_.load();
   if (at == 0) return std::nullopt;
   return Clock::time_point(
-             std::chrono::duration_cast<Clock::duration>(std::chrono::nanoseconds(at))) +
-         o_.stop_grace;
+      std::chrono::duration_cast<Clock::duration>(std::chrono::nanoseconds(at)));
 }
 
 ResponseBody RkvLogStore::must(RequestKind kind) {
   auto last_report = Clock::now();
   const auto started = last_report;
+  // Once stopping: when the retries end. Set by the first attempt that fails after
+  // request_stop(), so a store that answers never sees a shortened deadline or a
+  // throw, however late in a stop the write comes.
+  std::optional<Clock::time_point> give_up;
   while (true) {
     auto deadline = Clock::now() + o_.attempt_timeout;
-    if (const auto stop = stop_deadline()) {  // stopping: retry for the grace, then give up
-      if (Clock::now() >= *stop) {
-        const auto ms =
-            std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - started).count();
-        std::fprintf(stderr,
-                     "replica %u: rkv store unavailable at stop: the pending write is abandoned "
-                     "after a %lld ms grace, %lld ms in all (as after a crash)\n",
-                     o_.replica, static_cast<long long>(o_.stop_grace.count()),
-                     static_cast<long long>(ms));
-        throw raft::StoreStopped("rkv store unavailable at stop");
-      }
-      deadline = std::min(deadline, *stop);
-    }
+    if (give_up) deadline = std::min(deadline, *give_up);  // no retry runs past the grace
     auto r = client_->call(kind, deadline);
     if (r.ok()) return r.value();
     const ClientError& e = r.error();
@@ -186,6 +177,20 @@ ResponseBody RkvLogStore::must(RequestKind kind) {
       std::abort();  // a change that cannot be kept: nothing after it may be acknowledged
     }
     const auto now = Clock::now();
+    if (!give_up && stop_requested_at()) give_up = now + o_.stop_grace;
+    if (give_up && now >= *give_up) {
+      const auto ms = [&](Clock::time_point from) {
+        return static_cast<long long>(
+            std::chrono::duration_cast<std::chrono::milliseconds>(now - from).count());
+      };
+      std::fprintf(stderr,
+                   "replica %u: rkv store unavailable at stop: the pending write is abandoned "
+                   "after a %lld ms grace, %lld ms in all, %lld ms after the stop request (as "
+                   "after a crash)\n",
+                   o_.replica, static_cast<long long>(o_.stop_grace.count()), ms(started),
+                   ms(*stop_requested_at()));
+      throw raft::StoreStopped("rkv store unavailable at stop");
+    }
     if (now - last_report >= o_.report_every) {
       last_report = now;
       std::fprintf(stderr, "replica %u: rkv store unavailable for %lld ms, still retrying: %s\n",

@@ -37,10 +37,11 @@
 // forever while the replica runs, with one stderr line every 5 s: the analogue of
 // a hung disk. After request_stop() (RaftHost::request_stop(), the first thing
 // exchange_server does once it stops) it is retried for Options::stop_grace
-// more, then the write is abandoned as after a crash: StoreStopped ends the
-// host's loop and the process exits with exchange_server's
-// kExitStopAbandonedWrite. A store back within the grace completes the write,
-// and the stop is clean. Rejected,
+// from the first attempt that fails after it, then the write is abandoned as
+// after a crash: StoreStopped ends the host's loop and the process exits with
+// exchange_server's kExitStopAbandonedWrite. A store that answers never sees
+// the grace, and a store back within it completes the write: the stop is then
+// clean. Rejected,
 // WrongCluster, WrongShard and Frozen print a message and abort, and so does
 // TooLarge: a request over the protocol's 256 MiB frame limit is refused by the
 // client before sending, never retried. Snapshot chunks are at most chunk_bytes
@@ -94,8 +95,9 @@ class RkvLogStore : public raft::LogStore {
     // One request's deadline; Unavailable after it is retried (forever).
     std::chrono::milliseconds attempt_timeout{5000};
     std::chrono::milliseconds report_every{5000};
-    // After request_stop(): how much longer an unavailable store is retried before
-    // the write is abandoned (StoreStopped). No attempt runs past it.
+    // After request_stop(): how long an unavailable store is retried, from the first
+    // attempt that fails after it, before the write is abandoned (StoreStopped). No
+    // retry runs past it; a store that answers never sees it.
     std::chrono::milliseconds stop_grace{2000};
   };
 
@@ -128,7 +130,7 @@ class RkvLogStore : public raft::LogStore {
   std::optional<Bytes> get(const std::string& key);
   Kvs scan_page(const std::string& start, const std::string& end);
   [[noreturn]] void damaged(const std::string& what) const;
-  std::optional<Clock::time_point> stop_deadline() const;
+  std::optional<Clock::time_point> stop_requested_at() const;
 
   Options o_;
   std::unique_ptr<Client> client_;
