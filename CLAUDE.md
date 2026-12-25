@@ -56,6 +56,20 @@ cd tools && uv run pytest -q tests/test_binary_entry.py   # same events as Submi
 #   rounds N@R[xS] started on one wall-clock instant; scripts/ten_shards_cell.py is a cell, the workflow's last job
 #   scores the cells' JSON (scripts/ten_shards_score.py build|check)
 git push origin <sha>:refs/heads/claude/ten-shards-run    # or: gh workflow run ten-shards.yml -f rounds=10@1000000
+# the 10-shard tail diagnosis (bench/predictions/2026-12-24-tenshard-diag.md; exploratory, not scored): one
+#   runner per offload job, ROUNDS in scripts/tenshard_diag.py. exchange_server --order-trace on an unreplicated
+#   shard records Batch (per connection per worker pass), LogWrite and LogFlush (src/server/order_trace.h;
+#   --order-trace-file F without --log-dir); loadgen --trace is the client half; a 10 ms /proc sampler (schedstat,
+#   steal, SMT siblings). Reduced on the runner to aggregates; per-request files never leave it
+~/Projects/bin/offload -t 60 Savi-Swar/exchange-engine <sha> bash scripts/tenshard_diag_job.sh
+#   separation arms (addendum): ... tenshard_diag_job.sh --set arms (r1m, then r1m-buf1m / r1m-reserve / r1m-both:
+#   exchange_server --log-buffer-bytes N, a supplied stdio buffer (glibc ignores setvbuf's size with a null one:
+#   4 KiB on ext4); --initial-orders N, BookConfig::initial_orders; both off by default, event log unchanged)
+cd tools && uv run python ../scripts/tenshard_diag.py build OUT.json --commit SHA --run-id RUN=job.json [--job-commit RUN=SHA] ... | check OUT.json
+#   build recomputes every verdict, agree and agree_by_model (per CPU model); it takes exactly 3 finished jobs per
+#   set (the job file's "set"): rules 1-6 vote over the plan jobs, rule 7 over the arm jobs, a strict 2 of 3 or
+#   mixed; an arm round must show its flags took effect (book_reserve: the server's "books reserve" stderr line,
+#   read back from the books; each log's buffer size) or the arm reads void and build refuses the job
 #   --pace file (shared client): message n of the input at start + n / rate, symbols interleaved as in the file
 #   (the default paces each symbol at rate / symbols; a real day's symbols have unequal counts)
 # the 3-shard gRPC run (bench/predictions/2026-12-20-grpc-shards.md): the same cells with --client grpc
