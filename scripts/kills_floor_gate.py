@@ -31,12 +31,16 @@ def group_start_ns(failovers: list[dict]) -> int | None:
 
 
 def count_stalls(probe_lines, a: int, b: int) -> int:
+    """probe_lines: the probe file's text lines, or its records already parsed (the scorer's)."""
     n = 0
     for line in probe_lines:
-        line = line.strip()
-        if not line:
-            continue
-        r = json.loads(line)
+        if isinstance(line, dict):
+            r = line
+        else:
+            line = line.strip()
+            if not line:
+                continue
+            r = json.loads(line)
         if r.get("type") == "sync" and r["d_ns"] >= STALL_NS and a <= r["t_ns"] < b:
             n += 1
     return n

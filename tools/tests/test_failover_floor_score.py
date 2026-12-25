@@ -85,6 +85,7 @@ def block(dispatch, run, b, t0, slow=(), f=60.0):
 
 BLOCK_S = 5 + GAP_S * fs.KILLS + 10  # one block's span
 T_START = 1000 * S
+GATE_T0 = T_START - 400 * S  # the gate block's group start
 
 
 def block_t0(b):
@@ -98,10 +99,21 @@ def job(dispatch, run, rate_per_h=0.0, stall_ms=60.0, gate=True, seed=0, slow=No
         for b in range(6)
     }
     end = block_t0(6)
+    # The unscored gate block runs before block 0: 100 kills 2 s apart from 5 s (covered to
+    # 203 s), with 9 (or 2) probe stalls of 60 ms inside its t0 + 45 .. 180 s window.
+    gate_fos = [
+        {
+            "kill": k,
+            "t_kill_s": 5 + GAP_S * k,
+            "t_kill_ns": GATE_T0 + int((5 + GAP_S * k) * S),
+            "failover_ms": 60.0,
+        }
+        for k in range(100)
+    ]
     lines = [
         {
             "type": "start",
-            "t_ns": T_START - 30 * S,
+            "t_ns": GATE_T0 - 30 * S,
             "cpu_model": CPU,
             "host": f"h{run}",
             "gh_run_id": dispatch,
@@ -110,7 +122,7 @@ def job(dispatch, run, rate_per_h=0.0, stall_ms=60.0, gate=True, seed=0, slow=No
             "mount": None,
         }
     ]
-    t = T_START - 25 * S
+    t = GATE_T0 - 25 * S
     while t < end:
         lines.append({"type": "beat", "t_ns": t})
         t += 5 * S
@@ -121,6 +133,8 @@ def job(dispatch, run, rate_per_h=0.0, stall_ms=60.0, gate=True, seed=0, slow=No
         while x < end / S:
             lines.append({"type": "sync", "t_ns": int(x * S), "d_ns": int(stall_ms * MS)})
             x += step * (0.5 + rng.random())
+    for i in range(9 if gate else 2):
+        lines.append({"type": "sync", "t_ns": GATE_T0 + (50 + 12 * i) * S, "d_ns": 60 * MS})
     lines.sort(key=lambda r: r["t_ns"])
     lines.append({"type": "stop", "t_ns": end + S})
     kf = {
@@ -138,8 +152,8 @@ def job(dispatch, run, rate_per_h=0.0, stall_ms=60.0, gate=True, seed=0, slow=No
         for k in range(3)
     }
     return {
-        "gate": {"failovers": []},
-        "gate_result": {"pass": gate, "stalls20": 9 if gate else 2, "reason": "x"},
+        "gate": {"failovers": gate_fos},
+        "gate_result": fs.kills_floor_gate.judge({"failovers": gate_fos}, lines),
         "killfree": kf,
         "blocks": blocks if gate else {b: None for b in range(6)},
         "probe": lines,
@@ -418,30 +432,118 @@ def test_dispatch_limit_and_missing_jobs_are_problems():
     assert scored(jobs)["problems"]
 
 
-def test_load_dir_and_check_round_trip(tmp_path, monkeypatch):
-    jobs = run_of(rate_per_h=300, stall_ms=45.0)
-    sub = tmp_path / "5000"
-    sub.mkdir()
+def write_dispatch(root: Path, jobs: dict, per_artifact: bool = False) -> Path:
+    """Write the jobs as soaks.yml's artifacts: flat in one directory per dispatch, or one
+    subdirectory per artifact (as gh run download writes them)."""
+    sub = root / "5000"
     for (_d, r), jb in jobs.items():
         sq = fs.SQUARE[r % 3]
-        (sub / f"kills-floor-{r}-gate.json").write_text(json.dumps(jb["gate"]))
-        (sub / f"kills-floor-{r}-gate-result.json").write_text(json.dumps(jb["gate_result"]))
-        for k, kf in jb["killfree"].items():
-            (sub / f"kills-floor-{r}-killfree-{k}-{sq[k]}.json").write_text(json.dumps(kf))
-        for b, bl in jb["blocks"].items():
-            (sub / f"kills-floor-{r}-{b}-{sq[b]}.json").write_text(json.dumps(bl))
-        (sub / f"kills-floor-probe-{r}.jsonl").write_text(
-            "\n".join(json.dumps(x) for x in jb["probe"]) + "\n"
+
+        def w(art: str, name: str, text: str, r=r) -> None:
+            p = sub / art if per_artifact else sub
+            p.mkdir(parents=True, exist_ok=True)
+            (p / name).write_text(text)
+
+        w(f"kills-floor-{r}-pre", f"kills-floor-{r}-gate.json", json.dumps(jb["gate"]))
+        w(
+            f"kills-floor-{r}-pre",
+            f"kills-floor-{r}-gate-result.json",
+            json.dumps(jb["gate_result"]),
         )
-    assert fs.load_dir(tmp_path) == jobs
+        for k, kf in jb["killfree"].items():
+            w(f"kills-floor-{r}-pre", f"kills-floor-{r}-killfree-{k}-{sq[k]}.json", json.dumps(kf))
+        for b, bl in jb["blocks"].items():
+            if bl is not None:
+                w(f"kills-floor-{r}-{b}", f"kills-floor-{r}-{b}-{sq[b]}.json", json.dumps(bl))
+        w(
+            f"kills-floor-probe-{r}",
+            f"kills-floor-probe-{r}.jsonl",
+            "\n".join(json.dumps(x) for x in jb["probe"]) + "\n",
+        )
+    return sub
+
+
+def without_read(jobs: dict) -> dict:
+    return {k: {kk: vv for kk, vv in v.items() if kk != "read"} for k, v in jobs.items()}
+
+
+def test_load_dir_and_check_round_trip(tmp_path, monkeypatch):
+    jobs = run_of(rate_per_h=300, stall_ms=45.0)
+    sub = write_dispatch(tmp_path, jobs)
+    loaded = fs.load_dir(tmp_path)
+    assert without_read(loaded) == jobs
+    assert sorted(p for j in loaded.values() for p in j["read"]) == fs.files_of(tmp_path)
     monkeypatch.setattr(fs, "REPO", tmp_path)
     out = tmp_path / "score.json"
     assert fs.main(["build", str(out), "--commit", SHA, str(tmp_path)]) == 0
+    assert json.loads(out.read_text())["problems"] == []
     assert fs.main(["check", str(out)]) == 0
     (sub / "kills-floor-0-0-sync.json").write_text(
         json.dumps(jobs[("5000", 0)]["blocks"][0] | {"commit": "1" * 40})
     )
     assert fs.main(["check", str(out)]) == 1
+
+
+def test_the_gh_run_download_layout_scores_as_the_flat_one(tmp_path):
+    jobs = run_of(rate_per_h=3500, stall_ms=80.0)
+    flat, nested = tmp_path / "flat", tmp_path / "nested"
+    write_dispatch(flat, jobs)
+    write_dispatch(nested, jobs, per_artifact=True)
+    a = fs.score(fs.load_dir(flat), fs.files_of(flat), SHA)
+    b = fs.score(fs.load_dir(nested), fs.files_of(nested), SHA)
+    assert without_read(fs.load_dir(nested)) == jobs
+    assert len(b["files"]) == len(a["files"]) == 3 * (1 + 1 + 3 + 6 + 1)
+    assert b["problems"] == a["problems"] == []
+    assert b["verdict"] == a["verdict"] == "informative"
+    assert b["claims"] == a["claims"] and b["informative_jobs"] == a["informative_jobs"]
+
+
+def test_a_file_the_loader_did_not_read_is_a_run_problem(tmp_path):
+    jobs = run_of(rate_per_h=3500, stall_ms=80.0)
+    sub = write_dispatch(tmp_path, jobs, per_artifact=True)
+    assert fs.score(fs.load_dir(tmp_path), fs.files_of(tmp_path), SHA)["problems"] == []
+    # a second copy of one file under another artifact directory, and a name no job reads
+    (sub / "extra").mkdir()
+    (sub / "extra" / "kills-floor-0-0-sync.json").write_text("{}")
+    (sub / "kills-floor-0-pre" / "kills-floor-0-gate-result.json.tmp").write_text("{}")
+    out = fs.score(fs.load_dir(tmp_path), fs.files_of(tmp_path), SHA)
+    assert any("did not read" in p and "2 kills-floor files" in p for p in out["problems"])
+    assert out["verdict"].startswith("run problems")
+
+
+@pytest.mark.parametrize("gone", ["gate_result", "gate", "probe"])
+def test_a_missing_gate_file_is_a_run_problem_never_gated_out(gone):
+    jobs = run_of(rate_per_h=3500, stall_ms=80.0)
+    assert scored(jobs)["verdict"] == "informative"
+    jobs[("5000", 0)][gone] = None
+    out = scored(jobs)
+    j = out["jobs"]["5000-0"]
+    assert j["status"].startswith("failed: gate") and j["status"] != "gated out"
+    assert any(p.startswith("job 5000-0: gate: missing") for p in out["problems"])
+    assert out["verdict"].startswith("run problems")
+
+
+def test_a_stored_gate_result_that_does_not_recompute_is_a_run_problem():
+    jobs = run_of(rate_per_h=3500, stall_ms=80.0)
+    jobs[("5000", 1)]["gate_result"] = jobs[("5000", 1)]["gate_result"] | {"stalls20": 8}
+    out = scored(jobs)
+    assert any("is not the recomputed one" in p for p in out["problems"])
+    assert out["verdict"].startswith("run problems")
+    # a gate that really failed, stored as failed, with no blocks: gated out, no problem
+    jobs = run_of(rate_per_h=3500, stall_ms=80.0)
+    jobs[("5000", 2)] = job("5000", 2, rate_per_h=3500, stall_ms=80.0, gate=False)
+    out = scored(jobs)
+    assert out["jobs"]["5000-2"]["status"] == "gated out"
+    assert out["jobs"]["5000-2"]["gate"]["stalls20"] == 2 and out["problems"] == []
+
+
+def test_scored_blocks_behind_a_failed_gate_are_a_run_problem():
+    jobs = run_of(rate_per_h=3500, stall_ms=80.0)
+    ran = job("5000", 2, rate_per_h=3500, stall_ms=80.0, gate=True)
+    jobs[("5000", 2)] = job("5000", 2, rate_per_h=3500, stall_ms=80.0, gate=False)
+    jobs[("5000", 2)]["blocks"] = ran["blocks"]
+    out = scored(jobs)
+    assert any("scored blocks behind a failed gate" in p for p in out["problems"])
 
 
 def test_the_harness_runs_what_the_scorer_expects():
@@ -604,7 +706,138 @@ def test_a_gate_block_is_never_scored_even_under_a_block_name():
     jobs = run_of(rate_per_h=3000)
     jb = jobs[("5000", 0)]
     jb["gate"] = copy.deepcopy(jb["blocks"][0])
+    jb["gate_result"] = fs.kills_floor_gate.judge(jb["gate"], jb["probe"])  # stored = recomputed
     jb["blocks"][0]["floor"]["block"] = "gate"
     j = scored(jobs)["jobs"]["5000-0"]
     assert any(p.startswith("block 0:") and "floor stamp" in p for p in j["problems"])
     assert all(bl["block"] != 0 for a in fs.ARMS for bl in j["arms"][a]["blocks"])
+
+
+# --- Verifier 2's pass (addendum 3) ---------------------------------------------------------
+
+
+def test_the_election_rule_pools_only_jobs_with_all_three_kill_free_blocks_usable():
+    """Verifier 2's case: async's kill-free block unusable in two jobs left 15 short minutes
+    against 5 async minutes; at equal true rates (48/h) that is 12 against 4, split p 0.038,
+    which read "unusable". Only the job with all three blocks usable is pooled now."""
+    jobs = run_of(rate_per_h=3500, stall_ms=80.0)
+    for r in range(3):
+        for k in range(3):
+            kf = jobs[("5000", r)]["killfree"][k]
+            kf["elections"] = 4 if kf["arm"] in ("short", "async") else 0
+            if r < 2 and kf["arm"] == "async":
+                kf["seconds"] = 290.0
+    assert fs.more_than(12, 4)["fires"] is True  # what pooling unequal minutes would read
+    out = scored(jobs)
+    a = out["arms"]
+    assert a["short"]["killfree_jobs"] == a["async"]["killfree_jobs"] == 1
+    assert a["short"]["killfree_minutes"] == a["async"]["killfree_minutes"] == 5.0
+    assert (a["short"]["killfree_elections"], a["async"]["killfree_elections"]) == (4, 4)
+    assert out["claims"]["short_elections"]["fires"] is False
+
+
+def test_a_kill_free_block_of_any_length_but_300_s_is_unusable():
+    jobs = run_of(rate_per_h=3500, stall_ms=80.0)
+    jobs[("5000", 0)]["killfree"][1]["seconds"] = 30.0  # a dry suite's kill-free block
+    j = scored(jobs)["jobs"]["5000-0"]
+    assert j["killfree"][fs.SQUARE[0][1]]["usable"] is False
+    assert j["killfree"][fs.SQUARE[0][0]]["usable"] is True
+
+
+def test_f_testable_and_informative_include_their_boundaries():
+    assert fs.f_is_testable(3.0 * fs.MODEL_ERROR) is True
+    assert fs.f_is_testable(3.0 * fs.MODEL_ERROR - 1e-9) is False
+    assert fs.f_is_testable(None) is False
+    assert fs.informative_status(100.0) == "informative"
+    assert fs.informative_status(99.99).startswith("not informative")
+    assert fs.informative_status(None).startswith("not informative")
+
+
+def test_a_kill_is_touched_by_a_stall_anywhere_inside_its_failover():
+    f = {"t_kill_ns": 10 * S, "failover_ms": 60.0}
+    inside = fs.Stalls([(10 * S + 30 * MS, 10 * MS)])  # starts 30 ms after the kill
+    assert fs.touched(f, inside) is True
+    assert fs.touched(f, fs.Stalls([(10 * S + 61 * MS, 10 * MS)])) is False
+    assert fs.touched(f, fs.Stalls([(10 * S - 5 * MS, 10 * MS)])) is True  # spans the kill
+
+
+def test_the_probe_must_reach_the_end_of_the_block():
+    lines = [{"type": "start", "t_ns": 0}] + [
+        {"type": "beat", "t_ns": t * S} for t in range(0, 100, 5)
+    ]
+    assert fs.probe_covers(lines, 10 * S, 90 * S) is True
+    assert fs.probe_covers(lines, 10 * S, 96 * S) is False  # last line at 95 s
+
+
+def set_arm_stalls(jb, run, per_block: dict[str, int], ms: float = 60.0) -> None:
+    """Replace the probe stalls inside block windows: per_block[arm] evenly in each block."""
+    wins = {b: fs.block_window(jb["blocks"][b]) for b in range(6)}
+    keep = [
+        x
+        for x in jb["probe"]
+        if not (x["type"] == "sync" and any(lo <= x["t_ns"] < hi for lo, hi in wins.values()))
+    ]
+    for b, (lo, hi) in wins.items():
+        n = per_block[fs.SQUARE[run % 3][b]]
+        for i in range(n):
+            keep.append(
+                {"type": "sync", "t_ns": lo + (i + 1) * (hi - lo) // (n + 1), "d_ns": int(ms * MS)}
+            )
+    stop = [x for x in keep if x["type"] == "stop"]
+    jb["probe"] = sorted((x for x in keep if x["type"] != "stop"), key=lambda r: r["t_ns"]) + stop
+
+
+def test_sync_alone_decides_only_when_the_counts_also_differ_by_20():
+    jobs = run_of(rate_per_h=0)
+    jb = jobs[("5000", 0)]
+    # async and short at 3x sync's rate, but 24 against 8 stalls: under 20 apart
+    set_arm_stalls(jb, 0, {"sync": 4, "async": 12, "short": 12})
+    j = scored(jobs)["jobs"]["5000-0"]
+    assert (j["arms"]["sync"]["probe_stalls_20ms"], j["arms"]["async"]["probe_stalls_20ms"]) == (
+        8,
+        24,
+    )
+    assert j["informative_on"] == "all scored blocks"
+    # the same ratio 40 against 8: sync alone decides
+    set_arm_stalls(jb, 0, {"sync": 4, "async": 20, "short": 4})
+    j = scored(jobs)["jobs"]["5000-0"]
+    assert j["informative_on"] == "sync blocks"
+
+
+def test_description_lines_never_change_the_verdict_or_a_claim():
+    jobs = run_of(rate_per_h=3500, stall_ms=80.0)
+    base = scored(jobs)
+    assert base["verdict"] == "informative"
+    d = base["description"]
+    assert set(d) == {
+        "note",
+        "F_per_job",
+        "short_E1_to_E4",
+        "unexcluded_slow_per_arm",
+        "stop_sigkill",
+    }
+    assert d["F_per_job"]["5000-0"]["cpu_model"] == CPU
+    # what only the description reads: term jumps (E1 to E4), a disk model, slow kills inside
+    # the settle window (the unexcluded reading), SIGKILLs after the stop wait
+    for r in range(3):
+        jb = jobs[("5000", r)]
+        jb["probe"][0]["disk_model"] = "Other Disk"
+        for b in range(6):
+            bl = jb["blocks"][b]
+            bl["stop_sigkill"] = [{"replica": 1, "pid": 4242, "signal": "SIGKILL"}]
+            bl["failovers"][3]["failover_ms"] = 400.0  # 11 s after group start: unscored
+            term = 1
+            for k, f in enumerate(bl["failovers"]):
+                jump = 3 if bl["floor"]["arm"] == "short" and k % 2 else 0
+                f["term_before"], f["term_after"] = term + jump, term + jump + 1 + jump
+                term = f["term_after"]
+    out = scored(jobs)
+    assert out["verdict"] == base["verdict"] and out["claims"] == base["claims"]
+    assert out["arms"] == base["arms"] and out["problems"] == base["problems"]
+    e = out["description"]["short_E1_to_E4"]
+    assert e["short"]["between_kills"] > 0 and e["short"]["within_failovers"] > 0
+    assert e["async"]["extra_elections"] == 0 and e["async"]["terms_per_kill"] == 1.0
+    assert e["reference_12_24_per_kill"]["bound_between"] == round(62 / 3000, 5)
+    assert out["description"]["unexcluded_slow_per_arm"] == {a: 3 * 2 for a in fs.ARMS}
+    assert out["description"]["stop_sigkill"]["5000-0"]["block 0"][0]["pid"] == 4242
+    assert out["description"]["F_per_job"]["5000-0"]["disk_model"] == "Other Disk"

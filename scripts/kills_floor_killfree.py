@@ -101,7 +101,7 @@ def block(build: Path, root: Path, arm: str, tick: int, seconds: float) -> dict:
             for x in infos
         ]
     finally:
-        g.stop_all()
+        out["stop_sigkill"] = g.stop_all()
         out["samples"] = samples
         out["elections"] = elections(samples)
         out["leaderless_samples"] = leaderless(samples)

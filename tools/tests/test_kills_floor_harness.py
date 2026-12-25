@@ -189,6 +189,29 @@ def test_leaderless_counts_samples_with_no_replica_reporting_leader(kf):
     assert kf.leaderless(s) == 2
 
 
+def test_a_kill_free_block_records_the_replicas_stop_all_had_to_sigkill(kf, monkeypatch, tmp_path):
+    """The block's finally keeps chaos.Group.stop_all's SIGKILL records (real processes are
+    tested in sdk/python/tests/test_chaos_stop_all.py)."""
+    rec = [{"replica": 1, "pid": 4242, "signal": "SIGKILL", "after_s": 10.0, "rc": -9}]
+
+    class Group:
+        def __init__(self, *a, **k):
+            pass
+
+        def start_all(self):
+            pass
+
+        def leader(self, timeout=5.0):
+            return None  # no leader: the block ends early, the finally still stops the group
+
+        def stop_all(self):
+            return rec
+
+    monkeypatch.setattr(kf.chaos, "Group", Group)
+    out = kf.block(tmp_path, tmp_path / "w", "sync", 5, 300.0)
+    assert out["error"] == "no leader within 10 s" and out["stop_sigkill"] == rec
+
+
 def test_coverage_counts_the_last_kills_failover():
     t0 = 100 * S
     b = t0 + gate_m.WINDOW_NS[1]

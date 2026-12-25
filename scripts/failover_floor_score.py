@@ -8,8 +8,13 @@ DIR holds one subdirectory per dispatch of `soaks.yml` with suites=kills_floor, 
 workflow run id, each with every artifact of that dispatch as downloaded, unchanged:
 `kills-floor-R-gate.json`, `kills-floor-R-gate-result.json`,
 `kills-floor-R-killfree-K-ARM.json`, `kills-floor-R-B-ARM.json` (B = 0..5, gate passed only)
-and `kills-floor-probe-R.jsonl`. A job is one (dispatch, R). `check` recomputes the score
-from DIR and compares. Every claim is decided here; nothing is judged by hand.
+and `kills-floor-probe-R.jsonl`, found by name anywhere under the dispatch directory (flat, or
+one subdirectory per artifact as `gh run download` writes them). A job is one (dispatch, R).
+`check` recomputes the score from DIR and compares. Every scored claim is decided here; nothing
+is judged by hand. The output's "description" holds what the prediction reports without a rule
+(addendum 3: F per job with its CPU and disk, the short arm's E1 to E4 counts, the unexcluded
+reading per arm, SIGKILLs after the stop wait); nothing in it feeds the verdict or a claim.
+The `--commit` given to `build` is checked against the PR's squash commit by hand (runbook).
 
 Three arms on one shared disk, fsync on: sync (--raft-fsync), async (--raft-fsync-async),
 short (--raft-fsync-async --raft-tick-ms SHORT_TICK). A Latin square of six blocks of 540
@@ -22,9 +27,13 @@ import bisect
 import hashlib
 import json
 import math
+import re
 import statistics
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import kills_floor_gate  # noqa: E402  (the gate's own judge, recomputed here)
 
 REPO = Path(__file__).resolve().parents[1]
 PREDICTION = "bench/predictions/2026-12-25-failover-shared-disk-floor.md"
@@ -59,6 +68,18 @@ ALPHA = 0.05
 MIN_EXCESS = 3  # P and the election rule: at least 3 more AND a one-sided split under 5%
 MIN_INFORMATIVE = 3
 KILLFREE_S = 300.0
+# For reference beside the short arm's E1 to E4 counts (description, addendum 3): the 12-24
+# prediction's baseline (run 50984031518, 3,000 kills) and its "no worse" bounds, per kill.
+E_REF_12_24 = {
+    "kills": 3000,
+    "baseline_between_kills": 38,
+    "baseline_within_failovers": 5,
+    "baseline_terms_per_kill": 1.0143,
+    "bound_between_kills": 62,
+    "bound_within_failovers": 12,
+    "bound_terms_per_kill": 1.0247,
+}
+RUN_RE = re.compile(r"kills-floor-(?:probe-)?(\d+)[-.]")
 
 
 # -- files ---------------------------------------------------------------------------
@@ -76,29 +97,37 @@ def read_probe(p: Path) -> list[dict] | None:
 
 def load_dir(d: Path) -> dict:
     """{(dispatch, run): job files} for every dispatch subdirectory and every run that left a
-    probe or a gate file."""
+    kills-floor file in it. Files are found by name anywhere under the dispatch directory, so a
+    flat directory and the one-subdirectory-per-artifact layout `gh run download` writes load
+    alike. Each job lists the files it read ("read", relative to d); score() makes every
+    kills-floor file no job read a run problem (a second file of one name is never read)."""
     jobs = {}
     for sub in sorted(p for p in d.iterdir() if p.is_dir()):
-        runs = set()
-        for p in sub.iterdir():
-            parts = p.name.split("-")
-            if p.name.startswith("kills-floor-probe-"):
-                runs.add(int(p.stem.split("-")[-1]))
-            elif p.name.startswith("kills-floor-") and parts[2].isdigit():
-                runs.add(int(parts[2]))
-        for r in sorted(runs):
+        by_name: dict[str, Path] = {}
+        for p in sorted(sub.rglob("kills-floor-*")):
+            if p.is_file() and p.name not in by_name:
+                by_name[p.name] = p
+        runs = sorted({int(m.group(1)) for m in map(RUN_RE.match, by_name) if m})
+        for r in runs:
             pre = f"kills-floor-{r}"
+            read: list[str] = []
+
+            def get(name: str, probe: bool = False, read=read, by_name=by_name):
+                p = by_name.get(name)
+                if p is None:
+                    return None
+                read.append(str(p.relative_to(d)))
+                return read_probe(p) if probe else read_json(p)
+
             jobs[(sub.name, r)] = {
-                "gate": read_json(sub / f"{pre}-gate.json"),
-                "gate_result": read_json(sub / f"{pre}-gate-result.json"),
+                "gate": get(f"{pre}-gate.json"),
+                "gate_result": get(f"{pre}-gate-result.json"),
                 "killfree": {
-                    k: read_json(sub / f"{pre}-killfree-{k}-{SQUARE[r % 3][k]}.json")
-                    for k in range(3)
+                    k: get(f"{pre}-killfree-{k}-{SQUARE[r % 3][k]}.json") for k in range(3)
                 },
-                "blocks": {
-                    b: read_json(sub / f"{pre}-{b}-{SQUARE[r % 3][b]}.json") for b in range(BLOCKS)
-                },
-                "probe": read_probe(sub / f"kills-floor-probe-{r}.jsonl"),
+                "blocks": {b: get(f"{pre}-{b}-{SQUARE[r % 3][b]}.json") for b in range(BLOCKS)},
+                "probe": get(f"kills-floor-probe-{r}.jsonl", probe=True),
+                "read": read,
             }
     return jobs
 
@@ -292,6 +321,24 @@ class Stalls:
         return any(t + d > a for t, d in self.iv[lo:hi])
 
 
+def elections(fos: list[dict]) -> dict:
+    """As failover_ab_score.elections (exchange_sdk.chaos.extra_elections) inside one block, a
+    fresh group: terms no kill explains between kills, extra terms inside a failover, the block's
+    term span, and the kills that carry both terms. Description only (addendum 3)."""
+    fos = [f for f in fos if f.get("term_after") is not None and f.get("term_before") is not None]
+    between = sum(
+        max(0, b["term_before"] - a["term_after"]) for a, b in zip(fos, fos[1:], strict=False)
+    )
+    within = sum(max(0, f["term_after"] - f["term_before"] - 1) for f in fos)
+    span = fos[-1]["term_after"] - fos[0]["term_before"] if fos else 0
+    return {
+        "between_kills": between,
+        "within_failovers": within,
+        "term_span": span,
+        "kills": len(fos),
+    }
+
+
 def touched(f: dict, probe10: Stalls) -> bool:
     """A probe sync of 10 ms or more meets [t_kill, t_kill + failover]."""
     return probe10.meets(f["t_kill_ns"], f["t_kill_ns"] + int(f["failover_ms"] * 1e6))
@@ -300,8 +347,30 @@ def touched(f: dict, probe10: Stalls) -> bool:
 # -- one job -------------------------------------------------------------------------
 
 
+def gate_check(job: dict) -> tuple[dict | None, str | None]:
+    """The gate recomputed with kills_floor_gate.judge from the gate block and the probe, and a
+    problem when a file is missing, the stored result is not the recomputed one, or blocks ran
+    behind a failed gate. A job is "gated out" only when none of these holds."""
+    gate, gr, lines = job.get("gate"), job.get("gate_result"), job.get("probe")
+    missing = [
+        n for n, v in (("gate block", gate), ("gate result", gr), ("probe", lines)) if v is None
+    ]
+    if missing:
+        return None, "missing " + ", ".join(missing)
+    again = kills_floor_gate.judge(gate, lines)
+    if (gr.get("pass"), gr.get("stalls20")) != (again["pass"], again.get("stalls20")):
+        return again, (
+            f"the stored gate result (pass {gr.get('pass')}, {gr.get('stalls20')} stalls) is not "
+            f"the recomputed one (pass {again['pass']}, {again.get('stalls20')} stalls)"
+        )
+    if not again["pass"] and any(v is not None for v in (job.get("blocks") or {}).values()):
+        return again, "scored blocks behind a failed gate"
+    return again, None
+
+
 def job_score(job: dict, dispatch: str, run: int, commit: str) -> dict:
-    gr = job.get("gate_result") or {}
+    gate, gate_problem = gate_check(job)
+    gate = gate or {}
     lines = job.get("probe") or []
     start = lines[0] if lines and lines[0].get("type") == "start" else {}
     out: dict = {
@@ -313,9 +382,10 @@ def job_score(job: dict, dispatch: str, run: int, commit: str) -> dict:
         "mount": start.get("mount"),
         "host": start.get("host"),
         "gate": {
-            "pass": gr.get("pass") is True,
-            "stalls20": gr.get("stalls20"),
-            "reason": gr.get("reason"),
+            "pass": gate.get("pass") is True,
+            "stalls20": gate.get("stalls20"),
+            "reason": gate.get("reason"),
+            "problem": gate_problem,
         },
         "killfree": {},
     }
@@ -339,6 +409,9 @@ def job_score(job: dict, dispatch: str, run: int, commit: str) -> dict:
             "samples": len(kf.get("samples") or []),
             "minutes": (kf.get("seconds") or 0) / 60,
         }
+    if gate_problem:
+        out["status"] = f"failed: gate ({gate_problem})"
+        return out
     if not out["gate"]["pass"]:
         out["status"] = "gated out"
         return out
@@ -381,6 +454,8 @@ def job_score(job: dict, dispatch: str, run: int, commit: str) -> dict:
                 "scored": len(scored),
                 "slow": sum(f["failover_ms"] >= BOUND_MS for f in scored),
                 "unexcluded_slow": sum(f["failover_ms"] >= BOUND_MS for f in d["failovers"]),
+                "elections": elections(d["failovers"]),
+                "stop_sigkill": d.get("stop_sigkill") or [],
             }
         )
     out["problems"] = problems
@@ -410,6 +485,7 @@ def job_score(job: dict, dispatch: str, run: int, commit: str) -> dict:
             "probe_rate_per_h": round(n20 / (win_ms / 3.6e6), 1) if win_ms > 0 else None,
             "mu_lo": None if mu_lo is None else round(mu_lo, 4),
             "mu_hi": None if mu_hi is None else round(mu_hi, 4),
+            "unexcluded_slow": sum(x["unexcluded_slow"] for x in a["blocks"]),
             "blocks": a["blocks"],
         }
     out["arms"] = per_arm
@@ -434,10 +510,18 @@ def job_score(job: dict, dispatch: str, run: int, commit: str) -> dict:
     rate = rs["probe_rate_per_h"] if sync_only else (tot_n / tot_h if tot_h else 0.0)
     out["informative_rate_per_h"] = round(rate or 0.0, 1)
     out["informative_on"] = "sync blocks" if sync_only else "all scored blocks"
-    out["status"] = (
-        "informative" if (rate or 0.0) >= INFORMATIVE_PER_H else "not informative (probe rate)"
-    )
+    out["status"] = informative_status(rate)
     return out
+
+
+def informative_status(rate: float | None) -> str:
+    """At least INFORMATIVE_PER_H probe stalls of 20 ms or more per hour: informative."""
+    return "informative" if (rate or 0.0) >= INFORMATIVE_PER_H else "not informative (probe rate)"
+
+
+def f_is_testable(mu: float | None) -> bool:
+    """F can be refuted only when the pooled async mu_lo / 1.5 is at least 3."""
+    return mu is not None and mu / MODEL_ERROR >= F_TESTABLE
 
 
 # -- the run -------------------------------------------------------------------------
@@ -454,6 +538,13 @@ def score(jobs: dict, files: list[str], commit: str) -> dict:
         runs = sorted(r for dd, r in jobs if dd == d)
         if runs != list(range(JOBS_PER_DISPATCH)):
             problems.append(f"dispatch {d}: jobs {runs}")
+    for name, j in per_job.items():
+        if j["gate"]["problem"]:
+            problems.append(f"job {name}: gate: {j['gate']['problem']}")
+    read = {p for j in jobs.values() for p in j.get("read") or []}
+    unread = sorted(set(files) - read)
+    if unread:
+        problems.append(f"{len(unread)} kills-floor files the loader did not read: {unread[:5]}")
 
     def pooled(arm: str, key: str):
         vals = [j["arms"][arm][key] for j in inf]
@@ -462,8 +553,12 @@ def score(jobs: dict, files: list[str], commit: str) -> dict:
     arms = {
         a: {k: pooled(a, k) for k in ("scored_kills", "slow_kills", "mu_lo", "mu_hi")} for a in ARMS
     }
+    # The election rule compares equal minutes: only jobs whose three kill-free blocks are all
+    # usable are pooled (addendum 3).
+    kf_jobs = [j for j in inf if all(j["killfree"][a]["usable"] for a in ARMS)]
     for a in ARMS:
-        kf = [j["killfree"][a] for j in inf if j["killfree"][a]["usable"]]
+        kf = [j["killfree"][a] for j in kf_jobs]
+        arms[a]["killfree_jobs"] = len(kf_jobs)
         arms[a]["killfree_minutes"] = sum(x["minutes"] for x in kf)
         arms[a]["killfree_elections"] = sum(x["elections"] for x in kf)
         arms[a]["spurious_elections_per_h"] = (
@@ -473,7 +568,7 @@ def score(jobs: dict, files: list[str], commit: str) -> dict:
         )
     mu = arms["async"]["mu_lo"]
     run_ok = len(inf) >= MIN_INFORMATIVE and not problems
-    f_testable = mu is not None and mu / MODEL_ERROR >= F_TESTABLE
+    f_testable = f_is_testable(mu)
     claims: dict = {}
     if not run_ok:
         verdict = "not informative" if not problems else "run problems: " + "; ".join(problems)
@@ -533,6 +628,7 @@ def score(jobs: dict, files: list[str], commit: str) -> dict:
         "prediction": PREDICTION,
         "commit": commit,
         "files": files,
+        "description": description(inf, arms),
         "dispatches": dispatches,
         "problems": problems,
         "jobs": per_job,
@@ -540,6 +636,65 @@ def score(jobs: dict, files: list[str], commit: str) -> dict:
         "arms": arms,
         "verdict": verdict,
         "claims": claims,
+    }
+
+
+def description(inf: list[dict], arms: dict) -> dict:
+    """What the prediction reports without a rule (addendum 3): read from the informative jobs
+    only after every claim is decided, and never fed back into the verdict or a claim."""
+
+    def e_counts(arm: str) -> dict:
+        bs = [x["elections"] for j in inf for x in j["arms"][arm]["blocks"]]
+        kills = sum(x["kills"] for x in bs)
+        out = {k: sum(x[k] for x in bs) for k in ("between_kills", "within_failovers", "term_span")}
+        out["kills"] = kills
+        out["extra_elections"] = out["between_kills"] + out["within_failovers"]
+        out["between_per_kill"] = round(out["between_kills"] / kills, 5) if kills else None
+        out["within_per_kill"] = round(out["within_failovers"] / kills, 5) if kills else None
+        out["terms_per_kill"] = round(out["term_span"] / kills, 4) if kills else None
+        return out
+
+    ref = E_REF_12_24
+    n = ref["kills"]
+    return {
+        "note": (
+            "description: reported, not scored, never on the verdict line (addendum 3); "
+            "the text never defined a per-class F rule or how E1 to E4 scale to the short arm"
+        ),
+        "F_per_job": {
+            f"{j['dispatch']}-{j['run']}": {
+                "cpu_model": j["cpu_model"],
+                "disk_model": j["disk_model"],
+                "async_mu_lo": j["arms"]["async"]["mu_lo"],
+                "async_mu_hi": j["arms"]["async"]["mu_hi"],
+                "async_slow_kills": j["arms"]["async"]["slow_kills"],
+            }
+            for j in inf
+        },
+        "short_E1_to_E4": {
+            "short": e_counts("short"),
+            "async": e_counts("async"),
+            "reference_12_24_per_kill": {
+                "baseline_between": round(ref["baseline_between_kills"] / n, 5),
+                "baseline_within": round(ref["baseline_within_failovers"] / n, 5),
+                "baseline_terms_per_kill": ref["baseline_terms_per_kill"],
+                "bound_between": round(ref["bound_between_kills"] / n, 5),
+                "bound_within": round(ref["bound_within_failovers"] / n, 5),
+                "bound_terms_per_kill": ref["bound_terms_per_kill"],
+            },
+        },
+        "unexcluded_slow_per_arm": {
+            a: sum(j["arms"][a]["unexcluded_slow"] for j in inf) for a in ARMS
+        },
+        "stop_sigkill": {
+            f"{j['dispatch']}-{j['run']}": {
+                f"block {x['block']}": x["stop_sigkill"]
+                for a in ARMS
+                for x in j["arms"][a]["blocks"]
+                if x["stop_sigkill"]
+            }
+            for j in inf
+        },
     }
 
 
@@ -566,7 +721,13 @@ def main(argv: list[str]) -> int:
         except ValueError:
             res["dir"] = str(d)
         Path(out_path).write_text(json.dumps(res, indent=1) + "\n")
-        print(json.dumps({"verdict": res["verdict"], "claims": res["claims"]}, indent=1))
+        secondary = {"unexcluded_slow_per_arm": res["description"]["unexcluded_slow_per_arm"]}
+        print(
+            json.dumps(
+                {"verdict": res["verdict"], "claims": res["claims"], "secondary": secondary},
+                indent=1,
+            )
+        )
         return 0
     print(__doc__)
     return 2
