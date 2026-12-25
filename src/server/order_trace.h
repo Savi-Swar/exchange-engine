@@ -1,5 +1,6 @@
 #pragma once
-// Per-order timing records for the replicated binary path (diagnostics only).
+// Per-order timing records for the binary path (diagnostics only): replicated shards
+// record each hop, unreplicated ones one Serve record per read.
 // `exchange_server --order-trace` keeps them in memory and writes
 // <log-dir>/order-trace.bin at shutdown; `loadgen --trace FILE` writes the client
 // half. scripts/order_trace_report.py joins them into the time each order spent
@@ -28,6 +29,7 @@ enum class TraceKind : uint8_t {
   In = 3,      // gRPC thread: one Raft message received (RaftHost::step)
   Handle = 4,  // Raft loop: the pass that took a received message
   Flush = 5,   // binary worker: answers released on a connection were sent
+  Serve = 6,   // binary worker, unreplicated: one read's requests answered and sent
 };
 
 // One record. Fields by kind (t[] in steady_clock ns; unused fields are 0):
@@ -41,6 +43,10 @@ enum class TraceKind : uint8_t {
 //   Handle: type, peer = from, idx as Out, t = {received, pass start}
 //   Flush : sym = the connection's symbol, seq = answers released so far on it,
 //           t = {taken from the released queue, send returned}
+//   Serve : sym = the connection's symbol, seq = requests in this read, t = {recv
+//           returned, handler returned (answers built), send returned}. The time a
+//           request waited in the socket before the recv, and bytes a full socket sends
+//           on a later POLLOUT, are outside it.
 struct TraceRec {
   TraceKind kind;
   uint8_t type;

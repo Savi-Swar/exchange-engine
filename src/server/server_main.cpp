@@ -134,7 +134,8 @@ struct Args {
   // off by default, so disk stays bounded like memory.
   bool keep_history = false;
   // Diagnostics: per-order timing records, written to <log-dir>/order-trace.bin at
-  // shutdown (server/order_trace.h). Replicated shards with binary order entry.
+  // shutdown (server/order_trace.h), binary order entry only: a replicated shard
+  // records each hop, an unreplicated one a Serve record per read. Off by default.
   bool order_trace = false;
   // State image version written (src/exchange/shard_image.h): 3, or 2 while a
   // replica set still has builds that read only version 2. Both are read.
@@ -1413,8 +1414,8 @@ int serve(const Args& a) {
   // Before any thread that records starts; written after every one has stopped.
   std::unique_ptr<exchange::OrderTrace> trace;
   if (a.order_trace) {
-    if (!host || a.log_dir.empty()) {
-      std::fprintf(stderr, "exchange_server: --order-trace needs --replicas and --log-dir\n");
+    if (a.log_dir.empty()) {
+      std::fprintf(stderr, "exchange_server: --order-trace needs --log-dir\n");
       return 2;
     }
     trace = std::make_unique<exchange::OrderTrace>(size_t{1} << 23);  // 8M records, 512 MiB
@@ -1542,7 +1543,19 @@ int serve(const Args& a) {
   if (trace) {
     exchange::order_trace_slot() = nullptr;
     const std::string path = a.log_dir + "/order-trace.bin";
-    const bool ok = trace->write(path);
+    bool ok = trace->write(path);
+    // The steady clock read beside the wall clock, so a reader can put the records on
+    // the wall clock (another machine's steady clock is unrelated).
+    if (std::FILE* f = std::fopen((a.log_dir + "/order-trace-clock.json").c_str(), "w")) {
+      const long long steady = exchange::OrderTrace::now_ns();
+      const long long wall = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                 std::chrono::system_clock::now().time_since_epoch())
+                                 .count();
+      std::fprintf(f, "{\"steady_ns\": %lld, \"unix_ns\": %lld}\n", steady, wall);
+      ok = std::fclose(f) == 0 && ok;
+    } else {
+      ok = false;
+    }
     std::fprintf(stderr, "exchange_server: order trace: %llu records, %llu dropped, %s %s\n",
                  static_cast<unsigned long long>(trace->recorded()),
                  static_cast<unsigned long long>(trace->dropped()),

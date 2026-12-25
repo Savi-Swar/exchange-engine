@@ -294,6 +294,8 @@ class BasicBinaryServer {
       if (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) c.dead = true;
       return;
     }
+    auto* tr = async_ ? nullptr : order_trace();  // the replicated path records its own hops
+    const int64_t t_read = tr ? OrderTrace::now_ns() : 0;
     c.in.append(buf.data(), static_cast<size_t>(n));
     reqs.clear();
     size_t off = 0;
@@ -324,7 +326,16 @@ class BasicBinaryServer {
         handler_(reqs.data(), reqs.size(), c.out);
       }
     }
+    const int64_t t_handled = tr ? OrderTrace::now_ns() : 0;
     flush(c);
+    if (tr && !reqs.empty())
+      tr->add({TraceKind::Serve,
+               0,
+               0,
+               c.trace_sym,
+               0,
+               reqs.size(),
+               {t_read, t_handled, OrderTrace::now_ns(), 0, 0}});
     if (bad) {
       ++malformed_;
       c.dead = true;
