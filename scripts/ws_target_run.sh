@@ -9,7 +9,7 @@
 #   old_w4c3: the original writer loop (poll, a copy of each frame per connection)
 #   new_w4c3: --writer-wait epoll --write-mode shared (PR 200)
 # mdfanout alternates the variants and reverses the order on odd repeats, and rewrites OUT
-# after every run. Score the runners' files with scripts/ws_target_score.py.
+# after every run. scripts/ws_target_job.sh builds and calls this on each scored runner.
 set -uo pipefail
 if [ $# -ne 2 ]; then
   echo "usage: $0 BUILD OUT.json" >&2
@@ -19,7 +19,10 @@ BUILD=$(cd "$1" && pwd) || exit 2
 OUTJ=$2
 case "$OUTJ" in /*) ;; *) OUTJ="$PWD/$OUTJ" ;; esac
 REPO=$(cd "$(dirname "$0")/.." && pwd)
-echo "commit $(git -C "$REPO" rev-parse HEAD)"
+# mdfanout records this as the result's commit; the scorer requires it to equal the pin.
+EXCHANGE_COMMIT=$(git -C "$REPO" rev-parse HEAD) || exit 1
+export EXCHANGE_COMMIT
+echo "commit $EXCHANGE_COMMIT"
 echo "cpu $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2- | sed 's/^ *//')"
 nproc
 ulimit -n 65536 || true
