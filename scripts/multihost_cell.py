@@ -85,6 +85,10 @@ _sts.loader.exec_module(serve_trace)
 
 SHARD_IP, CLIENT_IP = probe.TUNNEL["a"], probe.TUNNEL["b"]
 CONTROL_PORT, ECHO_PORT = 40200, 40100
+# The client's wait for each shard reply on the control channel. A traced diagnostic stop
+# (the shards' --order-trace write, 3 log replays, the residence summary) outlasted the 5 s
+# socket limit of multihost_probe.connect in run 51816551771; minutes, never forever.
+CONTROL_REPLY_S = 300.0
 REMOTE_PORTS = {
     "grpc": 50051,
     "binary": 50061,
@@ -680,8 +684,16 @@ def shard_role(a, work: Path) -> dict:
     return {"served": served}
 
 
+def control_channel(ip: str, port: int, wait_s: float = 120) -> socket.socket:
+    """The client's control connection: connect attempts as multihost_probe.connect makes
+    them (5 s each, retried for wait_s), then each reply waited for up to CONTROL_REPLY_S."""
+    c = probe.connect(ip, port, wait_s=wait_s)
+    c.settimeout(CONTROL_REPLY_S)
+    return c
+
+
 def client_role(a, work: Path, info: dict) -> dict:
-    c = probe.connect(SHARD_IP, CONTROL_PORT, wait_s=120)
+    c = control_channel(SHARD_IP, CONTROL_PORT, wait_s=120)
     inbox = lines(c)
     shard_machine = next(inbox)["machine"]
     me = machine()
