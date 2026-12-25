@@ -369,3 +369,11 @@ claims bound B1, B2, B3 and 5b at 5 ms and 5a at 50 ms.
 
 How sure, as given above: claim 1 about 80%, claim 2 about 30% (25 to 35%), claim 3 about
 35%, claim 4 about 55%, claim 5 about 55%, claim 6 about 45% held, 25% not held, 30% void.
+
+## Note 2026-12-25: on the claim 5 reading quoted in the outcome
+
+Appended after the outcome above, which stays as pushed. The outcome quotes the frozen
+"Claim 5 fails" reading: "the connect fix did not remove the start backlog on this pair,
+and B1 and B2 still carry it." On this run's figures B2 was met in every row, and B1's two
+largest excesses (7.66 and 6.71 ms) were in the two rows least behind schedule (31.4 and
+30.9 ms), so the second half of that reading is not borne out here.

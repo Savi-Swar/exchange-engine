@@ -1180,6 +1180,14 @@ def test_the_prediction_s_pushed_text_is_a_byte_prefix_and_the_outcome_follows()
     pushed, rest = raw[:18_601], raw[18_601:].decode()
     want = "e20f128116673c8a8886cd2c5eb924d7f874fd5640d2df6fdbcea3e335927838"
     assert hashlib.sha256(pushed).hexdigest() == want
+    # the outcome as pushed at 66f25ec (23,202 bytes) is frozen too; notes go below it
+    with_outcome = "8968ff031e75b4c84ab9d5817fb2f41a28d961ce6090187614cd25b279bb612f"
+    assert hashlib.sha256(raw[:23_202]).hexdigest() == with_outcome
+    assert (
+        raw[23_202:]
+        .decode()
+        .startswith("\n## Note 2026-12-25: on the claim 5 reading quoted in the outcome\n")
+    )
     assert rest.startswith("\n## Outcome 2026-12-25: run 51816551771\n")
     assert "claim 2 (B1, primary) MISSED" in rest and "### Claim 6: void" in rest
     assert "d2f3e1d83fdcbabb8d3de7499af993d38b77dc53" in rest
@@ -1190,3 +1198,24 @@ def test_the_prediction_s_pushed_text_is_a_byte_prefix_and_the_outcome_follows()
             f"| block {r['block']} {r['arm']} | {a['b1_idle100']:.2f} | {a['b2_concurrent']:.2f} "
             f"| {a['b3_steady']:.2f} | {a['first']:.2f} | {r['max_behind_ms']:.1f} |"
         ) in rest
+
+
+def test_the_note_on_the_claim_5_reading_is_derived_from_the_result():
+    """B2 met in every row, and B1's two largest excesses sit in the two rows least behind
+    schedule: the README and the prediction's note give the same two rows as the file."""
+    s = json.loads(OUT_RESULT.read_text())["scored"]
+    rows = s["rows"]
+    assert all(r["added_ms"]["b2_concurrent"] <= cs.ADDED_LIMIT_MS for r in rows)
+    big = sorted(rows, key=lambda r: -r["added_ms"]["b1_idle100"])[:2]
+    least = sorted(rows, key=lambda r: r["max_behind_ms"])[:2]
+    assert {(r["block"], r["arm"]) for r in big} == {(r["block"], r["arm"]) for r in least}
+    b1 = " and ".join(f"{r['added_ms']['b1_idle100']:.2f}" for r in big)
+    behind = " and ".join(f"{r['max_behind_ms']:.1f}" for r in big)  # the same rows, same order
+    sentence = (
+        f"On this run's figures B2 was met in every row, and B1's two largest excesses "
+        f"({b1} ms) were in the two rows least behind schedule ({behind} ms), so the second "
+        f"half of that reading is not borne out here."
+    )
+    readme = re.sub(r"\s+", " ", (REPO / "README.md").read_text())
+    note = (REPO / cs.PREDICTION).read_bytes()[23_202:].decode()
+    assert sentence in readme and sentence in re.sub(r"\s+", " ", note)

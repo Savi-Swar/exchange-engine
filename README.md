@@ -795,7 +795,9 @@ engine 159.4 ms, block 2 echo 55.5 ms). Parts b and c held: in the first 2 s the
 was from 21.91 ms under to 0.63 ms over the probe's, with at least 1,999 probe samples, and
 every whole second sent within 5% of the offered rate. The prediction set this reading for a
 claim 5 miss, quoted as written: "the connect fix did not remove the start backlog on this
-pair, and B1 and B2 still carry it."
+pair, and B1 and B2 still carry it." On this run's figures B2 was met in every row, and B1's
+two largest excesses (7.66 and 6.71 ms) were in the two rows least behind schedule (31.4 and
+30.9 ms), so the second half of that reading is not borne out here.
 
 **Claim 6, the diagnostic, void** (forecast 30% void). After the 6 scored rows were written,
 the client timed out waiting for the shard runner's reply to the first diagnostic row's stop:

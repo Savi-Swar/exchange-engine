@@ -14121,6 +14121,30 @@
   "number": "2",
   "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
   "path": "scored.rows.5.block"
+ },
+ {
+  "context": "B1's two largest excesses (7.66 and 6.71 ms)",
+  "number": "7.66",
+  "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+  "path": "scored.rows.3.added_ms.b1_idle100"
+ },
+ {
+  "context": "B1's two largest excesses (7.66 and 6.71 ms)",
+  "number": "6.71",
+  "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+  "path": "scored.rows.2.added_ms.b1_idle100"
+ },
+ {
+  "context": "least behind schedule (31.4 and 30.9 ms)",
+  "number": "31.4",
+  "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+  "path": "scored.rows.3.max_behind_ms"
+ },
+ {
+  "context": "least behind schedule (31.4 and 30.9 ms)",
+  "number": "30.9",
+  "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+  "path": "scored.rows.2.max_behind_ms"
  }
  ],
  "literal": [
