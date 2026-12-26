@@ -14471,7 +14471,187 @@
    "number": "8",
    "file": "bench/results/ws-target-score-20261225.json",
    "path": "dispatched"
-  }
+  },
+ {
+  "context": "Shared-disk floor run ( , 2026-12-25, pre-registered; three runners whose disk probe saw at least 100 stalls of 20 ms or more an hour, out of nine drawn; [outcome]): this run did not meet the row, fsync on the loop 1 of 3,055 scored kills at 100 ms or more and 8 of 3,058, with 28.0 and 0.0 spurious elections an hour in kill-free time.",
+  "number": "1",
+  "file": "bench/results/failover-floor-score-8ca9afd.json",
+  "path": "arms.sync.slow_kills"
+ },
+ {
+  "context": "Shared-disk floor run ( , 2026-12-25, pre-registered; three runners whose disk probe saw at least 100 stalls of 20 ms or more an hour, out of nine drawn; [outcome]): this run did not meet the row, fsync on the loop 1 of 3,055 scored kills at 100 ms or more and 8 of 3,058, with 28.0 and 0.0 spurious elections an hour in kill-free time.",
+  "number": "3,055",
+  "file": "bench/results/failover-floor-score-8ca9afd.json",
+  "path": "arms.sync.scored_kills"
+ },
+ {
+  "context": "Shared-disk floor run ( , 2026-12-25, pre-registered; three runners whose disk probe saw at least 100 stalls of 20 ms or more an hour, out of nine drawn; [outcome]): this run did not meet the row, fsync on the loop 1 of 3,055 scored kills at 100 ms or more and 8 of 3,058, with 28.0 and 0.0 spurious elections an hour in kill-free time.",
+  "number": "8",
+  "file": "bench/results/failover-floor-score-8ca9afd.json",
+  "path": "arms.async.slow_kills"
+ },
+ {
+  "context": "Shared-disk floor run ( , 2026-12-25, pre-registered; three runners whose disk probe saw at least 100 stalls of 20 ms or more an hour, out of nine drawn; [outcome]): this run did not meet the row, fsync on the loop 1 of 3,055 scored kills at 100 ms or more and 8 of 3,058, with 28.0 and 0.0 spurious elections an hour in kill-free time.",
+  "number": "3,058,",
+  "file": "bench/results/failover-floor-score-8ca9afd.json",
+  "path": "arms.async.scored_kills"
+ },
+ {
+  "context": "Shared-disk floor run ( , 2026-12-25, pre-registered; three runners whose disk probe saw at least 100 stalls of 20 ms or more an hour, out of nine drawn; [outcome]): this run did not meet the row, fsync on the loop 1 of 3,055 scored kills at 100 ms or more and 8 of 3,058, with 28.0 and 0.0 spurious elections an hour in kill-free time.",
+  "number": "28.0",
+  "file": "bench/results/failover-floor-score-8ca9afd.json",
+  "path": "claims.rows.sync.spurious_elections_per_h"
+ },
+ {
+  "context": "Shared-disk floor run ( , 2026-12-25, pre-registered; three runners whose disk probe saw at least 100 stalls of 20 ms or more an hour, out of nine drawn; [outcome]): this run did not meet the row, fsync on the loop 1 of 3,055 scored kills at 100 ms or more and 8 of 3,058, with 28.0 and 0.0 spurious elections an hour in kill-free time.",
+  "number": "0.0",
+  "file": "bench/results/failover-floor-score-8ca9afd.json",
+  "path": "claims.rows.async.spurious_elections_per_h"
+ },
+ {
+  "context": "On a separate, dated line (2026-12-25), the non-default : this run did not meet the row, 6 of 3,054, with 16.0 spurious elections an hour against async's 0.0.",
+  "number": "6",
+  "file": "bench/results/failover-floor-score-8ca9afd.json",
+  "path": "arms.short.slow_kills"
+ },
+ {
+  "context": "On a separate, dated line (2026-12-25), the non-default : this run did not meet the row, 6 of 3,054, with 16.0 spurious elections an hour against async's 0.0.",
+  "number": "3,054,",
+  "file": "bench/results/failover-floor-score-8ca9afd.json",
+  "path": "arms.short.scored_kills"
+ },
+ {
+  "context": "On a separate, dated line (2026-12-25), the non-default : this run did not meet the row, 6 of 3,054, with 16.0 spurious elections an hour against async's 0.0.",
+  "number": "16.0",
+  "file": "bench/results/failover-floor-score-8ca9afd.json",
+  "path": "claims.rows.short.spurious_elections_per_h"
+ },
+ {
+  "context": "On a separate, dated line (2026-12-25), the non-default : this run did not meet the row, 6 of 3,054, with 16.0 spurious elections an hour against async's 0.0.",
+  "number": "0.0",
+  "file": "bench/results/failover-floor-score-8ca9afd.json",
+  "path": "claims.rows.short.async_spurious_elections_per_h"
+ },
+ {
+  "context": "informative: two Xeon 6973P-C with the MSFT NVMe Accelerator disk and one Xeon Platinum 8573C (Virtual Disk), with 66, 68 and 61 syncs of 20 ms or more in the gate's 135 s, where the other six saw 0.",
+  "number": "66,",
+  "file": "bench/results/failover-floor-score-8ca9afd.json",
+  "path": "jobs.51814131329-0.gate.stalls20"
+ },
+ {
+  "context": "informative: two Xeon 6973P-C with the MSFT NVMe Accelerator disk and one Xeon Platinum 8573C (Virtual Disk), with 66, 68 and 61 syncs of 20 ms or more in the gate's 135 s, where the other six saw 0.",
+  "number": "68",
+  "file": "bench/results/failover-floor-score-8ca9afd.json",
+  "path": "jobs.51834561433-0.gate.stalls20"
+ },
+ {
+  "context": "informative: two Xeon 6973P-C with the MSFT NVMe Accelerator disk and one Xeon Platinum 8573C (Virtual Disk), with 66, 68 and 61 syncs of 20 ms or more in the gate's 135 s, where the other six saw 0.",
+  "number": "61",
+  "file": "bench/results/failover-floor-score-8ca9afd.json",
+  "path": "jobs.51834561433-2.gate.stalls20"
+ },
+ {
+  "context": "informative: two Xeon 6973P-C with the MSFT NVMe Accelerator disk and one Xeon Platinum 8573C (Virtual Disk), with 66, 68 and 61 syncs of 20 ms or more in the gate's 135 s, where the other six saw 0.",
+  "number": "0",
+  "file": "bench/results/failover-floor-score-8ca9afd.json",
+  "path": "jobs.51805907211-0.gate.stalls20"
+ },
+ {
+  "context": "F, the floor (async arm, pooled): held, 8 slow kills against μ_lo / 1.5 of 5.76.",
+  "number": "8",
+  "file": "bench/results/failover-floor-score-8ca9afd.json",
+  "path": "claims.F.observed"
+ },
+ {
+  "context": "F, the floor (async arm, pooled): held, 8 slow kills against μ_lo / 1.5 of 5.76.",
+  "number": "5.76",
+  "file": "bench/results/failover-floor-score-8ca9afd.json",
+  "path": "claims.F.mu_lo_over_model_error"
+ },
+ {
+  "context": "README row is still NOT MET in all three arms: sync 1, async 8 and short 6 slow kills of 100 ms or more among 3,055, 3,058 and 3,054 scored kills, with 28.0, 0.0 and 16.0 spurious elections an hour in 15 kill-free minutes per arm.",
+  "number": "1,",
+  "file": "bench/results/failover-floor-score-8ca9afd.json",
+  "path": "arms.sync.slow_kills"
+ },
+ {
+  "context": "README row is still NOT MET in all three arms: sync 1, async 8 and short 6 slow kills of 100 ms or more among 3,055, 3,058 and 3,054 scored kills, with 28.0, 0.0 and 16.0 spurious elections an hour in 15 kill-free minutes per arm.",
+  "number": "8",
+  "file": "bench/results/failover-floor-score-8ca9afd.json",
+  "path": "arms.async.slow_kills"
+ },
+ {
+  "context": "README row is still NOT MET in all three arms: sync 1, async 8 and short 6 slow kills of 100 ms or more among 3,055, 3,058 and 3,054 scored kills, with 28.0, 0.0 and 16.0 spurious elections an hour in 15 kill-free minutes per arm.",
+  "number": "6",
+  "file": "bench/results/failover-floor-score-8ca9afd.json",
+  "path": "arms.short.slow_kills"
+ },
+ {
+  "context": "README row is still NOT MET in all three arms: sync 1, async 8 and short 6 slow kills of 100 ms or more among 3,055, 3,058 and 3,054 scored kills, with 28.0, 0.0 and 16.0 spurious elections an hour in 15 kill-free minutes per arm.",
+  "number": "3,055,",
+  "file": "bench/results/failover-floor-score-8ca9afd.json",
+  "path": "arms.sync.scored_kills"
+ },
+ {
+  "context": "README row is still NOT MET in all three arms: sync 1, async 8 and short 6 slow kills of 100 ms or more among 3,055, 3,058 and 3,054 scored kills, with 28.0, 0.0 and 16.0 spurious elections an hour in 15 kill-free minutes per arm.",
+  "number": "3,058",
+  "file": "bench/results/failover-floor-score-8ca9afd.json",
+  "path": "arms.async.scored_kills"
+ },
+ {
+  "context": "README row is still NOT MET in all three arms: sync 1, async 8 and short 6 slow kills of 100 ms or more among 3,055, 3,058 and 3,054 scored kills, with 28.0, 0.0 and 16.0 spurious elections an hour in 15 kill-free minutes per arm.",
+  "number": "3,054",
+  "file": "bench/results/failover-floor-score-8ca9afd.json",
+  "path": "arms.short.scored_kills"
+ },
+ {
+  "context": "README row is still NOT MET in all three arms: sync 1, async 8 and short 6 slow kills of 100 ms or more among 3,055, 3,058 and 3,054 scored kills, with 28.0, 0.0 and 16.0 spurious elections an hour in 15 kill-free minutes per arm.",
+  "number": "28.0",
+  "file": "bench/results/failover-floor-score-8ca9afd.json",
+  "path": "claims.rows.sync.spurious_elections_per_h"
+ },
+ {
+  "context": "README row is still NOT MET in all three arms: sync 1, async 8 and short 6 slow kills of 100 ms or more among 3,055, 3,058 and 3,054 scored kills, with 28.0, 0.0 and 16.0 spurious elections an hour in 15 kill-free minutes per arm.",
+  "number": "0.0",
+  "file": "bench/results/failover-floor-score-8ca9afd.json",
+  "path": "claims.rows.async.spurious_elections_per_h"
+ },
+ {
+  "context": "README row is still NOT MET in all three arms: sync 1, async 8 and short 6 slow kills of 100 ms or more among 3,055, 3,058 and 3,054 scored kills, with 28.0, 0.0 and 16.0 spurious elections an hour in 15 kill-free minutes per arm.",
+  "number": "16.0",
+  "file": "bench/results/failover-floor-score-8ca9afd.json",
+  "path": "claims.rows.short.spurious_elections_per_h"
+ },
+ {
+  "context": "README row is still NOT MET in all three arms: sync 1, async 8 and short 6 slow kills of 100 ms or more among 3,055, 3,058 and 3,054 scored kills, with 28.0, 0.0 and 16.0 spurious elections an hour in 15 kill-free minutes per arm.",
+  "number": "15",
+  "file": "bench/results/failover-floor-score-8ca9afd.json",
+  "path": "arms.sync.killfree_minutes"
+ },
+ {
+  "context": "Not scored: async had 8 slow kills against sync's 1, and no cause is claimed.",
+  "number": "8",
+  "file": "bench/results/failover-floor-score-8ca9afd.json",
+  "path": "arms.async.slow_kills"
+ },
+ {
+  "context": "Not scored: async had 8 slow kills against sync's 1, and no cause is claimed.",
+  "number": "1,",
+  "file": "bench/results/failover-floor-score-8ca9afd.json",
+  "path": "arms.sync.slow_kills"
+ },
+ {
+  "context": "Each informative runner's async μ_lo was 2.64 to 3.08, against the prediction's working figure of about 55 for an Accelerator-like runner, a gap unexplained by any recorded field.",
+  "number": "2.64",
+  "file": "bench/results/failover-floor-score-8ca9afd.json",
+  "path": "description.F_per_job.51814131329-0.async_mu_lo"
+ },
+ {
+  "context": "Each informative runner's async μ_lo was 2.64 to 3.08, against the prediction's working figure of about 55 for an Accelerator-like runner, a gap unexplained by any recorded field.",
+  "number": "3.08",
+  "file": "bench/results/failover-floor-score-8ca9afd.json",
+  "path": "description.F_per_job.51834561433-2.async_mu_lo"
+ }
  ],
  "literal": [
   {
@@ -19296,7 +19476,72 @@
    "context": "Limits, as the prediction lists them: loopback, one runner (the shard, the gateway, the order sender and the 1,000 subscribers share one runner's 4 vCPUs, with no network hop); one process of subscribers with 3 reader threads; not the 12-12 image (those runs were on , these on , Ubuntu 26.04, with a newer kernel); the 8 runners are a sample of the runners drawn on one day, not a guarantee for any host.",
    "number": "26.04",
    "reason": "Ubuntu release of the ubuntu-latest image, as the prediction's limits state"
-  }
+  },
+ {
+  "context": "Shared-disk floor run ( , 2026-12-25, pre-registered; three runners whose disk probe saw at least 100 stalls of 20 ms or more an hour, out of nine drawn; [outcome]): this run did not meet the row, fsync on the loop 1 of 3,055 scored kills at 100 ms or more and 8 of 3,058, with 28.0 and 0.0 spurious elections an hour in kill-free time.",
+  "number": "2026",
+  "reason": "date of the shared-disk floor run (bench/predictions/2026-12-25-failover-shared-disk-floor.md)"
+ },
+ {
+  "context": "Shared-disk floor run ( , 2026-12-25, pre-registered; three runners whose disk probe saw at least 100 stalls of 20 ms or more an hour, out of nine drawn; [outcome]): this run did not meet the row, fsync on the loop 1 of 3,055 scored kills at 100 ms or more and 8 of 3,058, with 28.0 and 0.0 spurious elections an hour in kill-free time.",
+  "number": "100",
+  "reason": "the prediction's informative threshold (100 probe syncs of 20 ms or more per hour) and the row's 100 ms bound"
+ },
+ {
+  "context": "Shared-disk floor run ( , 2026-12-25, pre-registered; three runners whose disk probe saw at least 100 stalls of 20 ms or more an hour, out of nine drawn; [outcome]): this run did not meet the row, fsync on the loop 1 of 3,055 scored kills at 100 ms or more and 8 of 3,058, with 28.0 and 0.0 spurious elections an hour in kill-free time.",
+  "number": "20",
+  "reason": "the prediction's informative threshold: at least 100 probe syncs of 20 ms or more per hour"
+ },
+ {
+  "context": "On a separate, dated line (2026-12-25), the non-default : this run did not meet the row, 6 of 3,054, with 16.0 spurious elections an hour against async's 0.0.",
+  "number": "2026",
+  "reason": "date of the shared-disk floor run (bench/predictions/2026-12-25-failover-shared-disk-floor.md)"
+ },
+ {
+  "context": "Shared-disk floor, pre-registered (2026-12-25, ): F held; the row is still not met in all three arms.",
+  "number": "2026",
+  "reason": "date of the shared-disk floor run (bench/predictions/2026-12-25-failover-shared-disk-floor.md)"
+ },
+ {
+  "context": "informative: two Xeon 6973P-C with the MSFT NVMe Accelerator disk and one Xeon Platinum 8573C (Virtual Disk), with 66, 68 and 61 syncs of 20 ms or more in the gate's 135 s, where the other six saw 0.",
+  "number": "20",
+  "reason": "the gate counts probe syncs of 20 ms or more (the prediction's gate)"
+ },
+ {
+  "context": "informative: two Xeon 6973P-C with the MSFT NVMe Accelerator disk and one Xeon Platinum 8573C (Virtual Disk), with 66, 68 and 61 syncs of 20 ms or more in the gate's 135 s, where the other six saw 0.",
+  "number": "6973",
+  "reason": "CPU model name (Intel Xeon 6973P-C), not a measurement"
+ },
+ {
+  "context": "informative: two Xeon 6973P-C with the MSFT NVMe Accelerator disk and one Xeon Platinum 8573C (Virtual Disk), with 66, 68 and 61 syncs of 20 ms or more in the gate's 135 s, where the other six saw 0.",
+  "number": "8573",
+  "reason": "CPU model name (Intel Xeon Platinum 8573C), not a measurement"
+ },
+ {
+  "context": "informative: two Xeon 6973P-C with the MSFT NVMe Accelerator disk and one Xeon Platinum 8573C (Virtual Disk), with 66, 68 and 61 syncs of 20 ms or more in the gate's 135 s, where the other six saw 0.",
+  "number": "135",
+  "reason": "the gate's window, t0 + 45 s to t0 + 180 s, as the prediction states"
+ },
+ {
+  "context": "F, the floor (async arm, pooled): held, 8 slow kills against μ_lo / 1.5 of 5.76.",
+  "number": "1.5",
+  "reason": "the prediction's model-error divisor for the floor's lower edge"
+ },
+ {
+  "context": "README row is still NOT MET in all three arms: sync 1, async 8 and short 6 slow kills of 100 ms or more among 3,055, 3,058 and 3,054 scored kills, with 28.0, 0.0 and 16.0 spurious elections an hour in 15 kill-free minutes per arm.",
+  "number": "100",
+  "reason": "the README row's bound: every failover under 100 ms"
+ },
+ {
+  "context": "Each informative runner's async μ_lo was 2.64 to 3.08, against the prediction's working figure of about 55 for an Accelerator-like runner, a gap unexplained by any recorded field.",
+  "number": "55",
+  "reason": "the prediction's working figure for an Accelerator-like job's μ_lo (\"Run-level condition\"), quoted as stated before the run"
+ },
+ {
+  "context": "A pre-registered run on three stalling runners (2026-12-25) did not meet the row in any arm, fsync off the loop included (see Failover tail).",
+  "number": "2026",
+  "reason": "date of the shared-disk floor run (bench/predictions/2026-12-25-failover-shared-disk-floor.md)"
+ }
  ],
  "cross_machine": [
   {
@@ -19705,7 +19950,17 @@
     "Intel(R) Xeon(R) 6973P-C",
     "Intel(R) Xeon(R) 6975P-C"
    ]
-  }
+  },
+ {
+  "label": "nine runners of four CPU models",
+  "reason": "the shared-disk floor run (bench/predictions/2026-12-25-failover-shared-disk-floor.md, scored in bench/results/failover-floor-score-8ca9afd.json): pooled figures over its three informative runners (two Xeon 6973P-C, one Xeon Platinum 8573C) as the prediction scores them, and per-runner gate counts; the six gated-out runners (EPYC 7763, Xeon 6975P-C) put nothing in the pooled figures; no comparison between models is made",
+  "models": [
+   "AMD EPYC 7763 64-Core Processor",
+   "INTEL(R) XEON(R) PLATINUM 8573C",
+   "Intel(R) Xeon(R) 6973P-C",
+   "Intel(R) Xeon(R) 6975P-C"
+  ]
+ }
  ],
  "site_literal": [
   {

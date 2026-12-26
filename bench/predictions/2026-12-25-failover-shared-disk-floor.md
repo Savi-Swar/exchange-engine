@@ -495,3 +495,106 @@ Remarks:
   3. Download each dispatch with `gh run download RUN -D DIR/RUN`.
   4. Run `python3 scripts/failover_floor_score.py build OUT --commit SHA DIR`, with SHA the commit
      from step 1, then `check OUT`.
+
+## Outcome (2026-12-25, three scored dispatches at `8ca9afd`)
+
+The text above, up to and including the 12:02 addendum, was pushed and stays a byte prefix.
+
+**F held.** 8 slow async kills against a pooled μ_lo / 1.5 of 5.76: not below the
+lower edge (P(Poisson(5.76) ≤ 8) = 0.871; the lower edge is 2, so only
+1 or fewer would have refuted it), and not above μ_hi (32.98).
+
+**The README row is still NOT MET in all three arms: sync 1, async 8 and short 6 slow kills of 100 ms or more**
+among 3,055, 3,058 and 3,054 scored kills. The row needs 0. Beside each, as the text
+prescribes: each arm's spurious elections in kill-free time, sync 28.0, async 0.0 and short 16.0 an hour,
+and async's, 0.0. Each arm's line reads "this run did not meet the row"; the short
+arm's is the separate, dated line, and the default row is unchanged.
+
+- **P, sync against async: no difference shown.** Sync 1, async 8; split p = 0.998.
+- **P, async against short: no difference shown.** Async 8, short 6; split p = 0.395.
+- **Short arm's spurious elections: not shown unusable.** Short 4, async 0, over
+  15 pooled kill-free minutes per arm from 3 jobs; split p = 0.0625.
+
+**Route to the scored commit.** The scored commit is `8ca9afd9c255206e8354652cccdaa789faddb22e`, PR 198's
+squash commit. Scored dispatch 1 ran on main at that commit. Main then moved past it (to `b4b884e`,
+PR 204, then `d2f3e1d`, PR 201), so later dispatches used the annotated tag `failover-floor-pin`
+(object `af7db8a5f2fe9dedc28b5df021fd68f9df1eb2ca`), which peels to `8ca9afd` and carries that
+commit's own `soaks.yml`. The tag was pushed once and never moved. Its message, which states this
+rule and its reason, is quoted in PR 198's comment of 2026-12-25T16:24:25Z, before dispatch 2
+(https://github.com/Savi-Swar/exchange-engine/pull/198#issuecomment-8071030453). No band, cap, threshold, job count, input or scorer changed.
+
+**Series rules (set by Control before dispatch 2).** Dispatches 3 and 4 run only after the pooled score
+of the dispatches so far reads "not informative"; the series stops at the first informative pooled score,
+whatever its claims; a dispatch whose head commit is not `8ca9afd` uses its slot and is not read. Before
+each dispatch: no bench lock, the tag peels to `8ca9afd`, the prediction there has sha256 `7944b831…`, and
+the workflow's runs at `8ca9afd` are exactly the planned ones. After it: the run's head commit is `8ca9afd`
+before anything is downloaded or read.
+
+**Dispatches** (`bench/results/failover-floor-jobs-8ca9afd.json`, GitHub's records). Each ran
+`soaks.yml` with `suites=kills_floor`, `kills_runs=3`; every job succeeded. The dry run
+51801856119 (`kills_floor_dry`, on main at `8ca9afd`) is not a slot; nothing from it a claim reads was
+read before the scored runs.
+
+| slot | run | ref | head commit | pooled verdict after it | informative jobs |
+|---|---|---|---|---|---|
+| 1 | 51805907211 | `main` | `8ca9afd` | not informative | 0 of 3 |
+| 2 | 51814131329 | `failover-floor-pin` | `8ca9afd` | not informative | 1 of 6 |
+| 3 | 51834561433 | `failover-floor-pin` | `8ca9afd` | informative | 3 of 9 |
+| 4 | not sent | | | | |
+
+**Score.** `bench/results/failover-floor-score-8ca9afd.json`, the pinned scorer's unedited output, built
+from the run files as downloaded (`bench/results/failover-floor-8ca9afd/`, one directory per run):
+
+    python3 scripts/failover_floor_score.py build bench/results/failover-floor-score-8ca9afd.json \
+      --commit 8ca9afd9c255206e8354652cccdaa789faddb22e bench/results/failover-floor-8ca9afd
+
+`check` on it passes. Run problems: 0. Files read: 72.
+
+**Runners.**
+
+| job | CPU | disk | gate: stalls of 20 ms or more | status | probe stalls an hour, scored blocks |
+|---|---|---|---|---|---|
+| 51805907211-0 | AMD EPYC 7763 | Virtual Disk | 0 | gated out | – |
+| 51805907211-1 | Intel Xeon 6975P-C | none recorded (device-mapper root) | 0 | gated out | – |
+| 51805907211-2 | AMD EPYC 7763 | Virtual Disk | 0 | gated out | – |
+| 51814131329-0 | Intel Xeon 6973P-C | MSFT NVMe Accelerator v1.0 | 66 | informative | 1,738.2 |
+| 51814131329-1 | Intel Xeon 6975P-C | none recorded (device-mapper root) | 0 | gated out | – |
+| 51814131329-2 | Intel Xeon 6975P-C | none recorded (device-mapper root) | 0 | gated out | – |
+| 51834561433-0 | Intel Xeon 6973P-C | MSFT NVMe Accelerator v1.0 | 68 | informative | 1,737.4 |
+| 51834561433-1 | Intel Xeon 6975P-C | none recorded (device-mapper root) | 0 | gated out | – |
+| 51834561433-2 | Intel Xeon Platinum 8573C | Virtual Disk | 61 | informative | 1,615.0 |
+
+**Pooled arms** (informative jobs only).
+
+| arm | scored kills | slow kills | μ_lo | μ_hi | kill-free elections (15 min) | unexcluded slow kills (secondary) |
+|---|---|---|---|---|---|---|
+| sync | 3,055 | 1 | 6.57 | 29.04 | 7 | 2 |
+| async | 3,058 | 8 | 8.64 | 32.98 | 0 | 15 |
+| short | 3,054 | 6 | 1.47 | 3.15 | 4 | 7 |
+
+**Recorded, not scored.**
+
+- Sync's slow kills against its own floor: 1, against μ_lo 6.57 and μ_hi 29.04.
+- Slow kills, in ms: sync 135.7; async 110.4, 114.2, 129.8, 130.3, 153.8, 101.0, 112.5, 122.5; short 129.1, 105.8, 125.7, 101.6, 108.5, 250.5.
+  One async slow kill (51834561433-2) was touched by no probe stall; every other slow kill was.
+- Per-arm probe rates are in each job's `arms` in the score; the unexcluded reading is in the table above;
+  slow-pass parts are in the block files (`slow_pass_counts`), not summarized here.
+
+**Observations, not scored.**
+
+- Async had 8 slow kills against sync's 1. No cause is claimed.
+- Each informative job's async μ_lo was 2.64 to 3.08, against the working figure of about 55 for an
+  Accelerator-like job in "Run-level condition" above. The gap is unexplained by any recorded field.
+
+**Description (addendum 3; never on the verdict).**
+
+- F per job, async arm: 51814131329-0 (Intel Xeon 6973P-C, MSFT NVMe Accelerator v1.0): μ_lo 2.64, μ_hi 10.65, 3 slow; 51834561433-0 (Intel Xeon 6973P-C, MSFT NVMe Accelerator v1.0): μ_lo 2.91, μ_hi 11.24, 2 slow; 51834561433-2 (Intel Xeon Platinum 8573C, Virtual Disk): μ_lo 3.08, μ_hi 11.08, 3 slow.
+- E1 to E4 over 3,240 kills per arm: short 2 extra elections between kills and
+  16 inside a failover (0.00494 per kill), 1.0056 terms per kill; async 3 and
+  12 (0.00370 per kill), 1.0046. Short's within-failover rate is above the 12-24
+  bound's 0.004 per kill; addendum 3 made this description only, so it is not scored.
+- Kill-free blocks of the 6 gated-out jobs (quiet disks): 0 of 18 had an election.
+- No replica needed SIGKILL at a block's stop (`stop_sigkill` empty in every block).
+
+**Scope.** As "Limits, known before" says, the verdict holds for runners whose probe saw at least 100
+stalls of 20 ms or more per hour, not for the pool.
