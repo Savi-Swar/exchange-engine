@@ -29,8 +29,12 @@ struct Mutation {
   rkv::Bytes key, value;
 };
 
-inline std::string str(const rkv::Bytes& b) { return std::string(b.begin(), b.end()); }
-inline const std::string& str(const std::string& s) { return s; }
+inline std::string str(const rkv::Bytes& b) {
+  return std::string(b.begin(), b.end());
+}
+inline const std::string& str(const std::string& s) {
+  return s;
+}
 
 // Keyed by std::string (byte order, like rkv): GCC 13 reports a false
 // -Wstringop-overread inside std::map<std::vector<uint8_t>, ...>::operator<.
@@ -128,6 +132,12 @@ class KvServer {
   }
   // Writes of held keys waiting now.
   int writes_waiting_on_keys() const { return key_waiting_.load(); }
+  // Puts that reached a held key while it was held (each attempt, retries too).
+  int held_put_attempts(const std::string& k) {
+    std::lock_guard<std::mutex> g(gate_mu_);
+    auto it = held_put_attempts_.find(k);
+    return it == held_put_attempts_.end() ? 0 : it->second;
+  }
 
  private:
   std::atomic<int> in_flight_{0};
@@ -170,6 +180,7 @@ class KvServer {
       std::unique_lock<std::mutex> lk(gate_mu_);
       gate_cv_.wait(lk, [&] { return !held_ || stop_; });
       if (held_keys_.count(key)) {
+        if (p) ++held_put_attempts_[key];
         ++key_waiting_;
         gate_cv_.wait(lk, [&] { return !held_keys_.count(key) || stop_; });
         --key_waiting_;
@@ -253,7 +264,8 @@ class KvServer {
   std::mutex gate_mu_;
   std::condition_variable gate_cv_;
   bool held_ = false;
-  std::set<std::string> held_keys_;  // under gate_mu_
+  std::set<std::string> held_keys_;               // under gate_mu_
+  std::map<std::string, int> held_put_attempts_;  // under gate_mu_
   std::atomic<int> key_waiting_{0};
 };
 

@@ -73,7 +73,8 @@ bool any_reserved_key(const rkv_test::Kv& kv) {
 }
 
 TEST(RkvLogStore, UrlParsing) {
-  auto u = rkv::parse_store_url("rkv://127.0.0.1:24100,127.0.0.1:24200/ns-1.a_b?cluster=18369602397475290863");
+  auto u = rkv::parse_store_url(
+      "rkv://127.0.0.1:24100,127.0.0.1:24200/ns-1.a_b?cluster=18369602397475290863");
   ASSERT_TRUE(u) << u.error;
   EXPECT_EQ(u.value->addrs.size(), 2u);
   EXPECT_EQ(u.value->addrs[1], "127.0.0.1:24200");
@@ -283,7 +284,8 @@ void check_state(const raft::PersistentState& ps, const Shape& before, const Sha
     EXPECT_GE(e.term, prev) << "terms never decrease (index " << e.index << ")";
     prev = e.term;
     const auto b = before.terms.find(e.index), a = after.terms.find(e.index);
-    EXPECT_TRUE((b != before.terms.end() && b->second == e.term) || (a != after.terms.end() && a->second == e.term))
+    EXPECT_TRUE((b != before.terms.end() && b->second == e.term) ||
+                (a != after.terms.end() && a->second == e.term))
         << "entry " << e.index << " term " << e.term << " is in neither log";
     EXPECT_EQ(e.payload.substr(0, 1), "e");
   }
@@ -344,18 +346,19 @@ TEST(RkvLogStore, CrashAtEveryPointOfAnAppend) {
 }
 
 TEST(RkvLogStore, CrashAtEveryPointOfAConflictReplace) {
-  every_crash_point([](rkv::RkvLogStore& st) {
-                      auto log = entries(1, 1, 5);
-                      add(log, 2, 6, 10);
-                      st.append(log, 0, 10);
-                    },
-                    [](rkv::RkvLogStore& st) {
-                      auto log = entries(1, 1, 5);
-                      add(log, 2, 6, 7);
-                      add(log, 4, 8, 12);
-                      st.replace_log(0, 0, log);
-                    },
-                    8);
+  every_crash_point(
+      [](rkv::RkvLogStore& st) {
+        auto log = entries(1, 1, 5);
+        add(log, 2, 6, 10);
+        st.append(log, 0, 10);
+      },
+      [](rkv::RkvLogStore& st) {
+        auto log = entries(1, 1, 5);
+        add(log, 2, 6, 7);
+        add(log, 4, 8, 12);
+        st.replace_log(0, 0, log);
+      },
+      8);
 }
 
 TEST(RkvLogStore, CrashAtEveryPointOfACompaction) {
@@ -396,7 +399,8 @@ TEST(RkvLogStore, ASnapshotThatCoversALogWithAnotherTermDropsThatLog) {
   EXPECT_EQ(ps.snapshot_index, 4u);
   EXPECT_TRUE(ps.log.empty());
   rkv::RkvLogStore probe(options(s));
-  for (const auto& [k, v] : s.kv()) EXPECT_EQ(log_index(probe, k), 0u) << "the dropped log is deleted";
+  for (const auto& [k, v] : s.kv())
+    EXPECT_EQ(log_index(probe, k), 0u) << "the dropped log is deleted";
 }
 
 TEST(RkvLogStoreDeathTest, DamageExitsWithCode3) {
@@ -943,6 +947,44 @@ TEST(RkvLogStoreOffLoop, ASkippedPublishAndAnOldSnapshotLeaveNoChunks) {
   st.stop();
   const auto ps = load_fresh(s);
   EXPECT_EQ(ps.snapshot_index, 9u);
+}
+
+// A publish dropped at its manifest step because an install at the same index
+// landed meanwhile deletes the chunks it wrote, except those the installed
+// snapshot now owns: the keys are the same (snapc/<index>/<part>). Holds fix the
+// order: the publish's chunks 0 and 1 are in, its chunk 2 Put waits, the install
+// is queued behind it as a high job, then chunk 2 goes, the install runs (all its
+// chunks and its manifest), and the publish's manifest step finds index 8 stored.
+TEST(RkvLogStoreOffLoop, ADroppedPublishKeepsTheChunksOfAnInstallAtTheSameIndex) {
+  KvServer s;
+  rkv::RkvLogStore st(options(s));
+  st.load();
+  st.append(entries(1, 1, 10), 0, 10);
+  st.start([] {});
+  const std::string chunks8 = st.prefix() + "snapc/0000000000000008/";
+  const std::string img = image(40);  // 3 chunks
+  s.hold_key(st.chunk_key(8, 2));
+  std::atomic<bool> published{false};
+  std::thread image_thread([&] {
+    st.publish_snapshot(8, 1, img);
+    published = true;
+  });
+  ASSERT_TRUE(eventually([&] { return s.writes_waiting_on_keys() == 1; }))
+      << "the publish's chunk 2 Put waits";
+  std::thread loop([&] { st.save_snapshot(8, 1, img); });  // the same snapshot, installed
+  ASSERT_TRUE(eventually([&] { return st.queued_high_jobs() == 1; }))
+      << "the install is queued behind the held chunk";
+  s.release_key(st.chunk_key(8, 2));
+  loop.join();
+  image_thread.join();
+  st.drain();
+  EXPECT_TRUE(published.load());
+  EXPECT_EQ(st.waited_snapshot_requests(), 4u) << "the install ran: 3 chunks and its manifest";
+  EXPECT_EQ(keys_with(s, chunks8), 3u) << "the installed snapshot's chunks are kept";
+  st.stop();
+  const auto ps = load_fresh(s);  // exits 3 on a missing chunk
+  EXPECT_EQ(ps.snapshot_index, 8u);
+  EXPECT_EQ(ps.snapshot, img);
 }
 
 }  // namespace

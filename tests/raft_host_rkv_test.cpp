@@ -220,9 +220,16 @@ TEST(RaftHostRkv, AStopWithTheImagesManifestPutUnansweredReturnsWithinTheBoundAs
   ASSERT_TRUE(wait_for([&] { return a20->done.load(); }));
   ASSERT_TRUE(wait_for([&] { return r.s.writes_waiting_on_keys() == 1; }));
   ASSERT_EQ(r.publishing.load(), 1);
-  // Past an attempt's deadline: the writer is retrying the manifest Put, and the
-  // image thread still waits in publish_snapshot().
-  std::this_thread::sleep_for(kAttempt + 100ms);
+  // The request retried is publish()'s low manifest step, checked rather than
+  // inferred: the only held key is the manifest's, a second Put of it reaches the
+  // double (the first attempt passed its deadline and was retried), no high job
+  // is queued, and no waited (high) request was sent since the start.
+  const std::string man = r.store->snap_key();
+  ASSERT_TRUE(wait_for([&] { return r.s.held_put_attempts(man) >= 2; }))
+      << r.s.held_put_attempts(man) << " Put attempts of the manifest";
+  EXPECT_EQ(r.store->queued_high_jobs(), 0u);
+  EXPECT_EQ(r.store->waited_snapshot_requests(), 0u);
+  EXPECT_EQ(r.store->waited_replace_requests(), 0u);
   ASSERT_FALSE(r.store->abandoned()) << "no stop yet: retried without end";
   EXPECT_EQ(host.snapshot_index(), 0u);  // nothing compacted: the manifest is not in
 

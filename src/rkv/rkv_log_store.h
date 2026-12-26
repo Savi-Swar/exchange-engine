@@ -76,7 +76,10 @@
 // the host's loop; the host's stop() reads abandoned() after its join. Either
 // way the process exits with exchange_server's kExitStopAbandonedWrite. Entries
 // of an abandoned append may have left the node, but no acknowledgement or
-// count rested on them. A store that answers never sees
+// count rested on them. The write abandoned can be a low request too (an image
+// chunk, its manifest, a garbage Delete), with the same exit; publish_snapshot()
+// then returns, so the host's join of its image thread does not wait on it. A
+// store that answers never sees
 // the grace, and a store back within it completes the write: the stop is then
 // clean. Rejected,
 // WrongCluster, WrongShard and Frozen print a message and abort, and so does
@@ -88,7 +91,7 @@
 // (issue 213), but the loop still waits, behind any queued appends, for: a term
 // or vote change (save_meta); a follower's installed image (save_snapshot, every
 // chunk); a conflict replace (its tail Deletes, the mark and its Puts); and with
-// --raft-image-on-loop (not the default) its own image, saved by save_snapshot().
+// --image-on-loop (not the default) its own image, saved by save_snapshot().
 // load() at a restart deletes leftover covered entries one request each (up to
 // --snapshot-every of them): a slow restart. Low work adds up to one rkv request
 // (a 512 KiB chunk Put is the largest) to a high job's wait, and a compaction's
@@ -162,7 +165,8 @@ class RkvLogStore : public raft::LogStore {
   raft::PersistentState load() override;
   void save_meta(raft::Term term, const std::optional<raft::NodeId>& voted_for) override;
   void save_snapshot(raft::Index index, raft::Term term, const std::string& image) override;
-  void replace_log(raft::Index base, raft::Term base_term, const std::vector<raft::Entry>& log) override;
+  void replace_log(raft::Index base, raft::Term base_term,
+                   const std::vector<raft::Entry>& log) override;
   void append(const std::vector<raft::Entry>& log, std::size_t from, raft::Index last) override;
   void request_stop() override;
   // The host's image thread: chunks, then the manifest, on the low queue; returns
@@ -187,6 +191,11 @@ class RkvLogStore : public raft::LogStore {
 
   // Tests: waits until both queues are empty and the writer is between requests.
   void drain();
+  // Tests: high jobs queued and not yet taken by the writer.
+  std::size_t queued_high_jobs() {
+    std::lock_guard<std::mutex> g(wmu_);
+    return jobs_.size();
+  }
   // Requests sent by a method the caller waited for (save_meta, save_snapshot,
   // replace_log) since start(): the requests the Raft loop waits on.
   std::uint64_t waited_meta_requests() const { return waited_[0].load(); }
@@ -234,7 +243,7 @@ class RkvLogStore : public raft::LogStore {
   std::unique_ptr<Client> client_;
   std::string prefix_;
   // What rkv holds for this replica, as far as this store wrote or read it.
-  raft::Index first_ = 1;            // index of stored_terms_[0]
+  raft::Index first_ = 1;  // index of stored_terms_[0]
   std::deque<raft::Term> stored_terms_;
   raft::Index snap_index_ = 0;
   raft::Term snap_term_ = 0;

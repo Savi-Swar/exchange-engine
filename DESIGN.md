@@ -2202,23 +2202,27 @@ that a reported gap; now that log is kept. `stop()` runs every queued high job
 and drops queued low requests. The file store is unchanged: its `compact()`
 returns false and the host calls `replace_log()` as before. In the CI-matched
 rounds of the replication tests (on rkv, then the same tests on files; main at
-74087d3 and this change interleaved, 10 rounds each, offload runs 51936441156 and
-51946342271), the leader passes of 35 ms or more outside the store-outage tests
-went from 15 (36.0 to 140.2 ms; the largest part a rewrite or a snapshot in 8)
-to 0, the passes of 15 ms or more from 241 to 14 (75 and 166 in the two runs at
-main, 1 and 13 with this change; the harness keeps only the count of a pass under
-35 ms, so those 14 have no recorded range beyond "under 35 ms"), and leader
-changes above the file store's in the same test and round from 4 to 0. In each
-run both arms share one runner and alternate within each round, the first arm
-swapped every round. Every run passed in both
-arms. `test_the_leaders_own_compactions_cost_its_loop_no_rkv_request` pins the
+74087d3 and this change at 986834f, interleaved, 10 rounds each, offload runs
+51936441156 and 51946342271; the store code at 986834f is this change's, and its
+`replica.h` lacks only issue 214's six seed lines), the leader passes of 35 ms
+or more went from 15 (36.0 to 140.2 ms, all in the snapshot-compact-install and
+installed-image tests; the largest part a rewrite or a snapshot in 8) to 0,
+counted outside the stopped-leader, store-back and rides-out store-outage tests.
+The passes of 15 ms or more went from 241 to 14 (75 and 166 in the two runs at
+main, 1 and 13 with this change). Those counts include every store-outage test:
+the harness kept only the count of a pass under 35 ms, with no test or range, so
+they cannot be split, and the 14 have no recorded range beyond "under 35 ms".
+The store-outage tests ran and passed in every round of both arms. Leader
+changes above the file store's in the same test and round went from 4 to 0. In
+each run both arms share one runner and alternate within each round, the first
+arm swapped every round. Every run passed in both arms. `test_the_leaders_own_compactions_cost_its_loop_no_rkv_request` pins the
 mechanism in the rkv job: over the leader's own compactions its loop waits for
 no snapshot and no replace request.
 
 Limits. The loop still waits, behind queued appends, for five things: a term or
 vote change (`save_meta`); a follower's installed image (`save_snapshot`, every
 chunk), where a slow pass costs no seat; a conflict replace (its stale tail, the
-mark and its Puts); with `--raft-image-on-loop` (not the default) its own image;
+mark and its Puts); with `--image-on-loop` (not the default) its own image;
 and at a restart, `load()` deletes leftover covered entries one request each, up
 to `--snapshot-every` of them, a slow restart rather than a lost seat. Low work adds up to one rkv
 request (a 512 KiB chunk Put is the largest) to an append's wait, and a
@@ -2237,7 +2241,11 @@ write is abandoned as after a crash and the process exits with code 4
 ends the loop there. A queued append ends the writer: every later store call
 throws, and the host's stop reads the abandon after its join. Entries of an
 abandoned append may have left the node, but no acknowledgement or count rested
-on them.
+on them. Since issue 213 the write in flight at the stop can also be a low
+request (an image chunk, its manifest, a garbage Delete), abandoned the same way
+with the same exit 4; the image thread waiting in `publish_snapshot()` then
+returns, so the host's stop, which joins that thread before the store's, does not
+wait on it (`RaftHostRkv.AStopWithTheImagesManifestPutUnansweredReturnsWithinTheBoundAsAbandoned`).
 
 A follower now gets entries before the leader's Put of them returns, so a stop
 during an outage abandons a follower's write too, not only the leader's. Before
