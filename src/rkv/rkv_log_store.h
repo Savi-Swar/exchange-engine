@@ -10,8 +10,17 @@
 //                                  chunk count u32 | crc32c of the image u32 (LE)
 //   P snapc/<index 16 hex>/<part 8 hex>   the image in chunks (512 KiB by default)
 //
-// Every write is synchronous: a method returns once rkv acknowledged every
-// request it sent, so trailing_durability() is false. The orders are chosen so
+// One writer thread sends every request from start() on (before it, the
+// caller's thread does), in the order the methods were called. save_meta(),
+// save_snapshot() and replace_log() return once rkv acknowledged every request
+// they sent; append() queues its Puts and returns at once, so
+// trailing_durability() is true and durable_index() is the last entry whose Put
+// rkv acknowledged. The host then runs raft::Config::durable_acks, as for
+// --raft-fsync-async: a replica acknowledges entries, and a leader counts itself
+// toward a commit, only up to its durable_index(), so the loop sends entries
+// before they are in rkv and a committed entry is still in rkv for a majority.
+// A method that waits runs behind every append queued before it, so a
+// truncation never lands ahead of the Puts it replaces. The orders are chosen so
 // that a crash between any two requests leaves a state load() accepts and that
 // this node legitimately had (tests/rkv_log_store_test.cpp checks every prefix;
 // a request of the previous process that applies late breaks this, see Limits):
@@ -38,8 +47,12 @@
 // a hung disk. After request_stop() (RaftHost::request_stop(), the first thing
 // exchange_server does once it stops) it is retried for Options::stop_grace
 // from the first attempt that fails after it, then the write is abandoned as
-// after a crash: StoreStopped ends the host's loop and the process exits with
-// exchange_server's kExitStopAbandonedWrite. A store that answers never sees
+// after a crash and the writer runs nothing queued behind it: abandoned() turns
+// true and every later call throws StoreStopped. A waiting method's throw ends
+// the host's loop; the host's stop() reads abandoned() after its join. Either
+// way the process exits with exchange_server's kExitStopAbandonedWrite. Entries
+// of an abandoned append may have left the node, but no acknowledgement or
+// count rested on them. A store that answers never sees
 // the grace, and a store back within it completes the write: the stop is then
 // clean. Rejected,
 // WrongCluster, WrongShard and Frozen print a message and abort, and so does
@@ -47,10 +60,14 @@
 // client before sending, never retried. Snapshot chunks are at most chunk_bytes
 // (512 KiB), so only a log entry that large can hit it.
 //
-// Limits. The Raft loop is silent while a request is in flight, so a Put slower
-// than the election timeout costs a leader its seat (the fault
-// --raft-fsync-async removed for files); rkv's own Put latency is the floor of
-// every append. No fencing: two processes started with the same shard and
+// Limits. The Raft loop still waits for save_meta(), save_snapshot() and
+// replace_log(), behind any queued appends: a term or vote change, a compaction
+// (one Delete per entry the snapshot covers: 100000 at the default
+// --snapshot-every) and an image (one Put per chunk) keep it silent for their
+// whole length, and a leader whose pass outlasts the followers' 50 ms minimum
+// election timeout, less the 15 ms heartbeat interval, can lose its seat
+// (issue 213). rkv's own Put latency is the floor of every commit: entries count
+// once a majority's Puts returned. No fencing: two processes started with the same shard and
 // replica id write the same keys, and the same hole is open across a plain
 // restart: a Put or Delete the previous process sent has another session id, so
 // one still held by a stalled rkv node can apply after the new process's load()
@@ -58,7 +75,8 @@
 // needs a request to outlive the restart, so it is rare, but nothing prevents
 // it. A stop that abandons a write opens the same window a SIGKILL does: the
 // abandoned request may still be held by an rkv node. The cluster must be one rkv shard (the client
-// does not route WrongShard). Not thread-safe: the Raft loop is the one caller.
+// does not route WrongShard). Not thread-safe: the Raft loop is the one caller
+// (request_stop() excepted); the writer is the store's own.
 #pragma once
 
 #include <atomic>
