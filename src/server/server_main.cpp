@@ -1583,6 +1583,9 @@ int serve(const Args& a) {
         so.attempt_timeout = std::chrono::milliseconds(a.test_rkv_attempt_ms);
       if (a.test_rkv_stop_grace_ms > 0)
         so.stop_grace = std::chrono::milliseconds(a.test_rkv_stop_grace_ms);
+      // Test only, a slow store: each Put of an appended entry first sleeps the
+      // milliseconds this file holds at that moment (missing or empty: none).
+      if (const char* f = std::getenv("EXCHANGE_TEST_RKV_PUT_DELAY_FILE")) so.put_delay_file = f;
       rc.store = std::make_shared<rkv::RkvLogStore>(std::move(so));
     }
     host = std::make_unique<RaftHost>(

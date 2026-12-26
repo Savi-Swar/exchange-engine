@@ -10,6 +10,7 @@
 #include <unistd.h>
 
 #include <atomic>
+#include <condition_variable>
 #include <deque>
 #include <map>
 #include <memory>
@@ -58,7 +59,11 @@ class KvServer {
     accept_thread_ = std::thread([this] { accept_loop(); });
   }
   ~KvServer() {
-    stop_ = true;
+    {
+      std::lock_guard<std::mutex> g(gate_mu_);
+      stop_ = true;
+    }
+    gate_cv_.notify_all();
     accept_thread_.join();
     std::deque<std::thread> threads;
     {
@@ -90,6 +95,18 @@ class KvServer {
   }
   std::size_t requests() const { return requests_; }
   std::atomic<bool> reject_writes{false};  // answer Error to every Put and Delete
+  // Every Put and Delete waits, unanswered, from hold_writes() to release_writes().
+  void hold_writes() {
+    std::lock_guard<std::mutex> g(gate_mu_);
+    held_ = true;
+  }
+  void release_writes() {
+    {
+      std::lock_guard<std::mutex> g(gate_mu_);
+      held_ = false;
+    }
+    gate_cv_.notify_all();
+  }
 
  private:
   bool readable(int fd) {
@@ -116,9 +133,14 @@ class KvServer {
     return false;
   }
   rkv::ResponseBody handle(const rkv::Request& q) {
+    const bool write =
+        std::holds_alternative<rkv::Put>(q.kind) || std::holds_alternative<rkv::Delete>(q.kind);
+    if (write) {
+      std::unique_lock<std::mutex> lk(gate_mu_);
+      gate_cv_.wait(lk, [&] { return !held_ || stop_; });
+    }
     std::lock_guard<std::mutex> g(mu_);
     ++requests_;
-    const bool write = std::holds_alternative<rkv::Put>(q.kind) || std::holds_alternative<rkv::Delete>(q.kind);
     if (write && reject_writes) return rkv::Error{"refused by the test"};
     if (const auto* p = std::get_if<rkv::Put>(&q.kind)) {
       if (reserved(p->key)) return rkv::Error{"key contains 00 00"};
@@ -190,6 +212,9 @@ class KvServer {
   Kv kv_;
   std::deque<Mutation> applied_;
   std::atomic<std::size_t> requests_{0};
+  std::mutex gate_mu_;
+  std::condition_variable gate_cv_;
+  bool held_ = false;
 };
 
 }  // namespace rkv_test
