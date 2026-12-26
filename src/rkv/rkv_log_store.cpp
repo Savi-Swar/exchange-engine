@@ -216,8 +216,6 @@ void RkvLogStore::writer_loop() {
       abandoned_ = true;
       jobs_.clear();
       dcv_.notify_all();
-      lk.unlock();
-      if (on_durable_) on_durable_();  // wakes the host, which reads abandoned()
       return;
     }
     ran_ = job.first;

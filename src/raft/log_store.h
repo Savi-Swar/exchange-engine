@@ -106,7 +106,8 @@ class LogStore {
   virtual void stop() {}
   // Trailing durability: the store's own thread gave up a write after
   // request_stop() (it threw StoreStopped there). The change may or may not be in
-  // the store; the host ends as after a StoreStopped from one of its own calls.
+  // the store. Every later call throws StoreStopped, and the host's stop() reads
+  // this, so the process ends as after a StoreStopped from one of the host's calls.
   virtual bool abandoned() const { return false; }
   // From another thread, before the host joins its loop: a method still retrying
   // an unavailable store may then give up (after the store's grace) and throw

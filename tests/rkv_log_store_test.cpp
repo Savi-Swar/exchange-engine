@@ -542,14 +542,12 @@ TEST(RkvLogStoreWriter, AWriteAbandonedAtStopEndsTheWriterAndEveryLaterCallThrow
   o.attempt_timeout = std::chrono::milliseconds(100);
   o.stop_grace = std::chrono::milliseconds(200);
   rkv::RkvLogStore st(std::move(o));
-  std::atomic<int> woken{0};
-  st.start([&] { ++woken; });
+  st.start([] {});
   st.append(entries(1, 1, 2), 0, 2);  // the writer retries the unavailable store
   std::this_thread::sleep_for(std::chrono::milliseconds(150));
   EXPECT_FALSE(st.abandoned()) << "no stop yet: retried without end";
   st.request_stop();
   ASSERT_TRUE(eventually([&] { return st.abandoned(); }, 3000));
-  EXPECT_GE(woken.load(), 1);  // the host is woken to read abandoned()
   EXPECT_EQ(st.durable_index(), 0u);
   EXPECT_THROW(st.append(entries(1, 3, 3), 0, 3), raft::StoreStopped);
   EXPECT_THROW(st.save_meta(2, std::nullopt), raft::StoreStopped);

@@ -322,8 +322,10 @@ class RaftHost {
     img_cv_.notify_all();
     if (image_thread_.joinable()) image_thread_.join();
     if (store_) store_->stop();  // waits for an fsync or a queued store write in flight
-    // A write the store's own thread gave up after the loop ended (the rkv store,
-    // unavailable through its stop grace) ends the process as one the loop gave up.
+    // A write the store's own thread gave up (the rkv store, unavailable through its
+    // stop grace) ends the process as one the loop gave up. If the loop was still
+    // running then, its next store call threw StoreStopped (below); if not, the
+    // writer gave up during the join above.
     if (store_ && store_->abandoned()) store_write_abandoned_ = true;
     for (auto& t : senders_)
       if (t.joinable()) t.join();
@@ -618,20 +620,7 @@ class RaftHost {
       // last persist() wrote: a conflict handled below may replace entries the
       // store's sync covered (persist() then replaces the log and the store
       // starts again from nothing).
-      if (durable_moved_.exchange(false)) {
-        if (store_->abandoned()) {
-          // The store's thread gave up a write after request_stop(): end as below.
-          store_write_abandoned_ = true;
-          {
-            std::lock_guard<std::mutex> g(mu_);
-            running_ = false;
-          }
-          for (auto& p : proposals) redirect(*p);  // taken from proposals_ above
-          proposals.clear();
-          break;
-        }
-        node_->set_durable(store_->durable_index());
-      }
+      if (durable_moved_.exchange(false)) node_->set_durable(store_->durable_index());
       auto now = Clock::now();
       if (slow_.on()) slow_.begin(due, now);
       if (cfg_.pipeline)
