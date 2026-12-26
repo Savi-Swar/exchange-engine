@@ -181,6 +181,9 @@ struct Args {
   // that window. Not a tuning knob; 0 (the default) skips them.
   int test_delay_before_bind_ms = 0;
   int test_delay_after_bind_ms = 0;
+  // Test only (tools/tests/test_replication.py): sleep this long once every port
+  // listens, before the Raft host starts, so a test can ask Info in that window.
+  int test_delay_before_raft_start_ms = 0;
   // Test only, with --store, and kept out of usage(): set by tools/tests only.
   int test_rkv_attempt_ms = 0;     // 0: RkvLogStore's own attempt_timeout
   int test_rkv_stop_grace_ms = 0;  // 0: RkvLogStore's own stop_grace (2 s)
@@ -331,6 +334,8 @@ Args parse(int argc, char** argv) {
       a.test_delay_before_bind_ms = std::atoi(next().c_str());
     else if (s == "--test-delay-after-bind-ms")
       a.test_delay_after_bind_ms = std::atoi(next().c_str());
+    else if (s == "--test-delay-before-raft-start-ms")
+      a.test_delay_before_raft_start_ms = std::atoi(next().c_str());
     else if (s == "--test-rkv-attempt-ms")  // test only: one rkv request's deadline
       a.test_rkv_attempt_ms = std::atoi(next().c_str());
     else if (s == "--test-rkv-stop-grace-ms")  // test only: the rkv store's stop grace
@@ -378,6 +383,9 @@ Args parse(int argc, char** argv) {
   if (a.binary_commit_timeout_ms < 1 || a.binary_commit_timeout_ms > 60000) usage();
   if (a.test_delay_before_bind_ms < 0 || a.test_delay_before_bind_ms > 60000 ||
       a.test_delay_after_bind_ms < 0 || a.test_delay_after_bind_ms > 60000)
+    usage();
+  if (a.test_delay_before_raft_start_ms < 0 || a.test_delay_before_raft_start_ms > 60000 ||
+      (a.test_delay_before_raft_start_ms > 0 && !a.replicated()))
     usage();
   if (a.test_rkv_attempt_ms < 0 || a.test_rkv_attempt_ms > 60000 ||
       (a.test_rkv_attempt_ms > 0 && a.store.empty()))
@@ -1703,6 +1711,12 @@ int serve(const Args& a) {
     std::fprintf(stderr,
                  "exchange_server books reserve: %zu orders, %zu id slots (smallest per book)\n",
                  reserves.first, reserves.second);
+  if (host && a.test_delay_before_raft_start_ms > 0) {
+    std::fprintf(stderr, "exchange_server: test: %d ms before the Raft host starts\n",
+                 a.test_delay_before_raft_start_ms);
+    std::this_thread::sleep_for(std::chrono::milliseconds(a.test_delay_before_raft_start_ms));
+    std::fprintf(stderr, "exchange_server: test: Raft host starting\n");
+  }
   if (host) host->start();
   std::fprintf(stderr,
                "exchange_server shard %u/%u, %u symbols, %s book%s, listening on %s%s%s, "
