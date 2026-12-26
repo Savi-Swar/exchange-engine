@@ -4266,13 +4266,14 @@ def test_a_leader_with_a_slow_rkv_store_keeps_its_seat(tmp_path):
 def test_no_order_is_acknowledged_on_one_put_of_three_or_lost_with_the_leader(tmp_path):
     """The commit rule the writer thread rests on (raft::Config::durable_acks): an
     entry counts toward a commit on a replica only once that replica's Put of it is
-    acknowledged, the leader's own included. The third replica is stopped (SIGSTOP)
-    and the leader's Put of order 6 is held (10 minutes), so only the second replica
-    stores it: one Put of three, and order 6 is not acknowledged. The leader is then
-    killed (SIGKILL) before its Put, the second replica stopped, and the restarted
-    leader and the third replica, neither holding order 6, elect a leader that
-    commits order 7 at its index; the second replica comes back and its order 6 is
-    replaced. Every order the cluster acknowledged is in every replica's event log
+    acknowledged, the leader's own included. The third replica is killed and the
+    leader's Put of order 6 is held (10 minutes), so only the second replica stores
+    it: one Put of three, and order 6 is not acknowledged. The leader is then killed
+    before its Put, the second replica stopped (SIGSTOP), and the restarted leader and
+    third replica, neither holding order 6, elect a leader that commits order 7 at
+    its index; the second replica comes back and its order 6 is replaced. (Killed,
+    not stopped: a stopped replica would read the old leader's order 6 from its
+    socket when it resumed.) Every order the cluster acknowledged is in every replica's event log
     exactly once. A leader that counted itself before its Put (raft.cpp,
     advance_commit) would acknowledge order 6 on the second replica's Put alone, and
     that order would then be gone."""
@@ -4288,8 +4289,7 @@ def test_no_order_is_acknowledged_on_one_put_of_three_or_lost_with_the_leader(tm
         c.wait_converged()
         lead = c.leader()
         second, third = (lead + 1) % 3, (lead + 2) % 3
-        c.procs[third].send_signal(signal.SIGSTOP)
-        stopped = third
+        c.kill(third)
         slow_store(c, lead, 600_000)  # the leader's next Put waits 10 minutes
         try:
             ev = submit(c.stubs[lead], 6, timeout=2.0)
@@ -4300,8 +4300,8 @@ def test_no_order_is_acknowledged_on_one_put_of_three_or_lost_with_the_leader(tm
         c.kill(lead)  # its Put of order 6 never went out
         slow_store(c, lead, 0)
         c.procs[second].send_signal(signal.SIGSTOP)
-        c.procs[third].send_signal(signal.SIGCONT)
         stopped = second
+        c.start(third)
         c.start(lead)
         _, ev = submit_following_leader(c, 7, timeout=30, start=third)
         assert ev is not None and ev[0].type == ACCEPTED, ev
