@@ -3861,14 +3861,16 @@ def converged_and_replayed(c: Cluster, tmp_path: Path, must_hold: list[int]) -> 
 @pytest.mark.parametrize("how", ["sigterm", "sigkill"])
 def test_a_leader_stopped_with_the_store_down_abandons_its_write_as_a_crash(tmp_path, how):
     """The leader's store write never returns (every rkv node down), so the order is
-    never acknowledged: the host persists before anything leaves the node, and an
-    order is answered only once its entry commits (replica.h, the loop). SIGTERM then
-    ends the leader within the grace bound, exit EXIT_ABANDONED, and the idle follower
-    exits 0 at once. SIGKILL is the control: after the store is back, both restart
-    through load() and the group converges the same way, the unacknowledged order in
-    every log or in none. The abandon line's measure (failed attempts after the stop
-    request, up to the abandon) is the grace (the production default, 2 s), within
-    MEASURE_BELOW_S/MEASURE_ABOVE_S; and the leader
+    never acknowledged: an entry counts toward a commit only once a replica's Put of it
+    is acknowledged, and an order is answered only once its entry commits (replica.h,
+    the loop; raft::Config::durable_acks). SIGTERM then ends the leader within the
+    grace bound, exit EXIT_ABANDONED. The leader sent the entry on at once (its Put is
+    on the store's writer thread), so follower 1 is inside its own Put of it and its
+    stop abandons that write the same way. SIGKILL is the control: after the store is
+    back, both restart through load() and the group converges the same way, the
+    unacknowledged order in every log or in none. The abandon line's measure (failed
+    attempts after the stop request, up to the abandon) is the grace (the production
+    default, 2 s), within MEASURE_BELOW_S/MEASURE_ABOVE_S; and the leader
     exits one request deadline + the grace after the write's start, within
     CLOCK_SLACK_S by the test's own clock: an uncapped retry would add a whole
     ABANDON_ATTEMPT_S, and a real grace off by 0.5 s or more falls outside."""
@@ -3924,11 +3926,12 @@ def test_a_leader_stopped_with_the_store_down_abandons_its_write_as_a_crash(tmp_
         else:
             rc, took = c.signal_and_wait(0, signal.SIGKILL, CLEAN_STOP_S)
             assert rc == -signal.SIGKILL
-        # Stopped after the leader: had the leader sent order 2 on, this follower
-        # would now be inside its own write.
-        rc1, took1 = c.signal_and_wait(1, signal.SIGTERM, ABANDON_WITHIN_S)
-        assert rc1 == 0 and ABANDONED not in c.stderr(1), (rc1, c.diagnose())
-        assert took1 < CLEAN_STOP_S, f"the idle follower took {took1:.2f} s to stop"
+        # Stopped after the leader. The leader sent order 2 on before its own Put
+        # (the writer thread), so this follower is inside its own write of it: one
+        # attempt may still run to its deadline, then the grace.
+        within1 = SHUTDOWN_S + ABANDON_ATTEMPT_S + STOP_GRACE_S + 3.0
+        rc1, took1 = c.signal_and_wait(1, signal.SIGTERM, within1)
+        assert rc1 == EXIT_ABANDONED and ABANDONED in c.stderr(1), (rc1, c.diagnose())
 
         store.restart_all()
         c.start(0)
@@ -4197,3 +4200,123 @@ def test_a_running_leader_rides_out_a_store_outage_longer_than_the_grace(tmp_pat
         store.restart_all()
         killed = c.stop()
     assert not killed, killed
+
+
+# -- the rkv store's writer thread (RkvLogStore, trailing durability) -------------
+
+RKV_STORE = pytest.mark.skipif(not STORE.startswith("rkv://"), reason="the rkv store's writer")
+
+
+def put_delay_cluster(tmp_path: Path) -> Cluster:
+    """Three replicas on the rkv store, each with a file the test writes a number of
+    milliseconds into to slow that replica's store (EXCHANGE_TEST_RKV_PUT_DELAY_FILE):
+    every Put of an appended entry then waits that long first, on the store's writer."""
+    return Cluster(
+        tmp_path,
+        env=lambda i: {"EXCHANGE_TEST_RKV_PUT_DELAY_FILE": str(tmp_path / f"put-delay-{i}")},
+    )
+
+
+def slow_store(c: Cluster, i: int, ms: int) -> None:
+    f = c.root / f"put-delay-{i}"
+    tmp = f.with_suffix(".tmp")
+    tmp.write_text(str(ms))
+    tmp.replace(f)  # the replica never reads half a number
+
+
+@RKV_STORE
+def test_a_leader_with_a_slow_rkv_store_keeps_its_seat(tmp_path):
+    """The rkv store's twin of the --raft-fsync-async test: the leader's loop queues an
+    entry's Put for the store's writer thread and sends the entry at once. So while
+    each of the leader's Puts takes 400 ms its heartbeats keep their schedule, nobody
+    campaigns, and orders commit through the two followers' Puts without waiting for
+    the leader's. (When the loop waited for each Put before anything left the node, a
+    Put this slow cost the leader its seat: main's rkv runs at 123edb8.)"""
+    c = put_delay_cluster(tmp_path)
+    for i in range(3):
+        c.start(i)
+    try:
+        c.leader()
+        for k in range(1, 11):
+            submit_following_leader(c, k)
+        c.wait_converged()
+        leader = c.leader()
+        term = answered(c)[leader].term
+        slow_store(c, leader, SLOW_MS)
+        t = time.monotonic()
+        for k in range(11, 31):
+            ev = submit(c.stubs[leader], k, timeout=5.0)  # the leader itself answers every one
+            assert ev[0].type == ACCEPTED, ev
+        took = time.monotonic() - t
+        infos = answered(c)
+        seen = [(x.role, x.term) for x in infos]
+        assert infos[leader].role == "leader" and {x.term for x in infos} == {term}, seen
+        # 20 orders, each written while the leader's Puts took 400 ms apiece: waiting
+        # for that store would take 8 s
+        assert took < 20 * SLOW_MS / 1000 / 2, took
+        slow_store(c, leader, 0)
+        c.wait_converged(20)
+        c.committed_logs_agree()
+    finally:
+        killed = c.stop()
+    assert not killed, killed
+
+
+@RKV_STORE
+def test_no_order_is_acknowledged_on_one_put_of_three_or_lost_with_the_leader(tmp_path):
+    """The commit rule the writer thread rests on (raft::Config::durable_acks): an
+    entry counts toward a commit on a replica only once that replica's Put of it is
+    acknowledged, the leader's own included. The third replica is stopped (SIGSTOP)
+    and the leader's Put of order 6 is held (10 minutes), so only the second replica
+    stores it: one Put of three, and order 6 is not acknowledged. The leader is then
+    killed (SIGKILL) before its Put, the second replica stopped, and the restarted
+    leader and the third replica, neither holding order 6, elect a leader that
+    commits order 7 at its index; the second replica comes back and its order 6 is
+    replaced. Every order the cluster acknowledged is in every replica's event log
+    exactly once. A leader that counted itself before its Put (raft.cpp,
+    advance_commit) would acknowledge order 6 on the second replica's Put alone, and
+    that order would then be gone."""
+    c = put_delay_cluster(tmp_path)
+    for i in range(3):
+        c.start(i)
+    stopped: int | None = None
+    acked = [1, 2, 3, 4, 5]
+    try:
+        c.leader()
+        for k in acked:
+            submit_following_leader(c, k)
+        c.wait_converged()
+        lead = c.leader()
+        second, third = (lead + 1) % 3, (lead + 2) % 3
+        c.procs[third].send_signal(signal.SIGSTOP)
+        stopped = third
+        slow_store(c, lead, 600_000)  # the leader's next Put waits 10 minutes
+        try:
+            ev = submit(c.stubs[lead], 6, timeout=2.0)
+            if ev[0].type == ACCEPTED:
+                acked.append(6)
+        except grpc.RpcError as e:
+            assert e.code() == grpc.StatusCode.DEADLINE_EXCEEDED, e
+        c.kill(lead)  # its Put of order 6 never went out
+        slow_store(c, lead, 0)
+        c.procs[second].send_signal(signal.SIGSTOP)
+        c.procs[third].send_signal(signal.SIGCONT)
+        stopped = second
+        c.start(lead)
+        _, ev = submit_following_leader(c, 7, timeout=30, start=third)
+        assert ev is not None and ev[0].type == ACCEPTED, ev
+        acked.append(7)
+        c.procs[second].send_signal(signal.SIGCONT)
+        stopped = None
+        c.wait_converged(30)
+        c.committed_logs_agree()
+    finally:
+        if stopped is not None:
+            c.procs[stopped].send_signal(signal.SIGCONT)
+        killed = c.stop()
+    assert not killed, killed
+    for i, events in enumerate(c.logs("events.bin")):
+        got = accepted_counts(events)
+        lost = [k for k in acked if got.get(k) != 1]
+        assert not lost, f"replica {i}: acknowledged orders missing or doubled: {lost}"
+    assert 6 not in acked, "order 6 was acknowledged on one replica's Put of three"

@@ -63,11 +63,16 @@
 
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <cstdint>
 #include <deque>
+#include <functional>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
+#include <thread>
+#include <utility>
 #include <vector>
 
 #include "raft/log_store.h"
@@ -99,10 +104,13 @@ class RkvLogStore : public raft::LogStore {
     // attempt that fails after it, before the write is abandoned (StoreStopped). No
     // retry runs past it; a store that answers never sees it.
     std::chrono::milliseconds stop_grace{2000};
+    // Test only, a slow store: each Put of an appended entry first sleeps the
+    // milliseconds this file holds at that moment (missing or empty: none).
+    std::string put_delay_file;
   };
 
   explicit RkvLogStore(Options o);
-  ~RkvLogStore() override;  // prints the put latency percentiles to stderr
+  ~RkvLogStore() override;  // stops the writer; prints the put latency percentiles to stderr
   RkvLogStore(const RkvLogStore&) = delete;
   RkvLogStore& operator=(const RkvLogStore&) = delete;
 
@@ -112,6 +120,16 @@ class RkvLogStore : public raft::LogStore {
   void replace_log(raft::Index base, raft::Term base_term, const std::vector<raft::Entry>& log) override;
   void append(const std::vector<raft::Entry>& log, std::size_t from, raft::Index last) override;
   void request_stop() override;
+
+  // Trailing durability: after start(), append() queues the entries for the
+  // writer thread and returns; durable_index() is the last index whose Put rkv
+  // acknowledged (0: none since start() or the last replace_log()). Before
+  // start() (load(), tools, tests) every method runs on the caller's thread.
+  bool trailing_durability() const override { return true; }
+  raft::Index durable_index() const override { return durable_.load(); }
+  void start(std::function<void()> on_durable) override;
+  void stop() override;
+  bool abandoned() const override { return abandoned_.load(); }
 
   // Keys, for tests and tools.
   std::string prefix() const { return prefix_; }
@@ -131,6 +149,17 @@ class RkvLogStore : public raft::LogStore {
   Kvs scan_page(const std::string& start, const std::string& end);
   [[noreturn]] void damaged(const std::string& what) const;
   std::optional<Clock::time_point> stop_requested_at() const;
+  // Runs `fn` on the writer after everything queued before it, or here before
+  // start(). wait: return once it ran. Throws raft::StoreStopped once the writer
+  // gave up a write (abandoned()).
+  void run(std::function<void()> fn, bool wait);
+  void writer_loop();
+  // What the methods of the same names write, on the writer (or the caller's
+  // thread before start()).
+  void write_meta(raft::Term term, const std::optional<raft::NodeId>& voted_for);
+  void write_snapshot(raft::Index index, raft::Term term, const std::string& image);
+  void write_replacement(raft::Index base, raft::Term base_term, const std::vector<raft::Entry>& log);
+  void write_entries(const std::vector<raft::Entry>& fresh, raft::Index last);
 
   Options o_;
   std::unique_ptr<Client> client_;
@@ -145,6 +174,21 @@ class RkvLogStore : public raft::LogStore {
   std::uint32_t put_max_ = 0;
   // When request_stop() was called (steady clock, ns since its epoch); 0: not yet.
   std::atomic<std::int64_t> stop_at_ns_{0};
+
+  // The writer. Every store write after start() runs on it, in the order the
+  // methods were called; the fields above it are its own from then on (the caller
+  // waits for every method but append()).
+  std::thread writer_;
+  bool started_ = false;  // the host's thread only: start() to stop()
+  std::function<void()> on_durable_;
+  std::mutex wmu_;
+  std::condition_variable wcv_;  // a job was queued, or stop()
+  std::condition_variable dcv_;  // a job ran, or the writer gave up
+  std::deque<std::pair<std::uint64_t, std::function<void()>>> jobs_;
+  std::uint64_t queued_ = 0, ran_ = 0;
+  bool writer_stop_ = false;
+  std::atomic<bool> abandoned_{false};
+  std::atomic<raft::Index> durable_{0};
 };
 
 }  // namespace rkv

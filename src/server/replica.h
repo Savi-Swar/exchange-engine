@@ -284,8 +284,9 @@ class RaftHost {
       std::exit(2);
     running_ = true;
     started_ = true;
-    loop_ = std::thread([this] { loop(); });
+    // The store's thread first: the loop's first persist() may already hand it work.
     if (store_) store_->start([this] { durable_moved(); });
+    loop_ = std::thread([this] { loop(); });
     for (uint32_t i = 0; i < cfg_.replicas.size(); ++i)
       if (i != cfg_.id) senders_.emplace_back([this, i] { sender(i); });
   }
@@ -320,7 +321,10 @@ class RaftHost {
     }
     img_cv_.notify_all();
     if (image_thread_.joinable()) image_thread_.join();
-    if (store_) store_->stop();  // waits for an fsync in flight
+    if (store_) store_->stop();  // waits for an fsync or a queued store write in flight
+    // A write the store's own thread gave up after the loop ended (the rkv store,
+    // unavailable through its stop grace) ends the process as one the loop gave up.
+    if (store_ && store_->abandoned()) store_write_abandoned_ = true;
     for (auto& t : senders_)
       if (t.joinable()) t.join();
     senders_.clear();
@@ -614,7 +618,20 @@ class RaftHost {
       // last persist() wrote: a conflict handled below may replace entries the
       // store's sync covered (persist() then replaces the log and the store
       // starts again from nothing).
-      if (durable_moved_.exchange(false)) node_->set_durable(store_->durable_index());
+      if (durable_moved_.exchange(false)) {
+        if (store_->abandoned()) {
+          // The store's thread gave up a write after request_stop(): end as below.
+          store_write_abandoned_ = true;
+          {
+            std::lock_guard<std::mutex> g(mu_);
+            running_ = false;
+          }
+          for (auto& p : proposals) redirect(*p);  // taken from proposals_ above
+          proposals.clear();
+          break;
+        }
+        node_->set_durable(store_->durable_index());
+      }
       auto now = Clock::now();
       if (slow_.on()) slow_.begin(due, now);
       if (cfg_.pipeline)
@@ -652,10 +669,11 @@ class RaftHost {
         try {
           persist();
         } catch (const raft::StoreStopped&) {
-          // request_stop() came and the store gave up a write: nothing it covers has
-          // left this node (the outbound below never runs, and an order is answered
-          // only when its entry commits, later in a pass), so the loop ends as a
-          // crash here would.
+          // request_stop() came and the store gave up a write: the outbound below
+          // never runs, and an order is answered only when its entry commits, later
+          // in a pass, so the loop ends as a crash here would. (Entries a store makes
+          // durable on its own thread may have left already; no acknowledgement or
+          // count rests on them before durable_index() covers them.)
           store_write_abandoned_ = true;
           {  // submit() refuses from here; the drain below answers what came before
             std::lock_guard<std::mutex> g(mu_);
