@@ -26,11 +26,19 @@ pytestmark = pytest.mark.skipif(
 
 
 def free_udp_port() -> int:
-    """A UDP port for the feed (a multicast group's port: the shard sends to it, no TCP
-    connection can take it). TCP ports come from exchange_sdk.ports.free_port()."""
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+    """The feed's UDP port: an exchange_sdk.ports.free_port() port (below the kernel's
+    ephemeral range, which outbound UDP sockets draw from too) that no UDP socket holds now
+    either. The receivers bind it with SO_REUSEADDR and SO_REUSEPORT, which shares it only
+    with sockets that set them too, so a plain holder would make their bind fail."""
+    for _ in range(100):
+        port = free_port()
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            try:
+                s.bind(("0.0.0.0", port))
+            except OSError:
+                continue
+        return port
+    raise RuntimeError("no port free for both TCP and UDP below the ephemeral range")
 
 
 def wait_port(port: int) -> None:
