@@ -16,6 +16,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <set>
 #include <string>
 #include <thread>
 
@@ -112,6 +113,21 @@ class KvServer {
     }
     gate_cv_.notify_all();
   }
+  // A Put or Delete of one of these keys waits, unanswered, until the key is
+  // released; writes of other keys go on.
+  void hold_key(const std::string& k) {
+    std::lock_guard<std::mutex> g(gate_mu_);
+    held_keys_.insert(k);
+  }
+  void release_key(const std::string& k) {
+    {
+      std::lock_guard<std::mutex> g(gate_mu_);
+      held_keys_.erase(k);
+    }
+    gate_cv_.notify_all();
+  }
+  // Writes of held keys waiting now.
+  int writes_waiting_on_keys() const { return key_waiting_.load(); }
 
  private:
   std::atomic<int> in_flight_{0};
@@ -149,8 +165,15 @@ class KvServer {
     } in_flight{write ? &in_flight_ : nullptr};
     if (write) {
       ++in_flight_;
+      const auto* p = std::get_if<rkv::Put>(&q.kind);
+      const std::string key = p ? str(p->key) : str(std::get<rkv::Delete>(q.kind).key);
       std::unique_lock<std::mutex> lk(gate_mu_);
       gate_cv_.wait(lk, [&] { return !held_ || stop_; });
+      if (held_keys_.count(key)) {
+        ++key_waiting_;
+        gate_cv_.wait(lk, [&] { return !held_keys_.count(key) || stop_; });
+        --key_waiting_;
+      }
     }
     if (write && write_delay_us > 0)
       std::this_thread::sleep_for(std::chrono::microseconds(write_delay_us.load()));
@@ -230,6 +253,8 @@ class KvServer {
   std::mutex gate_mu_;
   std::condition_variable gate_cv_;
   bool held_ = false;
+  std::set<std::string> held_keys_;  // under gate_mu_
+  std::atomic<int> key_waiting_{0};
 };
 
 }  // namespace rkv_test

@@ -57,6 +57,17 @@ add_test(NAME RaftSimPipelined
   COMMAND exchange_tests --gtest_filter=Raft.*:RaftDurable.* --gtest_brief=1)
 set_tests_properties(RaftSimPipelined PROPERTIES ENVIRONMENT "RAFT_SIM_PIPELINE=1" TIMEOUT 900)
 
+# RaftHost (src/server/replica.h, which needs the gRPC stubs) on the rkv store
+# against the in-process rkv double: built only with the gRPC server.
+if(EXCHANGE_BUILD_GRPC)
+  add_executable(raft_host_rkv_tests raft_host_rkv_test.cpp)
+  target_link_libraries(raft_host_rkv_tests PRIVATE exchange raft rkv rkv_log_store exchange_proto
+    GTest::gtest_main)
+  target_include_directories(raft_host_rkv_tests PRIVATE ${PROJECT_SOURCE_DIR}/tests)
+  target_compile_options(raft_host_rkv_tests PRIVATE -Wno-sign-conversion -Wno-conversion)
+  gtest_discover_tests(raft_host_rkv_tests PROPERTIES TIMEOUT 300)
+endif()
+
 # Cross-zone failover study on the simulator (deterministic; writes JSON).
 add_executable(raft_zone_study raft_zone_study.cpp)
 target_link_libraries(raft_zone_study PRIVATE raft)
