@@ -13,7 +13,8 @@ its bands, which this prediction restates unchanged (a test checks each constant
 differs is the input, the void rules that name it, and the checksum: Nasdaq publishes none
 for this day, so the job logs the sha256 it computes and every dispatch must log the same;
 it also logs the HEAD's size, ETag and Last-Modified, which every dispatch must log the same
-(addendum of 2026-12-26 in the prediction).
+(addenda of 2026-12-26 in the prediction). Only dispatches whose size and CRC checks passed
+are compared; a dispatch that failed either check is void and still listed.
 
 The constants below restate the prediction; where they and its text disagree, the text
 wins and this file changes, with a dated addendum there.
@@ -77,6 +78,11 @@ SHA_LINE = re.compile(r"input: (\S+) (\d+) bytes sha256 ([0-9a-f]{64}) \(D30\)$"
 # the job's HEAD line; a header the server leaves out is logged as "none"
 HEAD_LINE = re.compile(r"head: content-length (\S+) etag (.*) last-modified (.*) \(D30\)$")
 NO_HEAD = "no head line (size, ETag, Last-Modified) in the log"
+# the job prints the first after the tool has read every gzip member (CRC-32 and length
+# matched) of a file whose size matched; the second when a size or CRC check failed
+CHECKS_PASSED = "input: size and gzip CRC checked (D30)"
+CHECK_FAILED = re.compile(r"input check failed: (size|crc) \(D30\)$")
+NO_CHECKS = "no line showing the input's size and CRC checks passed"
 
 
 # ---------------------------------------------------------------- reading a dispatch
@@ -92,6 +98,12 @@ def parse_log(text: str) -> dict:
     if len(heads) > 1:
         raise ScoreError("more than one head line in one log")
     out["head_line"] = list(heads[0]) if heads else None
+    lines = [ln.strip() for ln in text.splitlines()]
+    out["checks_passed"] = CHECKS_PASSED in lines
+    failed = sorted({m.group(1) for ln in lines if (m := CHECK_FAILED.match(ln))})
+    out["check_failed"] = failed or None
+    if out["checks_passed"] and failed:
+        raise ScoreError("a log shows the input's checks both passed and failed")
     return out
 
 
@@ -192,19 +204,25 @@ def report(agg: dict, meta: dict) -> dict:
 # ---------------------------------------------------------------- attempts and outcome
 
 
+def checked(attempts: list[dict]) -> list[dict]:
+    """The dispatches whose size and CRC checks passed: only these are compared. A download
+    that failed a check may have logged a sha256 or head line of damaged bytes."""
+    return [a for a in attempts if a.get("checks_passed")]
+
+
 def logged_sha(attempts: list[dict]) -> str | None:
-    """The day's sha256 as the logs give it; every dispatch that logged one must agree."""
-    shas = {a["input_line"][2] for a in attempts if a.get("input_line")}
+    """The day's sha256 as the logs give it; every checked dispatch must agree."""
+    shas = {a["input_line"][2] for a in checked(attempts) if a.get("input_line")}
     if len(shas) > 1:
         raise ScoreError("the day's sha256 differs between dispatches")
     return shas.pop() if shas else None
 
 
 def logged_head(attempts: list[dict]) -> list[str] | None:
-    """The server's size, ETag and Last-Modified as the logs give them; every dispatch that
-    logged a head line must agree on all three. A header logged as "none" (absent) in one
-    dispatch and present in another is a difference."""
-    heads = {tuple(a["head_line"]) for a in attempts if a.get("head_line")}
+    """The server's size, ETag and Last-Modified as the logs give them; every checked
+    dispatch must agree on all three. A header logged as "none" (absent) in one dispatch
+    and present in another is a difference."""
+    heads = {tuple(a["head_line"]) for a in checked(attempts) if a.get("head_line")}
     if len(heads) > 1:
         raise ScoreError("the server's size, ETag or Last-Modified differs between dispatches")
     return list(heads.pop()) if heads else None
@@ -217,6 +235,7 @@ def score_attempt(run: str, log: dict, art: dict, commit: str) -> dict:
         "commit": log["commit"],
         "input_line": log["input_line"],
         "head_line": log["head_line"],
+        "checks_passed": log["checks_passed"],
     }
     if log["commit"] != commit:
         raise ScoreError(f"{run}: log names commit {log['commit']}, not {commit}")
@@ -224,6 +243,10 @@ def score_attempt(run: str, log: dict, art: dict, commit: str) -> dict:
         log["input_line"][0] != INPUT_NAME or int(log["input_line"][1]) != INPUT_BYTES
     ):
         raise ScoreError(f"{run}: the log's input line names another file")
+    if log["check_failed"]:
+        a["status"] = "void"
+        a["void"] = [f"input failed its {k} check" for k in log["check_failed"]]
+        return a
     if log["rc"] != 0 or not log["job_ok"]:
         a["status"] = "no_result"
         a["why"] = f"rc {log['rc']}" + ("" if log["job_ok"] else ", no 'fillgrade_job ok' line")
@@ -232,6 +255,8 @@ def score_attempt(run: str, log: dict, art: dict, commit: str) -> dict:
     v = void_reasons(art, sha)
     if not log["head_line"]:
         v.append(NO_HEAD)
+    if not log["checks_passed"]:
+        v.append(NO_CHECKS)
     if v:
         a["status"] = "void"
         a["void"] = v
@@ -310,6 +335,8 @@ def check(path: Path) -> int:
                 raise ScoreError(f"the scored artifacts now void: {void_reasons(art, sha)}")
             if not a.get("head_line"):
                 raise ScoreError(f"the scored dispatch now void: {NO_HEAD}")
+            if not a.get("checks_passed"):
+                raise ScoreError(f"the scored dispatch now void: {NO_CHECKS}")
     again = outcome(res["attempts"], art)
     if again != res["outcome"]:
         raise ScoreError("outcome differs when recomputed")

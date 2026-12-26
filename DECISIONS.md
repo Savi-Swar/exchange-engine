@@ -785,9 +785,10 @@ question on a venue whose queues should be worth more: is QV clearly positive th
 - **OK:** Control asked Savi "Do you OK one free Nasdaq main-exchange sample day for a
   follow-up?" and Savi typed "okaying everhting" (quoted as typed, around 2026-12-26
   20:19Z; relayed word for word by Control). Control read it as answering that pending
-  one-day question. Savi did not name the file; lane B chose it, for the reasons below. It
-  covers exactly one free Nasdaq main-exchange ITCH 5.0 sample day from emi.nasdaq.com,
-  under D17's rules:
+  one-day question, so as approving one day. Savi did not name the file; lane B chose it,
+  for the reasons below. The terms below are Control's conditions, in the manner of D17,
+  not Savi's words: exactly one free Nasdaq main-exchange ITCH 5.0 sample day from
+  emi.nasdaq.com,
   - downloaded and processed on offload runners only, never on the Mac;
   - the data is never committed and never in an artifact or a log; nothing per stock or
     per order leaves the runner (no tickers, no hex, D11); public outputs are aggregates
@@ -807,6 +808,11 @@ question on a venue whose queues should be worth more: is QV clearly positive th
   Each dispatch also logs the HEAD response's ETag and Last-Modified beside the size
   (`"64b3281599bfd51:0"` and `Tue, 31 Dec 2019 05:13:48 GMT` at that check), and the scorer
   refuses to score dispatches that differ in any of the three (Control, 2026-12-26).
+  These are compared only across dispatches whose size and CRC checks passed; a dispatch
+  that failed either check is void, still listed, and counts toward the three allowed.
+  "Verified" for this file therefore means undamaged (size and every member's CRC-32 and
+  length) and the same file on every dispatch; it does not mean authenticated against a
+  hash Nasdaq published, since there is none.
 - **Why this day:**
   - It is the same date as the BX day Project B scored, so the venue is the one thing
     that changes, not the market's day.

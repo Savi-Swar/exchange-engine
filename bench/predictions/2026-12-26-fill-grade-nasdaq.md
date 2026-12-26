@@ -192,3 +192,40 @@ figure any claim reads. Nothing above this addendum changes.
   dispatch of the scored job and gives no head line to compare.
 
 Nothing above this addendum changes.
+
+## Addendum, 2026-12-26 (before the pin; Verifier 2's early read at 5e0b253, before any dispatch that downloads the day)
+
+- **Which dispatches are compared (a change of rule, asked for before the pin).** The text
+  above says every dispatch must log the same sha256, and every dispatch the same head
+  line. A download of the right size whose gzip CRC then fails would log a sha256 of
+  damaged bytes; a clean retry would log another, and the scorer would refuse for ever.
+  From this addendum on, the sha256 and the head line are compared only across dispatches
+  whose size and CRC checks passed. The job marks those with the line
+  `input: size and gzip CRC checked (D30)`, printed only after the tool exits 0 having
+  read every gzip member to its end. Two such dispatches that differ in the sha256, the
+  size, the ETag or the Last-Modified still make the scorer refuse.
+- **A dispatch that fails a check is void.** The job prints
+  `input check failed: size (D30)` when the HEAD size or the size on disk is not
+  3,524,013,057, and `input check failed: crc (D30)` when the tool fails on the gzip
+  stream (a CRC-32 or length mismatch, or a stream cut short). The scorer lists such a
+  dispatch as void, and it counts toward the three. A dispatch that completes without the
+  checked line is also void.
+- **Stopping rule, restated with voids:** at most three dispatches in all, so at most two
+  retries after a void or no-result dispatch. The first dispatch that completes with no
+  void reason is the result; no dispatch follows it. Three without a result: "not
+  measured".
+- **"Verified" means undamaged and the same file on every compared dispatch**, not
+  authenticated against a published hash, since Nasdaq publishes none. D30 says this too.
+- **Job fix found by the new preflight test:** a failed check (here, too little disk) left
+  the job's MemAvailable sampler running with the job's output open. Every exit path now
+  stops it. The scored path is otherwise unchanged.
+- **New tests, each pinning a mutant that survived Verifier 2's read:**
+  - the preflight run with stub commands makes no GET and ends `fillgrade_job preflight ok`;
+  - it stops without room for twice the file;
+  - `--preflight` with `--bx` is refused (exit 2);
+  - the tool fails on a gzip stream that ends mid-message;
+  - `handler.bytes_fed` counts every chunk of a stream over 16 MiB (1,300,000 14-byte
+    messages).
+
+Nothing above this addendum changes except the comparison rule in its first item, which it
+names.

@@ -797,7 +797,8 @@ TEST(FillGradeStream, APlainFileStreamedInAnyChunkSizeGivesTheInMemoryRun) {
   const std::vector<uint8_t> d = synthetic_day({});
   auto mem = run(d, fg::Config{});
   const std::string path = write_temp("plain.itch", d);
-  // 1 byte: every message straddles chunks; 4093: a prime; 1 MiB: the file in a few reads.
+  // 37 bytes: most messages straddle two or more chunks; 4,093: a prime, so boundaries fall
+  // everywhere in a message; 1 MiB: the file in a few reads.
   for (size_t chunk : {size_t{1} << 20, size_t{4093}, size_t{37}}) {
     bool ok = false;
     size_t left = 99;

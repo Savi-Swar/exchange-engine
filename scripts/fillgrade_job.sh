@@ -46,7 +46,11 @@ done
 
 work=$(mktemp -d "${RUNNER_TEMP:-/tmp}/fillgrade.XXXXXX") || exit 1
 case $work/ in "$(cd "$OUT" && pwd)"/*) echo "work dir inside OUT"; exit 1 ;; esac
-trap 'rm -rf "$work"' EXIT
+# Every exit path stops the MemAvailable sampler (below) and deletes the work dir: a failed
+# check must not leave the sampler running with the job's output open.
+mem_pid=""
+stop_sampler() { [[ -n $mem_pid ]] && { kill "$mem_pid" 2>/dev/null; wait "$mem_pid" 2>/dev/null; mem_pid=""; }; return 0; }
+trap 'stop_sampler; rm -rf "$work"' EXIT
 
 sudo apt-get update -q >/dev/null
 sudo apt-get install -y -q ninja-build cmake g++ zlib1g-dev time >/dev/null || { echo "APT FAILED"; exit 1; }
@@ -80,14 +84,15 @@ if [[ $mode == bx || $mode == nasdaq ]]; then
   lastmod=$(head_value last-modified)
   # D30: the server's identifiers for the file, compared across dispatches by the scorer.
   [[ $mode == nasdaq ]] && echo "head: content-length $len etag $etag last-modified $lastmod (D30)"
-  [[ $len == "$BYTES" ]] || { echo "HEAD content-length $len, expected $BYTES: stop"; exit 1; }
+  # "input check failed: ..." marks a dispatch the D30 scorer counts as void; it compares
+  # the sha256 and head lines only across dispatches whose size and CRC checks passed.
+  [[ $len == "$BYTES" ]] || { echo "HEAD content-length $len, expected $BYTES: stop"; echo "input check failed: size (D30)"; exit 1; }
   mkdir "$work/in" || exit 1
   # Room for the file twice over (the tool streams it, so nothing else of its size is written).
   free_kb=$(df -Pk "$work/in" | awk 'NR==2{print $4}')
   ((free_kb * 1024 > 2 * BYTES)) || { echo "disk: ${free_kb} KB free, need $((2 * BYTES / 1024)): stop"; exit 1; }
   if ((preflight)); then
-    kill "$mem_pid" 2>/dev/null
-    wait "$mem_pid" 2>/dev/null
+    stop_sampler
     echo "preflight: HEAD content-length $len matches; ${free_kb} KB free; tool built; nothing downloaded"
     echo "fillgrade_job preflight ok"
     exit 0
@@ -95,7 +100,7 @@ if [[ $mode == bx || $mode == nasdaq ]]; then
   d0=$(date +%s)
   curl -sSfL --retry 3 -o "$work/in/$NAME" "$URL" || { echo "DOWNLOAD FAILED"; exit 1; }
   got=$(stat -c %s "$work/in/$NAME")
-  [[ $got == "$BYTES" ]] || { echo "downloaded $got bytes, expected $BYTES: stop"; exit 1; }
+  [[ $got == "$BYTES" ]] || { echo "downloaded $got bytes, expected $BYTES: stop"; echo "input check failed: size (D30)"; exit 1; }
   if [[ $mode == bx ]]; then
     echo "$SHA256  $work/in/$NAME" | sha256sum -c --status || { echo "sha256 differs: stop"; exit 1; }
     echo "input: size and sha256 match DECISIONS.md D17"
@@ -120,16 +125,19 @@ if ((rc != 0)); then
   # The tool's own messages carry no market data (usage, I/O and framing errors).
   cat "$work/tool.log"
   echo "itch_fillgrade rc=$rc"
+  # zlib's CRC-32 or length check on a gzip member failed, or the stream was cut short.
+  grep -q "gzip stream" "$work/tool.log" && echo "input check failed: crc (D30)"
   exit 1
 fi
+# The tool read every gzip member to its end, so each member's CRC-32 and length matched.
+[[ $mode == nasdaq ]] && echo "input: size and gzip CRC checked (D30)"
 read -r tool_rss_kb tool_s <"$work/time.txt"
 echo "itch_fillgrade done in $((t1 - t0)) s; peak RSS ${tool_rss_kb} KB"
 
 python3 -I scripts/fillgrade_summarize.py --orders "$work/orders.csv" --meta "$OUT/fillgrade-meta.json" \
   --out "$OUT/fillgrade.json" --boot "$boot" --boot-seed 1 || { echo "SUMMARIZE FAILED"; exit 1; }
 t2=$(date +%s)
-kill "$mem_pid" 2>/dev/null
-wait "$mem_pid" 2>/dev/null
+stop_sampler
 mem_min=$(sort -n "$work/mem.txt" | head -1)
 echo "summarize done in $((t2 - t1)) s"
 

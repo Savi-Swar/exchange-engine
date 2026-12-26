@@ -114,7 +114,18 @@ LASTMOD = "Tue, 31 Dec 2019 05:13:48 GMT"
 HEAD = (str(nq.INPUT_BYTES), ETAG, LASTMOD)
 
 
-def dispatch(tmp_path, run, art=None, rc=0, ok=True, commit=COMMIT, sha=SHA, name=None, head=HEAD):
+def dispatch(
+    tmp_path,
+    run,
+    art=None,
+    rc=0,
+    ok=True,
+    commit=COMMIT,
+    sha=SHA,
+    name=None,
+    head=HEAD,
+    checks="passed",
+):
     d = tmp_path / run
     (d / "a").mkdir(parents=True)
     log = f"repo Savi-Swar/exchange-engine commit {commit}\nrunner x86_64\n"
@@ -122,6 +133,10 @@ def dispatch(tmp_path, run, art=None, rc=0, ok=True, commit=COMMIT, sha=SHA, nam
         log += f"head: content-length {head[0]} etag {head[1]} last-modified {head[2]} (D30)\n"
     if sha:
         log += f"input: {name or nq.INPUT_NAME} {nq.INPUT_BYTES} bytes sha256 {sha} (D30)\n"
+    if checks == "passed":
+        log += nq.CHECKS_PASSED + "\n"
+    elif checks:
+        log += f"input check failed: {checks} (D30)\n"
     log += "fillgrade_job ok\n" if ok else ""
     log += f"--- reaped 0 process(es)\n--- rc={rc} seconds=100\n"
     (d / "a" / "offload.log").write_text(log)
@@ -473,3 +488,185 @@ def test_the_jobs_header_parsing_gives_the_line_the_scorer_reads(tmp_path):
     log = f"repo Savi-Swar/exchange-engine commit {COMMIT}\n{r.stdout}"
     # the redirect's etag is not the file's: the last response counts, and its etag is absent
     assert nq.parse_log(log)["head_line"] == [str(nq.INPUT_BYTES), "none", LASTMOD]
+
+
+# ------------------------------------------- dispatches whose size or CRC check failed
+
+
+def test_a_crc_failed_dispatch_is_void_and_does_not_block_a_clean_one(tmp_path, artifacts):
+    other = (str(nq.INPUT_BYTES), '"0000:0"', "Wed, 01 Jan 2020 00:00:00 GMT")
+    first = dispatch(tmp_path, "1", rc=1, ok=False, sha="cd" * 32, head=other, checks="crc")
+    res = nq.build(tmp_path / "r.json", COMMIT, [first, dispatch(tmp_path, "2", artifacts)])
+    assert res["attempts"][0]["status"] == "void"
+    assert res["attempts"][0]["void"] == ["input failed its crc check"]
+    assert res["outcome"]["status"] == "scored" and res["outcome"]["run"] == "2"
+    assert res["outcome"]["input_sha256"] == SHA and res["outcome"]["head"] == list(HEAD)
+    assert nq.check(tmp_path / "r.json") == 0
+
+
+def test_two_checked_dispatches_with_different_sha256s_still_refuse(tmp_path, artifacts):
+    first = dispatch(tmp_path, "1", rc=1, ok=False, sha="cd" * 32)  # checks passed, later failed
+    with pytest.raises(nq.ScoreError, match="sha256 differs"):
+        nq.build(tmp_path / "r.json", COMMIT, [first, dispatch(tmp_path, "2", artifacts)])
+
+
+def test_a_size_failed_dispatch_is_void(tmp_path, artifacts):
+    first = dispatch(tmp_path, "1", rc=1, ok=False, sha=None, checks="size")
+    res = nq.build(tmp_path / "r.json", COMMIT, [first])
+    assert res["attempts"][0] == {
+        "run": "1",
+        "rc": 1,
+        "commit": COMMIT,
+        "input_line": None,
+        "head_line": list(HEAD),
+        "checks_passed": False,
+        "status": "void",
+        "void": ["input failed its size check"],
+    }
+    assert res["outcome"]["status"] == "open"
+
+
+def test_three_void_dispatches_end_not_measured(tmp_path, artifacts):
+    runs = [dispatch(tmp_path, str(i), rc=1, ok=False, checks="crc") for i in range(3)]
+    assert nq.build(tmp_path / "r.json", COMMIT, runs)["outcome"]["status"] == "not measured"
+    runs[2] = dispatch(tmp_path, "c", artifacts)
+    assert nq.build(tmp_path / "r.json", COMMIT, runs)["outcome"]["status"] == "scored"
+
+
+def test_a_result_without_the_checks_line_is_void(tmp_path, artifacts):
+    res = nq.build(tmp_path / "r.json", COMMIT, [dispatch(tmp_path, "1", artifacts, checks=None)])
+    assert res["attempts"][0]["status"] == "void"
+    assert res["attempts"][0]["void"] == [nq.NO_CHECKS]
+
+
+def test_a_log_with_both_check_lines_is_refused():
+    log = f"repo Savi-Swar/exchange-engine commit {COMMIT}\n{nq.CHECKS_PASSED}\n"
+    log += "input check failed: crc (D30)\n--- rc=0 seconds=1\n"
+    with pytest.raises(nq.ScoreError, match="both passed and failed"):
+        nq.parse_log(log)
+
+
+def test_check_refuses_a_scored_dispatch_edited_to_unchecked(tmp_path, artifacts):
+    out = tmp_path / "r.json"
+    nq.build(out, COMMIT, [dispatch(tmp_path, "1", artifacts)])
+    bad = json.loads(out.read_text())
+    bad["attempts"][0]["checks_passed"] = False
+    out.write_text(json.dumps(bad))
+    with pytest.raises(nq.ScoreError, match="size and CRC"):
+        nq.check(out)
+
+
+def test_the_job_prints_the_check_lines_the_scorer_reads():
+    text = JOB.read_text()
+    assert text.count('echo "input check failed: size (D30)"; exit 1; }') == 2
+    assert 'grep -q "gzip stream" "$work/tool.log" && echo "input check failed: crc (D30)"' in text
+    assert nq.CHECK_FAILED.match("input check failed: size (D30)")
+    assert nq.CHECK_FAILED.match("input check failed: crc (D30)")
+    passed = f'[[ $mode == nasdaq ]] && echo "{nq.CHECKS_PASSED}"'
+    assert passed in text
+    # printed only once the tool has exited 0, after the failure branch
+    assert text.index('echo "itch_fillgrade rc=$rc"') < text.index(passed)
+
+
+# ------------------------------------------- the preflight, run with stub commands
+
+
+def run_job(tmp_path, args, free_kb):
+    """The job script under bash with sudo, cmake, df and curl stubbed: curl answers a HEAD
+    with the day's headers and records, then fails, any GET."""
+    stub = tmp_path / "stub"
+    stub.mkdir()
+    gets = tmp_path / "gets.txt"
+    (stub / "sudo").write_text("#!/bin/sh\nexit 0\n")
+    (stub / "cmake").write_text("#!/bin/sh\nexit 0\n")
+    (stub / "df").write_text(
+        "#!/bin/sh\necho 'Filesystem 1024-blocks Used Available Capacity Mounted'\n"
+        f"echo 'stub 999999999 1 {free_kb} 1% /'\n"
+    )
+    (stub / "curl").write_text(
+        "#!/bin/sh\n"
+        'case " $* " in *" -sSfIL "*)\n'
+        f"  printf 'HTTP/2 200\\r\\ncontent-length: {nq.INPUT_BYTES}\\r\\n"
+        'etag: "e"\\r\\nlast-modified: L\\r\\n\'; exit 0 ;;\n'
+        "esac\n"
+        f'echo "GET $*" >> "{gets}"\nexit 22\n'
+    )
+    for f in stub.iterdir():
+        f.chmod(0o755)
+    out = tmp_path / "out"
+    out.mkdir()
+    tmp = tmp_path / "rt"
+    tmp.mkdir()
+    env = dict(os.environ, PATH=f"{stub}:{os.environ['PATH']}", OUT=str(out), RUNNER_TEMP=str(tmp))
+    r = subprocess.run(
+        ["bash", str(JOB), *args], cwd=REPO, env=env, capture_output=True, text=True, timeout=60
+    )
+    return r, (gets.read_text() if gets.exists() else "")
+
+
+def test_the_preflight_stops_before_any_download(tmp_path):
+    r, gets = run_job(tmp_path, ["--nasdaq", "--preflight"], free_kb=89_481_188)
+    assert r.returncode == 0, r.stdout + r.stderr
+    lines = r.stdout.strip().splitlines()
+    assert lines[-1] == "fillgrade_job preflight ok"
+    assert f'head: content-length {nq.INPUT_BYTES} etag "e" last-modified L (D30)' in lines
+    assert gets == ""  # no GET was made
+    assert "fillgrade_job ok" not in lines
+
+
+def test_the_preflight_stops_without_room_for_twice_the_file(tmp_path):
+    r, gets = run_job(tmp_path, ["--nasdaq", "--preflight"], free_kb=nq.INPUT_BYTES // 1024)
+    assert r.returncode == 1
+    assert "disk:" in r.stdout and "preflight ok" not in r.stdout
+    assert gets == ""
+
+
+def test_preflight_goes_only_with_nasdaq(tmp_path):
+    r, gets = run_job(tmp_path, ["--bx", "--preflight"], free_kb=89_481_188)
+    assert r.returncode == 2
+    assert "--preflight goes with --nasdaq" in r.stdout
+    assert gets == ""
+
+
+# ------------------------------------------- the tool on streams the unit tests do not cover
+
+
+def test_a_gzip_stream_ending_mid_message_fails_the_tool(tmp_path):
+    tool = fillgrade_bin()
+    stream = struct.pack(">H", 12) + b"S" + struct.pack(">HH", 1, 0) + (0).to_bytes(6, "big")
+    src = tmp_path / nq.INPUT_NAME
+    src.write_bytes(gzip.compress(stream + b"O" + stream[:5], mtime=0))  # 5 bytes of a message
+    r = subprocess.run(
+        [
+            str(tool),
+            str(src),
+            "--orders",
+            str(tmp_path / "o.csv"),
+            "--json",
+            str(tmp_path / "m.json"),
+        ],
+        capture_output=True,
+        timeout=60,
+    )
+    assert r.returncode != 0
+    assert b"5 trailing bytes are not a whole message" in r.stderr
+
+
+def test_bytes_fed_counts_every_chunk_of_a_stream_over_16_mib(tmp_path):
+    tool = fillgrade_bin()
+    msg = struct.pack(">H", 12) + b"S" + struct.pack(">HH", 1, 0) + (0).to_bytes(6, "big") + b"O"
+    n = 1_300_000  # 14 bytes each: 18.2 MB, past one 16 MiB chunk
+    stream = msg * n
+    assert len(stream) > 16 * 2**20
+    src = tmp_path / nq.INPUT_NAME
+    src.write_bytes(gzip.compress(stream, compresslevel=1, mtime=0))
+    meta_path = tmp_path / "m.json"
+    subprocess.run(
+        [str(tool), str(src), "--orders", str(tmp_path / "o.csv"), "--json", str(meta_path)],
+        check=True,
+        capture_output=True,
+        timeout=120,
+    )
+    tm = json.loads(meta_path.read_text())
+    assert tm["handler"]["bytes_fed"] == len(stream)
+    assert tm["handler"]["messages"] == n
