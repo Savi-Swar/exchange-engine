@@ -541,6 +541,19 @@ TEST(FillGrade, TheSyntheticDayIsCleanAndDeterministic) {
   EXPECT_GT(g.n.c_with_display, 0u);
 }
 
+TEST(FillGrade, SyntheticEventTimesSpanTheDayAtAnyLength) {
+  // The dry run's 5M-event day ended before 10:00: span * i overflowed 64 bits.
+  const uint64_t start = hm(9, 30), span = hm(16, 0) - hm(9, 30);
+  for (uint64_t events : {1000ull, 400'000ull, 5'000'000ull, 50'000'000ull}) {
+    EXPECT_EQ(SynthDay::slot(start, span, 0, events), start);
+    const uint64_t last = SynthDay::slot(start, span, events - 1, events);
+    EXPECT_LT(last, hm(16, 0)) << events;
+    EXPECT_GE(last, hm(16, 0) - span / events) << events;
+    EXPECT_LE(SynthDay::slot(start, span, events / 2, events), hm(12, 45)) << events;
+    EXPECT_GE(SynthDay::slot(start, span, events / 2, events), hm(12, 44)) << events;
+  }
+}
+
 TEST(FillGrade, BothLevelContainersGiveTheSameOrders) {
   const std::vector<uint8_t> d = synthetic_day({});
   auto a = run(d, fg::Config{});

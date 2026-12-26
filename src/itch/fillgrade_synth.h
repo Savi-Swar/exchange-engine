@@ -40,6 +40,13 @@ class SynthDay {
  public:
   explicit SynthDay(const SynthConfig& c) : c_(c), rng_{c.seed} {}
 
+  // Event i's slot start: start + span * i / events, in 128 bits (span * i passes 2^64 for
+  // a full day after about 790,000 events).
+  static uint64_t slot(uint64_t start, uint64_t span, uint64_t i, uint64_t events) {
+    __extension__ typedef unsigned __int128 u128;
+    return start + static_cast<uint64_t>(static_cast<u128>(span) * i / events);
+  }
+
   std::vector<uint8_t> build() {
     stocks_.resize(c_.stocks);
     for (uint16_t s = 0; s < c_.stocks; ++s) {
@@ -68,7 +75,8 @@ class SynthDay {
     const uint64_t span = c_.end - c_.start;
     bool halt_on = false, halt_off = false;
     for (uint64_t i = 0; i < c_.events; ++i) {
-      ts_ = std::max(ts_ + 1, c_.start + span * i / c_.events + rng_.below(span / c_.events + 1));
+      ts_ =
+          std::max(ts_ + 1, slot(c_.start, span, i, c_.events) + rng_.below(span / c_.events + 1));
       if (ts_ >= c_.end) break;
       if (!halt_on && ts_ >= c_.halt_start) {
         halt_on = true;

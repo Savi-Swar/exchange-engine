@@ -44,7 +44,17 @@ cmake --build build --target itch_fillgrade >"$work/build.log" 2>&1 ||
   { tail -40 "$work/build.log"; echo "BUILD FAILED"; exit 1; }
 
 mem_low=$(awk '/MemAvailable/{print $2}' /proc/meminfo)
-(while sleep 1; do awk '/MemAvailable/{print $2}' /proc/meminfo; done >"$work/mem.txt") &
+# A 1 s MemAvailable sampler; on TERM it stops its own sleep, so nothing is left behind.
+(
+  s=""
+  trap 'kill $s 2>/dev/null; exit 0' TERM
+  while :; do
+    awk '/MemAvailable/{print $2}' /proc/meminfo
+    sleep 1 &
+    s=$!
+    wait "$s"
+  done >"$work/mem.txt"
+) &
 mem_pid=$!
 
 if [[ $mode == bx ]]; then
