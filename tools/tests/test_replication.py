@@ -1199,6 +1199,31 @@ def test_info_reports_the_stored_term_before_the_raft_host_starts(tmp_path):
     assert not killed, killed
 
 
+def test_the_raft_start_hold_is_off_unless_a_test_sets_it():
+    """--test-delay-before-raft-start-ms is test only: it defaults to 0 (no hold), is
+    left out of usage(), needs --replicas, and only the test above sets it."""
+    main = (REPO / "src/server/server_main.cpp").read_text()
+    assert "int test_delay_before_raft_start_ms = 0;" in main
+    assert "if (host && a.test_delay_before_raft_start_ms > 0) {" in main
+    assert "(a.test_delay_before_raft_start_ms > 0 && !a.replicated())" in main
+    usage = main[main.index("[[noreturn]] void usage()") :]
+    usage = usage[: usage.index("\n}\n")]
+    assert "test-delay-before-raft-start" not in usage, "the test-only hold is in usage()"
+    users = subprocess.run(
+        ["git", "grep", "-l", "test-delay-before-raft-start-ms"],
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+    ).stdout.split()
+    assert sorted(users) == ["src/server/server_main.cpp", "tools/tests/test_replication.py"], users
+    unreplicated = subprocess.run(
+        [str(SERVER), "--port", "1", "--test-delay-before-raft-start-ms", "10"],
+        capture_output=True,
+        timeout=10,
+    )
+    assert unreplicated.returncode != 0 and b"usage" in unreplicated.stderr
+
+
 @FILE_ONLY
 @FILES
 def test_torn_raft_log_tail_survives_two_restarts(tmp_path, files):
