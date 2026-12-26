@@ -15,6 +15,7 @@ import time
 from pathlib import Path
 
 import pytest
+from exchange_sdk.ports import free_port
 
 from exchange_tools import procstop
 
@@ -27,12 +28,6 @@ GATEWAY = BUILD / "src" / "server" / "md_ws_gateway"
 pytestmark = pytest.mark.skipif(
     not (SERVER.exists() and FANOUT.exists() and GATEWAY.exists()), reason="needs the gRPC build"
 )
-
-
-def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
 
 
 def wait_port(port: int) -> None:
