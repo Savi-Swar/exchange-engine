@@ -515,11 +515,21 @@ estimator's error. D23 to D29 are its decisions; nothing is built yet.
       not ahead (Moallemi and Yuan's rule: a later order at the same price executes);
     - (b) an E or C on the buy side at an execution price below p (a trade-through);
     - (c) a P (a match against a non-displayed order) at a price at or below p, by price
-      alone (the side byte is not used).
+      alone (the side byte is not used). This rests on BX's price/display/time priority:
+      at one price, every order with a display attribute ranks ahead of every order with
+      a non-display attribute (Rule 4757(a), "Execution Algorithm - Price/Display/Time",
+      as set out in SR-BX-2022-020 Exhibit 5, sec.gov, read 2026-12-26; the text in force
+      on 2019-12-30 was not read, the caveat DESIGN.md 19.1 gives for Rule 4702). So a
+      hidden order at p executes only after the displayed queue at p, the regular order
+      included, and one below p only after every displayed order at p. Under that rule a
+      P at p cannot print while displayed orders at p remain, so (c) should fire only in
+      the same-nanosecond window below; the run counts how often it fires, as a check.
   - **Not a fill:** an E or C on an order ahead (it moves the order up), and a C priced
     past the display price. That is D12's class: such an order ranks at a better,
     non-displayed price, so it is ahead of every displayed order at p whenever it joined
-    (2,686 C executions on the day, 1,244 of them on an order with others ahead).
+    (the committed counts: `bench/results/itch-truth-bx-20261224.json`,
+    `every_stock.by_price.C_past_displayed`, 1,442 on the first order and 1,244 on an
+    order with others ahead, 2,686 in all).
   - **The front order** fills at the first E or C on its side at execution price p or
     worse, on any order, or at (c).
   - **Withdrawn**, worth 0, at the first of:
@@ -614,6 +624,11 @@ estimator's error. D23 to D29 are its decisions; nothing is built yet.
     **large-tick** group (Moallemi and Yuan's domain) is the stocks whose BX spread is
     exactly $0.01 at half or more of those samples. Stocks are chosen in the run and never
     named.
+  - **Thin stocks:** every one of the 50 stays in, however few truth fills it has; there
+    is no minimum and nothing is dropped after the run. The bootstrap resamples stocks
+    with all their placements, so a thin stock adds few fills and widens the intervals
+    instead of being cut. The run reports, as aggregates, how many stocks have fewer than
+    10 truth fills of regular orders, and how many have none.
   - **Times:** per stock, 1,000 placement times drawn uniformly from 10:00:00 to 15:30:00
     (Moallemi and Yuan's 1,000 per stock-day in the same window) by a generator whose seed
     the prediction fixes, with a buy and a sell at each: up to 100,000 placements, each
@@ -693,6 +708,10 @@ estimator's error. D23 to D29 are its decisions; nothing is built yet.
     QV, and of the mean half-spread. A multiple of 1 or more means the estimator's error
     is as large as the whole value of being first in the queue.
   - Secondary markouts at 1 s and 10 s.
+  - **A QV near 0:** a multiple of QV is reported with its bootstrap interval (the ratio
+    computed in each resample) only when QV's own 95% interval excludes 0. Otherwise the
+    multiple is reported as undefined and the error stands in ticks and in half-spreads
+    alone. The same rule applies to the large-tick group.
 - **Alternatives:**
   - the NBBO mid (not in ITCH; BX's own quote is what the file has);
   - fees and rebates: BX's 2019 schedule is not modelled; its effect scales with the fill
