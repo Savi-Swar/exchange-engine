@@ -1150,6 +1150,80 @@ def test_a_replica_restarted_alone_still_knows_its_term(tmp_path):
     assert not killed, killed
 
 
+RAFT_HOLD_MS = 5000  # --test-delay-before-raft-start-ms below
+
+
+def test_info_reports_the_stored_term_before_the_raft_host_starts(tmp_path):
+    """exchange_server answers gRPC before its Raft host starts, and the loop refreshes
+    what Info reports only at the end of each pass (issue 214). A restarted replica
+    held in that window (--test-delay-before-raft-start-ms) must report the term and
+    role it restored, not zeros: an Info read there made
+    test_a_replica_restarted_alone_still_knows_its_term flaky. The answer counts only
+    if the replica's stderr shows the hold still running after it came."""
+    c = Cluster(tmp_path)
+    for i in range(3):
+        c.start(i)
+    try:
+        c.kill(c.leader())  # a second election, so the term is not the first one
+        leader = c.leader()
+        submit(c.stubs[leader], 1, timeout=5.0)
+        term = c.answer(leader).term
+        assert term >= 2, term
+        follower = next(i for i in range(3) if c.procs[i] is not None and i != leader)
+        end = time.time() + 5
+        while (x := c.info(follower)) is None or x.term != term:
+            assert time.time() < end, f"the follower never reached term {term}: {x}"
+            time.sleep(0.01)
+        c.kill(leader)
+        c.kill(follower)
+        err = tmp_path / f"r{follower}" / "stderr.log"
+        before = err.read_text(errors="replace").count("Raft host starting")
+        c.extra = [*c.extra, "--test-delay-before-raft-start-ms", str(RAFT_HOLD_MS)]
+        c.start(follower)
+        x = c.answer(follower, timeout=RAFT_HOLD_MS / 1000)
+        text = err.read_text(errors="replace")
+        assert text.count(f"{RAFT_HOLD_MS} ms before the Raft host starts") >= 1, text[-2000:]
+        assert text.count("Raft host starting") == before, (
+            f"Info answered only after the hold ended: not the window under test\n{c.diagnose()}"
+        )
+        assert x.term == term, f"Info before the Raft host started: term {x.term}, stored {term}"
+        assert x.role == "follower", x.role
+        end = time.time() + RAFT_HOLD_MS / 1000 + 10
+        while err.read_text(errors="replace").count("Raft host starting") == before:
+            assert time.time() < end, f"the hold never ended\n{c.diagnose()}"
+            time.sleep(0.05)
+        x = c.answer(follower)
+        assert x.term == term and x.role != "leader", x
+    finally:
+        killed = c.stop()
+    assert not killed, killed
+
+
+def test_the_raft_start_hold_is_off_unless_a_test_sets_it():
+    """--test-delay-before-raft-start-ms is test only: it defaults to 0 (no hold), is
+    left out of usage(), needs --replicas, and only the test above sets it."""
+    main = (REPO / "src/server/server_main.cpp").read_text()
+    assert "int test_delay_before_raft_start_ms = 0;" in main
+    assert "if (host && a.test_delay_before_raft_start_ms > 0) {" in main
+    assert "(a.test_delay_before_raft_start_ms > 0 && !a.replicated())" in main
+    usage = main[main.index("[[noreturn]] void usage()") :]
+    usage = usage[: usage.index("\n}\n")]
+    assert "test-delay-before-raft-start" not in usage, "the test-only hold is in usage()"
+    users = subprocess.run(
+        ["git", "grep", "-l", "test-delay-before-raft-start-ms"],
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+    ).stdout.split()
+    assert sorted(users) == ["src/server/server_main.cpp", "tools/tests/test_replication.py"], users
+    unreplicated = subprocess.run(
+        [str(SERVER), "--port", "1", "--test-delay-before-raft-start-ms", "10"],
+        capture_output=True,
+        timeout=10,
+    )
+    assert unreplicated.returncode != 0 and b"usage" in unreplicated.stderr
+
+
 @FILE_ONLY
 @FILES
 def test_torn_raft_log_tail_survives_two_restarts(tmp_path, files):
