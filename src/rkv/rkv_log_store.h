@@ -11,9 +11,15 @@
 //   P snapc/<index 16 hex>/<part 8 hex>   the image in chunks (512 KiB by default)
 //
 // One writer thread sends every request from start() on (before it, the
-// caller's thread does), in the order the methods were called. save_meta(),
-// save_snapshot() and replace_log() return once rkv acknowledged every request
-// they sent; append() queues its Puts and returns at once, so
+// caller's thread does), from two queues. High: every method's job, in the order
+// the methods were called. Low: single requests nobody on the Raft loop waits
+// for, FIFO among themselves: the host's own image (publish_snapshot(), from the
+// image thread) and garbage (entries a snapshot covers, chunks of no snapshot).
+// After each high job the writer sends one low request, and low ones freely while
+// the high queue is empty, so a high job waits for at most one low request and low
+// work is never starved. save_meta(), save_snapshot() and replace_log() return
+// once rkv acknowledged every request of their job; append() and compact() queue
+// a job and return at once; append() so
 // trailing_durability() is true and durable_index() is the last entry whose Put
 // rkv acknowledged. The host then runs raft::Config::durable_acks, as for
 // --raft-fsync-async: a replica acknowledges entries, and a leader counts itself
@@ -26,12 +32,24 @@
 // a request of the previous process that applies late breaks this, see Limits):
 //   - append: Puts in ascending index order (a crash leaves a prefix).
 //   - replace_log: first the stored entries above the last index where the
-//     stored and the new log agree are deleted, top down; then the entries the
-//     snapshot covers are deleted, ascending; then the new entries are Put,
-//     ascending. Nothing is overwritten in place (a crash mid-overwrite would
-//     leave a higher term below a lower one, a log that never existed).
-//   - save_snapshot: chunks, then the manifest (the one Put that switches), then
-//     the previous snapshot's chunks are deleted.
+//     stored and the new log agree are deleted, top down; then the entry at the
+//     snapshot index, if its term is not the snapshot's (load()'s mark of an
+//     installed snapshot whose log was not yet replaced), is deleted; then the new
+//     entries are Put, ascending. The other entries the snapshot covers are
+//     deleted on the low queue, ascending. Nothing is overwritten in place (a
+//     crash mid-overwrite would leave a higher term below a lower one, a log that
+//     never existed).
+//   - save_snapshot (high) and publish_snapshot (low): chunks, then the manifest
+//     (the one Put that switches); the previous snapshot's chunks are then
+//     deleted on the low queue. A publish finds at its manifest step whether a
+//     snapshot at or past its index was stored meanwhile (an install); if so it
+//     writes no manifest and deletes the chunks it wrote. save_snapshot() of a
+//     snapshot already held (published, or older) sends nothing.
+//   - compact(base): refused (false) unless a manifest at or past base is
+//     acknowledged, so it never runs ahead of the snapshot that covers it. Its
+//     high job sends nothing: the entries up to base leave what the store
+//     remembers and their Deletes go on the low queue, ascending. A crash before
+//     them leaves covered entries beside the manifest, which load() deletes.
 // The store remembers what it stored (first index, the term at each index, the
 // snapshot) from load() and its own writes, so it computes those differences
 // without reading rkv.
@@ -39,8 +57,14 @@
 // load(): an entry at the snapshot index with another term than the snapshot's
 // means the process stopped after an installed snapshot was saved and before the
 // conflicting log was replaced; the stored log is then dropped, as Raft's
-// InstallSnapshot rule drops it. A gap in the indexes, a missing chunk, a bad
-// crc or a malformed value is damage: a message and exit code 3.
+// InstallSnapshot rule drops it. Entries at or below the snapshot index are
+// garbage whatever their shape (a garbage collection under way leaves gaps among
+// them) and are deleted. Entries above it must start at the snapshot index + 1
+// with no gap. A gap there, a missing chunk, a bad crc or a malformed value is
+// damage: a message and exit code 3. A covered entry lost to damage is no longer
+// reported (they are garbage by Raft's rules); one case loses detection: the
+// entry at the snapshot index lost to damage, not a crash, while the log it
+// marked as replaced is still there. That log is then kept.
 //
 // Errors: Unavailable (and Timeout, which the client retries) is retried
 // forever while the replica runs, with one stderr line every 5 s: the analogue of
@@ -60,13 +84,15 @@
 // client before sending, never retried. Snapshot chunks are at most chunk_bytes
 // (512 KiB), so only a log entry that large can hit it.
 //
-// Limits. The Raft loop still waits for save_meta(), save_snapshot() and
-// replace_log(), behind any queued appends: a term or vote change, a compaction
-// (one Delete per entry the snapshot covers: 100000 at the default
-// --snapshot-every) and an image (one Put per chunk) keep it silent for their
-// whole length, and a leader whose pass outlasts the followers' 50 ms minimum
-// election timeout, less the 15 ms heartbeat interval, can lose its seat
-// (issue 213). rkv's own Put latency is the floor of every commit: entries count
+// Limits. The host's own image and compaction cost its loop no rkv request
+// (issue 213), but the loop still waits, behind any queued appends, for: a term
+// or vote change (save_meta); a follower's installed image (save_snapshot, every
+// chunk); a conflict replace (its tail Deletes, the mark and its Puts); and with
+// --raft-image-on-loop (not the default) its own image, saved by save_snapshot().
+// load() at a restart deletes leftover covered entries one request each (up to
+// --snapshot-every of them): a slow restart. Low work adds up to one rkv request
+// (a 512 KiB chunk Put is the largest) to a high job's wait, and a compaction's
+// Deletes finish at the writer's spare rate. rkv's own Put latency is the floor of every commit: entries count
 // once a majority's Puts returned. No fencing: two processes started with the same shard and
 // replica id write the same keys, and the same hole is open across a plain
 // restart: a Put or Delete the previous process sent has another session id, so
@@ -74,9 +100,12 @@
 // and its writes (an old-term Put over a new entry, or a Delete of one). That
 // needs a request to outlive the restart, so it is rare, but nothing prevents
 // it. A stop that abandons a write opens the same window a SIGKILL does: the
-// abandoned request may still be held by an rkv node. The cluster must be one rkv shard (the client
-// does not route WrongShard). Not thread-safe: the Raft loop is the one caller
-// (request_stop() excepted); the writer is the store's own.
+// abandoned request may still be held by an rkv node. stop() runs every queued
+// high job and drops queued low requests (garbage load() removes; the host joins
+// its image thread first). The cluster must be one rkv shard (the client does not
+// route WrongShard). Not thread-safe: the Raft loop is the one caller
+// (request_stop() and the image thread's publish_snapshot() excepted); the
+// writer is the store's own.
 #pragma once
 
 #include <atomic>
