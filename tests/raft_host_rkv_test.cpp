@@ -69,10 +69,11 @@ struct Answer {
 };
 
 void submit(exchange::RaftHost& h, uint64_t id, const std::shared_ptr<Answer>& a) {
-  h.submit(order(id), 60s, [a](exchange::RaftHost::Result r, std::vector<exchange::Event>&&, const std::string&) {
-    a->applied = r == exchange::RaftHost::Result::Applied;
-    a->done = true;
-  });
+  h.submit(order(id), 60s,
+           [a](exchange::RaftHost::Result r, std::vector<exchange::Event>&&, const std::string&) {
+             a->applied = r == exchange::RaftHost::Result::Applied;
+             a->done = true;
+           });
 }
 
 // The leader's own compaction goes through LogStore::compact(), which changes no
@@ -97,11 +98,12 @@ TEST(RaftHostRkv, AnOwnCompactionCountsNoEntryWhosePutIsQueued) {
   cfg.snapshot_every = 20;
   cfg.image_phase = 0;  // images at 20, 40, ...
   std::atomic<uint64_t> applied{0};
-  exchange::RaftHost host(
-      cfg, [&](const exchange::Message&, std::vector<exchange::Event>&) { ++applied; }, [] { return std::string(); },
-      [](const std::string&) { return true; });
+  // Declared before the host: its image thread uses them until the host stops.
   std::mutex copy_mu;
   uint64_t copy_applied = 0;
+  exchange::RaftHost host(
+      cfg, [&](const exchange::Message&, std::vector<exchange::Event>&) { ++applied; },
+      [] { return std::string(); }, [](const std::string&) { return true; });
   exchange::RaftHost::ImageCopy copy;
   copy.apply = [&](const exchange::Message&) {
     std::lock_guard<std::mutex> g(copy_mu);
@@ -154,7 +156,8 @@ TEST(RaftHostRkv, AnOwnCompactionCountsNoEntryWhosePutIsQueued) {
   ASSERT_TRUE(wait_for([&] { return s.writes_waiting_on_keys() == 1; }));  // 21's Put
   // A host that counted 21 durable at the compaction commits and answers it within
   // a pass or two; 2 s is ample. The right host cannot answer it at all here.
-  EXPECT_FALSE(wait_for([&] { return a21->done.load(); }, 2s)) << "21 answered while its Put was still held";
+  EXPECT_FALSE(wait_for([&] { return a21->done.load(); }, 2s))
+      << "21 answered while its Put was still held";
   EXPECT_EQ(host.commit_index(), 20u);
   EXPECT_EQ(store->durable_index(), 20u);
   EXPECT_EQ(store->waited_snapshot_requests(), 0u);
