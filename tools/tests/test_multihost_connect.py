@@ -1035,7 +1035,7 @@ def hold(port: int) -> socket.socket | None:
         return None
 
 
-def test_shard_ports_are_each_checked_free_never_a_base_plus_i(monkeypatch):
+def test_shard_ports_are_each_checked_free_never_a_base_plus_i(monkeypatch, tmp_path):
     """Forcing (issue 225): 6 ports from the port source, each with the 2 ports above it
     held by this test (the base + 1 and + 2 a base-plus-i allocation would hand a shard).
     Every port the shards get must be one the source gave, and must bind now."""
@@ -1056,9 +1056,20 @@ def test_shard_ports_are_each_checked_free_never_a_base_plus_i(monkeypatch):
         assert len(given) == 6, "no 6 ports with both neighbours free"
         it = iter(given)
         monkeypatch.setattr(sdk_ports, "free_port", lambda: next(it))
-        ports = shard_ports()
-        used = cell.three_ports(ports["grpc"]) + cell.three_ports(ports["binary"])
-        assert sorted(used) == sorted(given), used
+        argv = []  # the ports Shards passes to its 3 exchange_servers, none started
+
+        class FakeProc:
+            pid = 0
+
+            def __init__(self, args, **_):
+                argv.append(args)
+
+        monkeypatch.setattr(cell.subprocess, "Popen", FakeProc)
+        monkeypatch.setattr(cell, "wait_port", lambda *_: None)
+        monkeypatch.setattr(cell, "cpu_s", lambda pid: 0.0)
+        cell.Shards(BUILD, tmp_path, "forcing", "echo", shard_ports(), 24)
+        used = [int(a[a.index(f) + 1]) for a in argv for f in ("--port", "--binary-port")]
+        assert len(argv) == 3 and sorted(used) == sorted(given), used
         for p in used:
             h = hold(p)
             assert h is not None, f"port {p} given to a shard is taken"
