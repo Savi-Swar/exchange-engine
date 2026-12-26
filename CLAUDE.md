@@ -165,6 +165,11 @@ python3 -I scripts/fillgrade_summarize.py --orders /tmp/o.csv --meta /tmp/meta.j
 ctest --test-dir build -R FillGrade                                        # each rule by hand, synthetic day, prefix cut
 ~/Projects/bin/offload -L -t 30 Savi-Swar/exchange-engine <sha> bash scripts/fillgrade_job.sh --synthetic 5000000   # dry run; --bx = the BX day (D17), only as the prediction says
 python3 scripts/fillgrade_score.py build OUT.json --commit SHA RUN=DIR ... | check OUT.json
+# the Nasdaq main-exchange follow-up (DECISIONS.md D30, bench/predictions/2026-12-26-fill-grade-nasdaq.md): one day,
+#   offload only; the tool streams a file (stream_file in load.h, never loaded whole); no published checksum, so
+#   the job logs the sha256 it computes and the scorer requires every dispatch to log the same one
+~/Projects/bin/offload -L -t 30 Savi-Swar/exchange-engine <sha> bash scripts/fillgrade_job.sh --nasdaq --preflight   # build + HEAD + disk, no download
+python3 -I scripts/fillgrade_nasdaq_score.py build OUT.json --commit SHA RUN=DIR ... | check OUT.json
 # every local build/test goes through the gate: refuses under another session's HARD lock or at 1-min load >= 6
 scripts/lock-gate.sh cmake --build build -j2
 # continue a stopped unreplicated shard on its own log dir, same flags (exit 3 unless input.bin replays to events.bin)

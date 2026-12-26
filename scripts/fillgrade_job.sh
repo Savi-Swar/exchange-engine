@@ -6,6 +6,9 @@
 #       --synthetic EVENTS        # the dry run: a synthetic day, nothing downloaded
 #   offload -L -t 30 -n Savi-Swar/exchange-engine <40-character SHA> bash scripts/fillgrade_job.sh \
 #       --bx                      # the BX day: only after the prediction is pushed (D29)
+#   offload -L -t 30 -n Savi-Swar/exchange-engine <40-character SHA> bash scripts/fillgrade_job.sh \
+#       --nasdaq                  # the Nasdaq main-exchange day (D30): after its prediction
+#   --nasdaq --preflight: build, the HEAD size and the disk room, then stop; nothing downloaded
 #   options: --seed S (placement seed, default 1)  --boot B (bootstrap resamples, default 10000)
 #
 # OUT is the folder offload uploads, and it is public: only fillgrade-meta.json (the tool's
@@ -19,18 +22,27 @@ NAME="20191230.BX_ITCH_50.gz"
 URL="https://emi.nasdaq.com/ITCH/Nasdaq%20BX%20ITCH/$NAME"
 BYTES=390561039
 SHA256=b7a56dafeaa8300308e24828b21f5595909b0fff3b5182b5c2f160917f76302f
+# D30: the one Nasdaq main-exchange day. Nasdaq publishes no checksum for it (the listed
+# .md5sum answers 404), so the job checks the HEAD size and the size on disk, logs the
+# sha256 it computes, and the tool checks the gzip stream's CRC-32 and length as it reads.
+NQ_NAME="12302019.NASDAQ_ITCH50.gz"
+NQ_URL="https://emi.nasdaq.com/ITCH/Nasdaq%20ITCH/$NQ_NAME"
+NQ_BYTES=3524013057
 
-mode="" events=0 seed=1 boot=10000 insha=null
+mode="" events=0 seed=1 boot=10000 insha=null preflight=0
 while (($#)); do
   case $1 in
     --synthetic) mode=synthetic events=$2; shift 2 ;;
     --bx) mode=bx; shift ;;
+    --nasdaq) mode=nasdaq NAME=$NQ_NAME URL=$NQ_URL BYTES=$NQ_BYTES SHA256=""; shift ;;
     --seed) seed=$2; shift 2 ;;
     --boot) boot=$2; shift 2 ;;
+    --preflight) preflight=1; shift ;;
     *) echo "fillgrade_job: unknown argument $1"; exit 2 ;;
   esac
 done
-[[ -n $mode ]] || { echo "fillgrade_job: give --synthetic EVENTS or --bx"; exit 2; }
+[[ -n $mode ]] || { echo "fillgrade_job: give --synthetic EVENTS, --bx or --nasdaq"; exit 2; }
+((preflight == 0)) || [[ $mode == nasdaq ]] || { echo "fillgrade_job: --preflight goes with --nasdaq"; exit 2; }
 
 work=$(mktemp -d "${RUNNER_TEMP:-/tmp}/fillgrade.XXXXXX") || exit 1
 case $work/ in "$(cd "$OUT" && pwd)"/*) echo "work dir inside OUT"; exit 1 ;; esac
@@ -58,15 +70,33 @@ mem_low=$(awk '/MemAvailable/{print $2}' /proc/meminfo)
 ) &
 mem_pid=$!
 
-if [[ $mode == bx ]]; then
+if [[ $mode == bx || $mode == nasdaq ]]; then
   len=$(curl -sSfIL "$URL" | awk 'tolower($1)=="content-length:"{v=$2} END{print v}' | tr -d '\r')
   [[ $len == "$BYTES" ]] || { echo "HEAD content-length $len, expected $BYTES: stop"; exit 1; }
   mkdir "$work/in" || exit 1
+  # Room for the file twice over (the tool streams it, so nothing else of its size is written).
+  free_kb=$(df -Pk "$work/in" | awk 'NR==2{print $4}')
+  ((free_kb * 1024 > 2 * BYTES)) || { echo "disk: ${free_kb} KB free, need $((2 * BYTES / 1024)): stop"; exit 1; }
+  if ((preflight)); then
+    kill "$mem_pid" 2>/dev/null
+    wait "$mem_pid" 2>/dev/null
+    echo "preflight: HEAD content-length $len matches; ${free_kb} KB free; tool built; nothing downloaded"
+    echo "fillgrade_job preflight ok"
+    exit 0
+  fi
+  d0=$(date +%s)
   curl -sSfL --retry 3 -o "$work/in/$NAME" "$URL" || { echo "DOWNLOAD FAILED"; exit 1; }
   got=$(stat -c %s "$work/in/$NAME")
   [[ $got == "$BYTES" ]] || { echo "downloaded $got bytes, expected $BYTES: stop"; exit 1; }
-  echo "$SHA256  $work/in/$NAME" | sha256sum -c --status || { echo "sha256 differs: stop"; exit 1; }
-  echo "input: size and sha256 match DECISIONS.md D17"
+  if [[ $mode == bx ]]; then
+    echo "$SHA256  $work/in/$NAME" | sha256sum -c --status || { echo "sha256 differs: stop"; exit 1; }
+    echo "input: size and sha256 match DECISIONS.md D17"
+  else
+    SHA256=$(sha256sum "$work/in/$NAME" | cut -c1-64)
+    [[ $SHA256 =~ ^[0-9a-f]{64}$ ]] || { echo "sha256 failed: stop"; exit 1; }
+    echo "input: $NAME $got bytes sha256 $SHA256 (D30)"
+  fi
+  echo "download and checksum in $(($(date +%s) - d0)) s"
   insha="\"$SHA256\""
   input=("$work/in/$NAME")
 else

@@ -1,0 +1,161 @@
+# Prediction: is queue position clearly worth something on Nasdaq's own book? (written before any dispatch on the Nasdaq day)
+
+Written 2026-12-26, before any dispatch that reads the Nasdaq main-exchange day
+`12302019.NASDAQ_ITCH50.gz` (DECISIONS.md D30). The scorer is
+`scripts/fillgrade_nasdaq_score.py`; its constants are this file's numbers, and its claims
+are `scripts/fillgrade_score.py`'s `claims()` with that file's bands, which this prediction
+restates unchanged. The job is `scripts/fillgrade_job.sh --nasdaq`, the tool `itch_fillgrade`
+(`src/itch/fillgrade.h`), the reduction `scripts/fillgrade_summarize.py`. The result goes in
+`bench/results/fill-grade-nasdaq-<date>.json` (the scorer's `build` output) and under
+`## Results` below, whichever way it comes out. Nothing above `## Results` is edited after
+this file is pushed; corrections go in a dated addendum.
+
+## Why a follow-up
+
+Project B's scored BX run (`bench/predictions/2026-12-26-fill-grade.md`,
+`bench/results/fill-grade-bx-20261226.json`) left claim 1 undefined, so not held: QV, the
+value of queue position at the 60 s markout, was 0.088 ticks with a 95% interval of
+[−0.0058, 0.219], which reaches 0. Only 3 of its 50 stocks were large-tick, and the mean
+half-spread was 7.31 ticks. The hypothesis it left, untested: on BX's wide spreads few
+names are large-tick, so QV is near 0 there. This prediction asks claim 1's question on
+the venue where the tick should bind more often, Nasdaq's own book, on the same date.
+
+## What is measured
+
+Exactly Project B's measurement (D23 to D29), on the Nasdaq day instead of the BX day: for
+the 50 stocks with the most E and C executions from 09:30 to 10:00 and 1,000 seeded
+placement times each, a buy and a sell at each time, a regular order (back of the best
+level) and a front order, truth from the handler's per-order FIFO (D24), and seven
+estimators fed only their own data (D25). Each order's value is the execution price
+against the mid 60 s after its fill, in ticks of $0.01, 0 if it does not fill (D28). QV is
+the front orders' mean value minus the regular orders'. Where D26 and D28 say "BX" (the
+large-tick test, the mid), the code reads the book of the file it is given, so here they
+mean Nasdaq's own book: a stock is large-tick when Nasdaq's spread is exactly $0.01 at half
+or more of the 1,800 one-second samples from 09:30 to 10:00. The ten choices fixed in the
+BX prediction ("Choices D24 to D26 leave open") apply unchanged.
+
+## What changes from the BX run (each named)
+
+1. **The input:** `12302019.NASDAQ_ITCH50.gz`, 3,524,013,057 bytes by HEAD
+   `content-length` on 2026-12-26 (D30), through the job's new `--nasdaq` mode.
+2. **The checksum:** Nasdaq publishes none for this day (the listed `.md5sum` answers 404),
+   so there is no sha256 to compare with before the run. The job checks the HEAD size and
+   the size on disk, computes the file's sha256 and logs it on one line
+   (`input: <name> <bytes> bytes sha256 <hex> (D30)`), and the tool checks the gzip
+   stream's own CRC-32 and length for every member as it reads; a damaged or truncated
+   stream ends the tool with an error and the dispatch has no result. Every dispatch must
+   log the same sha256.
+3. **The tool streams a file** instead of loading it and its decompressed copy whole
+   (`stream_file` in `src/itch/load.h`; the day decompresses to an unknown size, likely
+   several times the 3.5 GB file). The handler and the observer are unchanged
+   (`src/itch/fillgrade.h` is byte for byte main's); only how bytes reach `feed` differs.
+   Tests: `FillGradeStream.*` in `tests/itch_fillgrade_test.cpp` (a plain file and a
+   two-member gzip file streamed in 1 MiB, 4,093 and 37-byte chunks give the in-memory
+   run's every order, arm, time, mid and queue sample; a truncated, a trailer-less and a
+   bad-CRC gzip file are errors; a partial message at the end is reported), and the
+   scorer tests run the built tool on a two-member gzip file named as the job names the
+   day, and on one with a bad CRC. The synthetic day and the prefix cut (`--cut-ns`) are
+   fed from memory as before.
+4. **The scorer** `scripts/fillgrade_nasdaq_score.py`: the BX scorer's claims and bands,
+   with the void rules for this input (below), the sha256 rule (2), two new void rules
+   (handler anomalies, no messages), claim 1's condition on QV stated as its own line, and
+   a report that tolerates an empty large-tick group.
+5. **A preflight dispatch** before the pin (below), which downloads nothing.
+
+## What has been seen before writing this
+
+- **The Nasdaq day: nothing from inside the file.** Only emi.nasdaq.com's directory
+  listing and a HEAD request (size, date) were read (D30). No Project A or Project B figure
+  exists for it, on the Mac or a runner.
+- **The BX day of the same date, scored.** All its verdicts and figures are known: claim 1
+  undefined (above), claim 2 held (`on_through`'s fill share 0.0009), claim 3 missed
+  (`queue_none`, not `queue_all`, had the largest P&L error), claim 4 undefined (with
+  `l3_fifo`'s precision 0.993 and recall 0.988), claim 5 held (count 0); the large-tick
+  group (3 stocks) had a QV interval above 0, reported there, not scored. So **claims 2
+  to 5 below are informed by the BX outcome, not blind**, and claim 1's expectation is
+  shaped by it.
+
+## Claims
+
+Each reads the "all" group (the 50 stocks) at the 60 s markout. "Held" needs every part.
+The bands are the BX prediction's, unchanged.
+
+1. **Primary: a fill-on-touch backtest overstates P&L by at least half the value of queue
+   position, on Nasdaq's book.** QV's 95% bootstrap interval lies above 0, and the lower
+   end of `on_touch`'s P&L error as a multiple of QV (the ratio computed in each resample,
+   D28) is at least **0.5**. If QV's interval does not lie above 0 (a lower end of exactly
+   0 does not), the claim is **undefined** and counts as not held. Claim 1's first part,
+   **"is QV clearly positive on this venue?"**, is also reported on its own line as held
+   (the interval lies above 0) or missed; it is part of claim 1, not a second primary.
+   Expected: held. The main exchange has deeper queues and more executions at the best
+   than BX, and more of its most active names should trade at a one-tick spread (D30);
+   the BX large-tick group's interval was already above 0. The risk is the same as on BX:
+   the 50 most active names include high-priced stocks with spreads of several ticks,
+   where queue value is small, and one day's 60 s markout is noisy.
+2. **`on_through` is pessimistic by design.** Held when the upper end of its fill rate
+   minus truth's 95% interval is below 0 and its fill rate is at most **0.5** of truth's
+   regular fill rate. Expected: held (it was on BX).
+3. **`queue_all` is the most optimistic queue model.** Its P&L error's 95% interval lies
+   above 0, and its absolute P&L error (point value) is the largest of the four queue
+   models. Restated unchanged although it missed on BX; expected: missed again, for no
+   reason that the BX run tested.
+4. **`l3_fifo` is close to truth.** Its precision and recall against truth are both at
+   least **0.9**, and the point value of its P&L error as a multiple of QV is within
+   ±**0.25**. Undefined, counted as not held, if QV's interval does not lie above 0.
+   Expected: held if defined.
+5. **Rule (c) never fires first while displayed orders are at p.** The count of regular
+   orders whose truth fill came first from a P at or past p while their level still held a
+   displayed order is 0. If it is not 0, the headline metrics are also reported with (c)
+   off (the summary's `c_off`). Expected: held.
+
+## Reported, not scored
+
+Everything the summary holds, for both groups, as in the BX prediction; the number of
+large-tick stocks among the 50 (a small group's figures are reported with its n); QV in
+the large-tick group beside Moallemi and Yuan's Table 3 range (gap 0.05 to 0.17 ticks,
+nine large-tick Nasdaq stocks, 2013) as a comparison, not a claim; the handler's message
+count and peak live orders; the day's sha256. Any comparison with the BX day is two
+venues on one date, one run each: reported, never scored.
+
+## Run, voids and stopping rule
+
+- **Preflight (before the pin, not scored):** one dispatch of `offload -L -t 30 -n
+  Savi-Swar/exchange-engine <pushed 40-character SHA> bash scripts/fillgrade_job.sh
+  --nasdaq --preflight`: it builds the tool, checks the HEAD `content-length` against
+  3,524,013,057 and that the runner has room for twice the file, prints
+  `fillgrade_job preflight ok` and stops. It downloads nothing and produces no figure any
+  claim reads; its log line is not the scored run's `fillgrade_job ok`. Its outcome goes
+  in an addendum before the pin.
+- **Job:** `offload -L -t 30 -n Savi-Swar/exchange-engine <pinned 40-character SHA> bash
+  scripts/fillgrade_job.sh --nasdaq`, one dispatch in flight. The runner downloads the
+  file into its own directory outside the upload folder, checks the HEAD size and the size
+  on disk, logs the sha256, and the tool streams it. The file and the per-order rows are
+  deleted when the job ends; the upload holds the tool's aggregate counts, the summary and
+  the host record only (D11, D29, D30). Nothing is timed; the CPU model is recorded, not
+  gated. A pessimistic job is about 15 minutes (setup, a 3.5 GB download, the sha256, the
+  streamed pass and the reduction); the limit is 30.
+- **Void** (the scorer's `void_reasons`): a mode other than `nasdaq`; no sha256 recorded,
+  or one that is not the log's input line; another input name or size than
+  `12302019.NASDAQ_ITCH50.gz` and 3,524,013,057 bytes; any handler anomaly (unknown type,
+  bad length, unknown or duplicate reference and the rest the tool counts), since truth
+  would then rest on a misread book; no messages read; any tool setting other than these
+  (placement seed 1, 50 stocks, 1,000 times per stock, $1.00, the 09:30 to 10:00 window,
+  placements 10:00 to 15:30, cutoff 15:59, no prefix cut); a bootstrap other than 10,000
+  resamples, seed 1, over stocks; fewer than 50 stocks chosen; any placement after the
+  input's end; any markout with no mid at all; the summary's input, settings, handler or
+  counts not the tool's; the summary's order or stock count not the tool's.
+- **The scorer refuses** (no outcome at all): two dispatches that log different sha256s,
+  a log whose input line names another file or size, a log at another commit, a run id
+  given twice, more than 3 dispatches, or a dispatch after a result.
+- **Attempts:** the scored result is the first dispatch that completes (`--- rc=0` and the
+  job's `fillgrade_job ok` line) with no void reason. A dispatch with no result may be
+  repeated twice, three dispatches at most; an offload exit 75 is not a dispatch. No
+  dispatch after a result. Three dispatches without a result: "not measured". Every
+  dispatch reads the same one file; no other day is read (D30).
+- **What is committed:** the scorer's output, which embeds the three uploaded files
+  (aggregates only), plus a README section beside the BX one that leads with claim 1's
+  verdict in these terms and reports every missed or undefined claim as such.
+
+## Results
+
+(empty until the scored dispatch)

@@ -215,6 +215,9 @@ int main(int argc, char** argv) {
   // input.bytes is the file's size on disk (the gzip as downloaded, what D17 and the scorer
   // check), not the decompressed stream; handler.bytes_fed counts the stream.
   uintmax_t file_bytes = 0;
+  // A file without a prefix cut is streamed (D30); the cut (a test) and the synthetic day
+  // are fed from memory.
+  const bool streamed = !a.synthetic && a.cut_ns == 0;
   if (a.synthetic) {
     fg::SynthConfig sc;
     sc.seed = a.synth_seed;
@@ -222,10 +225,12 @@ int main(int argc, char** argv) {
     sc.stocks = a.synth_stocks;
     data = fg::synthetic_day(sc);
   } else {
-    std::string err;
-    if (!load(a.input, data, err)) {
-      std::fprintf(stderr, "itch_fillgrade: %s\n", err.c_str());
-      return 1;
+    if (!streamed) {
+      std::string err;
+      if (!load(a.input, data, err)) {
+        std::fprintf(stderr, "itch_fillgrade: %s\n", err.c_str());
+        return 1;
+      }
     }
     std::error_code ec;
     file_bytes = std::filesystem::file_size(a.input, ec);
@@ -234,14 +239,37 @@ int main(int argc, char** argv) {
       return 1;
     }
   }
-  const size_t fed = prefix_before(data, a.cut_ns);
   auto h = std::make_unique<Handler<SortedVecLevels, fg::FillGrade>>();
   h->observer() = fg::FillGrade(a.cfg);
-  const size_t used = h->feed(data.data(), fed);
-  if (used != fed) {
-    std::fprintf(stderr, "itch_fillgrade: %zu trailing bytes are not a whole message\n",
-                 fed - used);
-    return 1;
+  size_t fed = 0;
+  if (streamed) {
+    // D30: the file is streamed through the handler in chunks, never held whole.
+    size_t left = 0;
+    std::string err;
+    const bool ok = stream_file(
+        a.input, size_t{1} << 24,
+        [&](const uint8_t* p, size_t n) {
+          const size_t used = h->feed(p, n);
+          fed += used;
+          return used;
+        },
+        &left, err);
+    if (!ok) {
+      std::fprintf(stderr, "itch_fillgrade: %s\n", err.c_str());
+      return 1;
+    }
+    if (left != 0) {
+      std::fprintf(stderr, "itch_fillgrade: %zu trailing bytes are not a whole message\n", left);
+      return 1;
+    }
+  } else {
+    fed = prefix_before(data, a.cut_ns);
+    const size_t used = h->feed(data.data(), fed);
+    if (used != fed) {
+      std::fprintf(stderr, "itch_fillgrade: %zu trailing bytes are not a whole message\n",
+                   fed - used);
+      return 1;
+    }
   }
   h->observer().finish(*h);
   write_orders(a.orders, h->observer());

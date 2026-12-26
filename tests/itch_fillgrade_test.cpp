@@ -5,12 +5,15 @@
 #include <gtest/gtest.h>
 
 #include <cstdint>
+#include <cstdio>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "itch/fillgrade.h"
 #include "itch/fillgrade_synth.h"
 #include "itch/handler.h"
+#include "itch/load.h"
 
 using namespace itch;
 using namespace itch::fg;
@@ -721,3 +724,162 @@ TEST(FillGrade, APrefixCutAtANanosecondDecidesNothingDifferently) {
     EXPECT_GT(decided, 0u);
   }
 }
+
+// ------------------------------------------------ the streamed reader (D30)
+
+namespace {
+
+std::string write_temp(const std::string& name, const std::vector<uint8_t>& bytes) {
+  const std::string path = testing::TempDir() + "fillgrade_stream_" + name;
+  FILE* f = std::fopen(path.c_str(), "wb");
+  EXPECT_NE(f, nullptr);
+  if (f) {
+    EXPECT_EQ(std::fwrite(bytes.data(), 1, bytes.size(), f), bytes.size());
+    std::fclose(f);
+  }
+  return path;
+}
+
+// Streams `path` through a fresh handler in chunks of `chunk` bytes, as the tool does.
+std::unique_ptr<H> run_streamed(const std::string& path, size_t chunk, bool* ok, size_t* left,
+                                std::string* err) {
+  auto h = std::make_unique<H>();
+  h->observer() = FillGrade(fg::Config{});
+  *ok = stream_file(
+      path, chunk, [&](const uint8_t* p, size_t n) { return h->feed(p, n); }, left, *err);
+  h->observer().finish(*h);
+  return h;
+}
+
+void expect_same_orders(const H& a, const H& b) {
+  const auto& oa = a.observer().orders;
+  const auto& ob = b.observer().orders;
+  ASSERT_EQ(oa.size(), ob.size());
+  ASSERT_GT(oa.size(), 100u);
+  for (size_t i = 0; i < oa.size(); ++i) {
+    ASSERT_EQ(oa[i].t_place, ob[i].t_place) << i;
+    for (int k = 0; k < kArms; ++k) {
+      const ArmOut& x = oa[i].arm[static_cast<size_t>(k)];
+      const ArmOut& y = ob[i].arm[static_cast<size_t>(k)];
+      ASSERT_EQ(x.state, y.state) << i << " " << kArmName[k];
+      ASSERT_EQ(x.why, y.why) << i << " " << kArmName[k];
+      ASSERT_EQ(x.ts, y.ts) << i << " " << kArmName[k];
+      ASSERT_EQ(x.mid2, y.mid2) << i << " " << kArmName[k];
+      ASSERT_EQ(x.q, y.q) << i << " " << kArmName[k];
+    }
+  }
+  EXPECT_EQ(a.counters().frames.messages, b.counters().frames.messages);
+  EXPECT_EQ(a.observer().n.chosen, b.observer().n.chosen);
+  EXPECT_EQ(a.observer().n.large_tick, b.observer().n.large_tick);
+  EXPECT_EQ(a.observer().n.placed, b.observer().n.placed);
+}
+
+#ifdef ITCH_HAVE_ZLIB
+// One gzip member holding `raw`.
+std::vector<uint8_t> gz(const std::vector<uint8_t>& raw) {
+  z_stream zs{};
+  EXPECT_EQ(deflateInit2(&zs, 6, Z_DEFLATED, 16 + MAX_WBITS, 8, Z_DEFAULT_STRATEGY), Z_OK);
+  std::vector<uint8_t> out(deflateBound(&zs, static_cast<uLong>(raw.size())) + 64);
+  zs.next_in = const_cast<Bytef*>(raw.data());
+  zs.avail_in = static_cast<uInt>(raw.size());
+  zs.next_out = out.data();
+  zs.avail_out = static_cast<uInt>(out.size());
+  EXPECT_EQ(deflate(&zs, Z_FINISH), Z_STREAM_END);
+  out.resize(zs.total_out);
+  deflateEnd(&zs);
+  return out;
+}
+#endif
+
+}  // namespace
+
+TEST(FillGradeStream, APlainFileStreamedInAnyChunkSizeGivesTheInMemoryRun) {
+  const std::vector<uint8_t> d = synthetic_day({});
+  auto mem = run(d, fg::Config{});
+  const std::string path = write_temp("plain.itch", d);
+  // 1 byte: every message straddles chunks; 4093: a prime; 1 MiB: the file in a few reads.
+  for (size_t chunk : {size_t{1} << 20, size_t{4093}, size_t{37}}) {
+    bool ok = false;
+    size_t left = 99;
+    std::string err;
+    auto s = run_streamed(path, chunk, &ok, &left, &err);
+    ASSERT_TRUE(ok) << err;
+    EXPECT_EQ(left, 0u);
+    expect_same_orders(*mem, *s);
+  }
+  std::remove(path.c_str());
+}
+
+TEST(FillGradeStream, APartialMessageAtTheEndIsLeftOverAndAMissingFileIsAnError) {
+  std::vector<uint8_t> d = synthetic_day({});
+  d.push_back(0);  // a length prefix's first byte, with nothing after it
+  d.push_back(12);
+  d.push_back('S');
+  const std::string path = write_temp("partial.itch", d);
+  bool ok = false;
+  size_t left = 0;
+  std::string err;
+  run_streamed(path, 4093, &ok, &left, &err);
+  EXPECT_TRUE(ok) << err;
+  EXPECT_EQ(left, 3u);
+  std::remove(path.c_str());
+  run_streamed(path, 4093, &ok, &left, &err);
+  EXPECT_FALSE(ok);
+  EXPECT_NE(err.find("cannot open"), std::string::npos);
+}
+
+#ifdef ITCH_HAVE_ZLIB
+TEST(FillGradeStream, AGzipFileOfTwoMembersStreamedGivesTheInMemoryRun) {
+  // Two members, split mid-message, as concatenated gzip files are: zlib checks each
+  // member's CRC-32 and length, and the reader starts the next member after each end.
+  const std::vector<uint8_t> d = synthetic_day({});
+  auto mem = run(d, fg::Config{});
+  const size_t half = d.size() / 2 + 5;
+  std::vector<uint8_t> z = gz(std::vector<uint8_t>(d.begin(), d.begin() + static_cast<long>(half)));
+  const std::vector<uint8_t> z2 =
+      gz(std::vector<uint8_t>(d.begin() + static_cast<long>(half), d.end()));
+  z.insert(z.end(), z2.begin(), z2.end());
+  const std::string path = write_temp("two.gz", z);
+  for (size_t chunk : {size_t{1} << 20, size_t{4093}, size_t{37}}) {
+    bool ok = false;
+    size_t left = 99;
+    std::string err;
+    auto s = run_streamed(path, chunk, &ok, &left, &err);
+    ASSERT_TRUE(ok) << err;
+    EXPECT_EQ(left, 0u);
+    expect_same_orders(*mem, *s);
+  }
+  std::remove(path.c_str());
+}
+
+TEST(FillGradeStream, ATruncatedOrDamagedGzipFileIsAnError) {
+  const std::vector<uint8_t> d = synthetic_day({});
+  const std::vector<uint8_t> z = gz(d);
+  // Truncated: the last 100 bytes (part of the stream and its CRC-32 and length) are gone.
+  const std::string cut = write_temp("cut.gz", std::vector<uint8_t>(z.begin(), z.end() - 100));
+  bool ok = true;
+  size_t left = 0;
+  std::string err;
+  run_streamed(cut, 4093, &ok, &left, &err);
+  EXPECT_FALSE(ok);
+  EXPECT_NE(err.find("ends early"), std::string::npos) << err;
+  std::remove(cut.c_str());
+  // Only the 8-byte trailer gone: every byte of data inflates, the check is still missing.
+  const std::string notail = write_temp("notail.gz", std::vector<uint8_t>(z.begin(), z.end() - 8));
+  ok = true;
+  err.clear();
+  run_streamed(notail, 4093, &ok, &left, &err);
+  EXPECT_FALSE(ok);
+  std::remove(notail.c_str());
+  // Damaged: the stored CRC-32 does not match the data.
+  std::vector<uint8_t> bad = z;
+  bad[bad.size() - 8] ^= 0xff;
+  const std::string crc = write_temp("crc.gz", bad);
+  ok = true;
+  err.clear();
+  run_streamed(crc, 4093, &ok, &left, &err);
+  EXPECT_FALSE(ok);
+  EXPECT_NE(err.find("damaged"), std::string::npos) << err;
+  std::remove(crc.c_str());
+}
+#endif
