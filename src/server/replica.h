@@ -228,6 +228,12 @@ class RaftHost {
     cfg_.raft.pipeline = cfg_.pipeline;
     node_ = std::make_unique<raft::Node>(cfg_.id, peers, cfg_.raft, seed);
     load_persistent();
+    // Info reads these before start() (exchange_server answers gRPC first) and until
+    // the loop's first pass ends, which refreshes them: the restored state, not the
+    // zeros they start at (issue 214). No other thread runs yet.
+    snapshot_role_ = node_->role();
+    snapshot_term_ = node_->term();
+    snapshot_commit_ = node_->commit_index();
     for (uint32_t i = 0; i < cfg_.replicas.size(); ++i) {
       if (i == cfg_.id) {
         stubs_.push_back(nullptr);

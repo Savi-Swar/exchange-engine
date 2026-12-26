@@ -207,3 +207,26 @@ addendum records four things.
    (`bench/results/itch-truth-bx-20261224.json`) show no such execution: all 581,525
    executions were on orders at the best level (`front_not_best` 0, `not_front` detail
    `level_not_best` 0). An order displayed below the best price was never executed.
+
+## Outcome, 2026-12-26 (after the scored dispatch; written by script from the scorer's output)
+
+The scored result is offload run 51936966759 at the pinned commit
+fd363d663ab3a794241dc4a1fa77895e1f1dcc50 (tag `fill-grade-pin`). It was the first dispatch, with `--- rc=0` and no void
+reason, so under the stopping rule above no other dispatch is made. Record:
+`bench/results/fill-grade-bx-20261226.json`, built and checked by `scripts/fillgrade_score.py`.
+
+- **Claim 1 (primary): NOT HELD (undefined).** QV's 60 s 95% interval is
+  [−0.0058, 0.219] ticks (point value 0.088). It reaches 0, and the text
+  above counts undefined as not held. As the addendum before the pin said, `on_touch`'s
+  multiple sits near 1 by construction whenever QV > 0; here no multiple is defined.
+- **Claim 2: held.** `on_through`'s fill rate minus truth's is −0.085, 95% interval
+  [−0.117, −0.056], and its fill rate is 0.0009 of truth's regular fill rate.
+- **Claim 3: missed.** `queue_all`'s P&L error interval is [−0.023, 0.024] ticks,
+  which does not lie above 0, and the largest absolute P&L error of the four queue models is
+  `queue_none`'s (−0.026 ticks), not `queue_all`'s (0.006).
+- **Claim 4: not held (undefined),** because QV's interval reaches 0. Observed: `l3_fifo`'s
+  precision against truth is 0.993 and its recall 0.988.
+- **Claim 5: held.** The count is 0. The `c_off` figures are therefore not reported.
+
+Every other figure is reported, not scored, in the README section "Backtest fill
+estimators against the BX day's true queue", in the order the addendum before the pin fixed.

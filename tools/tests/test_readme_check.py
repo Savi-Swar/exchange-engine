@@ -347,3 +347,15 @@ def test_cpu_models_at_takes_the_nearest_cpu_on_the_path():
     assert cpu_models_at(two_runners, "summary.d") == {"File"}
     same = {"summary": {"base": {"cpu": "X"}, "head": {"cpu": "X"}, "d": 1}}
     assert cpu_models_at(same, "summary.d") == {"X"}
+
+
+def test_lookup_reaches_keys_that_hold_dots():
+    d = {"artifacts": {"fillgrade.json": {"groups": [{"x": 1.5}]}}, "a": {"b": 2}}
+    assert readme_check.lookup(d, "artifacts.fillgrade.json.groups.0.x") == 1.5
+    assert readme_check.lookup(d, "a.b") == 2
+    try:
+        readme_check.lookup(d, "artifacts.missing.json")
+    except KeyError:
+        pass
+    else:
+        raise AssertionError("a missing key must raise")
