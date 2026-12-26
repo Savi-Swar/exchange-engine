@@ -35,7 +35,8 @@ add_executable(exchange_tests
   pass_quantile_test.cpp
   auction_entry_test.cpp
   itch_test.cpp
-  itch_t2t_test.cpp)
+  itch_t2t_test.cpp
+  itch_fillgrade_test.cpp)
 target_link_libraries(exchange_tests PRIVATE exchange auction raft rkv rkv_log_store itch GTest::gtest_main)
 # bot_core.h is the C++ SDK's network-free part: no gRPC needed to test it.
 target_include_directories(exchange_tests PRIVATE ${PROJECT_SOURCE_DIR}/sdk/cpp/include

@@ -23,6 +23,7 @@ from exchange_sdk.wire import ACCEPTED, R_DUPLICATE, REJECTED, iter_events, iter
 from test_replication import BUILD, REPLAY, REPO, SERVER, TRANSPORTS, Cluster, over_tcp, wait_for
 
 from exchange_tools import binentry as be
+from exchange_tools import procstop
 
 LOADGEN = BUILD / "src" / "server" / "loadgen"
 
@@ -118,7 +119,9 @@ def test_timeout_is_not_an_ack_and_a_resend_is_deduplicated(tmp_path):
         assert isinstance(cl.read(1)[0][1], list)  # a normal commit first
         stopped = [i for i in range(3) if i != lead]
         for i in stopped:
-            c.procs[i].send_signal(signal.SIGSTOP)  # no quorum: nothing can commit
+            # No quorum: nothing can commit, once both have stopped (kill() returns
+            # before that; one still running could take and ack the order).
+            procstop.sigstop(c.procs[i])
         t0 = time.monotonic()
         cl.send(order(1, 2, oid=7_777))
         ((tag, st, _),) = cl.read(1)

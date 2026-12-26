@@ -34,6 +34,56 @@ def stop(named: Sequence[tuple[str, subprocess.Popen]], timeout: float = 5.0) ->
     return killed
 
 
+def thread_states(pid: int) -> dict[str, int]:
+    """The process's state letters and how many of its threads are in each: on Linux
+    from /proc/<pid>/task/*/stat, elsewhere one entry, the process state ps reads
+    (macOS stops the whole task). Empty if the process is gone."""
+    task = Path(f"/proc/{pid}/task")
+    if task.is_dir():
+        counts: dict[str, int] = {}
+        try:
+            names = list(task.iterdir())
+        except OSError:
+            return counts
+        for t in names:
+            try:
+                s = (t / "stat").read_text()
+                c = s[s.rindex(")") + 2]
+            except (OSError, ValueError, IndexError):  # a thread that just ended
+                continue
+            counts[c] = counts.get(c, 0) + 1
+        return counts
+    r = subprocess.run(["ps", "-o", "state=", "-p", str(pid)], capture_output=True, text=True)
+    st = r.stdout.strip()
+    return {st[0]: 1} if st else {}
+
+
+def is_stopped(pid: int) -> bool:
+    """True when the process is in a job-control stop: every thread in state T or t
+    (Linux), or the process state T (elsewhere). False while any thread still runs."""
+    st = thread_states(pid)
+    return bool(st) and set(st) <= {"T", "t"}
+
+
+def sigstop(p: subprocess.Popen, timeout: float = 5.0) -> None:
+    """SIGSTOP `p` and return once it has stopped. kill() returns before that: on
+    Linux one thread is woken and the group stop begins only when it runs, so the
+    process's other threads can go on (receive, write, answer) for as long as that
+    takes on a busy machine (median 4.5 ms, max 9.2 ms under load, offload
+    51921384751). A test that relies on the process doing nothing waits here.
+    Raises AssertionError, naming the pid and the thread states last seen, if it
+    has not stopped after `timeout` s."""
+    p.send_signal(signal.SIGSTOP)
+    end = time.monotonic() + timeout
+    while not is_stopped(p.pid):
+        if time.monotonic() > end:
+            raise AssertionError(
+                f"pid {p.pid} not stopped {timeout:g} s after SIGSTOP: "
+                f"thread states {thread_states(p.pid)}"
+            )
+        time.sleep(0.001)
+
+
 # -- processes that are not our children ------------------------------------------------
 # scripts/ten_shards_cell.py starts exchange_server and loadgen itself and records each one
 # in <work>/server.pids ("<name> <pid>" per line) as it starts it. If the cell dies
