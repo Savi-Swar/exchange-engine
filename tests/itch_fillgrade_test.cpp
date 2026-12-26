@@ -490,7 +490,9 @@ TEST(FillGrade, PlacementTimesAreFixedByTheSeedAndSorted) {
   bool differs = oa.size() != other->observer().orders.size();
   for (size_t i = 0; i < oa.size(); ++i) {
     EXPECT_EQ(oa[i].t_place, ob[i].t_place);
-    if (i) EXPECT_LE(oa[i - 1].t_place, oa[i].t_place);
+    if (i) {
+      EXPECT_LE(oa[i - 1].t_place, oa[i].t_place);
+    }
     EXPECT_GE(oa[i].t_place, c.place_start);
     EXPECT_LT(oa[i].t_place, c.place_end);
     if (!differs && oa[i].t_place != other->observer().orders[i].t_place) differs = true;
@@ -504,7 +506,7 @@ size_t prefix_before(const std::vector<uint8_t>& d, uint64_t cut) {
   while (pos + 2 <= d.size()) {
     const size_t len = be16(d.data() + pos);
     if (View{d.data() + pos + 2}.timestamp() >= cut) break;
-    pos += 2 + len;
+    pos += size_t{2} + len;
   }
   return pos;
 }
@@ -592,7 +594,7 @@ TEST(FillGrade, APrefixCutAtANanosecondDecidesNothingDifferently) {
     ASSERT_GT(op.size(), 0u);
     const uint64_t last = [&] {
       uint64_t ts = 0;
-      for (size_t pos = 0; pos < n; pos += 2 + be16(d.data() + pos))
+      for (size_t pos = 0; pos < n; pos += size_t{2} + be16(d.data() + pos))
         ts = View{d.data() + pos + 2}.timestamp();
       return ts;
     }();
