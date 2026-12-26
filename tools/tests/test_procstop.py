@@ -10,6 +10,8 @@ import sys
 import time
 from pathlib import Path
 
+import pytest
+
 from exchange_tools import procstop
 from exchange_tools.procstop import reap_cells, stop
 
@@ -154,6 +156,8 @@ def test_a_reused_pid_is_left_alone_and_a_clean_cell_reports_nothing(tmp_path):
 INNER_TEST = """
 import subprocess, sys
 from pathlib import Path
+
+import pytest
 
 FAKE_CELL = {fake!r}
 
@@ -355,6 +359,35 @@ def test_thread_states_reads_a_real_child_running_then_stopped():
         procstop.sigstop(p)
         stopped = procstop.thread_states(p.pid)
         assert stopped and set(stopped) <= {"T", "t"}, stopped
+    finally:
+        p.send_signal(signal.SIGCONT)
+        p.kill()
+        p.wait()
+
+
+def test_is_stopped_needs_every_thread_stopped(monkeypatch):
+    """A process with one thread still running is not stopped, however many others
+    are: the property sigstop() waits for (Verifier 3, PR 220: p4 survived)."""
+    for states, want in (({"T": 3, "R": 1}, False), ({"T": 3, "t": 1}, True), ({}, False)):
+        monkeypatch.setattr(procstop, "thread_states", lambda pid, s=states: s)
+        assert procstop.is_stopped(12345) is want, states
+
+
+@pytest.mark.skipif(not Path("/proc/self/task").is_dir(), reason="Linux /proc per-thread states")
+def test_thread_states_counts_every_thread_of_a_running_and_a_stopped_child(tmp_path):
+    """On Linux thread_states() reads every task, not only the first: the BUSY_THREADS
+    child has its main thread and four writers, running and stopped (Verifier 3,
+    PR 220: p7 survived)."""
+    p = subprocess.Popen(
+        [sys.executable, "-c", BUSY_THREADS, str(tmp_path / "w")], stdout=subprocess.PIPE, text=True
+    )
+    try:
+        assert p.stdout.readline() == "ready\n"
+        running = procstop.thread_states(p.pid)
+        assert sum(running.values()) >= 5, running
+        procstop.sigstop(p)
+        stopped = procstop.thread_states(p.pid)
+        assert sum(stopped.values()) >= 5 and set(stopped) <= {"T", "t"}, stopped
     finally:
         p.send_signal(signal.SIGCONT)
         p.kill()
