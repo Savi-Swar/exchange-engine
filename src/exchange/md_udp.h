@@ -171,13 +171,19 @@ class UdpPublisher {
 class UdpSubscriber {
  public:
   // group: multicast group to join, or empty for unicast on `port`.
+  // port 0: the kernel picks a free port (read it back with port()). Only a named
+  // port sets SO_REUSEADDR/SO_REUSEPORT (subscribers sharing a feed's port): Linux's
+  // port-0 search does not count a port held by another SO_REUSEADDR socket as
+  // taken, so two port-0 subscribers with the flags could be given the same port.
   UdpSubscriber(int port, const std::string& group = "", int timeout_ms = 1000) {
     fd_ = ::socket(AF_INET, SOCK_DGRAM, 0);
-    int reuse = 1;
-    ::setsockopt(fd_, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof reuse);
+    if (port != 0) {
+      int reuse = 1;
+      ::setsockopt(fd_, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof reuse);
 #ifdef SO_REUSEPORT
-    ::setsockopt(fd_, SOL_SOCKET, SO_REUSEPORT, &reuse, sizeof reuse);
+      ::setsockopt(fd_, SOL_SOCKET, SO_REUSEPORT, &reuse, sizeof reuse);
 #endif
+    }
     timeval tv{timeout_ms / 1000, (timeout_ms % 1000) * 1000};
     ::setsockopt(fd_, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
     sockaddr_in addr{};
@@ -199,6 +205,15 @@ class UdpSubscriber {
   UdpSubscriber& operator=(const UdpSubscriber&) = delete;
 
   bool ok() const { return fd_ >= 0 && bound_; }
+
+  // The port bound (the kernel's pick for port 0); 0 if not bound.
+  int port() const {
+    if (!ok()) return 0;
+    sockaddr_in a{};
+    socklen_t len = sizeof a;
+    if (::getsockname(fd_, reinterpret_cast<sockaddr*>(&a), &len) != 0) return 0;
+    return ntohs(a.sin_port);
+  }
 
   // Receives one packet (blocking up to the timeout). Returns false on timeout
   // or malformed data. Tracks gaps in packet_seq.
