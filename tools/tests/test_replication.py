@@ -1157,22 +1157,25 @@ def test_info_reports_the_stored_term_before_the_raft_host_starts(tmp_path):
     """exchange_server answers gRPC before its Raft host starts, and the loop refreshes
     what Info reports only at the end of each pass (issue 214). A restarted replica
     held in that window (--test-delay-before-raft-start-ms) must report the term and
-    role it restored, not zeros: an Info read there made
+    role it restored, not zeros, and as commit index the snapshot index it restored
+    (Node's commit index after load): an Info read there made
     test_a_replica_restarted_alone_still_knows_its_term flaky. The answer counts only
-    if the replica's stderr shows the hold still running after it came."""
-    c = Cluster(tmp_path)
+    if, after it came, the replica's Raft TCP port still refuses connections (the
+    listener binds in host->start()) and its stderr shows the hold still running."""
+    c = Cluster(tmp_path, extra=["--snapshot-every", "20"])
     for i in range(3):
         c.start(i)
     try:
         c.kill(c.leader())  # a second election, so the term is not the first one
         leader = c.leader()
-        submit(c.stubs[leader], 1, timeout=5.0)
+        for k in range(1, 31):  # past --snapshot-every, so the restart restores a snapshot
+            submit(c.stubs[leader], k, timeout=5.0)
         term = c.answer(leader).term
         assert term >= 2, term
         follower = next(i for i in range(3) if c.procs[i] is not None and i != leader)
         end = time.time() + 5
-        while (x := c.info(follower)) is None or x.term != term:
-            assert time.time() < end, f"the follower never reached term {term}: {x}"
+        while (x := c.info(follower)) is None or x.term != term or x.snapshot_index == 0:
+            assert time.time() < end, f"the follower never reached term {term} with a snapshot: {x}"
             time.sleep(0.01)
         c.kill(leader)
         c.kill(follower)
@@ -1181,6 +1184,8 @@ def test_info_reports_the_stored_term_before_the_raft_host_starts(tmp_path):
         c.extra = [*c.extra, "--test-delay-before-raft-start-ms", str(RAFT_HOLD_MS)]
         c.start(follower)
         x = c.answer(follower, timeout=RAFT_HOLD_MS / 1000)
+        with pytest.raises(ConnectionRefusedError):  # host->start() has not run
+            socket.create_connection(("127.0.0.1", c.tcp_ports[follower]), timeout=1).close()
         text = err.read_text(errors="replace")
         assert text.count(f"{RAFT_HOLD_MS} ms before the Raft host starts") >= 1, text[-2000:]
         assert text.count("Raft host starting") == before, (
@@ -1188,6 +1193,10 @@ def test_info_reports_the_stored_term_before_the_raft_host_starts(tmp_path):
         )
         assert x.term == term, f"Info before the Raft host started: term {x.term}, stored {term}"
         assert x.role == "follower", x.role
+        assert x.snapshot_index > 0 and x.commit_index == x.snapshot_index, (
+            f"Info before the Raft host started: commit {x.commit_index}, "
+            f"restored snapshot {x.snapshot_index}"
+        )
         end = time.time() + RAFT_HOLD_MS / 1000 + 10
         while err.read_text(errors="replace").count("Raft host starting") == before:
             assert time.time() < end, f"the hold never ended\n{c.diagnose()}"
@@ -1205,6 +1214,10 @@ def test_the_raft_start_hold_is_off_unless_a_test_sets_it():
     main = (REPO / "src/server/server_main.cpp").read_text()
     assert "int test_delay_before_raft_start_ms = 0;" in main
     assert "if (host && a.test_delay_before_raft_start_ms > 0) {" in main
+    # the hold runs before the host starts: the window the test above reads Info in
+    assert main.index("if (host && a.test_delay_before_raft_start_ms > 0) {") < main.index(
+        "  if (host) host->start();"
+    )
     assert "(a.test_delay_before_raft_start_ms > 0 && !a.replicated())" in main
     usage = main[main.index("[[noreturn]] void usage()") :]
     usage = usage[: usage.index("\n}\n")]
