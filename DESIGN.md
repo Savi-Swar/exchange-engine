@@ -2133,15 +2133,17 @@ crc32c) and `snapc/<index>/<part, 8 hex>` (chunks of at most 512 KiB).
 
 Crash safety comes from request order, since each rkv request is atomic but a
 method sends several: appends ascend; a replaced log first loses its stale tail
-top down, then the entries the snapshot covers ascending, then gets the new
-entries ascending (never an overwrite in place); a snapshot is chunks, then the
-manifest, then the old chunks deleted. `tests/rkv_log_store_test.cpp` loads a
+top down, then the entry at the snapshot index if its term is not the
+snapshot's, then gets the new entries ascending (never an overwrite in place);
+a snapshot is chunks, then the manifest; the covered entries and the old chunks
+are deleted afterwards, as garbage (below). `tests/rkv_log_store_test.cpp` loads a
 fresh store after every prefix of the requests of an append, a conflict replace,
 a compaction and a conflicting installed snapshot, and checks the state is one
 the node had. `load()` repairs what a crash explains (chunks of no snapshot,
-covered entries, and a log that a saved installed snapshot replaces at its own
-index with another term, dropped as Raft's InstallSnapshot drops it) and exits 3
-on damage (a gap, a missing chunk, a bad crc, a malformed value).
+covered entries, with gaps or without, and a log that a saved installed snapshot
+replaces at its own index with another term, dropped as Raft's InstallSnapshot
+drops it) and exits 3 on damage (a gap above the snapshot, a missing chunk, a
+bad crc, a malformed value).
 
 Writer thread (2026-12-26). From the host's `start()` one writer thread sends
 every request, in the order the host called the methods. `append()` queues its
@@ -2160,16 +2162,72 @@ leader passes of 35 ms or more spent mostly on appends (one Put per entry) took
 38.1 to 106.9 ms, against election timeouts of 50 to 85 ms, and main's
 replication-on-rkv run 51875164541 failed twice on leader moves.
 
-Limits. The loop still waits for a term or vote change, a snapshot and a replaced
-log. A compaction deletes each entry it covers with one request (100000 at the
-default `--snapshot-every`), and an image is one Put per 512 KiB chunk. A pass
-that saves one keeps the loop silent, as every pass did before. In the
+Image and compaction off the loop (2026-12-26, issue 213). Before this, the
+leader's own compaction cost its loop the whole image (one Put per 512 KiB chunk,
+the manifest, the old chunks' Deletes) and one Delete per covered entry (100000 at
+the default `--snapshot-every`), waited, behind every queued append. In the
 replication tests' snapshot and install tests, the leader passes of 35 ms or more
 spent mostly on a snapshot or a rewrite took 35.8 to 143.3 ms in rounds 12 to 21
-before this change and 39.6 to 168.6 ms in rounds 101 to 110 after it (a68a175,
-runs 51891165327 and 51893886667), against the 50 ms minimum election timeout
-less the 15 ms heartbeat interval. A leader in such a pass can lose its seat
-(issue 213). The writer's queue has no bound: while the leader's own Puts lag (a
+before the writer thread and 39.6 to 168.6 ms in rounds 101 to 110 after it
+(a68a175, runs 51891165327 and 51893886667), against the 50 ms minimum election
+timeout less the 15 ms heartbeat interval. The writer now has two queues. High
+holds every method's job, in call order. Low holds single requests that nothing
+on the loop waits for, FIFO among themselves: the host's own image and garbage.
+After each high job the writer sends one low request, and low ones freely while
+high is empty, so an append waits for at most one low request (a test queues
+100000 covered Deletes on a slow store and times the append with its own clock)
+and low work is not starved. The image thread's `publish_snapshot()` puts the
+chunks and the manifest on the low queue and returns once the manifest is in rkv;
+the loop's `save_snapshot()` of that snapshot then sends nothing. The new
+`LogStore::compact(base)` replaces `replace_log()` when a pass's change is a
+compaction and nothing else (the node's entry at the last persisted index still
+has the persisted term). The rkv store refuses it unless a manifest at or past
+`base` is acknowledged, so a compaction never overtakes its snapshot. Its high
+job sends nothing: the covered entries leave what the store remembers and their
+Deletes go on the low queue, ascending, after the manifest that covers them. A
+crash before them leaves covered entries that `load()` deletes; a test crashes
+right after the job, and at every later Delete. A publish that finds, at its
+manifest step, a snapshot at or past its index already stored (an install meanwhile)
+writes no manifest and deletes the chunks it wrote on the low queue; a new
+manifest's predecessor's chunks go the same way; `load()` deletes what a crash
+leaves of either. A conflict replace keeps one Delete covered by the snapshot in
+its waited job: the entry at the snapshot index when its term is not the
+snapshot's, `load()`'s mark of an install whose log was not yet replaced. It goes
+before the replacement's Puts, so no acknowledged entry above the snapshot ever
+sits beside that mark; the other covered entries go to the low queue. Because
+covered entries are now deleted in the background, `load()` accepts gaps among
+them. That costs one detection: a mark lost to damage (not a crash) while the
+log it marks as replaced is still there. Before, a covered entry below it made
+that a reported gap; now that log is kept. `stop()` runs every queued high job
+and drops queued low requests. The file store is unchanged: its `compact()`
+returns false and the host calls `replace_log()` as before. In the CI-matched
+rounds of the replication tests (on rkv, then the same tests on files; main at
+74087d3 and this change at 986834f, interleaved, 10 rounds each, offload runs
+51936441156 and 51946342271; the store code at 986834f is this change's, and its
+`replica.h` lacks only issue 214's six seed lines), the leader passes of 35 ms
+or more went from 15 (36.0 to 140.2 ms, all in the snapshot-compact-install and
+installed-image tests; the largest part a rewrite or a snapshot in 8) to 0,
+counted outside the stopped-leader, store-back and rides-out store-outage tests.
+The passes of 15 ms or more went from 241 to 14 (75 and 166 in the two runs at
+main, 1 and 13 with this change). Those counts include every store-outage test:
+the harness kept only the count of a pass under 35 ms, with no test or range, so
+they cannot be split, and the 14 have no recorded range beyond "under 35 ms".
+The store-outage tests ran and passed in every round of both arms. Leader
+changes above the file store's in the same test and round went from 4 to 0. In
+each run both arms share one runner and alternate within each round, the first
+arm swapped every round. Every run passed in both arms.
+`test_the_leaders_own_compactions_cost_its_loop_no_rkv_request` pins the
+mechanism in the rkv job: over the leader's own compactions its loop waits for
+no snapshot and no replace request.
+
+Limits. The loop still waits, behind queued appends, for five things: a term or
+vote change (`save_meta`); a follower's installed image (`save_snapshot`, every
+chunk), where a slow pass costs no seat; a conflict replace (its stale tail, the
+mark and its Puts); with `--image-on-loop` (not the default) its own image;
+and at a restart, `load()` deletes leftover covered entries one request each, up
+to `--snapshot-every` of them, a slow restart rather than a lost seat. Low work adds up to one rkv
+request (a 512 KiB chunk Put is the largest) to an append's wait, and a
+compaction's Deletes finish at the writer's spare rate. The writer's queues have no bound: while the leader's own Puts lag (a
 slow store, or an outage in which it keeps its seat and still takes orders),
 every queued append holds a copy of its entries, and memory grows until the store
 catches up or the replica stops. Unavailable is retried forever while
@@ -2184,7 +2242,11 @@ write is abandoned as after a crash and the process exits with code 4
 ends the loop there. A queued append ends the writer: every later store call
 throws, and the host's stop reads the abandon after its join. Entries of an
 abandoned append may have left the node, but no acknowledgement or count rested
-on them.
+on them. Since issue 213 the write in flight at the stop can also be a low
+request (an image chunk, its manifest, a garbage Delete), abandoned the same way
+with the same exit 4; the image thread waiting in `publish_snapshot()` then
+returns, so the host's stop, which joins that thread before the store's, does not
+wait on it (`RaftHostRkv.AStopWithTheImagesManifestPutUnansweredReturnsWithinTheBoundAsAbandoned`).
 
 A follower now gets entries before the leader's Put of them returns, so a stop
 during an outage abandons a follower's write too, not only the leader's. Before

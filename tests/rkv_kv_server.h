@@ -10,11 +10,13 @@
 #include <unistd.h>
 
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <deque>
 #include <map>
 #include <memory>
 #include <mutex>
+#include <set>
 #include <string>
 #include <thread>
 
@@ -27,8 +29,12 @@ struct Mutation {
   rkv::Bytes key, value;
 };
 
-inline std::string str(const rkv::Bytes& b) { return std::string(b.begin(), b.end()); }
-inline const std::string& str(const std::string& s) { return s; }
+inline std::string str(const rkv::Bytes& b) {
+  return std::string(b.begin(), b.end());
+}
+inline const std::string& str(const std::string& s) {
+  return s;
+}
 
 // Keyed by std::string (byte order, like rkv): GCC 13 reports a false
 // -Wstringop-overread inside std::map<std::vector<uint8_t>, ...>::operator<.
@@ -95,6 +101,10 @@ class KvServer {
   }
   std::size_t requests() const { return requests_; }
   std::atomic<bool> reject_writes{false};  // answer Error to every Put and Delete
+  // Every Put and Delete first sleeps this long (a slow store; 0: none).
+  std::atomic<int> write_delay_us{0};
+  // Puts and Deletes received and not yet answered (held, delayed or running).
+  int writes_in_flight() const { return in_flight_.load(); }
   // Every Put and Delete waits, unanswered, from hold_writes() to release_writes().
   void hold_writes() {
     std::lock_guard<std::mutex> g(gate_mu_);
@@ -107,8 +117,30 @@ class KvServer {
     }
     gate_cv_.notify_all();
   }
+  // A Put or Delete of one of these keys waits, unanswered, until the key is
+  // released; writes of other keys go on.
+  void hold_key(const std::string& k) {
+    std::lock_guard<std::mutex> g(gate_mu_);
+    held_keys_.insert(k);
+  }
+  void release_key(const std::string& k) {
+    {
+      std::lock_guard<std::mutex> g(gate_mu_);
+      held_keys_.erase(k);
+    }
+    gate_cv_.notify_all();
+  }
+  // Writes of held keys waiting now.
+  int writes_waiting_on_keys() const { return key_waiting_.load(); }
+  // Puts that reached a held key while it was held (each attempt, retries too).
+  int held_put_attempts(const std::string& k) {
+    std::lock_guard<std::mutex> g(gate_mu_);
+    auto it = held_put_attempts_.find(k);
+    return it == held_put_attempts_.end() ? 0 : it->second;
+  }
 
  private:
+  std::atomic<int> in_flight_{0};
   bool readable(int fd) {
     while (!stop_) {
       pollfd p{fd, POLLIN, 0};
@@ -135,10 +167,27 @@ class KvServer {
   rkv::ResponseBody handle(const rkv::Request& q) {
     const bool write =
         std::holds_alternative<rkv::Put>(q.kind) || std::holds_alternative<rkv::Delete>(q.kind);
+    struct InFlight {
+      std::atomic<int>* n;
+      ~InFlight() {
+        if (n) --*n;
+      }
+    } in_flight{write ? &in_flight_ : nullptr};
     if (write) {
+      ++in_flight_;
+      const auto* p = std::get_if<rkv::Put>(&q.kind);
+      const std::string key = p ? str(p->key) : str(std::get<rkv::Delete>(q.kind).key);
       std::unique_lock<std::mutex> lk(gate_mu_);
       gate_cv_.wait(lk, [&] { return !held_ || stop_; });
+      if (held_keys_.count(key)) {
+        if (p) ++held_put_attempts_[key];
+        ++key_waiting_;
+        gate_cv_.wait(lk, [&] { return !held_keys_.count(key) || stop_; });
+        --key_waiting_;
+      }
     }
+    if (write && write_delay_us > 0)
+      std::this_thread::sleep_for(std::chrono::microseconds(write_delay_us.load()));
     std::lock_guard<std::mutex> g(mu_);
     ++requests_;
     if (write && reject_writes) return rkv::Error{"refused by the test"};
@@ -215,6 +264,9 @@ class KvServer {
   std::mutex gate_mu_;
   std::condition_variable gate_cv_;
   bool held_ = false;
+  std::set<std::string> held_keys_;               // under gate_mu_
+  std::map<std::string, int> held_put_attempts_;  // under gate_mu_
+  std::atomic<int> key_waiting_{0};
 };
 
 }  // namespace rkv_test

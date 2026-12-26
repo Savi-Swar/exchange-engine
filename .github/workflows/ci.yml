@@ -178,6 +178,14 @@ jobs:
           cmake -S . -B build-raft-tcp -G Ninja -DCMAKE_BUILD_TYPE=Release -DEXCHANGE_BUILD_GRPC=ON -DEXCHANGE_BUILD_TESTS=ON
           cmake --build build-raft-tcp --target raft_tcp_test
           ./build-raft-tcp/src/server/raft_tcp_test
+      # raft_host_rkv_tests runs RaftHost (it needs the gRPC stubs, so only this job can
+      # build it) on the rkv store over the in-process rkv double (issue 213): an own
+      # compaction counts no entry whose Put is queued; a stop with the image's
+      # manifest Put unanswered returns within the bound, as an abandoned write.
+      - name: RaftHost on the rkv double (own compaction, stop during a publish)
+        run: |
+          cmake --build build-raft-tcp --target raft_host_rkv_tests
+          ./build-raft-tcp/tests/raft_host_rkv_tests
       - name: End-to-end smoke (1 shard, 20k messages) and log determinism
         run: |
           mkdir -p /tmp/shard0

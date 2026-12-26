@@ -74,6 +74,19 @@ class LogStore {
   // trailing_durability() says.
   virtual void replace_log(Index base, Term base_term, const std::vector<Entry>& log) = 0;
 
+  // Optional: a compaction and nothing else. The log is unchanged but for its
+  // entries at or below `base`, which a snapshot the store already holds covers
+  // (save_snapshot() or publish_snapshot() of `base` or later has returned). No
+  // entry above `base` changes, so durable_index() does not move. The host calls
+  // it in place of replace_log() for such a change, and then append() for what is
+  // new. False: not supported (or no such snapshot is held yet), and the host
+  // calls replace_log() as before.
+  virtual bool compact(Index base, Term base_term) {
+    (void)base;
+    (void)base_term;
+    return false;
+  }
+
   // log[from..] are new behind what the store holds; `last` is the index of
   // log.back(). Durable on return unless trailing_durability().
   virtual void append(const std::vector<Entry>& log, std::size_t from, Index last) = 0;

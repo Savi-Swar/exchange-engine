@@ -157,8 +157,6 @@ INNER_TEST = """
 import subprocess, sys
 from pathlib import Path
 
-import pytest
-
 FAKE_CELL = {fake!r}
 
 
