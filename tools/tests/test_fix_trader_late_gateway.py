@@ -32,6 +32,8 @@ from exchange_sdk.compete_week import reconcile
 from exchange_sdk.leaderboard import compute
 from test_fix_gateway_shutdown import BUILD, GATEWAY, SERVER, shard, wait_port
 
+from exchange_tools import procstop
+
 HOST = BUILD / "sdk" / "cpp" / "sdk_bot_host"
 WSGW = BUILD / "src" / "server" / "md_ws_gateway"
 
@@ -76,7 +78,7 @@ class Venue:
     def stall_gateway_later(self) -> threading.Thread:
         def run() -> None:
             time.sleep(STALL_FROM_S)
-            os.kill(self.gw.pid, signal.SIGSTOP)
+            procstop.sigstop(self.gw)  # the stall is STALL_S of a stopped gateway
             time.sleep(STALL_S)
             os.kill(self.gw.pid, signal.SIGCONT)
 

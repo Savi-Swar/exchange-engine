@@ -34,6 +34,7 @@ import grpc
 import pytest
 from exchange_sdk.ports import free_port
 
+from exchange_tools import procstop
 from exchange_tools.procstop import stop
 
 REPO = Path(__file__).resolve().parents[2]
@@ -90,7 +91,7 @@ def test_a_connection_reset_before_accept_does_not_stop_the_server_accepting(tmp
         while fresh_connect(addr) != "ok":
             assert time.time() < end, "the server never answered"
             time.sleep(0.05)
-        p.send_signal(signal.SIGSTOP)  # so the connection waits in the accept queue
+        procstop.sigstop(p)  # stopped, so the connection waits in the accept queue
         try:
             for _ in range(3):
                 reset_before_accept(port)

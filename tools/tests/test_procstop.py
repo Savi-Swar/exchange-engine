@@ -323,14 +323,38 @@ def test_sigstop_fails_on_a_process_that_does_not_stop(tmp_path, monkeypatch):
     try:
         assert p.stdout.readline() == "ready\n"
         monkeypatch.setattr(procstop, "is_stopped", lambda pid: False)
+        monkeypatch.setattr(procstop, "thread_states", lambda pid: {"R": 2, "S": 3})
         t0 = time.monotonic()
         try:
             procstop.sigstop(p, timeout=0.2)
         except AssertionError as e:
-            assert "not stopped 0.2 s after SIGSTOP" in str(e)
+            assert str(e) == (
+                f"pid {p.pid} not stopped 0.2 s after SIGSTOP: thread states {{'R': 2, 'S': 3}}"
+            )
         else:
             raise AssertionError("sigstop returned for a process that never read as stopped")
         assert time.monotonic() - t0 < 3
+    finally:
+        p.send_signal(signal.SIGCONT)
+        p.kill()
+        p.wait()
+
+
+def test_thread_states_reads_a_real_child_running_then_stopped():
+    """thread_states() on a real child: no T while it runs; only T once stopped
+    (on Linux one count per thread, elsewhere the process state)."""
+    p = subprocess.Popen(
+        [sys.executable, "-c", "print('ready', flush=True)\nimport time\ntime.sleep(60)\n"],
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        assert p.stdout.readline() == "ready\n"
+        running = procstop.thread_states(p.pid)
+        assert running and "T" not in running, running
+        procstop.sigstop(p)
+        stopped = procstop.thread_states(p.pid)
+        assert stopped and set(stopped) <= {"T", "t"}, stopped
     finally:
         p.send_signal(signal.SIGCONT)
         p.kill()

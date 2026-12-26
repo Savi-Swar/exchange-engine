@@ -2742,7 +2742,7 @@ def test_a_stopped_follower_does_not_hold_the_others_and_catches_up(tmp_path, tr
         run_orders(c, lead, 1, 20)
         stopped = (lead + 1) % 3
         failed = c.answer(lead).step_failures
-        c.procs[stopped].send_signal(signal.SIGSTOP)
+        procstop.sigstop(c.procs[stopped])  # returns once it has stopped: kill() returns before
         try:
             nxt = 21
             for _ in range(6):
@@ -3045,7 +3045,7 @@ def test_a_replica_stops_while_a_stream_write_is_stopped(tmp_path, transport):
         run_orders(c, lead, 1, 20)
         stopped = (lead + 1) % 3
         failed = c.answer(lead).step_failures
-        c.procs[stopped].send_signal(signal.SIGSTOP)
+        procstop.sigstop(c.procs[stopped])  # returns once it has stopped: kill() returns before
         try:
             nxt = 21
             for _ in range(3):
@@ -3581,7 +3581,7 @@ def test_an_installed_image_ends_market_data_streams_with_the_dropped_flag(tmp_p
         while not batches and time.time() < end:
             time.sleep(0.01)
         assert batches, "no snapshot from the follower"
-        c.procs[follower].send_signal(signal.SIGSTOP)
+        procstop.sigstop(c.procs[follower])  # returns once it has stopped: kill() returns before
         try:
             for k in range(41, 161):
                 # from the leader: starting at the stopped follower cost each call
@@ -3636,7 +3636,7 @@ def test_an_installed_image_ends_drop_copy_streams_with_the_dropped_flag(tmp_pat
         while not batches and time.time() < end:  # the first heartbeat (200 ms idle)
             time.sleep(0.01)
         assert batches, "no heartbeat from the follower's drop copy"
-        c.procs[follower].send_signal(signal.SIGSTOP)
+        procstop.sigstop(c.procs[follower])  # returns once it has stopped: kill() returns before
         try:
             for k in range(41, 161):
                 submit_following_leader(c, k, start=leader)
@@ -4347,7 +4347,7 @@ def test_no_order_is_acknowledged_on_one_put_of_three_or_lost_with_the_leader(tm
             assert e.code() == grpc.StatusCode.DEADLINE_EXCEEDED, e
         c.kill(lead)  # its Put of order 6 never went out
         slow_store(c, lead, 0)
-        c.procs[second].send_signal(signal.SIGSTOP)
+        procstop.sigstop(c.procs[second])  # stopped before the others start: no vote, no reply
         stopped = second
         c.start(third)
         c.start(lead)
