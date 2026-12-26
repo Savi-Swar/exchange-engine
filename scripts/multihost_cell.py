@@ -152,6 +152,16 @@ def wait_port(port: int, proc: subprocess.Popen, timeout: float = 20) -> None:
     raise RuntimeError(f"port {port} never opened")
 
 
+def three_ports(p: int | list[int]) -> list[int]:
+    """Shard i's port: base + i on the cell's runners, or a list of 3 given ports
+    (tests: each one checked free, never a base whose neighbours nobody checked)."""
+    if isinstance(p, int):
+        return [p + i for i in range(3)]
+    if len(p) != 3 or len(set(p)) != 3:
+        raise ValueError(f"3 distinct ports needed, got {p}")
+    return list(p)
+
+
 class Shards:
     """3 exchange_server processes with fresh log directories."""
 
@@ -159,14 +169,15 @@ class Shards:
                  trace: bool = False):  # fmt: skip
         self.build, self.arm, self.dirs, self.procs = build, arm, [], []
         self.trace = trace
-        self.bports = [ports["binary"] + i for i in range(3)]
+        self.gports = three_ports(ports["grpc"])
+        self.bports = three_ports(ports["binary"])
         for i in range(3):
             d = work / f"{name}-s{i}"
             d.mkdir(parents=True)
             args = [
                 str(build / "src/server/exchange_server"),
                 "--port",
-                str(ports["grpc"] + i),
+                str(self.gports[i]),
                 "--shard",
                 str(i),
                 "--shards",
