@@ -4310,6 +4310,40 @@ def test_a_leader_with_a_slow_rkv_store_keeps_its_seat(tmp_path):
     assert not killed, killed
 
 
+OFF_LOOP_LINE = re.compile(
+    r"replica (\d+): rkv store: (\d+) images published and (\d+) compactions off the loop; "
+    r"the loop waited for (\d+) meta, (\d+) snapshot and (\d+) replace requests"
+)
+
+
+@RKV_STORE
+def test_the_leaders_own_compactions_cost_its_loop_no_rkv_request(tmp_path):
+    """Issue 213: on the rkv store the image thread publishes the leader's own image
+    (chunks and manifest on the store's low queue) and the loop's share of the
+    compaction is a save_snapshot() that sends nothing and a compact() it does not
+    wait on; the covered entries are deleted on the low queue. So over several own
+    compactions the leader's loop waits for no snapshot and no replace request (the
+    store's counts, printed at exit: RkvLogStore::~RkvLogStore)."""
+    c = Cluster(tmp_path, extra=["--snapshot-every", "20"])
+    for i in range(3):
+        c.start(i)
+    try:
+        lead = c.leader()
+        run_orders(c, lead, 1, 90)
+        c.wait_converged()
+        lead = c.leader()
+    finally:
+        killed = c.stop()
+    assert not killed, killed
+    text = (tmp_path / f"r{lead}" / "stderr.log").read_text(errors="replace")
+    got = [tuple(int(x) for x in m.groups()) for m in OFF_LOOP_LINE.finditer(text)]
+    assert got, f"no store count line from the leader {lead}\n{text[-2000:]}"
+    replica, images, compactions, _meta, snapshot, replace = got[-1]
+    assert replica == lead
+    assert images >= 3 and compactions >= 3, got[-1]  # 90 orders, an image every 20
+    assert (snapshot, replace) == (0, 0), got[-1]
+
+
 @RKV_STORE
 def test_no_order_is_acknowledged_on_one_put_of_three_or_lost_with_the_leader(tmp_path):
     """The commit rule the writer thread rests on (raft::Config::durable_acks): an

@@ -266,12 +266,15 @@ Shape shape_of(const raft::PersistentState& ps) {
 // new one: a snapshot that is one of the two, a log that continues it with
 // consecutive indexes and terms that never decrease, each entry carrying the
 // term the old or the new log had at that index.
+// `also`: snapshots an op stores on its way from the old state to the new one.
+using Snaps = std::vector<std::pair<raft::Index, raft::Term>>;
 void check_state(const raft::PersistentState& ps, const Shape& before, const Shape& after,
-                 const std::string& where) {
+                 const std::string& where, const Snaps& also = {}) {
   SCOPED_TRACE(where);
-  ASSERT_TRUE((ps.snapshot_index == before.si && ps.snapshot_term == before.st) ||
-              (ps.snapshot_index == after.si && ps.snapshot_term == after.st))
-      << "snapshot " << ps.snapshot_index;
+  bool known = (ps.snapshot_index == before.si && ps.snapshot_term == before.st) ||
+               (ps.snapshot_index == after.si && ps.snapshot_term == after.st);
+  for (const auto& [i, t] : also) known = known || (ps.snapshot_index == i && ps.snapshot_term == t);
+  ASSERT_TRUE(known) << "snapshot " << ps.snapshot_index;
   raft::Term prev = ps.snapshot_term;
   for (std::size_t i = 0; i < ps.log.size(); ++i) {
     const auto& e = ps.log[i];
@@ -289,7 +292,8 @@ void check_state(const raft::PersistentState& ps, const Shape& before, const Sha
 // and then, for every prefix of the Puts and Deletes `op` sent, loads a fresh
 // store from the map as it stood after that prefix.
 void every_crash_point(const std::function<void(rkv::RkvLogStore&)>& setup,
-                       const std::function<void(rkv::RkvLogStore&)>& op, std::size_t want_requests_at_least) {
+                       const std::function<void(rkv::RkvLogStore&)>& op, std::size_t want_requests_at_least,
+                       const Snaps& also = {}) {
   KvServer s;
   Shape before, after;
   rkv_test::Kv kv0;
@@ -318,7 +322,8 @@ void every_crash_point(const std::function<void(rkv::RkvLogStore&)>& setup,
     t.set_kv(kv);
     rkv::RkvLogStore st(options(t));
     const auto ps = st.load();
-    check_state(ps, before, after, "crash after " + std::to_string(n) + " of " + std::to_string(ms.size() - mark));
+    check_state(ps, before, after, "crash after " + std::to_string(n) + " of " + std::to_string(ms.size() - mark),
+                also);
     // And what load() repaired loads again to the same state.
     const auto again = load_fresh(t);
     EXPECT_EQ(again.log.size(), ps.log.size());
@@ -756,13 +761,10 @@ TEST(RkvLogStoreOffLoop, ACrashRightAfterACompactionWithNoDeleteYetLoads) {
     kv0 = s.kv();
     mark = s.applied_count();
     st.start([] {});
-    s.hold_writes();  // the compaction's first Delete waits here
-    EXPECT_TRUE(st.publish_snapshot(6, 1, image(70)) || true);
-    ASSERT_TRUE(eventually([&] { return s.writes_in_flight() == 1; }));
-    s.release_writes();
+    EXPECT_TRUE(st.publish_snapshot(6, 1, image(70)));  // returns once the manifest is in
     st.drain();
     at_manifest = s.applied_count() - mark;
-    s.hold_writes();
+    s.hold_writes();  // the compaction's first Delete waits here
     ASSERT_TRUE(st.compact(6, 1));
     ASSERT_TRUE(eventually([&] { return s.writes_in_flight() == 1; })) << "the first covered Delete";
     after_compact = s.applied_count() - mark;  // compact's high job ran; it sent nothing
@@ -814,7 +816,7 @@ TEST(RkvLogStoreOffLoop, CrashAtEveryPointOfPublishCompactAndAppendsInterleaved)
                       st.drain();
                       st.stop();
                     },
-                    5 + 1 + 4 + 4 + 3 + 1 + 5 + 2);
+                    5 + 1 + 4 + 4 + 3 + 1 + 5 + 2, {{4, 1}});
 }
 
 // A snapshot installed from a leader whose log conflicts at its index, while an
@@ -832,7 +834,7 @@ TEST(RkvLogStoreOffLoop, CrashAtEveryPointOfAConflictingInstallWithGarbagePendin
         st.drain();
         st.stop();
       },
-      2 + 1 + 3 + 1 + 4 + 2 + 1 + 4);
+      2 + 1 + 3 + 1 + 4 + 2 + 1 + 4, {{4, 1}});
 }
 
 TEST(RkvLogStoreOffLoop, TheMarkerDeleteComesBeforeAnyPutOfTheReplacement) {
