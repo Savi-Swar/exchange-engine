@@ -239,6 +239,8 @@ scripts/ci-local.sh            # --no-docker --no-python --no-smoke --no-asan to
 # rkv client (src/rkv/, DESIGN.md section 15): codec + client tests, then the live kit on Actions
 ctest --test-dir build -R "Rkv"
 gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-engine in rkv.yml + fixtures/rkv/SOURCE
+# CI bar: ci.yml's grpc-build passes 737 and skips 6, the six being test_replication.py's rkv-only
+#   store-down and streams tests; rkv.yml's replication-on-rkv runs them on every main push that is not docs-only (top-level *.md, bench/)
 # kubernetes (kind): docker build -t exchange-engine:dev . then k8s/README.md; k8s/podkill.sh times pod recovery
 #   k8s/podkill_phases.py --kills N --out F: the same kill split into phases (old pod stopped, gone, new pod
 #   running, Ready) by one kubectl get per poll. The scored run (bench/predictions/2026-12-21-podkill.md):
