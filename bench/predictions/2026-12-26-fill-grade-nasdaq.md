@@ -159,3 +159,13 @@ venues on one date, one run each: reported, never scored.
 ## Results
 
 (empty until the scored dispatch)
+
+## Addendum, 2026-12-26 (before the pin; the preflight's outcome, before any dispatch that downloads the day)
+
+The preflight ran once, at the pushed commit `5e0b2530222ff42310a51441adb4711ca2467433`:
+offload run 52012811659 on ubuntu-latest (Ubuntu 26.04.1 LTS), `bash
+scripts/fillgrade_job.sh --nasdaq --preflight`. Its log shows `--- rc=0`, `--- reaped 0`
+and `--- alive after the group kill: 0`. The tool built. HEAD `content-length` was
+3,524,013,057, matching. The runner had 89,481,188 KB free, more than twice the file. The
+last line was `fillgrade_job preflight ok`. Nothing was downloaded, and the run gave no
+figure any claim reads. Nothing above this addendum changes.
