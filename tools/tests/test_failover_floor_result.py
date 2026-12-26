@@ -391,3 +391,31 @@ def test_readme_quotes_the_result():
         "any arm, fsync off the loop included (see Failover tail)."
     ) in x
     assert not any(C["rows"][arm]["met"] for arm in ARMS)
+
+
+def test_addendum_route_and_headers():
+    """The addendum's fixed facts that no result field holds: the pushed prefix it follows, the
+    route off main, when Control set the rules, and the table headers' units."""
+    t = tail()
+    x = flat(t)
+    assert "The text above, up to and including the 12:02 addendum, was pushed" in x
+    assert "## Addendum (2026-12-25 12:02 UTC" in PRED.read_bytes()[:35919].decode()
+    slot1 = next(r for r in J["runs"] if r["slot"] == 1)
+    assert slot1["ref"] == "main"
+    assert (
+        "Scored dispatch 1 ran on main at that commit. Main then moved past it (to `b4b884e`, "
+        "PR 204, then `d2f3e1d`, PR 201), so later dispatches used the annotated tag"
+    ) in x
+    assert "**Series rules (set by Control before dispatch 2).**" in x
+    gate_ms = fs.kills_floor_gate.STALL_NS // 1_000_000
+    minutes = int(A["sync"]["killfree_minutes"])
+    lines = t.splitlines()
+    assert (
+        f"| job | CPU | disk | gate: stalls of {gate_ms} ms or more | status | "
+        "probe stalls an hour, scored blocks |"
+    ) in lines
+    assert (
+        f"| arm | scored kills | slow kills | μ_lo | μ_hi | kill-free elections ({minutes} min) | "
+        "unexcluded slow kills (secondary) |"
+    ) in lines
+    assert "**Description (addendum 3; never on the verdict).**" in x
