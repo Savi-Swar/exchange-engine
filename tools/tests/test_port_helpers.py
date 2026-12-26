@@ -19,13 +19,22 @@ there is no UDP exemption.
 The rule, per function (any name, def or async def) in tools/tests, recursively, conftest.py
 included: a socket is bound to a port-0 address (bind or socket.create_server; a tuple or a
 list, IPv4 or IPv6, the port or the whole address as a literal or a name assigned one in the
-same function), the port is read with getsockname(), and either
+same function), the port is read with getsockname() (into a name, a tuple unpack such as
+`_, port = s.getsockname()`, or an annotated `port: int = ...`), and either
   - a return gives back the port (getsockname() or a name assigned from it) and not the
     socket, or
-  - the socket is the target of a `with` block and the port is used after that block.
+  - the socket is the target of a `with` block and the port is used after that block, in
+    the same statement list.
 
 What it still misses, so a reviewer reads these by hand:
   - a socket released by an explicit close() inside a function that does not return the port;
+  - a port name assigned more than once in the function (`port = None` first): only names
+    assigned once are followed;
+  - the port used after an enclosing block rather than after the `with` itself (the `with`
+    inside a try/finally or an if, the port used after that);
+  - a bare create_server(...) (`from socket import create_server`) and a socket held in an
+    attribute (`with socket.socket() as self.s`, `self.s.bind(...)`): only `x.create_server`
+    calls and plain names are read;
   - a port passed on through an attribute, a container or a global, not a return;
   - a port or address computed or passed in rather than assigned a literal in the function;
   - a lambda;
@@ -36,7 +45,11 @@ What it still misses, so a reviewer reads these by hand:
 from __future__ import annotations
 
 import ast
+import importlib.util
+import socket
 from pathlib import Path
+
+from exchange_sdk.ports import free_port
 
 TESTS = Path(__file__).resolve().parent
 MOVED = ("test_connect_first.py", "test_multihost_score.py", "test_multihost_trace.py",
@@ -115,11 +128,36 @@ def _gives_socket(e: ast.AST, socks: set[str]) -> bool:
     )
 
 
+def _port_targets(node: ast.AST, socks: set[str]) -> set[str]:
+    """Names node assigns a port read from one of socks: `port = s.getsockname()[1]`,
+    `_, port = s.getsockname()` (every name in the tuple) or `port: int = ...`."""
+    if isinstance(node, ast.Assign) and len(node.targets) == 1:
+        target, value = node.targets[0], node.value
+    elif isinstance(node, ast.AnnAssign) and node.value is not None:
+        target, value = node.target, node.value
+    else:
+        return set()
+    if not _reads_port(value, socks):
+        return set()
+    if isinstance(target, (ast.Tuple, ast.List)):
+        return {e.id for e in target.elts if isinstance(e, ast.Name)}
+    return {target.id} if isinstance(target, ast.Name) else set()
+
+
+def _ports(within: list[ast.stmt] | ast.AST, socks: set[str], once: set[str]) -> set[str]:
+    nodes = within if isinstance(within, list) else [within]
+    return {k for top in nodes for n in ast.walk(top) for k in _port_targets(n, socks)} & once
+
+
 def releases_port_0(fn: ast.AST) -> bool:
     socks = _port_0_sockets(fn)
     if not socks:
         return False
-    ports = {k for k, v in _assigned(fn).items() if _reads_port(v, socks)}
+    stores = [
+        n.id for n in ast.walk(fn) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)
+    ]
+    once = {k for k in stores if stores.count(k) == 1}  # a name assigned twice is not followed
+    ports = _ports(fn, socks, once)
     for n in ast.walk(fn):
         if not (isinstance(n, ast.Return) and n.value is not None):
             continue
@@ -136,9 +174,7 @@ def releases_port_0(fn: ast.AST) -> bool:
                     continue
                 held = {v.id for v in (it.optional_vars for it in st.items)
                         if isinstance(v, ast.Name)} & socks  # fmt: skip
-                inner = {k for k in ports if any(
-                    isinstance(a, ast.Assign) and isinstance(a.targets[0], ast.Name)
-                    and a.targets[0].id == k for s in st.body for a in ast.walk(s))}  # fmt: skip
+                inner = _ports(st.body, socks, once)
                 if held and inner and any(_loads(s) & inner for s in body[i + 1 :]):
                     return True
     return False
@@ -198,6 +234,13 @@ def test_the_check_flags_by_behaviour_not_by_name():
     port_name = "def p():\n    q = 0\n    with socket.socket() as s:\n" \
                 "        s.bind(('127.0.0.1', q))\n        return s.getsockname()[1]\n"  # fmt: skip
     assert releasing_functions(port_name) == [1]
+    unpacked = helper("p", TCP, ret="port").replace(
+        "        return port", "        _, port = s.getsockname()\n    return port"
+    )
+    assert releasing_functions(unpacked) == [1]
+    annotated = "def test_x():\n    with socket.socket() as s:\n        s.bind(('', 0))\n" \
+                "        port: int = s.getsockname()[1]\n    start_server(port)\n"  # fmt: skip
+    assert releasing_functions(annotated) == [1]
     asyncdef = "async " + helper("p", TCP)
     assert releasing_functions(asyncdef) == [1]
     server = "def p():\n    with socket.create_server(('127.0.0.1', 0)) as s:\n" \
@@ -223,3 +266,17 @@ def test_the_check_allows_a_socket_kept_while_its_port_is_used():
     sdk = "def free_udp_port():\n    p = free_port()\n    with socket.socket() as s:\n" \
           "        s.bind(('0.0.0.0', p))\n    return p\n"  # fmt: skip
     assert releasing_functions(sdk) == []  # a non-zero port: no kernel pick
+
+
+def test_free_udp_port_skips_a_port_a_plain_udp_socket_holds(monkeypatch):
+    """test_md_udp_fanout's helper: free_port() gives P (free for TCP), a plain UDP socket
+    holds P, so the helper must go on to the next port Q."""
+    spec = importlib.util.spec_from_file_location("mdudp", TESTS / "test_md_udp_fanout.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    p, q = free_port(), free_port()
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as holder:
+        holder.bind(("0.0.0.0", p))
+        given = iter([p, q])
+        monkeypatch.setattr(mod, "free_port", lambda: next(given))
+        assert mod.free_udp_port() == q
