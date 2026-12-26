@@ -3743,8 +3743,9 @@ QUIET_TICK = ["--raft-tick-ms", "3000"]  # an election timeout of 30 s or more: 
 
 
 class StoreDownCluster(Cluster):
-    """Replica 0 leads; 1 and 2 never campaign (QUIET_TICK), so while the store is down
-    only the leader has a store write pending, and the idle followers have none."""
+    """Replica 0 leads; 1 and 2 never campaign (QUIET_TICK). The leader sends an entry
+    before its own Put of it returns (the rkv store's writer thread), so while the store
+    is down a follower sent an entry has its own write of it pending too."""
 
     def __init__(self, root: Path, more: list[str] | None = None):
         super().__init__(root)
@@ -4191,11 +4192,58 @@ def test_a_running_leader_rides_out_a_store_outage_longer_than_the_grace(tmp_pat
         time.sleep(attempt_s + STOP_GRACE_S + 1.0)
         assert c.procs[0].poll() is None, c.diagnose()
         store.restart_all()
+        for i in range(3):  # followers too: each holds order 2 and retries its Put
+            assert c.procs[i].poll() is None, (i, c.diagnose())
         t.join(15)
         at, ev = submit_following_leader(c, 3, timeout=10)
         assert at == 0 and ev is not None and ev[0].type == ACCEPTED, (at, ev, c.diagnose())
         assert ABANDONED not in c.stderr(0), c.diagnose()
         converged_and_replayed(c, tmp_path, [1, 2, 3])
+    finally:
+        store.restart_all()
+        killed = c.stop()
+    assert not killed, killed
+
+
+@STORE_DOWN
+def test_every_replica_stopped_in_a_store_outage_exits_as_a_crash_and_keeps_its_acks(tmp_path):
+    """The replicas share one rkv cluster, so one outage covers all three. With no stop
+    it ends none of them: the leader sent order 2 before its own Put, so each replica
+    holds it and retries its Put past one request and the grace. A stop of all three
+    then ends each one as a crash, exit EXIT_ABANDONED. Order 1 was acknowledged
+    before the outage, so it is in a majority's store (an entry counts toward a commit
+    only once a replica's Put of it returned), and after the store and all three
+    replicas are back it is accepted exactly once; order 2, never acknowledged, is in
+    every log or in none."""
+    attempt_s = 0.2
+    c = StoreDownCluster(tmp_path, ["--test-rkv-attempt-ms", str(int(attempt_s * 1000))])
+    store = RkvNodes()
+    for i in range(3):
+        c.start(i)
+    try:
+        assert c.leader(30) == 0
+        submit_following_leader(c, 1)
+        c.wait_converged(20)
+
+        store.kill_all()
+        with pytest.raises(grpc.RpcError) as ei:
+            submit(c.stubs[0], 2, timeout=attempt_s + STOP_GRACE_S + 1.0)
+        assert ei.value.code() == grpc.StatusCode.DEADLINE_EXCEEDED
+        for i in range(3):
+            assert c.procs[i].poll() is None, (i, c.diagnose())
+            assert ABANDONED not in c.stderr(i), (i, c.diagnose())
+
+        within = SHUTDOWN_S + attempt_s + STOP_GRACE_S + 3.0
+        for i in range(3):
+            rc, _ = c.signal_and_wait(i, signal.SIGTERM, within)
+            assert rc == EXIT_ABANDONED and ABANDONED in c.stderr(i), (i, rc, c.diagnose())
+
+        store.restart_all()
+        for i in range(3):
+            c.start(i)
+        submit_following_leader(c, 3, timeout=30)
+        ids = converged_and_replayed(c, tmp_path, [1, 3])
+        assert ids.count(2) in (0, 1), ids
     finally:
         store.restart_all()
         killed = c.stop()

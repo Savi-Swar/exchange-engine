@@ -2185,11 +2185,22 @@ the writer, a leader with the store down never sent the entry on, and its
 followers stopped clean. The follower exits 4 because that is what happened: it
 stopped holding an entry it could not store, the state a crash leaves, and on
 restart `load()` and the leader bring it back. A clean exit would say nothing
-held in memory was lost. The outage alone stops no replica, because Unavailable
-is retried forever while one runs. The worst case: the replicas share one rkv
-cluster, so stopping all of them during an outage that covers it makes every
-replica holding an unstored entry exit 4. That entry is then in no store, but no
-client was told it was accepted, so no acknowledged order is lost. A store that answers never
+held in memory was lost. The replicas share one rkv cluster, so one outage covers
+all three. An outage with no stop signal ends no replica: Unavailable is retried
+forever while one runs, so the leader keeps its seat and commits nothing, and the
+followers keep retrying their Puts. A stop of every replica during that outage
+makes each one holding an unstored entry exit 4. No acknowledged order is lost:
+an order is answered only once its entry commits, and an entry counts toward a
+commit only once a replica's Put of it returned (the leader's own included,
+`raft.cpp` `advance_commit`). So an acknowledged order is in a majority's store
+before the outage starts, and an abandoned write only ever holds entries no
+client was told about. `test_a_running_leader_rides_out_a_store_outage_longer_than_the_grace`
+holds the first half for all three replicas.
+`test_every_replica_stopped_in_a_store_outage_exits_as_a_crash_and_keeps_its_acks`
+holds the second: all three exit 4, then the order acknowledged before the
+outage is accepted exactly once after the restart.
+`test_no_order_is_acknowledged_on_one_put_of_three_or_lost_with_the_leader`
+holds the counting rule, and a leader counted before its Put fails it. A store that answers never
 sees the grace, so a write late in a stop completes and the stop is clean, and
 so does a write whose store is back within the grace. The bound with the store
 down: a write can start as late as the gRPC shutdown's 2 s (`kShutdownDeadline`;
