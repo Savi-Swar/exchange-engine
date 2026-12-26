@@ -2205,8 +2205,12 @@ rounds of the replication tests (on rkv, then the same tests on files; main at
 74087d3 and this change interleaved, 10 rounds each, offload runs 51936441156 and
 51946342271), the leader passes of 35 ms or more outside the store-outage tests
 went from 15 (36.0 to 140.2 ms; the largest part a rewrite or a snapshot in 8)
-to 0, the passes of 15 ms or more from 241 to 14, and leader changes above the
-file store's in the same test and round from 4 to 0. Every run passed in both
+to 0, the passes of 15 ms or more from 241 to 14 (75 and 166 in the two runs at
+main, 1 and 13 with this change; the harness keeps only the count of a pass under
+35 ms, so those 14 have no recorded range beyond "under 35 ms"), and leader
+changes above the file store's in the same test and round from 4 to 0. In each
+run both arms share one runner and alternate within each round, the first arm
+swapped every round. Every run passed in both
 arms. `test_the_leaders_own_compactions_cost_its_loop_no_rkv_request` pins the
 mechanism in the rkv job: over the leader's own compactions its loop waits for
 no snapshot and no replace request.
