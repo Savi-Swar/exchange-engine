@@ -4432,6 +4432,60 @@ def test_the_leaders_own_compactions_cost_its_loop_no_rkv_request(tmp_path):
 
 
 @RKV_STORE
+def test_an_own_compaction_counts_no_entry_whose_put_is_still_queued(tmp_path):
+    """Issue 213: the leader's own compaction goes through LogStore::compact(), which
+    changes no entry, so it must not mark the log durable (replace_log() does,
+    having waited for every Put). Each of the leader's Puts takes 2 s, the third
+    replica is down, so an entry commits only once the leader's own Put of it
+    returned. Six orders are sent 0.1 s apart, at log indexes 20 to 25; the image at
+    20 (--image-phase 0) is published on the store's low queue between the Puts of
+    21 and 22, and the loop compacts to 20 while 23 to 25 are still queued. The
+    Puts run one after another, so 9 s after the first order at most four
+    (20 to 23) can have been acknowledged. A compaction that marked the log
+    durable would let the leader count itself for 23 to 25 at about 6 s."""
+    c = Cluster(
+        tmp_path,
+        extra=["--snapshot-every", "20", "--image-phase", "0"],
+        env=lambda i: {"EXCHANGE_TEST_RKV_PUT_DELAY_FILE": str(tmp_path / f"put-delay-{i}")},
+    )
+    for i in range(3):
+        c.start(i)
+    futures, lead = [], None
+    try:
+        lead = c.leader()
+        n = 19 - c.answer(lead).commit_index
+        assert n > 0, c.answer(lead)
+        for k in range(1, n + 1):
+            ev = submit(c.stubs[lead], k, timeout=5.0)
+            assert ev[0].type == ACCEPTED, ev
+        c.wait_converged()
+        x = c.answer(lead)
+        assert x.role == "leader" and x.commit_index == 19 and x.snapshot_index == 0, x
+        c.kill(next(i for i in range(3) if i != lead and c.procs[i] is not None))
+        slow_store(c, lead, 2000)
+        t0 = time.monotonic()
+        for k in range(101, 107):
+            req = pb.OrderRequest(
+                kind=0, side=k % 2, symbol=k % 2, order_id=k, account=1, price=100, qty=1
+            )
+            futures.append(c.stubs[lead].Submit.future(req, timeout=60))
+            time.sleep(0.1)  # one loop pass, so one append job, per order
+        time.sleep(max(0.0, t0 + 9 - time.monotonic()))
+        early = sum(1 for f in futures if f.done())
+        assert early <= 4, f"{early} of 6 acknowledged 9 s in, with each leader Put taking 2 s"
+        slow_store(c, lead, 0)
+        for f in futures:
+            assert f.result().events[0].type == ACCEPTED
+        x = c.answer(lead)
+        assert x.role == "leader" and x.snapshot_index >= 20 and x.commit_index >= 25, x
+    finally:
+        if lead is not None:
+            slow_store(c, lead, 0)
+        killed = c.stop()
+    assert not killed, killed
+
+
+@RKV_STORE
 def test_no_order_is_acknowledged_on_one_put_of_three_or_lost_with_the_leader(tmp_path):
     """The commit rule the writer thread rests on (raft::Config::durable_acks): an
     entry counts toward a commit on a replica only once that replica's Put of it is
