@@ -492,6 +492,12 @@ estimator's error. D23 to D29 are its decisions; nothing is built yet.
   - LOBSTER sample files (another venue and year, and no truth check behind them).
 - **Why:** one day of one venue whose L3 queue the handler already rebuilds and D12 has
   checked, on a download path Project A proved.
+- **The day is not unseen.** Project A read it (D12, DESIGN.md 5.6 and 19.1). The
+  past-display class that D24 refuses as a fill, which is the main difference between
+  `l3_fifo` and truth (D25), was found on this day and counted exactly (2,686 C
+  executions). So any claim about `l3_fifo` against truth is informed by those counts, not
+  blind, and the prediction says so. No estimator's fills, queue error or P&L has been
+  computed on the day.
 - Savi:
 
 ## D24. Truth: the hypothetical order, and when it is truly filled
@@ -523,7 +529,10 @@ estimator's error. D23 to D29 are its decisions; nothing is built yet.
       hidden order at p executes only after the displayed queue at p, the regular order
       included, and one below p only after every displayed order at p. Under that rule a
       P at p cannot print while displayed orders at p remain, so (c) should fire only in
-      the same-nanosecond window below; the run counts how often it fires, as a check.
+      the same-nanosecond window below. Set before the run: the result reports how many
+      regular orders' truth fills came first from (c) while displayed orders at p were
+      still present; if that is not 0, the headline metrics are also reported with (c)
+      turned off.
   - **Not a fill:** an E or C on an order ahead (it moves the order up), and a C priced
     past the display price. That is D12's class: such an order ranks at a better,
     non-displayed price, so it is ahead of every displayed order at p whenever it joined
@@ -535,13 +544,21 @@ estimator's error. D23 to D29 are its decisions; nothing is built yet.
   - **Withdrawn**, worth 0, at the first of:
     - a better price on the same side (an A, F or U above p): the order is no longer at
       the best (Moallemi and Yuan's rule);
-    - the level at p holding no displayed order, unless a fill event (a) to (c), or a sell
-      added at or below p, follows in the same nanosecond, which is a fill. This extends
-      Moallemi and Yuan's "every other order cancelled" rule to a level emptied by
-      executions, so the order never sits alone at a price no real order holds; a sweep
-      that went on past p would have reached it;
+    - the level at p holding no displayed order, unless a fill event of the same model,
+      or a sell added at or below p, follows in the same nanosecond, which is a fill. For
+      truth the fill events are (a) to (c); for each estimator they are its own fill rule
+      on its own data (D25), never truth's. The emptying and an opposite add are both
+      visible in L2. This extends Moallemi and Yuan's "every other order cancelled" rule
+      to a level emptied by executions, so the order never sits alone at a price no real
+      order holds; a sweep that went on past p would have reached it;
     - the stock's trading state leaving `T` (an H message);
     - 15:59:00, so every 60 s markout ends by 16:00, before the closing cross.
+  - **Decisions are final at the end of each nanosecond.** A fill or withdrawal stamped t
+    reads only messages stamped t or earlier: the same-nanosecond rule above looks ahead
+    within one nanosecond at most, and nothing stamped later changes it.
+  - **Non-printable C** executions are truth executions (they fill or advance the order
+    by the rules above); L2 has no print for them and sees a size drop, a cancel to the
+    estimators. E has no printable flag and is always a print.
 - **Alternatives:**
   - Moallemi and Yuan's fill rule as written (any later order at p executes, whatever the
     C's price): it counts D12's past-display executions as fills. Kept as the `l3_fifo`
@@ -568,20 +585,23 @@ estimator's error. D23 to D29 are its decisions; nothing is built yet.
 - **Default:** seven estimators, each fed only what a backtester with that data has, and
   each with no parameter fitted to the day.
   - **The L2 stream:** for every ITCH message on a sampled stock, the displayed size at the
-    affected price before and after, and a print (price, shares, time) for each printable
-    E, each printable C at the C's price, and each P. An ITCH message is either a trade or
-    a depth change, so this stream tells a depth drop from a trade exactly: the best case
-    for a market-by-price backtester. Snapshot or bar data would do worse; the result says
-    so and does not measure it.
+    affected price before and after, and a print (price, shares, time) for each E (E has
+    no printable flag), each C marked printable, at the C's price, and each P. An ITCH
+    message is either a trade or a depth change, so this stream tells a depth drop from a
+    trade exactly: the best case for a market-by-price backtester. Snapshot or bar data
+    would do worse; the result says so and does not measure it.
   - All share D24's placement and withdrawal rules, which L2 can see, and differ only in
-    when they call an order filled. For a buy at p, with Q̂ the estimated shares ahead:
+    when they call an order filled; the same-nanosecond exception uses each estimator's
+    own fill rule (D24). For a buy at p, with Q̂ the estimated shares ahead:
   1. **`on_touch`:** filled at the first print at or below p. No queue (a bar backtest's
      "the low reached the limit").
   2. **`on_through`:** filled at the first print below p. No queue.
   3. **The queue family:** Q̂ starts at the displayed size at p at placement (the back of
      the level). A print at p of v shares fills the order if v > Q̂, and otherwise takes v
-     off Q̂. A print below p fills it. A size increase at p is behind it. A size drop of Δ
-     at p with no print at p is a cancel to a backtester (D12's past-display executions
+     off Q̂ (a restatement: hftbacktest rounds a negative Q̂ to whole lots, which differs
+     from v > Q̂ when Q̂ is fractional, as under `queue_prorata` and `queue_power2`). A
+     print below p fills it. A size increase at p is behind it. A size drop of Δ at p
+     with no print at p is a cancel to a backtester (D12's past-display executions
      land here: they print one cent away). Then, with L the size before the drop, and
      Q̂ = min(Q̂, size after) in every variant:
      - **`queue_none`:** no cancel is ahead (hftbacktest's `RiskAdverseQueueModel`);
@@ -595,9 +615,10 @@ estimator's error. D23 to D29 are its decisions; nothing is built yet.
        draw.
   4. **`l3_fifo`:** the exact queue from L3, by display price (hftbacktest's
      `L3FIFOQueueModel`, and Moallemi and Yuan's rule as written): filled when an order
-     displayed at p that joined after it executes, whatever a C's price, or when an order
-     displayed below p executes; P is not used. It differs from truth only on D12's
-     past-display executions and on P.
+     displayed at p that joined after it executes, whatever a C's price, or when an
+     execution is priced below p; P is not used. It differs from truth only where a C's
+     price is not its order's display price (D12's class, known from Project A, D23) and
+     on P.
   - The hftbacktest models are read at commit 5f3ec40 (MIT,
     `hftbacktest/src/backtest/models/queue.rs`, 2026-12-26) and restated here; no code is
     copied.
@@ -642,7 +663,8 @@ estimator's error. D23 to D29 are its decisions; nothing is built yet.
     - nothing is fitted on the day (n = 2 is hftbacktest's example, not a fit);
     - the markout reads the mid after the fill: it is the outcome being scored, the same
       for every estimator and truth, never an input to a decision.
-    - A test checks that cutting the input at any time changes no decision made before it.
+    - A test checks that cutting the input at any nanosecond boundary changes no decision
+      stamped before the cut (D24: decisions are final at the end of each nanosecond).
 - **Alternatives:**
   - rank by the whole day's executions (the sample then depends on the afternoon it is
     scored on);
@@ -690,8 +712,8 @@ estimator's error. D23 to D29 are its decisions; nothing is built yet.
     minute after the execution, in ticks, 0 if not filled;
   - the yardstick: the front (their "touch") order's value minus the regular (back)
     order's, the value of queue position. In their Table 3 (nine large-tick stocks,
-    NASDAQ ITCH, August 2013) the simulated regular values are −0.04 to 0.15 ticks, the
-    touch values 0.03 to 0.31, and the gap 0.05 to 0.17 ticks.
+    NASDAQ ITCH, averaged over 30 trading days in 2013) the simulated regular values are
+    −0.04 to 0.15 ticks, the touch values 0.03 to 0.31, and the gap 0.05 to 0.17 ticks.
   - Not taken: their parametric model (its calibration needs trade-size, price-jump and
     cancel fits and a market-impact constant from other data) and their 0.3-tick rebate.
 - **Default:**
@@ -730,11 +752,19 @@ estimator's error. D23 to D29 are its decisions; nothing is built yet.
   - one C++ observer on `Handler` (as D12's `TruthStudy`) runs truth and the seven
     estimators in one pass over the day; the reduction to aggregates runs in the same
     offload job (Python with `-I`);
+  - D17's "no Python" holds for the file: only the C++ tool reads the ITCH file. Python
+    reads only the observer's per-order output, which is written beside the downloaded
+    file in its own directory, outside the artifact directory, never printed or
+    uploaded, and deleted with the file at the end of the job;
   - a dry run on synthetic ITCH first, then a frozen prediction with its scorer, cleared
     by a verifier, before any BX run; the primary claim and bands are set there;
   - the scored run on offload: one job in flight, judged by `--- rc=`, raw aggregate JSON
     written after each part, jobs of about 10 minutes or split by stock. Nothing is timed,
-    so the CPU model is recorded but not gated;
+    so the CPU model is recorded but not gated. If the run is split by stock, a complete
+    dispatch means every part completed, each with the same stock set: every part
+    computes the 50 by the D26 rule in its own pass, and the parts must agree on the
+    set's counts (stocks, and large-tick stocks among them) or the dispatch is
+    incomplete; no stock list or digest leaves the runner (D11);
   - stopping rule: the scored result is the first dispatch that completes with the sha256
     matching; a dispatch that ends with no result may be repeated twice; no dispatch after
     a result has been read.
