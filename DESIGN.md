@@ -2154,18 +2154,25 @@ between a send and a Put, a committed entry is in rkv for a majority.
 `save_meta()`, `save_snapshot()` and `replace_log()` still return only once rkv
 acknowledged their requests, and they run behind every append queued before
 them, so a truncation never lands ahead of the Puts it replaces. Before this, the
-loop waited for every Put before anything left the node. On the runners a leader
-pass then took 57 to 124 ms in a burst (one Put per entry), against election
-timeouts of 50 to 85 ms, and main's replication-on-rkv run 51875164541 failed
-twice on leader moves.
+loop waited for every Put before anything left the node. In the CI-matched
+offload rounds 12 to 21 at 123edb8 (runs 51885471563 and 51888220698), the 13
+leader passes of 35 ms or more spent mostly on appends (one Put per entry) took
+38.1 to 106.9 ms, against election timeouts of 50 to 85 ms, and main's
+replication-on-rkv run 51875164541 failed twice on leader moves.
 
 Limits. The loop still waits for a term or vote change, a snapshot and a replaced
 log. A compaction deletes each entry it covers with one request (100000 at the
 default `--snapshot-every`), and an image is one Put per 512 KiB chunk. A pass
-that saves one keeps the loop silent, as every pass did before: 55 to 113 ms of
-rewrite on the runner in the replication tests (`--snapshot-every 40`), against
-the 50 ms minimum election timeout less the 15 ms heartbeat interval. A leader in
-such a pass can lose its seat (issue 213). Unavailable is retried forever while
+that saves one keeps the loop silent, as every pass did before. In the
+replication tests' snapshot and install tests, the leader passes of 35 ms or more
+spent mostly on a snapshot or a rewrite took 35.8 to 143.3 ms in rounds 12 to 21
+before this change and 39.6 to 168.6 ms in rounds 101 to 110 after it (a68a175,
+runs 51891165327 and 51893886667), against the 50 ms minimum election timeout
+less the 15 ms heartbeat interval. A leader in such a pass can lose its seat
+(issue 213). The writer's queue has no bound: while the leader's own Puts lag (a
+slow store, or an outage in which it keeps its seat and still takes orders),
+every queued append holds a copy of its entries, and memory grows until the store
+catches up or the replica stops. Unavailable is retried forever while
 the replica runs (a hung disk); an append retried on the writer does not hold the
 loop, so a leader with the store down keeps its seat and commits nothing until
 the store is back. After a stop request (SIGTERM or SIGINT: exchange_server calls
