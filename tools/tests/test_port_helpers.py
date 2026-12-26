@@ -9,11 +9,12 @@ fails with "Address already in use". Tests take ports from exchange_sdk.ports.fr
 open while the port is used is fine: nothing else can take its port.
 
 UDP is held to the same rule. The multicast feed's receivers (md_fanout's UdpSub,
-src/server/md_fanout_main.cpp, and UdpSubscriber on a named port, src/exchange/md_udp.h)
-set SO_REUSEADDR and SO_REUSEPORT before they bind. On Linux that lets them share the port
-only with other sockets that set the same flags. An ordinary socket holding the port, such
-as an outbound UDP socket the kernel bound to an ephemeral port, still makes their bind
-fail. So a collision is not harmless, and there is no UDP exemption.
+src/server/md_fanout_main.cpp lines 284-286, and UdpSubscriber on a named port,
+src/exchange/md_udp.h lines 179-185) set SO_REUSEADDR and SO_REUSEPORT before they bind.
+Linux (socket(7)) lets them share the port only with other sockets that set the same
+flags. An ordinary socket holding the port, such as an outbound UDP socket the kernel bound
+to an ephemeral port, still makes their bind fail. So a collision is not harmless, and
+there is no UDP exemption.
 
 The rule, per function (any name, def or async def) in tools/tests, recursively, conftest.py
 included: a socket is bound to a port-0 address (bind or socket.create_server; a tuple or a
@@ -194,6 +195,9 @@ def test_the_check_flags_by_behaviour_not_by_name():
     named = "def p():\n    a = ('127.0.0.1', 0)\n    with socket.socket() as s:\n" \
             "        s.bind(a)\n        port = s.getsockname()[1]\n    return port\n"  # fmt: skip
     assert releasing_functions(named) == [1]
+    port_name = "def p():\n    q = 0\n    with socket.socket() as s:\n" \
+                "        s.bind(('127.0.0.1', q))\n        return s.getsockname()[1]\n"  # fmt: skip
+    assert releasing_functions(port_name) == [1]
     asyncdef = "async " + helper("p", TCP)
     assert releasing_functions(asyncdef) == [1]
     server = "def p():\n    with socket.create_server(('127.0.0.1', 0)) as s:\n" \
