@@ -2200,7 +2200,16 @@ them. That costs one detection: a mark lost to damage (not a crash) while the
 log it marks as replaced is still there. Before, a covered entry below it made
 that a reported gap; now that log is kept. `stop()` runs every queued high job
 and drops queued low requests. The file store is unchanged: its `compact()`
-returns false and the host calls `replace_log()` as before. HARNESS_SENTENCE
+returns false and the host calls `replace_log()` as before. In the CI-matched
+rounds of the replication tests (on rkv, then the same tests on files; main at
+74087d3 and this change interleaved, 10 rounds each, offload runs 51936441156 and
+51946342271), the leader passes of 35 ms or more outside the store-outage tests
+went from 15 (36.0 to 140.2 ms; the largest part a rewrite or a snapshot in 8)
+to 0, the passes of 15 ms or more from 241 to 14, and leader changes above the
+file store's in the same test and round from 4 to 0. Every run passed in both
+arms. `test_the_leaders_own_compactions_cost_its_loop_no_rkv_request` pins the
+mechanism in the rkv job: over the leader's own compactions its loop waits for
+no snapshot and no replace request.
 
 Limits. The loop still waits, behind queued appends, for five things: a term or
 vote change (`save_meta`); a follower's installed image (`save_snapshot`, every
