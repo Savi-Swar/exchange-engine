@@ -221,8 +221,21 @@ def prose(text: str) -> str:
 
 
 def lookup(d, path: str):
-    for part in path.split("."):
-        d = d[int(part)] if isinstance(d, list) else d[part]
+    """Walk a dotted path. A key that itself holds dots (a file name such as
+    "fillgrade.json", where a record embeds the files it scored) is matched by joining
+    the parts that follow until a key is found."""
+    parts = path.split(".")
+    i = 0
+    while i < len(parts):
+        if isinstance(d, list):
+            d = d[int(parts[i])]
+            i += 1
+            continue
+        j = i + 1
+        while ".".join(parts[i:j]) not in d and j < len(parts):
+            j += 1
+        d = d[".".join(parts[i:j])]
+        i = j
     return d
 
 
