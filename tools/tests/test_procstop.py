@@ -10,6 +10,8 @@ import sys
 import time
 from pathlib import Path
 
+import pytest
+
 from exchange_tools import procstop
 from exchange_tools.procstop import reap_cells, stop
 
@@ -155,6 +157,8 @@ INNER_TEST = """
 import subprocess, sys
 from pathlib import Path
 
+import pytest
+
 FAKE_CELL = {fake!r}
 
 
@@ -269,3 +273,122 @@ def test_a_name_past_column_80_is_still_seen(tmp_path):
         if p.poll() is None:
             p.kill()
             p.wait()
+
+
+BUSY_THREADS = (
+    "import os, sys, threading\n"
+    "out = open(sys.argv[1], 'ab', buffering=0)\n"
+    "def spin():\n"
+    "    while True:\n"
+    "        out.write(b'x')\n"
+    "for _ in range(4):\n"
+    "    threading.Thread(target=spin, daemon=True).start()\n"
+    "print('ready', flush=True)\n"
+    "threading.Event().wait()\n"
+)
+
+
+def test_sigstop_returns_once_the_child_has_stopped_and_it_writes_nothing_after(tmp_path):
+    """procstop.sigstop: kill(SIGSTOP) returns before the process stops, so the
+    helper waits until every thread is stopped. A child of four threads that write
+    without pause: running before, stopped (and writing nothing) once sigstop()
+    returned, running again after SIGCONT."""
+    f = tmp_path / "w"
+    p = subprocess.Popen(
+        [sys.executable, "-c", BUSY_THREADS, str(f)], stdout=subprocess.PIPE, text=True
+    )
+    try:
+        assert p.stdout.readline() == "ready\n"
+        assert not procstop.is_stopped(p.pid), "a running child read as stopped"
+        procstop.sigstop(p)
+        assert procstop.is_stopped(p.pid)
+        size = f.stat().st_size
+        time.sleep(0.2)
+        assert f.stat().st_size == size, "the child wrote after sigstop() returned"
+        p.send_signal(signal.SIGCONT)
+        end = time.monotonic() + 5
+        while procstop.is_stopped(p.pid) or f.stat().st_size == size:
+            assert time.monotonic() < end, "the child did not run again after SIGCONT"
+            time.sleep(0.01)
+    finally:
+        p.send_signal(signal.SIGCONT)
+        p.kill()
+        p.wait()
+
+
+def test_sigstop_fails_on_a_process_that_does_not_stop(tmp_path, monkeypatch):
+    """A stop that never takes effect fails loudly after the timeout instead of
+    letting the test go on with the process running."""
+    p = subprocess.Popen(
+        [sys.executable, "-c", "print('ready', flush=True)\nimport time\ntime.sleep(60)\n"],
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        assert p.stdout.readline() == "ready\n"
+        monkeypatch.setattr(procstop, "is_stopped", lambda pid: False)
+        monkeypatch.setattr(procstop, "thread_states", lambda pid: {"R": 2, "S": 3})
+        t0 = time.monotonic()
+        try:
+            procstop.sigstop(p, timeout=0.2)
+        except AssertionError as e:
+            assert str(e) == (
+                f"pid {p.pid} not stopped 0.2 s after SIGSTOP: thread states {{'R': 2, 'S': 3}}"
+            )
+        else:
+            raise AssertionError("sigstop returned for a process that never read as stopped")
+        assert time.monotonic() - t0 < 3
+    finally:
+        p.send_signal(signal.SIGCONT)
+        p.kill()
+        p.wait()
+
+
+def test_thread_states_reads_a_real_child_running_then_stopped():
+    """thread_states() on a real child: no T while it runs; only T once stopped
+    (on Linux one count per thread, elsewhere the process state)."""
+    p = subprocess.Popen(
+        [sys.executable, "-c", "print('ready', flush=True)\nimport time\ntime.sleep(60)\n"],
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        assert p.stdout.readline() == "ready\n"
+        running = procstop.thread_states(p.pid)
+        assert running and "T" not in running, running
+        procstop.sigstop(p)
+        stopped = procstop.thread_states(p.pid)
+        assert stopped and set(stopped) <= {"T", "t"}, stopped
+    finally:
+        p.send_signal(signal.SIGCONT)
+        p.kill()
+        p.wait()
+
+
+def test_is_stopped_needs_every_thread_stopped(monkeypatch):
+    """A process with one thread still running is not stopped, however many others
+    are: the property sigstop() waits for (Verifier 3, PR 220: p4 survived)."""
+    for states, want in (({"T": 3, "R": 1}, False), ({"T": 3, "t": 1}, True), ({}, False)):
+        monkeypatch.setattr(procstop, "thread_states", lambda pid, s=states: s)
+        assert procstop.is_stopped(12345) is want, states
+
+
+@pytest.mark.skipif(not Path("/proc/self/task").is_dir(), reason="Linux /proc per-thread states")
+def test_thread_states_counts_every_thread_of_a_running_and_a_stopped_child(tmp_path):
+    """On Linux thread_states() reads every task, not only the first: the BUSY_THREADS
+    child has its main thread and four writers, running and stopped (Verifier 3,
+    PR 220: p7 survived)."""
+    p = subprocess.Popen(
+        [sys.executable, "-c", BUSY_THREADS, str(tmp_path / "w")], stdout=subprocess.PIPE, text=True
+    )
+    try:
+        assert p.stdout.readline() == "ready\n"
+        running = procstop.thread_states(p.pid)
+        assert sum(running.values()) >= 5, running
+        procstop.sigstop(p)
+        stopped = procstop.thread_states(p.pid)
+        assert sum(stopped.values()) >= 5 and set(stopped) <= {"T", "t"}, stopped
+    finally:
+        p.send_signal(signal.SIGCONT)
+        p.kill()
+        p.wait()

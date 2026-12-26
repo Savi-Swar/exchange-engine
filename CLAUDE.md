@@ -158,6 +158,13 @@ cd tools && uv run itch-truth --handler ../build/src/itch/itch_handler --input .
 ctest --test-dir build -R Itch                                             # hand-built messages, 1M-message differential fuzz
 cd tools && uv run itch-crosscheck ../data/20191230.BX_ITCH_50.gz --handler ../build/src/itch/itch_handler --top 24 --every 1000000 --out /tmp/x.json   # == the Python converter per stock
 cd tools && uv run python ../scripts/itch_bench.py --handler ../build/src/itch/itch_handler --input ../data/20191230.BX_ITCH_50.gz --out /tmp/b.json   # vector/map ABBA + Python + top-N
+# Project B, fill estimators vs ITCH truth (DECISIONS.md D23-D29, bench/predictions/2026-12-26-fill-grade.md):
+#   one pass of the src/itch/fillgrade.h observer; per-order rows stay local, the summary is aggregates only
+./build/src/itch/itch_fillgrade --synthetic 400000 --orders /tmp/o.csv --json /tmp/meta.json [--seed S] [--cut-ns T]
+python3 -I scripts/fillgrade_summarize.py --orders /tmp/o.csv --meta /tmp/meta.json --out /tmp/agg.json --boot 1000
+ctest --test-dir build -R FillGrade                                        # each rule by hand, synthetic day, prefix cut
+~/Projects/bin/offload -L -t 30 Savi-Swar/exchange-engine <sha> bash scripts/fillgrade_job.sh --synthetic 5000000   # dry run; --bx = the BX day (D17), only as the prediction says
+python3 scripts/fillgrade_score.py build OUT.json --commit SHA RUN=DIR ... | check OUT.json
 # every local build/test goes through the gate: refuses under another session's HARD lock or at 1-min load >= 6
 scripts/lock-gate.sh cmake --build build -j2
 # continue a stopped unreplicated shard on its own log dir, same flags (exit 3 unless input.bin replays to events.bin)
