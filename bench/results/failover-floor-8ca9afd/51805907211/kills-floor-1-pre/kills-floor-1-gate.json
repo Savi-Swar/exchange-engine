@@ -1,0 +1,9429 @@
+{
+ "utc": "2026-12-25T15:42:44+00:00",
+ "platform": "Linux-7.0.0-1021-aws-x86_64-with-glibc2.43",
+ "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+ "load_avg_1m_before": 1.7,
+ "load_avg_1m_after": 1.5,
+ "machine_before": {
+  "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+  "load_avg": [
+   1.72,
+   0.86,
+   0.34
+  ],
+  "heavy_processes": []
+ },
+ "machine_after": {
+  "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+  "load_avg": [
+   1.54,
+   1.16,
+   0.56
+  ],
+  "heavy_processes": []
+ },
+ "wall_s": 198.7,
+ "replicas": 3,
+ "kills": [
+  [
+   1.139,
+   "kill 0 of replica 0 (failover 66.2 ms)"
+  ],
+  [
+   3.154,
+   "kill 1 of replica 1 (failover 84.7 ms)"
+  ],
+  [
+   5.078,
+   "kill 2 of replica 2 (failover 79.8 ms)"
+  ],
+  [
+   7.046,
+   "kill 3 of replica 1 (failover 53.0 ms)"
+  ],
+  [
+   9.132,
+   "kill 4 of replica 2 (failover 72.4 ms)"
+  ],
+  [
+   11.213,
+   "kill 5 of replica 1 (failover 57.1 ms)"
+  ],
+  [
+   13.281,
+   "kill 6 of replica 0 (failover 56.0 ms)"
+  ],
+  [
+   14.926,
+   "kill 7 of replica 2 (failover 71.5 ms)"
+  ],
+  [
+   16.957,
+   "kill 8 of replica 1 (failover 63.0 ms)"
+  ],
+  [
+   18.674,
+   "kill 9 of replica 2 (failover 70.3 ms)"
+  ],
+  [
+   20.414,
+   "kill 10 of replica 1 (failover 66.8 ms)"
+  ],
+  [
+   22.582,
+   "kill 11 of replica 2 (failover 60.2 ms)"
+  ],
+  [
+   24.651,
+   "kill 12 of replica 0 (failover 51.7 ms)"
+  ],
+  [
+   26.664,
+   "kill 13 of replica 2 (failover 64.1 ms)"
+  ],
+  [
+   28.641,
+   "kill 14 of replica 1 (failover 68.0 ms)"
+  ],
+  [
+   30.734,
+   "kill 15 of replica 2 (failover 57.0 ms)"
+  ],
+  [
+   32.471,
+   "kill 16 of replica 1 (failover 54.5 ms)"
+  ],
+  [
+   34.501,
+   "kill 17 of replica 2 (failover 55.8 ms)"
+  ],
+  [
+   36.568,
+   "kill 18 of replica 1 (failover 68.0 ms)"
+  ],
+  [
+   38.242,
+   "kill 19 of replica 2 (failover 68.0 ms)"
+  ],
+  [
+   40.249,
+   "kill 20 of replica 0 (failover 56.5 ms)"
+  ],
+  [
+   42.263,
+   "kill 21 of replica 2 (failover 54.0 ms)"
+  ],
+  [
+   43.923,
+   "kill 22 of replica 0 (failover 73.8 ms)"
+  ],
+  [
+   45.99,
+   "kill 23 of replica 2 (failover 58.0 ms)"
+  ],
+  [
+   48.077,
+   "kill 24 of replica 1 (failover 72.5 ms)"
+  ],
+  [
+   50.037,
+   "kill 25 of replica 0 (failover 62.2 ms)"
+  ],
+  [
+   52.013,
+   "kill 26 of replica 2 (failover 75.8 ms)"
+  ],
+  [
+   54.104,
+   "kill 27 of replica 1 (failover 50.7 ms)"
+  ],
+  [
+   56.155,
+   "kill 28 of replica 0 (failover 76.4 ms)"
+  ],
+  [
+   57.848,
+   "kill 29 of replica 1 (failover 54.0 ms)"
+  ],
+  [
+   59.874,
+   "kill 30 of replica 2 (failover 91.6 ms)"
+  ],
+  [
+   61.77,
+   "kill 31 of replica 1 (failover 62.6 ms)"
+  ],
+  [
+   63.794,
+   "kill 32 of replica 2 (failover 61.5 ms)"
+  ],
+  [
+   65.749,
+   "kill 33 of replica 0 (failover 60.2 ms)"
+  ],
+  [
+   67.752,
+   "kill 34 of replica 1 (failover 85.3 ms)"
+  ],
+  [
+   69.421,
+   "kill 35 of replica 2 (failover 65.1 ms)"
+  ],
+  [
+   71.223,
+   "kill 36 of replica 1 (failover 80.3 ms)"
+  ],
+  [
+   72.883,
+   "kill 37 of replica 0 (failover 68.9 ms)"
+  ],
+  [
+   74.799,
+   "kill 38 of replica 1 (failover 59.9 ms)"
+  ],
+  [
+   76.873,
+   "kill 39 of replica 2 (failover 71.7 ms)"
+  ],
+  [
+   78.553,
+   "kill 40 of replica 0 (failover 62.6 ms)"
+  ],
+  [
+   80.252,
+   "kill 41 of replica 1 (failover 68.0 ms)"
+  ],
+  [
+   82.284,
+   "kill 42 of replica 2 (failover 72.4 ms)"
+  ],
+  [
+   84.351,
+   "kill 43 of replica 1 (failover 68.8 ms)"
+  ],
+  [
+   86.384,
+   "kill 44 of replica 2 (failover 64.8 ms)"
+  ],
+  [
+   88.138,
+   "kill 45 of replica 1 (failover 52.3 ms)"
+  ],
+  [
+   89.829,
+   "kill 46 of replica 0 (failover 69.4 ms)"
+  ],
+  [
+   91.839,
+   "kill 47 of replica 1 (failover 81.1 ms)"
+  ],
+  [
+   93.729,
+   "kill 48 of replica 0 (failover 60.0 ms)"
+  ],
+  [
+   95.766,
+   "kill 49 of replica 1 (failover 62.4 ms)"
+  ],
+  [
+   97.859,
+   "kill 50 of replica 2 (failover 68.6 ms)"
+  ],
+  [
+   100.058,
+   "kill 51 of replica 0 (failover 53.5 ms)"
+  ],
+  [
+   102.016,
+   "kill 52 of replica 1 (failover 70.1 ms)"
+  ],
+  [
+   103.977,
+   "kill 53 of replica 2 (failover 55.1 ms)"
+  ],
+  [
+   105.983,
+   "kill 54 of replica 0 (failover 72.2 ms)"
+  ],
+  [
+   108.033,
+   "kill 55 of replica 2 (failover 61.9 ms)"
+  ],
+  [
+   110.019,
+   "kill 56 of replica 0 (failover 55.7 ms)"
+  ],
+  [
+   111.952,
+   "kill 57 of replica 2 (failover 74.4 ms)"
+  ],
+  [
+   114.079,
+   "kill 58 of replica 1 (failover 70.2 ms)"
+  ],
+  [
+   116.109,
+   "kill 59 of replica 0 (failover 57.8 ms)"
+  ],
+  [
+   117.79,
+   "kill 60 of replica 2 (failover 61.9 ms)"
+  ],
+  [
+   119.856,
+   "kill 61 of replica 0 (failover 82.3 ms)"
+  ],
+  [
+   121.8,
+   "kill 62 of replica 2 (failover 52.1 ms)"
+  ],
+  [
+   123.893,
+   "kill 63 of replica 1 (failover 89.2 ms)"
+  ],
+  [
+   125.859,
+   "kill 64 of replica 2 (failover 61.0 ms)"
+  ],
+  [
+   127.844,
+   "kill 65 of replica 0 (failover 65.9 ms)"
+  ],
+  [
+   129.942,
+   "kill 66 of replica 2 (failover 64.6 ms)"
+  ],
+  [
+   132.046,
+   "kill 67 of replica 0 (failover 88.4 ms)"
+  ],
+  [
+   134.156,
+   "kill 68 of replica 1 (failover 64.9 ms)"
+  ],
+  [
+   136.116,
+   "kill 69 of replica 0 (failover 75.0 ms)"
+  ],
+  [
+   138.069,
+   "kill 70 of replica 2 (failover 77.7 ms)"
+  ],
+  [
+   140.021,
+   "kill 71 of replica 0 (failover 76.8 ms)"
+  ],
+  [
+   141.973,
+   "kill 72 of replica 1 (failover 61.9 ms)"
+  ],
+  [
+   143.915,
+   "kill 73 of replica 2 (failover 48.2 ms)"
+  ],
+  [
+   145.801,
+   "kill 74 of replica 0 (failover 64.2 ms)"
+  ],
+  [
+   147.76,
+   "kill 75 of replica 2 (failover 79.3 ms)"
+  ],
+  [
+   149.813,
+   "kill 76 of replica 0 (failover 57.7 ms)"
+  ],
+  [
+   151.918,
+   "kill 77 of replica 2 (failover 59.3 ms)"
+  ],
+  [
+   153.898,
+   "kill 78 of replica 1 (failover 73.5 ms)"
+  ],
+  [
+   155.886,
+   "kill 79 of replica 0 (failover 58.7 ms)"
+  ],
+  [
+   157.893,
+   "kill 80 of replica 2 (failover 63.1 ms)"
+  ],
+  [
+   159.934,
+   "kill 81 of replica 0 (failover 55.6 ms)"
+  ],
+  [
+   161.895,
+   "kill 82 of replica 1 (failover 64.9 ms)"
+  ],
+  [
+   163.629,
+   "kill 83 of replica 0 (failover 65.8 ms)"
+  ],
+  [
+   165.415,
+   "kill 84 of replica 2 (failover 72.3 ms)"
+  ],
+  [
+   167.07,
+   "kill 85 of replica 0 (failover 62.7 ms)"
+  ],
+  [
+   169.157,
+   "kill 86 of replica 1 (failover 64.3 ms)"
+  ],
+  [
+   171.084,
+   "kill 87 of replica 0 (failover 79.4 ms)"
+  ],
+  [
+   173.06,
+   "kill 88 of replica 1 (failover 65.8 ms)"
+  ],
+  [
+   175.018,
+   "kill 89 of replica 0 (failover 56.3 ms)"
+  ],
+  [
+   177.071,
+   "kill 90 of replica 1 (failover 68.8 ms)"
+  ],
+  [
+   178.849,
+   "kill 91 of replica 2 (failover 69.6 ms)"
+  ],
+  [
+   180.886,
+   "kill 92 of replica 0 (failover 59.9 ms)"
+  ],
+  [
+   182.917,
+   "kill 93 of replica 2 (failover 51.0 ms)"
+  ],
+  [
+   184.65,
+   "kill 94 of replica 1 (failover 75.7 ms)"
+  ],
+  [
+   186.583,
+   "kill 95 of replica 0 (failover 74.8 ms)"
+  ],
+  [
+   188.494,
+   "kill 96 of replica 1 (failover 56.3 ms)"
+  ],
+  [
+   190.529,
+   "kill 97 of replica 2 (failover 77.7 ms)"
+  ],
+  [
+   192.501,
+   "kill 98 of replica 0 (failover 81.2 ms)"
+  ],
+  [
+   194.567,
+   "kill 99 of replica 2 (failover 62.6 ms)"
+  ]
+ ],
+ "client": "grpc",
+ "raft_transport": "tcp",
+ "raft_files": "v2",
+ "seed": null,
+ "faults": "kill",
+ "isolate_ms_range": null,
+ "binary_client": null,
+ "kill_detail_definition": "per kill: failover and election ms, and per survivor what it did from just before the kill to just after the election (chaos.election_trace)",
+ "kill_detail": [
+  {
+   "kill": 0,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 1,
+   "failover_ms": 66.2,
+   "election_ms": 62.7,
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 13
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 1,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 2,
+   "failover_ms": 84.7,
+   "election_ms": 75.4,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 1,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 15
+    },
+    "2": {
+     "pre_vote_rounds": 2,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 10,
+     "fired_timeout_ticks": 10
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 2,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 1,
+   "failover_ms": 79.8,
+   "election_ms": 76.0,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 10,
+     "fired_timeout_ticks": 10
+    },
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 1,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 16
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 3,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 2,
+   "failover_ms": 53.0,
+   "election_ms": 49.2,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 1,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 10,
+     "fired_timeout_ticks": 10
+    },
+    "2": {
+     "pre_vote_rounds": 2,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 10,
+     "fired_timeout_ticks": 10
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 4,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 1,
+   "failover_ms": 72.4,
+   "election_ms": 69.6,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 10
+    },
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 14
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 5,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 0,
+   "failover_ms": 57.1,
+   "election_ms": 52.6,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 11,
+     "fired_timeout_ticks": 11
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 6,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 2,
+   "failover_ms": 56.0,
+   "election_ms": 55.9,
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 11,
+     "fired_timeout_ticks": 11
+    }
+   },
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 7,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 1,
+   "failover_ms": 71.5,
+   "election_ms": 69.8,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 1,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 14
+    },
+    "1": {
+     "pre_vote_rounds": 2,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 10,
+     "fired_timeout_ticks": 10
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 8,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 2,
+   "failover_ms": 63.0,
+   "election_ms": 57.4,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 14
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 9,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 1,
+   "failover_ms": 70.3,
+   "election_ms": 62.9,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 14
+    },
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 13
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 10,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 2,
+   "failover_ms": 66.8,
+   "election_ms": 64.7,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 14
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 13
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 11,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 0,
+   "failover_ms": 60.2,
+   "election_ms": 59.9,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    },
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 12,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 2,
+   "failover_ms": 51.7,
+   "election_ms": 46.7,
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 11,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 10,
+     "fired_timeout_ticks": 10
+    }
+   },
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 13,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 1,
+   "failover_ms": 64.1,
+   "election_ms": 58.1,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 0
+    },
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 14,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 2,
+   "failover_ms": 68.0,
+   "election_ms": 61.9,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 17,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 13
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 15,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 1,
+   "failover_ms": 57.0,
+   "election_ms": 56.4,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 0
+    },
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 16,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 2,
+   "failover_ms": 54.5,
+   "election_ms": 47.1,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 10,
+     "fired_timeout_ticks": 10
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 17,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 1,
+   "failover_ms": 55.8,
+   "election_ms": 52.3,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 0
+    },
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 11,
+     "fired_timeout_ticks": 11
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 18,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 2,
+   "failover_ms": 68.0,
+   "election_ms": 67.7,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 14
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 19,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 0,
+   "failover_ms": 68.0,
+   "election_ms": 61.0,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    },
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 20,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 2,
+   "failover_ms": 56.5,
+   "election_ms": 51.6,
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 1,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 11,
+     "fired_timeout_ticks": 11
+    },
+    "2": {
+     "pre_vote_rounds": 2,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 10,
+     "fired_timeout_ticks": 10
+    }
+   },
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 21,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 0,
+   "failover_ms": 54.0,
+   "election_ms": 53.3,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 11,
+     "fired_timeout_ticks": 11
+    },
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 11
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 22,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 2,
+   "failover_ms": 73.8,
+   "election_ms": 74.2,
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 11
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 15
+    }
+   },
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 23,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 1,
+   "failover_ms": 58.0,
+   "election_ms": 55.5,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 0
+    },
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 11,
+     "fired_timeout_ticks": 11
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 24,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 0,
+   "failover_ms": 72.5,
+   "election_ms": 69.1,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 14
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 25,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 2,
+   "failover_ms": 62.2,
+   "election_ms": 60.4,
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    }
+   },
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 26,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 1,
+   "failover_ms": 75.8,
+   "election_ms": 70.6,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 0
+    },
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 14
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 27,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 0,
+   "failover_ms": 50.7,
+   "election_ms": 51.6,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 10,
+     "fired_timeout_ticks": 10
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 11,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 28,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 1,
+   "failover_ms": 76.4,
+   "election_ms": 71.9,
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 15
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 17,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 29,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 2,
+   "failover_ms": 54.0,
+   "election_ms": 52.6,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 17,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 11,
+     "fired_timeout_ticks": 11
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 30,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 1,
+   "failover_ms": 91.6,
+   "election_ms": 84.7,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 17,
+     "fired_timeout_ticks": 17
+    },
+    "1": {
+     "pre_vote_rounds": 2,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 17,
+     "fired_timeout_ticks": 17
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 31,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 2,
+   "failover_ms": 62.6,
+   "election_ms": 61.7,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 17,
+     "fired_timeout_ticks": 17
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 13
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 32,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 0,
+   "failover_ms": 61.5,
+   "election_ms": 59.7,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    },
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 33,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 1,
+   "failover_ms": 60.2,
+   "election_ms": 57.5,
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 11,
+     "fired_timeout_ticks": 11
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 34,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 2,
+   "failover_ms": 85.3,
+   "election_ms": 78.8,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 1,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 16
+    },
+    "2": {
+     "pre_vote_rounds": 2,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 10,
+     "fired_timeout_ticks": 10
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 35,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 1,
+   "failover_ms": 65.1,
+   "election_ms": 61.8,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 16
+    },
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 36,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 0,
+   "failover_ms": 80.3,
+   "election_ms": 78.8,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 16
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 17,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 37,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 1,
+   "failover_ms": 68.9,
+   "election_ms": 61.6,
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 13
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 38,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 2,
+   "failover_ms": 59.9,
+   "election_ms": 58.1,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 10,
+     "fired_timeout_ticks": 10
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 1,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 39,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 0,
+   "failover_ms": 71.7,
+   "election_ms": 65.0,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 13
+    },
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 40,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 1,
+   "failover_ms": 62.6,
+   "election_ms": 61.5,
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 41,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 2,
+   "failover_ms": 68.0,
+   "election_ms": 64.5,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 13
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 42,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 1,
+   "failover_ms": 72.4,
+   "election_ms": 65.6,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 0
+    },
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 13
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 43,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 2,
+   "failover_ms": 68.8,
+   "election_ms": 64.0,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 13
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 44,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 1,
+   "failover_ms": 64.8,
+   "election_ms": 60.1,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 10,
+     "fired_timeout_ticks": 10
+    },
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 1,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 45,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 0,
+   "failover_ms": 52.3,
+   "election_ms": 48.7,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 10,
+     "fired_timeout_ticks": 10
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 46,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 1,
+   "failover_ms": 69.4,
+   "election_ms": 69.7,
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 14
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 47,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 0,
+   "failover_ms": 81.1,
+   "election_ms": 72.4,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 15
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 48,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 1,
+   "failover_ms": 60.0,
+   "election_ms": 56.8,
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 17,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 49,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 2,
+   "failover_ms": 62.4,
+   "election_ms": 58.1,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 50,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 0,
+   "failover_ms": 68.6,
+   "election_ms": 66.5,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 14
+    },
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 17,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 51,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 1,
+   "failover_ms": 53.5,
+   "election_ms": 48.8,
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 10,
+     "fired_timeout_ticks": 10
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 52,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 2,
+   "failover_ms": 70.1,
+   "election_ms": 66.3,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 1,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 13
+    },
+    "2": {
+     "pre_vote_rounds": 2,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 10,
+     "fired_timeout_ticks": 10
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 53,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 0,
+   "failover_ms": 55.1,
+   "election_ms": 50.9,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 10,
+     "fired_timeout_ticks": 10
+    },
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 54,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 2,
+   "failover_ms": 72.2,
+   "election_ms": 69.8,
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 14
+    }
+   },
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 55,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 0,
+   "failover_ms": 61.9,
+   "election_ms": 63.1,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 13
+    },
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 56,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 2,
+   "failover_ms": 55.7,
+   "election_ms": 50.5,
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 10,
+     "fired_timeout_ticks": 10
+    }
+   },
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 57,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 1,
+   "failover_ms": 74.4,
+   "election_ms": 74.5,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 0
+    },
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 15
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 58,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 0,
+   "failover_ms": 70.2,
+   "election_ms": 65.0,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 13
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 59,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 2,
+   "failover_ms": 57.8,
+   "election_ms": 58.2,
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    }
+   },
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 60,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 0,
+   "failover_ms": 61.9,
+   "election_ms": 59.1,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    },
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 61,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 2,
+   "failover_ms": 82.3,
+   "election_ms": 75.5,
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 15
+    },
+    "2": {
+     "pre_vote_rounds": 2,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 15
+    }
+   },
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 62,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 1,
+   "failover_ms": 52.1,
+   "election_ms": 53.1,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 0
+    },
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 11,
+     "fired_timeout_ticks": 11
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 63,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 2,
+   "failover_ms": 89.2,
+   "election_ms": 83.8,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 10,
+     "fired_timeout_ticks": 10
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 1,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 17,
+     "fired_timeout_ticks": 17
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 64,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 0,
+   "failover_ms": 61.0,
+   "election_ms": 56.5,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 11,
+     "fired_timeout_ticks": 11
+    },
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 65,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 2,
+   "failover_ms": 65.9,
+   "election_ms": 64.8,
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 13
+    }
+   },
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 66,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 0,
+   "failover_ms": 64.6,
+   "election_ms": 62.4,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 13
+    },
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 67,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 1,
+   "failover_ms": 88.4,
+   "election_ms": 85.1,
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 17,
+     "fired_timeout_ticks": 17
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 11,
+     "fired_timeout_ticks": 11
+    }
+   },
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 68,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 0,
+   "failover_ms": 64.9,
+   "election_ms": 59.8,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 11
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 69,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 2,
+   "failover_ms": 75.0,
+   "election_ms": 74.4,
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 15
+    }
+   },
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 70,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 0,
+   "failover_ms": 77.7,
+   "election_ms": 72.7,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 15
+    },
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 17,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 71,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 1,
+   "failover_ms": 76.8,
+   "election_ms": 71.5,
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 15
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 17,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 72,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 2,
+   "failover_ms": 61.9,
+   "election_ms": 60.4,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 73,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 0,
+   "failover_ms": 48.2,
+   "election_ms": 49.0,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 10,
+     "fired_timeout_ticks": 10
+    },
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 74,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 2,
+   "failover_ms": 64.2,
+   "election_ms": 61.6,
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 1,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    },
+    "2": {
+     "pre_vote_rounds": 2,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 10,
+     "fired_timeout_ticks": 10
+    }
+   },
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 75,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 0,
+   "failover_ms": 79.3,
+   "election_ms": 71.9,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 15
+    },
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 11,
+     "fired_timeout_ticks": 11
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 76,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 2,
+   "failover_ms": 57.7,
+   "election_ms": 54.2,
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 11
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 11,
+     "fired_timeout_ticks": 11
+    }
+   },
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 77,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 1,
+   "failover_ms": 59.3,
+   "election_ms": 54.7,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 0
+    },
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 11,
+     "fired_timeout_ticks": 11
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 78,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 0,
+   "failover_ms": 73.5,
+   "election_ms": 72.2,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 15
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 15
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 79,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 2,
+   "failover_ms": 58.7,
+   "election_ms": 54.8,
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 17,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 11,
+     "fired_timeout_ticks": 11
+    }
+   },
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 80,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 0,
+   "failover_ms": 63.1,
+   "election_ms": 61.8,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 13
+    },
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 81,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 1,
+   "failover_ms": 55.6,
+   "election_ms": 55.9,
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 11,
+     "fired_timeout_ticks": 11
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 82,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 0,
+   "failover_ms": 64.9,
+   "election_ms": 58.4,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 83,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 2,
+   "failover_ms": 65.8,
+   "election_ms": 60.6,
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    }
+   },
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 84,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 0,
+   "failover_ms": 72.3,
+   "election_ms": 70.0,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 14
+    },
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 85,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 1,
+   "failover_ms": 62.7,
+   "election_ms": 57.7,
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 86,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 0,
+   "failover_ms": 64.3,
+   "election_ms": 58.0,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 87,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 1,
+   "failover_ms": 79.4,
+   "election_ms": 77.2,
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 16
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 88,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 0,
+   "failover_ms": 65.8,
+   "election_ms": 60.5,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 89,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 1,
+   "failover_ms": 56.3,
+   "election_ms": 51.6,
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 11,
+     "fired_timeout_ticks": 11
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 90,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 2,
+   "failover_ms": 68.8,
+   "election_ms": 63.2,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 13
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 91,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 0,
+   "failover_ms": 69.6,
+   "election_ms": 62.5,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 13
+    },
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 92,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 2,
+   "failover_ms": 59.9,
+   "election_ms": 60.3,
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    }
+   },
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 93,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 1,
+   "failover_ms": 51.0,
+   "election_ms": 50.4,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 0
+    },
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 10,
+     "fired_timeout_ticks": 10
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 94,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 0,
+   "failover_ms": 75.7,
+   "election_ms": 72.6,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 15
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 17,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 95,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 1,
+   "failover_ms": 74.8,
+   "election_ms": 75.4,
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 15
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 96,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 2,
+   "failover_ms": 56.3,
+   "election_ms": 53.9,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 17,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 11,
+     "fired_timeout_ticks": 11
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 97,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 0,
+   "failover_ms": 77.7,
+   "election_ms": 71.1,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 14
+    },
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 98,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 2,
+   "failover_ms": 81.2,
+   "election_ms": 72.2,
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 15
+    }
+   },
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 99,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 0,
+   "failover_ms": 62.6,
+   "election_ms": 60.0,
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    },
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  }
+ ],
+ "tick_ms": 5,
+ "fsync": true,
+ "slow_pass_ms": 20.0,
+ "slow_pass_definition": "EXCHANGE_RAFT_SLOW_PASS_MS (raft/slow_pass.h): a replica logs a Raft loop pass when its wake past the due tick (late_us) plus the pass (pass_us) reach the threshold, split into its parts (other_us: the pass outside them), with thread CPU and context switches; kill_detail keeps each survivor's that woke from 500 ms before the kill to its failover (t_ms from the kill)",
+ "slow_pass_counts": {
+  "0": 43,
+  "1": 43,
+  "2": 49
+ },
+ "election_timeout_ms": [
+  50,
+  85
+ ],
+ "failover_definition": "kill to first success of a call started after the kill",
+ "election_definition": "kill to the first Info in which a live replica reports itself leader of a newer term",
+ "election_ms": {
+  "n": 100,
+  "missing": 0,
+  "median": 61.6,
+  "p90": 74.5,
+  "max": 85.1,
+  "first": 62.7,
+  "last": 60.0
+ },
+ "client_reachable_definition": "restart of the killed replica to the first Info answered over the client's own channel to it (the channel that failed while it was down); restart_ready_ms is the same over a new channel, so the difference is the client's reconnect backoff",
+ "restart_ready_ms": {
+  "n": 100,
+  "missing": 0,
+  "median": 48.0,
+  "p90": 59.5,
+  "max": 64.7,
+  "first": 36.4,
+  "last": 59.3
+ },
+ "client_reachable_ms": {
+  "n": 100,
+  "missing": 0,
+  "median": 383.4,
+  "p90": 475.9,
+  "max": 512.5,
+  "first": 417.4,
+  "last": 404.0
+ },
+ "client_backoff_ms": {
+  "n": 100,
+  "missing": 0,
+  "median": 336.2,
+  "p90": 414.6,
+  "max": 475.9,
+  "first": 381.0,
+  "last": 344.7
+ },
+ "client_channel_options": {
+  "grpc.initial_reconnect_backoff_ms": 100,
+  "grpc.max_reconnect_backoff_ms": 500,
+  "grpc.min_reconnect_backoff_ms": 1000
+ },
+ "next_kill_waits_for_rejoin": true,
+ "rejoin_ms": {
+  "n": 100,
+  "missing": 0,
+  "median": 2.3,
+  "p90": 31.8,
+  "max": 301.3,
+  "first": 11.1,
+  "last": 11.0
+ },
+ "extra_elections": {
+  "between_kills": 0,
+  "within_failovers": 0
+ },
+ "stop_sigkill": [],
+ "flow": "limit orders of qty 1 at 96..104 on both sides of 2 symbols (order_for); each acknowledged order cancelled 64 acknowledgements later",
+ "client_ok": 221834,
+ "client_cancels": 221769,
+ "client_failed_calls": 0,
+ "sdk_retries": 2611,
+ "sdk_redirects": 48,
+ "ids_with_retried_or_failed_calls": 100,
+ "attempts_not_kept": 0,
+ "failover_ms": {
+  "n": 100,
+  "min": 48.2,
+  "median": 64.9,
+  "p90": 79.4,
+  "max": 91.6
+ },
+ "converged_after_run": true,
+ "catchup_s": 0.022,
+ "snapshot_every": null,
+ "snapshots": [
+  {
+   "snapshot_index": 400000,
+   "taken": 0,
+   "installed": 0,
+   "max_us": 0,
+   "bytes": 1171717
+  },
+  {
+   "snapshot_index": 433333,
+   "taken": 1,
+   "installed": 0,
+   "max_us": 2825,
+   "bytes": 1455267
+  },
+  {
+   "snapshot_index": 366666,
+   "taken": 0,
+   "installed": 0,
+   "max_us": 0,
+   "bytes": 2002632
+  }
+ ],
+ "replica_rss_mb": {
+  "max_at_any_kill": 115.2,
+  "peak_per_replica": [
+   113.1,
+   115.2,
+   112.5
+  ],
+  "at_end": [
+   75.1,
+   110.8,
+   103.4
+  ]
+ },
+ "replica_disk_mb": {
+  "per_replica_without_kept_history": [
+   68.0,
+   62.8,
+   77.4
+  ],
+  "kept_history_per_replica": [
+   0.0,
+   0.0,
+   4.0
+  ],
+  "total": 212.2
+ },
+ "failovers": [
+  {
+   "kill": 0,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 1,
+   "t_kill_s": 1.139,
+   "t_kill_ns": 167147422329,
+   "term_before": 1,
+   "term_after": 2,
+   "failover_ms": 66.2,
+   "election_ms": 62.7,
+   "new_leader_commit_ms": 62.9,
+   "positions_before": {
+    "0": [
+     2315,
+     2314
+    ],
+    "1": [
+     2315,
+     2314
+    ],
+    "2": [
+     2315,
+     2314
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 13
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "rss_mb": [
+    null,
+    40.0,
+    39.9
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 36.4,
+   "client_reachable_ms": 417.4,
+   "rejoin_ms": 11.1,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 1,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 2,
+   "t_kill_s": 3.154,
+   "t_kill_ns": 169162526813,
+   "term_before": 2,
+   "term_after": 3,
+   "failover_ms": 84.7,
+   "election_ms": 75.4,
+   "new_leader_commit_ms": 75.6,
+   "positions_before": {
+    "0": [
+     6886,
+     6884
+    ],
+    "1": [
+     6887,
+     6885
+    ],
+    "2": [
+     6887,
+     6885
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 1,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 15
+    },
+    "2": {
+     "pre_vote_rounds": 2,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 10,
+     "fired_timeout_ticks": 10
+    }
+   },
+   "rss_mb": [
+    43.5,
+    null,
+    40.8
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 36.5,
+   "client_reachable_ms": 307.9,
+   "rejoin_ms": 10.9,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 2,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 1,
+   "t_kill_s": 5.078,
+   "t_kill_ns": 171086812893,
+   "term_before": 3,
+   "term_after": 4,
+   "failover_ms": 79.8,
+   "election_ms": 76.0,
+   "new_leader_commit_ms": 76.2,
+   "positions_before": {
+    "0": [
+     11274,
+     11271
+    ],
+    "1": [
+     11275,
+     11272
+    ],
+    "2": [
+     11276,
+     11273
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 10,
+     "fired_timeout_ticks": 10
+    },
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 1,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 16
+    }
+   },
+   "rss_mb": [
+    44.3,
+    46.4,
+    null
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 37.1,
+   "client_reachable_ms": 366.8,
+   "rejoin_ms": 0.6,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 3,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 2,
+   "t_kill_s": 7.046,
+   "t_kill_ns": 173053978427,
+   "term_before": 4,
+   "term_after": 5,
+   "failover_ms": 53.0,
+   "election_ms": 49.2,
+   "new_leader_commit_ms": 49.4,
+   "positions_before": {
+    "0": [
+     15674,
+     15670
+    ],
+    "1": [
+     15676,
+     15672
+    ],
+    "2": [
+     15675,
+     15671
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 1,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 10,
+     "fired_timeout_ticks": 10
+    },
+    "2": {
+     "pre_vote_rounds": 2,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 10,
+     "fired_timeout_ticks": 10
+    }
+   },
+   "rss_mb": [
+    44.8,
+    null,
+    48.9
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 36.6,
+   "client_reachable_ms": 512.5,
+   "rejoin_ms": 0.6,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 4,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 1,
+   "t_kill_s": 9.132,
+   "t_kill_ns": 175140113034,
+   "term_before": 5,
+   "term_after": 6,
+   "failover_ms": 72.4,
+   "election_ms": 69.6,
+   "new_leader_commit_ms": 69.7,
+   "positions_before": {
+    "0": [
+     20332,
+     20327
+    ],
+    "1": [
+     20333,
+     20328
+    ],
+    "2": [
+     20334,
+     20329
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 10
+    },
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 14
+    }
+   },
+   "rss_mb": [
+    46.1,
+    51.4,
+    null
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 36.7,
+   "client_reachable_ms": 392.8,
+   "rejoin_ms": 0.6,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 5,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 0,
+   "t_kill_s": 11.213,
+   "t_kill_ns": 177221174067,
+   "term_before": 6,
+   "term_after": 7,
+   "failover_ms": 57.1,
+   "election_ms": 52.6,
+   "new_leader_commit_ms": 52.8,
+   "positions_before": {
+    "0": [
+     24952,
+     24946
+    ],
+    "1": [
+     24954,
+     24948
+    ],
+    "2": [
+     24953,
+     24947
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 11,
+     "fired_timeout_ticks": 11
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "rss_mb": [
+    46.6,
+    null,
+    54.1
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 36.5,
+   "client_reachable_ms": 481.3,
+   "rejoin_ms": 10.9,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 6,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 2,
+   "t_kill_s": 13.281,
+   "t_kill_ns": 179289632379,
+   "term_before": 7,
+   "term_after": 8,
+   "failover_ms": 56.0,
+   "election_ms": 55.9,
+   "new_leader_commit_ms": 56.1,
+   "positions_before": {
+    "0": [
+     29628,
+     29621
+    ],
+    "1": [
+     29627,
+     29620
+    ],
+    "2": [
+     29628,
+     29621
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 11,
+     "fired_timeout_ticks": 11
+    }
+   },
+   "rss_mb": [
+    null,
+    55.7,
+    54.4
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 36.1,
+   "client_reachable_ms": 36.5,
+   "rejoin_ms": 31.8,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 7,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 1,
+   "t_kill_s": 14.926,
+   "t_kill_ns": 180934701025,
+   "term_before": 8,
+   "term_after": 9,
+   "failover_ms": 71.5,
+   "election_ms": 69.8,
+   "new_leader_commit_ms": 69.9,
+   "positions_before": {
+    "0": [
+     33315,
+     33307
+    ],
+    "1": [
+     33315,
+     33307
+    ],
+    "2": [
+     33316,
+     33308
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 1,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 14
+    },
+    "1": {
+     "pre_vote_rounds": 2,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 10,
+     "fired_timeout_ticks": 10
+    }
+   },
+   "rss_mb": [
+    58.9,
+    58.9,
+    null
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 31.1,
+   "client_reachable_ms": 47.3,
+   "rejoin_ms": 301.3,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 8,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 2,
+   "t_kill_s": 16.957,
+   "t_kill_ns": 182964914566,
+   "term_before": 9,
+   "term_after": 10,
+   "failover_ms": 63.0,
+   "election_ms": 57.4,
+   "new_leader_commit_ms": 57.5,
+   "positions_before": {
+    "0": [
+     37969,
+     37960
+    ],
+    "1": [
+     37970,
+     37961
+    ],
+    "2": [
+     37970,
+     37961
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 14
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    }
+   },
+   "rss_mb": [
+    59.6,
+    null,
+    50.1
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 37.5,
+   "client_reachable_ms": 53.4,
+   "rejoin_ms": 0.6,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 9,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 1,
+   "t_kill_s": 18.674,
+   "t_kill_ns": 184682494979,
+   "term_before": 10,
+   "term_after": 11,
+   "failover_ms": 70.3,
+   "election_ms": 62.9,
+   "new_leader_commit_ms": 63.1,
+   "positions_before": {
+    "0": [
+     41899,
+     41889
+    ],
+    "1": [
+     41900,
+     41890
+    ],
+    "2": [
+     41901,
+     41891
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 14
+    },
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 13
+    }
+   },
+   "rss_mb": [
+    60.0,
+    56.3,
+    null
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 42.1,
+   "client_reachable_ms": 48.0,
+   "rejoin_ms": 11.4,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 10,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 2,
+   "t_kill_s": 20.414,
+   "t_kill_ns": 186422129335,
+   "term_before": 11,
+   "term_after": 12,
+   "failover_ms": 66.8,
+   "election_ms": 64.7,
+   "new_leader_commit_ms": 65.0,
+   "positions_before": {
+    "0": [
+     45845,
+     45834
+    ],
+    "1": [
+     45846,
+     45835
+    ],
+    "2": [
+     45845,
+     45834
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 14
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 13
+    }
+   },
+   "rss_mb": [
+    60.5,
+    null,
+    59.2
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 42.7,
+   "client_reachable_ms": 485.9,
+   "rejoin_ms": 0.6,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 11,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 0,
+   "t_kill_s": 22.582,
+   "t_kill_ns": 188590482914,
+   "term_before": 12,
+   "term_after": 13,
+   "failover_ms": 60.2,
+   "election_ms": 59.9,
+   "new_leader_commit_ms": 60.1,
+   "positions_before": {
+    "0": [
+     50760,
+     50748
+    ],
+    "1": [
+     50761,
+     50749
+    ],
+    "2": [
+     50762,
+     50750
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    },
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "rss_mb": [
+    61.1,
+    61.4,
+    null
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 42.7,
+   "client_reachable_ms": 476.8,
+   "rejoin_ms": 11.0,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 12,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 2,
+   "t_kill_s": 24.651,
+   "t_kill_ns": 190658964297,
+   "term_before": 13,
+   "term_after": 14,
+   "failover_ms": 51.7,
+   "election_ms": 46.7,
+   "new_leader_commit_ms": 46.9,
+   "positions_before": {
+    "0": [
+     55553,
+     55541
+    ],
+    "1": [
+     55553,
+     55540
+    ],
+    "2": [
+     55554,
+     55541
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 11,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 10,
+     "fired_timeout_ticks": 10
+    }
+   },
+   "rss_mb": [
+    null,
+    61.9,
+    64.3
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 36.9,
+   "client_reachable_ms": 429.9,
+   "rejoin_ms": 11.2,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 13,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 1,
+   "t_kill_s": 26.664,
+   "t_kill_ns": 192671911852,
+   "term_before": 14,
+   "term_after": 15,
+   "failover_ms": 64.1,
+   "election_ms": 58.1,
+   "new_leader_commit_ms": 58.4,
+   "positions_before": {
+    "0": [
+     60120,
+     60106
+    ],
+    "1": [
+     60120,
+     60106
+    ],
+    "2": [
+     60121,
+     60108
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 0
+    },
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    }
+   },
+   "rss_mb": [
+    70.1,
+    62.4,
+    null
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 30.7,
+   "client_reachable_ms": 392.1,
+   "rejoin_ms": 0.6,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 14,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 2,
+   "t_kill_s": 28.641,
+   "t_kill_ns": 194649506193,
+   "term_before": 15,
+   "term_after": 16,
+   "failover_ms": 68.0,
+   "election_ms": 61.9,
+   "new_leader_commit_ms": 62.0,
+   "positions_before": {
+    "0": [
+     64530,
+     64515
+    ],
+    "1": [
+     64532,
+     64517
+    ],
+    "2": [
+     64532,
+     64517
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 17,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 13
+    }
+   },
+   "rss_mb": [
+    70.4,
+    null,
+    58.5
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 42.3,
+   "client_reachable_ms": 408.5,
+   "rejoin_ms": 0.7,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 15,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 1,
+   "t_kill_s": 30.734,
+   "t_kill_ns": 196742365479,
+   "term_before": 16,
+   "term_after": 17,
+   "failover_ms": 57.0,
+   "election_ms": 56.4,
+   "new_leader_commit_ms": 56.5,
+   "positions_before": {
+    "0": [
+     69157,
+     69141
+    ],
+    "1": [
+     69158,
+     69142
+    ],
+    "2": [
+     69159,
+     69143
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 0
+    },
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    }
+   },
+   "rss_mb": [
+    74.0,
+    70.8,
+    null
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 36.4,
+   "client_reachable_ms": 57.6,
+   "rejoin_ms": 10.9,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 16,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 2,
+   "t_kill_s": 32.471,
+   "t_kill_ns": 198479063868,
+   "term_before": 17,
+   "term_after": 18,
+   "failover_ms": 54.5,
+   "election_ms": 47.1,
+   "new_leader_commit_ms": 47.3,
+   "positions_before": {
+    "0": [
+     73040,
+     73023
+    ],
+    "1": [
+     73041,
+     73024
+    ],
+    "2": [
+     73041,
+     73024
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 10,
+     "fired_timeout_ticks": 10
+    }
+   },
+   "rss_mb": [
+    74.5,
+    null,
+    55.9
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 41.9,
+   "client_reachable_ms": 360.3,
+   "rejoin_ms": 0.5,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 17,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 1,
+   "t_kill_s": 34.501,
+   "t_kill_ns": 200509301470,
+   "term_before": 18,
+   "term_after": 19,
+   "failover_ms": 55.8,
+   "election_ms": 52.3,
+   "new_leader_commit_ms": 52.5,
+   "positions_before": {
+    "0": [
+     77562,
+     77544
+    ],
+    "1": [
+     77562,
+     77544
+    ],
+    "2": [
+     77563,
+     77545
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 0
+    },
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 11,
+     "fired_timeout_ticks": 11
+    }
+   },
+   "rss_mb": [
+    75.0,
+    76.3,
+    null
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 36.1,
+   "client_reachable_ms": 396.5,
+   "rejoin_ms": 0.7,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 18,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 2,
+   "t_kill_s": 36.568,
+   "t_kill_ns": 202576780804,
+   "term_before": 19,
+   "term_after": 20,
+   "failover_ms": 68.0,
+   "election_ms": 67.7,
+   "new_leader_commit_ms": 67.9,
+   "positions_before": {
+    "0": [
+     82127,
+     82108
+    ],
+    "1": [
+     82128,
+     82109
+    ],
+    "2": [
+     82128,
+     82109
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 14
+    }
+   },
+   "rss_mb": [
+    75.6,
+    null,
+    60.8
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 41.7,
+   "client_reachable_ms": 52.6,
+   "rejoin_ms": 31.9,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 19,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 0,
+   "t_kill_s": 38.242,
+   "t_kill_ns": 204249862961,
+   "term_before": 20,
+   "term_after": 21,
+   "failover_ms": 68.0,
+   "election_ms": 61.0,
+   "new_leader_commit_ms": 61.3,
+   "positions_before": {
+    "0": [
+     85874,
+     85854
+    ],
+    "1": [
+     85874,
+     85854
+    ],
+    "2": [
+     85875,
+     85855
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    },
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "rss_mb": [
+    76.0,
+    78.9,
+    null
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 42.4,
+   "client_reachable_ms": 418.2,
+   "rejoin_ms": 0.6,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 20,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 2,
+   "t_kill_s": 40.249,
+   "t_kill_ns": 206257612120,
+   "term_before": 21,
+   "term_after": 22,
+   "failover_ms": 56.5,
+   "election_ms": 51.6,
+   "new_leader_commit_ms": 51.7,
+   "positions_before": {
+    "0": [
+     90422,
+     90401
+    ],
+    "1": [
+     90421,
+     90400
+    ],
+    "2": [
+     90422,
+     90401
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 1,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 11,
+     "fired_timeout_ticks": 11
+    },
+    "2": {
+     "pre_vote_rounds": 2,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 10,
+     "fired_timeout_ticks": 10
+    }
+   },
+   "rss_mb": [
+    null,
+    79.3,
+    65.6
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 48.0,
+   "client_reachable_ms": 436.5,
+   "rejoin_ms": 0.6,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 21,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 0,
+   "t_kill_s": 42.263,
+   "t_kill_ns": 208271302534,
+   "term_before": 22,
+   "term_after": 23,
+   "failover_ms": 54.0,
+   "election_ms": 53.3,
+   "new_leader_commit_ms": 53.5,
+   "positions_before": {
+    "0": [
+     95016,
+     94994
+    ],
+    "1": [
+     95017,
+     94995
+    ],
+    "2": [
+     95018,
+     94996
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 11,
+     "fired_timeout_ticks": 11
+    },
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 11
+    }
+   },
+   "rss_mb": [
+    89.0,
+    79.8,
+    null
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 41.8,
+   "client_reachable_ms": 83.7,
+   "rejoin_ms": 0.7,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 22,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 2,
+   "t_kill_s": 43.923,
+   "t_kill_ns": 209930873915,
+   "term_before": 23,
+   "term_after": 24,
+   "failover_ms": 73.8,
+   "election_ms": 74.2,
+   "new_leader_commit_ms": 74.5,
+   "positions_before": {
+    "0": [
+     98817,
+     98794
+    ],
+    "1": [
+     98816,
+     98793
+    ],
+    "2": [
+     98817,
+     98794
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 11
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 15
+    }
+   },
+   "rss_mb": [
+    null,
+    80.3,
+    68.9
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 48.1,
+   "client_reachable_ms": 461.5,
+   "rejoin_ms": 11.0,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 23,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 1,
+   "t_kill_s": 45.99,
+   "t_kill_ns": 211998787627,
+   "term_before": 24,
+   "term_after": 25,
+   "failover_ms": 58.0,
+   "election_ms": 55.5,
+   "new_leader_commit_ms": 55.7,
+   "positions_before": {
+    "0": [
+     103505,
+     103481
+    ],
+    "1": [
+     103505,
+     103481
+    ],
+    "2": [
+     103507,
+     103483
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 0
+    },
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 11,
+     "fired_timeout_ticks": 11
+    }
+   },
+   "rss_mb": [
+    93.9,
+    83.9,
+    null
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 48.8,
+   "client_reachable_ms": 405.8,
+   "rejoin_ms": 10.9,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 24,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 0,
+   "t_kill_s": 48.077,
+   "t_kill_ns": 214084920607,
+   "term_before": 25,
+   "term_after": 26,
+   "failover_ms": 72.5,
+   "election_ms": 69.1,
+   "new_leader_commit_ms": 69.3,
+   "positions_before": {
+    "0": [
+     108187,
+     108162
+    ],
+    "1": [
+     108189,
+     108164
+    ],
+    "2": [
+     108188,
+     108163
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 14
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "rss_mb": [
+    94.1,
+    null,
+    76.4
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 48.3,
+   "client_reachable_ms": 367.1,
+   "rejoin_ms": 0.7,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 25,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 2,
+   "t_kill_s": 50.037,
+   "t_kill_ns": 216045278619,
+   "term_before": 26,
+   "term_after": 27,
+   "failover_ms": 62.2,
+   "election_ms": 60.4,
+   "new_leader_commit_ms": 60.6,
+   "positions_before": {
+    "0": [
+     112626,
+     112600
+    ],
+    "1": [
+     112626,
+     112600
+    ],
+    "2": [
+     112626,
+     112600
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    }
+   },
+   "rss_mb": [
+    null,
+    96.9,
+    76.8
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 42.3,
+   "client_reachable_ms": 381.9,
+   "rejoin_ms": 11.0,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 26,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 1,
+   "t_kill_s": 52.013,
+   "t_kill_ns": 218021303957,
+   "term_before": 27,
+   "term_after": 28,
+   "failover_ms": 75.8,
+   "election_ms": 70.6,
+   "new_leader_commit_ms": 70.9,
+   "positions_before": {
+    "0": [
+     117096,
+     117069
+    ],
+    "1": [
+     117096,
+     117069
+    ],
+    "2": [
+     117098,
+     117071
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 0
+    },
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 14
+    }
+   },
+   "rss_mb": [
+    63.2,
+    97.3,
+    null
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 49.8,
+   "client_reachable_ms": 494.3,
+   "rejoin_ms": 0.6,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 27,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 0,
+   "t_kill_s": 54.104,
+   "t_kill_ns": 220112382086,
+   "term_before": 28,
+   "term_after": 29,
+   "failover_ms": 50.7,
+   "election_ms": 51.6,
+   "new_leader_commit_ms": 51.9,
+   "positions_before": {
+    "0": [
+     121786,
+     121758
+    ],
+    "1": [
+     121788,
+     121760
+    ],
+    "2": [
+     121787,
+     121759
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 10,
+     "fired_timeout_ticks": 10
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 11,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "rss_mb": [
+    63.6,
+    null,
+    80.9
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 53.1,
+   "client_reachable_ms": 475.9,
+   "rejoin_ms": 0.6,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 28,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 1,
+   "t_kill_s": 56.155,
+   "t_kill_ns": 222163290726,
+   "term_before": 29,
+   "term_after": 30,
+   "failover_ms": 76.4,
+   "election_ms": 71.9,
+   "new_leader_commit_ms": 72.1,
+   "positions_before": {
+    "0": [
+     126457,
+     126428
+    ],
+    "1": [
+     126456,
+     126427
+    ],
+    "2": [
+     126457,
+     126428
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 15
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 17,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "rss_mb": [
+    null,
+    104.5,
+    81.3
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 47.8,
+   "client_reachable_ms": 84.7,
+   "rejoin_ms": 11.0,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 29,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 2,
+   "t_kill_s": 57.848,
+   "t_kill_ns": 223856126585,
+   "term_before": 30,
+   "term_after": 31,
+   "failover_ms": 54.0,
+   "election_ms": 52.6,
+   "new_leader_commit_ms": 52.8,
+   "positions_before": {
+    "0": [
+     130208,
+     130178
+    ],
+    "1": [
+     130210,
+     130180
+    ],
+    "2": [
+     130209,
+     130179
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 17,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 11,
+     "fired_timeout_ticks": 11
+    }
+   },
+   "rss_mb": [
+    69.2,
+    null,
+    81.8
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 54.6,
+   "client_reachable_ms": 451.3,
+   "rejoin_ms": 0.6,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 30,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 1,
+   "t_kill_s": 59.874,
+   "t_kill_ns": 225882447859,
+   "term_before": 31,
+   "term_after": 32,
+   "failover_ms": 91.6,
+   "election_ms": 84.7,
+   "new_leader_commit_ms": 84.8,
+   "positions_before": {
+    "0": [
+     134806,
+     134775
+    ],
+    "1": [
+     134806,
+     134775
+    ],
+    "2": [
+     134808,
+     134777
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 17,
+     "fired_timeout_ticks": 17
+    },
+    "1": {
+     "pre_vote_rounds": 2,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 17,
+     "fired_timeout_ticks": 17
+    }
+   },
+   "rss_mb": [
+    71.1,
+    109.1,
+    null
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 53.6,
+   "client_reachable_ms": 273.0,
+   "rejoin_ms": 10.9,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 31,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 2,
+   "t_kill_s": 61.77,
+   "t_kill_ns": 227777948792,
+   "term_before": 32,
+   "term_after": 33,
+   "failover_ms": 62.6,
+   "election_ms": 61.7,
+   "new_leader_commit_ms": 61.9,
+   "positions_before": {
+    "0": [
+     139026,
+     138994
+    ],
+    "1": [
+     139028,
+     138996
+    ],
+    "2": [
+     139028,
+     138996
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 17,
+     "fired_timeout_ticks": 17
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 13
+    }
+   },
+   "rss_mb": [
+    71.6,
+    null,
+    95.3
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 47.2,
+   "client_reachable_ms": 440.9,
+   "rejoin_ms": 0.5,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 32,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 0,
+   "t_kill_s": 63.794,
+   "t_kill_ns": 229801984054,
+   "term_before": 33,
+   "term_after": 34,
+   "failover_ms": 61.5,
+   "election_ms": 59.7,
+   "new_leader_commit_ms": 59.9,
+   "positions_before": {
+    "0": [
+     143474,
+     143441
+    ],
+    "1": [
+     143475,
+     143442
+    ],
+    "2": [
+     143476,
+     143443
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    },
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "rss_mb": [
+    72.2,
+    60.3,
+    null
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 43.5,
+   "client_reachable_ms": 362.9,
+   "rejoin_ms": 11.0,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 33,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 1,
+   "t_kill_s": 65.749,
+   "t_kill_ns": 231757630427,
+   "term_before": 34,
+   "term_after": 35,
+   "failover_ms": 60.2,
+   "election_ms": 57.5,
+   "new_leader_commit_ms": 57.6,
+   "positions_before": {
+    "0": [
+     147868,
+     147834
+    ],
+    "1": [
+     147867,
+     147833
+    ],
+    "2": [
+     147868,
+     147834
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 11,
+     "fired_timeout_ticks": 11
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "rss_mb": [
+    null,
+    60.7,
+    97.2
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 42.5,
+   "client_reachable_ms": 420.9,
+   "rejoin_ms": 0.6,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 34,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 2,
+   "t_kill_s": 67.752,
+   "t_kill_ns": 233760509591,
+   "term_before": 35,
+   "term_after": 36,
+   "failover_ms": 85.3,
+   "election_ms": 78.8,
+   "new_leader_commit_ms": 79.0,
+   "positions_before": {
+    "0": [
+     152371,
+     152336
+    ],
+    "1": [
+     152372,
+     152337
+    ],
+    "2": [
+     152372,
+     152337
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 1,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 16
+    },
+    "2": {
+     "pre_vote_rounds": 2,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 10,
+     "fired_timeout_ticks": 10
+    }
+   },
+   "rss_mb": [
+    81.1,
+    null,
+    97.6
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 31.0,
+   "client_reachable_ms": 31.8,
+   "rejoin_ms": 32.0,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 35,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 1,
+   "t_kill_s": 69.421,
+   "t_kill_ns": 235429561789,
+   "term_before": 36,
+   "term_after": 37,
+   "failover_ms": 65.1,
+   "election_ms": 61.8,
+   "new_leader_commit_ms": 61.9,
+   "positions_before": {
+    "0": [
+     155923,
+     155887
+    ],
+    "1": [
+     155924,
+     155888
+    ],
+    "2": [
+     155925,
+     155889
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 16
+    },
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    }
+   },
+   "rss_mb": [
+    81.4,
+    56.3,
+    null
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 56.6,
+   "client_reachable_ms": 72.8,
+   "rejoin_ms": 53.1,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 36,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 0,
+   "t_kill_s": 71.223,
+   "t_kill_ns": 237230963132,
+   "term_before": 37,
+   "term_after": 38,
+   "failover_ms": 80.3,
+   "election_ms": 78.8,
+   "new_leader_commit_ms": 79.0,
+   "positions_before": {
+    "0": [
+     159894,
+     159857
+    ],
+    "1": [
+     159896,
+     159859
+    ],
+    "2": [
+     159895,
+     159858
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 16
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 17,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "rss_mb": [
+    81.9,
+    null,
+    105.6
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 30.5,
+   "client_reachable_ms": 36.2,
+   "rejoin_ms": 23.3,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 37,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 1,
+   "t_kill_s": 72.883,
+   "t_kill_ns": 238891679962,
+   "term_before": 38,
+   "term_after": 39,
+   "failover_ms": 68.9,
+   "election_ms": 61.6,
+   "new_leader_commit_ms": 61.8,
+   "positions_before": {
+    "0": [
+     163545,
+     163507
+    ],
+    "1": [
+     163544,
+     163506
+    ],
+    "2": [
+     163545,
+     163507
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 13
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "rss_mb": [
+    null,
+    59.0,
+    105.8
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 47.9,
+   "client_reachable_ms": 315.6,
+   "rejoin_ms": 10.9,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 38,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 2,
+   "t_kill_s": 74.799,
+   "t_kill_ns": 240807722562,
+   "term_before": 39,
+   "term_after": 40,
+   "failover_ms": 59.9,
+   "election_ms": 58.1,
+   "new_leader_commit_ms": 58.2,
+   "positions_before": {
+    "0": [
+     167817,
+     167778
+    ],
+    "1": [
+     167818,
+     167779
+    ],
+    "2": [
+     167818,
+     167779
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 10,
+     "fired_timeout_ticks": 10
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 1,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    }
+   },
+   "rss_mb": [
+    90.5,
+    null,
+    108.9
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 42.3,
+   "client_reachable_ms": 482.6,
+   "rejoin_ms": 11.1,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 39,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 0,
+   "t_kill_s": 76.873,
+   "t_kill_ns": 242880863142,
+   "term_before": 40,
+   "term_after": 41,
+   "failover_ms": 71.7,
+   "election_ms": 65.0,
+   "new_leader_commit_ms": 65.3,
+   "positions_before": {
+    "0": [
+     172477,
+     172437
+    ],
+    "1": [
+     172477,
+     172437
+    ],
+    "2": [
+     172479,
+     172439
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 13
+    },
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "rss_mb": [
+    90.9,
+    76.3,
+    null
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 42.1,
+   "client_reachable_ms": 79.0,
+   "rejoin_ms": 11.0,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 40,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 1,
+   "t_kill_s": 78.553,
+   "t_kill_ns": 244561795779,
+   "term_before": 41,
+   "term_after": 42,
+   "failover_ms": 62.6,
+   "election_ms": 61.5,
+   "new_leader_commit_ms": 61.7,
+   "positions_before": {
+    "0": [
+     176228,
+     176187
+    ],
+    "1": [
+     176227,
+     176186
+    ],
+    "2": [
+     176228,
+     176187
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "rss_mb": [
+    null,
+    76.6,
+    61.2
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 42.0,
+   "client_reachable_ms": 63.4,
+   "rejoin_ms": 52.8,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 41,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 2,
+   "t_kill_s": 80.252,
+   "t_kill_ns": 246260575057,
+   "term_before": 42,
+   "term_after": 43,
+   "failover_ms": 68.0,
+   "election_ms": 64.5,
+   "new_leader_commit_ms": 64.8,
+   "positions_before": {
+    "0": [
+     180071,
+     180029
+    ],
+    "1": [
+     180073,
+     180031
+    ],
+    "2": [
+     180072,
+     180030
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 13
+    }
+   },
+   "rss_mb": [
+    97.3,
+    null,
+    61.5
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 47.5,
+   "client_reachable_ms": 347.9,
+   "rejoin_ms": 0.6,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 42,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 1,
+   "t_kill_s": 82.284,
+   "t_kill_ns": 248292314468,
+   "term_before": 43,
+   "term_after": 44,
+   "failover_ms": 72.4,
+   "election_ms": 65.6,
+   "new_leader_commit_ms": 65.8,
+   "positions_before": {
+    "0": [
+     184626,
+     184583
+    ],
+    "1": [
+     184626,
+     184583
+    ],
+    "2": [
+     184628,
+     184585
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 0
+    },
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 13
+    }
+   },
+   "rss_mb": [
+    97.6,
+    82.5,
+    null
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 47.9,
+   "client_reachable_ms": 460.4,
+   "rejoin_ms": 12.4,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 43,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 2,
+   "t_kill_s": 84.351,
+   "t_kill_ns": 250358863626,
+   "term_before": 44,
+   "term_after": 45,
+   "failover_ms": 68.8,
+   "election_ms": 64.0,
+   "new_leader_commit_ms": 64.2,
+   "positions_before": {
+    "0": [
+     189212,
+     189168
+    ],
+    "1": [
+     189214,
+     189170
+    ],
+    "2": [
+     189213,
+     189169
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 13
+    }
+   },
+   "rss_mb": [
+    98.2,
+    null,
+    68.9
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 47.5,
+   "client_reachable_ms": 433.8,
+   "rejoin_ms": 10.8,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 44,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 1,
+   "t_kill_s": 86.384,
+   "t_kill_ns": 252392768146,
+   "term_before": 45,
+   "term_after": 46,
+   "failover_ms": 64.8,
+   "election_ms": 60.1,
+   "new_leader_commit_ms": 60.3,
+   "positions_before": {
+    "0": [
+     193727,
+     193682
+    ],
+    "1": [
+     193728,
+     193683
+    ],
+    "2": [
+     193729,
+     193684
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 10,
+     "fired_timeout_ticks": 10
+    },
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 1,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    }
+   },
+   "rss_mb": [
+    98.8,
+    85.2,
+    null
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 49.4,
+   "client_reachable_ms": 65.8,
+   "rejoin_ms": 11.0,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 45,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 0,
+   "t_kill_s": 88.138,
+   "t_kill_ns": 254145959650,
+   "term_before": 46,
+   "term_after": 47,
+   "failover_ms": 52.3,
+   "election_ms": 48.7,
+   "new_leader_commit_ms": 48.8,
+   "positions_before": {
+    "0": [
+     197599,
+     197553
+    ],
+    "1": [
+     197600,
+     197554
+    ],
+    "2": [
+     197600,
+     197554
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 10,
+     "fired_timeout_ticks": 10
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "rss_mb": [
+    99.3,
+    null,
+    70.9
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 54.4,
+   "client_reachable_ms": 55.4,
+   "rejoin_ms": 63.0,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 46,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 1,
+   "t_kill_s": 89.829,
+   "t_kill_ns": 255837271136,
+   "term_before": 47,
+   "term_after": 48,
+   "failover_ms": 69.4,
+   "election_ms": 69.7,
+   "new_leader_commit_ms": 70.0,
+   "positions_before": {
+    "0": [
+     201391,
+     201344
+    ],
+    "1": [
+     201391,
+     201344
+    ],
+    "2": [
+     201392,
+     201345
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 14
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "rss_mb": [
+    null,
+    91.5,
+    72.7
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 42.7,
+   "client_reachable_ms": 409.4,
+   "rejoin_ms": 10.9,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 47,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 0,
+   "t_kill_s": 91.839,
+   "t_kill_ns": 257847292709,
+   "term_before": 48,
+   "term_after": 49,
+   "failover_ms": 81.1,
+   "election_ms": 72.4,
+   "new_leader_commit_ms": 72.7,
+   "positions_before": {
+    "0": [
+     205858,
+     205810
+    ],
+    "1": [
+     205860,
+     205812
+    ],
+    "2": [
+     205859,
+     205811
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 15
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "rss_mb": [
+    59.7,
+    null,
+    73.3
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 47.3,
+   "client_reachable_ms": 288.5,
+   "rejoin_ms": 0.7,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 48,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 1,
+   "t_kill_s": 93.729,
+   "t_kill_ns": 259737525264,
+   "term_before": 49,
+   "term_after": 50,
+   "failover_ms": 60.0,
+   "election_ms": 56.8,
+   "new_leader_commit_ms": 57.0,
+   "positions_before": {
+    "0": [
+     210068,
+     210019
+    ],
+    "1": [
+     210067,
+     210018
+    ],
+    "2": [
+     210068,
+     210019
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 17,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "rss_mb": [
+    null,
+    97.4,
+    73.8
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 48.6,
+   "client_reachable_ms": 446.4,
+   "rejoin_ms": 10.9,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 49,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 2,
+   "t_kill_s": 95.766,
+   "t_kill_ns": 261774740689,
+   "term_before": 50,
+   "term_after": 51,
+   "failover_ms": 62.4,
+   "election_ms": 58.1,
+   "new_leader_commit_ms": 58.4,
+   "positions_before": {
+    "0": [
+     214645,
+     214595
+    ],
+    "1": [
+     214647,
+     214597
+    ],
+    "2": [
+     214646,
+     214596
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    }
+   },
+   "rss_mb": [
+    65.4,
+    null,
+    74.4
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 54.3,
+   "client_reachable_ms": 414.1,
+   "rejoin_ms": 3.8,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 50,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 0,
+   "t_kill_s": 97.859,
+   "t_kill_ns": 263867443443,
+   "term_before": 51,
+   "term_after": 52,
+   "failover_ms": 68.6,
+   "election_ms": 66.5,
+   "new_leader_commit_ms": 66.7,
+   "positions_before": {
+    "0": [
+     219355,
+     219304
+    ],
+    "1": [
+     219356,
+     219305
+    ],
+    "2": [
+     219357,
+     219306
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 14
+    },
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 17,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "rss_mb": [
+    66.6,
+    105.2,
+    null
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 54.2,
+   "client_reachable_ms": 509.5,
+   "rejoin_ms": 11.3,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 51,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 1,
+   "t_kill_s": 100.058,
+   "t_kill_ns": 266065963094,
+   "term_before": 52,
+   "term_after": 53,
+   "failover_ms": 53.5,
+   "election_ms": 48.8,
+   "new_leader_commit_ms": 49.0,
+   "positions_before": {
+    "0": [
+     224329,
+     224277
+    ],
+    "1": [
+     224328,
+     224276
+    ],
+    "2": [
+     224329,
+     224277
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 10,
+     "fired_timeout_ticks": 10
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "rss_mb": [
+    null,
+    105.7,
+    85.1
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 42.0,
+   "client_reachable_ms": 383.6,
+   "rejoin_ms": 0.7,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 52,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 2,
+   "t_kill_s": 102.016,
+   "t_kill_ns": 268024471687,
+   "term_before": 53,
+   "term_after": 54,
+   "failover_ms": 70.1,
+   "election_ms": 66.3,
+   "new_leader_commit_ms": 66.5,
+   "positions_before": {
+    "0": [
+     228746,
+     228693
+    ],
+    "1": [
+     228748,
+     228695
+    ],
+    "2": [
+     228747,
+     228694
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 1,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 13
+    },
+    "2": {
+     "pre_vote_rounds": 2,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 10,
+     "fired_timeout_ticks": 10
+    }
+   },
+   "rss_mb": [
+    72.2,
+    null,
+    85.5
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 60.3,
+   "client_reachable_ms": 369.2,
+   "rejoin_ms": 0.6,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 53,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 0,
+   "t_kill_s": 103.977,
+   "t_kill_ns": 269984940673,
+   "term_before": 54,
+   "term_after": 55,
+   "failover_ms": 55.1,
+   "election_ms": 50.9,
+   "new_leader_commit_ms": 51.2,
+   "positions_before": {
+    "0": [
+     233117,
+     233063
+    ],
+    "1": [
+     233117,
+     233063
+    ],
+    "2": [
+     233119,
+     233065
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 10,
+     "fired_timeout_ticks": 10
+    },
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "rss_mb": [
+    74.1,
+    109.6,
+    null
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 54.8,
+   "client_reachable_ms": 419.9,
+   "rejoin_ms": 11.1,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 54,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 2,
+   "t_kill_s": 105.983,
+   "t_kill_ns": 271991359128,
+   "term_before": 55,
+   "term_after": 56,
+   "failover_ms": 72.2,
+   "election_ms": 69.8,
+   "new_leader_commit_ms": 70.1,
+   "positions_before": {
+    "0": [
+     237674,
+     237619
+    ],
+    "1": [
+     237674,
+     237619
+    ],
+    "2": [
+     237674,
+     237619
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 14
+    }
+   },
+   "rss_mb": [
+    null,
+    114.2,
+    97.8
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 49.5,
+   "client_reachable_ms": 458.0,
+   "rejoin_ms": 0.6,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 55,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 0,
+   "t_kill_s": 108.033,
+   "t_kill_ns": 274041832284,
+   "term_before": 56,
+   "term_after": 57,
+   "failover_ms": 61.9,
+   "election_ms": 63.1,
+   "new_leader_commit_ms": 63.3,
+   "positions_before": {
+    "0": [
+     242268,
+     242212
+    ],
+    "1": [
+     242269,
+     242213
+    ],
+    "2": [
+     242270,
+     242214
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 13
+    },
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "rss_mb": [
+    80.3,
+    114.5,
+    null
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 64.2,
+   "client_reachable_ms": 402.2,
+   "rejoin_ms": 0.7,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 56,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 2,
+   "t_kill_s": 110.019,
+   "t_kill_ns": 276027724926,
+   "term_before": 57,
+   "term_after": 58,
+   "failover_ms": 55.7,
+   "election_ms": 50.5,
+   "new_leader_commit_ms": 50.7,
+   "positions_before": {
+    "0": [
+     246735,
+     246678
+    ],
+    "1": [
+     246734,
+     246677
+    ],
+    "2": [
+     246735,
+     246678
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 10,
+     "fired_timeout_ticks": 10
+    }
+   },
+   "rss_mb": [
+    null,
+    114.9,
+    102.8
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 47.7,
+   "client_reachable_ms": 356.5,
+   "rejoin_ms": 0.6,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 57,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 1,
+   "t_kill_s": 111.952,
+   "t_kill_ns": 277960293105,
+   "term_before": 58,
+   "term_after": 59,
+   "failover_ms": 74.4,
+   "election_ms": 74.5,
+   "new_leader_commit_ms": 74.7,
+   "positions_before": {
+    "0": [
+     251077,
+     251019
+    ],
+    "1": [
+     251078,
+     251020
+    ],
+    "2": [
+     251079,
+     251021
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 0
+    },
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 15
+    }
+   },
+   "rss_mb": [
+    84.2,
+    115.2,
+    null
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 59.8,
+   "client_reachable_ms": 430.1,
+   "rejoin_ms": 10.9,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 58,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 0,
+   "t_kill_s": 114.079,
+   "t_kill_ns": 280087283448,
+   "term_before": 59,
+   "term_after": 60,
+   "failover_ms": 70.2,
+   "election_ms": 65.0,
+   "new_leader_commit_ms": 65.2,
+   "positions_before": {
+    "0": [
+     255822,
+     255763
+    ],
+    "1": [
+     255823,
+     255764
+    ],
+    "2": [
+     255823,
+     255764
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 13
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "rss_mb": [
+    84.6,
+    null,
+    106.9
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 48.0,
+   "client_reachable_ms": 429.2,
+   "rejoin_ms": 11.0,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 59,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 2,
+   "t_kill_s": 116.109,
+   "t_kill_ns": 282117221057,
+   "term_before": 60,
+   "term_after": 61,
+   "failover_ms": 57.8,
+   "election_ms": 58.2,
+   "new_leader_commit_ms": 58.4,
+   "positions_before": {
+    "0": [
+     260351,
+     260291
+    ],
+    "1": [
+     260350,
+     260290
+    ],
+    "2": [
+     260351,
+     260291
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    }
+   },
+   "rss_mb": [
+    null,
+    72.5,
+    107.4
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 50.6,
+   "client_reachable_ms": 68.1,
+   "rejoin_ms": 34.0,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 60,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 0,
+   "t_kill_s": 117.79,
+   "t_kill_ns": 283798772752,
+   "term_before": 61,
+   "term_after": 62,
+   "failover_ms": 61.9,
+   "election_ms": 59.1,
+   "new_leader_commit_ms": 59.3,
+   "positions_before": {
+    "0": [
+     264081,
+     264020
+    ],
+    "1": [
+     264082,
+     264021
+    ],
+    "2": [
+     264083,
+     264022
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    },
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "rss_mb": [
+    89.9,
+    72.8,
+    null
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 64.7,
+   "client_reachable_ms": 473.0,
+   "rejoin_ms": 11.0,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 61,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 2,
+   "t_kill_s": 119.856,
+   "t_kill_ns": 285864663569,
+   "term_before": 62,
+   "term_after": 63,
+   "failover_ms": 82.3,
+   "election_ms": 75.5,
+   "new_leader_commit_ms": 75.6,
+   "positions_before": {
+    "0": [
+     268609,
+     268547
+    ],
+    "1": [
+     268609,
+     268547
+    ],
+    "2": [
+     268609,
+     268547
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 15
+    },
+    "2": {
+     "pre_vote_rounds": 2,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 15
+    }
+   },
+   "rss_mb": [
+    null,
+    74.8,
+    112.5
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 53.2,
+   "client_reachable_ms": 339.8,
+   "rejoin_ms": 0.6,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 62,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 1,
+   "t_kill_s": 121.8,
+   "t_kill_ns": 287808349816,
+   "term_before": 63,
+   "term_after": 64,
+   "failover_ms": 52.1,
+   "election_ms": 53.1,
+   "new_leader_commit_ms": 53.3,
+   "positions_before": {
+    "0": [
+     272902,
+     272839
+    ],
+    "1": [
+     272903,
+     272840
+    ],
+    "2": [
+     272904,
+     272841
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 0
+    },
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 11,
+     "fired_timeout_ticks": 11
+    }
+   },
+   "rss_mb": [
+    102.4,
+    75.2,
+    null
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 42.8,
+   "client_reachable_ms": 424.5,
+   "rejoin_ms": 0.6,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 63,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 2,
+   "t_kill_s": 123.893,
+   "t_kill_ns": 289901148614,
+   "term_before": 64,
+   "term_after": 65,
+   "failover_ms": 89.2,
+   "election_ms": 83.8,
+   "new_leader_commit_ms": 84.0,
+   "positions_before": {
+    "0": [
+     277686,
+     277622
+    ],
+    "1": [
+     277687,
+     277623
+    ],
+    "2": [
+     277687,
+     277623
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 10,
+     "fired_timeout_ticks": 10
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 1,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 17,
+     "fired_timeout_ticks": 17
+    }
+   },
+   "rss_mb": [
+    102.8,
+    null,
+    60.4
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 48.0,
+   "client_reachable_ms": 345.6,
+   "rejoin_ms": 10.9,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 64,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 0,
+   "t_kill_s": 125.859,
+   "t_kill_ns": 291866939156,
+   "term_before": 65,
+   "term_after": 66,
+   "failover_ms": 61.0,
+   "election_ms": 56.5,
+   "new_leader_commit_ms": 56.8,
+   "positions_before": {
+    "0": [
+     282069,
+     282004
+    ],
+    "1": [
+     282069,
+     282004
+    ],
+    "2": [
+     282071,
+     282006
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 11,
+     "fired_timeout_ticks": 11
+    },
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "rss_mb": [
+    103.3,
+    83.9,
+    null
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 48.2,
+   "client_reachable_ms": 403.8,
+   "rejoin_ms": 0.8,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 65,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 2,
+   "t_kill_s": 127.844,
+   "t_kill_ns": 293852109034,
+   "term_before": 66,
+   "term_after": 67,
+   "failover_ms": 65.9,
+   "election_ms": 64.8,
+   "new_leader_commit_ms": 64.9,
+   "positions_before": {
+    "0": [
+     286512,
+     286446
+    ],
+    "1": [
+     286512,
+     286446
+    ],
+    "2": [
+     286512,
+     286446
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 13
+    }
+   },
+   "rss_mb": [
+    null,
+    84.2,
+    66.0
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 59.1,
+   "client_reachable_ms": 411.1,
+   "rejoin_ms": 10.9,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 66,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 0,
+   "t_kill_s": 129.942,
+   "t_kill_ns": 295950478107,
+   "term_before": 67,
+   "term_after": 68,
+   "failover_ms": 64.6,
+   "election_ms": 62.4,
+   "new_leader_commit_ms": 62.6,
+   "positions_before": {
+    "0": [
+     291201,
+     291134
+    ],
+    "1": [
+     291201,
+     291134
+    ],
+    "2": [
+     291203,
+     291136
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 13
+    },
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "rss_mb": [
+    107.6,
+    84.7,
+    null
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 41.9,
+   "client_reachable_ms": 423.3,
+   "rejoin_ms": 0.7,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 67,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 1,
+   "t_kill_s": 132.046,
+   "t_kill_ns": 298053987420,
+   "term_before": 68,
+   "term_after": 69,
+   "failover_ms": 88.4,
+   "election_ms": 85.1,
+   "new_leader_commit_ms": 85.3,
+   "positions_before": {
+    "0": [
+     295963,
+     295895
+    ],
+    "1": [
+     295962,
+     295894
+    ],
+    "2": [
+     295963,
+     295895
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 17,
+     "fired_timeout_ticks": 17
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 11,
+     "fired_timeout_ticks": 11
+    }
+   },
+   "rss_mb": [
+    null,
+    85.2,
+    69.2
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 60.0,
+   "client_reachable_ms": 490.9,
+   "rejoin_ms": 10.9,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 68,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 0,
+   "t_kill_s": 134.156,
+   "t_kill_ns": 300164512113,
+   "term_before": 69,
+   "term_after": 70,
+   "failover_ms": 64.9,
+   "election_ms": 59.8,
+   "new_leader_commit_ms": 59.9,
+   "positions_before": {
+    "0": [
+     300709,
+     300640
+    ],
+    "1": [
+     300710,
+     300641
+    ],
+    "2": [
+     300709,
+     300640
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 11
+    }
+   },
+   "rss_mb": [
+    112.4,
+    null,
+    71.1
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 54.7,
+   "client_reachable_ms": 362.6,
+   "rejoin_ms": 11.0,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 69,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 2,
+   "t_kill_s": 136.116,
+   "t_kill_ns": 302124030607,
+   "term_before": 70,
+   "term_after": 71,
+   "failover_ms": 75.0,
+   "election_ms": 74.4,
+   "new_leader_commit_ms": 74.7,
+   "positions_before": {
+    "0": [
+     305186,
+     305116
+    ],
+    "1": [
+     305186,
+     305116
+    ],
+    "2": [
+     305186,
+     305116
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 15
+    }
+   },
+   "rss_mb": [
+    null,
+    100.8,
+    71.7
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 43.2,
+   "client_reachable_ms": 357.3,
+   "rejoin_ms": 0.7,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 70,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 0,
+   "t_kill_s": 138.069,
+   "t_kill_ns": 304076964575,
+   "term_before": 71,
+   "term_after": 72,
+   "failover_ms": 77.7,
+   "election_ms": 72.7,
+   "new_leader_commit_ms": 73.0,
+   "positions_before": {
+    "0": [
+     309580,
+     309509
+    ],
+    "1": [
+     309581,
+     309510
+    ],
+    "2": [
+     309582,
+     309511
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 15
+    },
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 17,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "rss_mb": [
+    61.1,
+    101.1,
+    null
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 36.8,
+   "client_reachable_ms": 353.6,
+   "rejoin_ms": 0.7,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 71,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 1,
+   "t_kill_s": 140.021,
+   "t_kill_ns": 306028859269,
+   "term_before": 72,
+   "term_after": 73,
+   "failover_ms": 76.8,
+   "election_ms": 71.5,
+   "new_leader_commit_ms": 71.7,
+   "positions_before": {
+    "0": [
+     313930,
+     313858
+    ],
+    "1": [
+     313929,
+     313857
+    ],
+    "2": [
+     313930,
+     313858
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 15
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 17,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "rss_mb": [
+    null,
+    101.6,
+    69.7
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 42.7,
+   "client_reachable_ms": 354.5,
+   "rejoin_ms": 0.7,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 72,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 2,
+   "t_kill_s": 141.973,
+   "t_kill_ns": 307981179854,
+   "term_before": 73,
+   "term_after": 74,
+   "failover_ms": 61.9,
+   "election_ms": 60.4,
+   "new_leader_commit_ms": 60.6,
+   "positions_before": {
+    "0": [
+     318318,
+     318245
+    ],
+    "1": [
+     318320,
+     318247
+    ],
+    "2": [
+     318319,
+     318246
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    }
+   },
+   "rss_mb": [
+    65.3,
+    null,
+    70.1
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 60.0,
+   "client_reachable_ms": 358.2,
+   "rejoin_ms": 0.7,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 73,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 0,
+   "t_kill_s": 143.915,
+   "t_kill_ns": 309923211244,
+   "term_before": 74,
+   "term_after": 75,
+   "failover_ms": 48.2,
+   "election_ms": 49.0,
+   "new_leader_commit_ms": 49.2,
+   "positions_before": {
+    "0": [
+     322698,
+     322624
+    ],
+    "1": [
+     322698,
+     322624
+    ],
+    "2": [
+     322700,
+     322626
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 10,
+     "fired_timeout_ticks": 10
+    },
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "rss_mb": [
+    65.7,
+    107.5,
+    null
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 49.1,
+   "client_reachable_ms": 317.2,
+   "rejoin_ms": 0.5,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 74,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 2,
+   "t_kill_s": 145.801,
+   "t_kill_ns": 311809623546,
+   "term_before": 75,
+   "term_after": 76,
+   "failover_ms": 64.2,
+   "election_ms": 61.6,
+   "new_leader_commit_ms": 61.8,
+   "positions_before": {
+    "0": [
+     327022,
+     326947
+    ],
+    "1": [
+     327021,
+     326946
+    ],
+    "2": [
+     327022,
+     326947
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 1,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    },
+    "2": {
+     "pre_vote_rounds": 2,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 10,
+     "fired_timeout_ticks": 10
+    }
+   },
+   "rss_mb": [
+    null,
+    107.8,
+    85.3
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 42.8,
+   "client_reachable_ms": 372.6,
+   "rejoin_ms": 0.7,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 75,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 0,
+   "t_kill_s": 147.76,
+   "t_kill_ns": 313768269507,
+   "term_before": 76,
+   "term_after": 77,
+   "failover_ms": 79.3,
+   "election_ms": 71.9,
+   "new_leader_commit_ms": 72.1,
+   "positions_before": {
+    "0": [
+     331452,
+     331376
+    ],
+    "1": [
+     331452,
+     331376
+    ],
+    "2": [
+     331454,
+     331378
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 15
+    },
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 11,
+     "fired_timeout_ticks": 11
+    }
+   },
+   "rss_mb": [
+    71.1,
+    108.3,
+    null
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 54.7,
+   "client_reachable_ms": 441.6,
+   "rejoin_ms": 10.9,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 76,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 2,
+   "t_kill_s": 149.813,
+   "t_kill_ns": 315821276373,
+   "term_before": 77,
+   "term_after": 78,
+   "failover_ms": 57.7,
+   "election_ms": 54.2,
+   "new_leader_commit_ms": 54.3,
+   "positions_before": {
+    "0": [
+     336017,
+     335940
+    ],
+    "1": [
+     336017,
+     335940
+    ],
+    "2": [
+     336018,
+     335941
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 11
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 11,
+     "fired_timeout_ticks": 11
+    }
+   },
+   "rss_mb": [
+    null,
+    110.1,
+    92.0
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 48.3,
+   "client_reachable_ms": 429.6,
+   "rejoin_ms": 0.6,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 77,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 1,
+   "t_kill_s": 151.918,
+   "t_kill_ns": 317925948316,
+   "term_before": 78,
+   "term_after": 79,
+   "failover_ms": 59.3,
+   "election_ms": 54.7,
+   "new_leader_commit_ms": 54.9,
+   "positions_before": {
+    "0": [
+     340694,
+     340616
+    ],
+    "1": [
+     340694,
+     340616
+    ],
+    "2": [
+     340696,
+     340618
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 0
+    },
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 11,
+     "fired_timeout_ticks": 11
+    }
+   },
+   "rss_mb": [
+    80.3,
+    110.2,
+    null
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 54.2,
+   "client_reachable_ms": 388.6,
+   "rejoin_ms": 11.0,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 78,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 0,
+   "t_kill_s": 153.898,
+   "t_kill_ns": 319906181754,
+   "term_before": 79,
+   "term_after": 80,
+   "failover_ms": 73.5,
+   "election_ms": 72.2,
+   "new_leader_commit_ms": 72.4,
+   "positions_before": {
+    "0": [
+     345221,
+     345142
+    ],
+    "1": [
+     345223,
+     345144
+    ],
+    "2": [
+     345222,
+     345143
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 15
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 15
+    }
+   },
+   "rss_mb": [
+    80.7,
+    null,
+    103.6
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 48.6,
+   "client_reachable_ms": 393.8,
+   "rejoin_ms": 0.6,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 79,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 2,
+   "t_kill_s": 155.886,
+   "t_kill_ns": 321894058643,
+   "term_before": 80,
+   "term_after": 81,
+   "failover_ms": 58.7,
+   "election_ms": 54.8,
+   "new_leader_commit_ms": 55.0,
+   "positions_before": {
+    "0": [
+     349662,
+     349582
+    ],
+    "1": [
+     349661,
+     349581
+    ],
+    "2": [
+     349662,
+     349582
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 17,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 11,
+     "fired_timeout_ticks": 11
+    }
+   },
+   "rss_mb": [
+    null,
+    65.8,
+    104.0
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 52.1,
+   "client_reachable_ms": 426.5,
+   "rejoin_ms": 0.7,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 80,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 0,
+   "t_kill_s": 157.893,
+   "t_kill_ns": 323901264530,
+   "term_before": 81,
+   "term_after": 82,
+   "failover_ms": 63.1,
+   "election_ms": 61.8,
+   "new_leader_commit_ms": 62.0,
+   "positions_before": {
+    "0": [
+     354207,
+     354126
+    ],
+    "1": [
+     354208,
+     354127
+    ],
+    "2": [
+     354209,
+     354128
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 13
+    },
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "rss_mb": [
+    84.8,
+    66.9,
+    null
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 60.2,
+   "client_reachable_ms": 446.6,
+   "rejoin_ms": 10.9,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 81,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 1,
+   "t_kill_s": 159.934,
+   "t_kill_ns": 325942424386,
+   "term_before": 82,
+   "term_after": 83,
+   "failover_ms": 55.6,
+   "election_ms": 55.9,
+   "new_leader_commit_ms": 56.3,
+   "positions_before": {
+    "0": [
+     358804,
+     358722
+    ],
+    "1": [
+     358803,
+     358721
+    ],
+    "2": [
+     358804,
+     358722
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 11,
+     "fired_timeout_ticks": 11
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "rss_mb": [
+    null,
+    67.5,
+    106.8
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 54.4,
+   "client_reachable_ms": 383.2,
+   "rejoin_ms": 0.6,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 82,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 0,
+   "t_kill_s": 161.895,
+   "t_kill_ns": 327903677095,
+   "term_before": 83,
+   "term_after": 84,
+   "failover_ms": 64.9,
+   "election_ms": 58.4,
+   "new_leader_commit_ms": 58.6,
+   "positions_before": {
+    "0": [
+     363172,
+     363089
+    ],
+    "1": [
+     363173,
+     363091
+    ],
+    "2": [
+     363173,
+     363090
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    }
+   },
+   "rss_mb": [
+    87.4,
+    null,
+    107.1
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 49.3,
+   "client_reachable_ms": 65.2,
+   "rejoin_ms": 11.3,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 83,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 2,
+   "t_kill_s": 163.629,
+   "t_kill_ns": 329637417180,
+   "term_before": 84,
+   "term_after": 85,
+   "failover_ms": 65.8,
+   "election_ms": 60.6,
+   "new_leader_commit_ms": 60.7,
+   "positions_before": {
+    "0": [
+     367010,
+     366926
+    ],
+    "1": [
+     367010,
+     366926
+    ],
+    "2": [
+     367010,
+     366926
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    }
+   },
+   "rss_mb": [
+    null,
+    75.8,
+    112.2
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 55.6,
+   "client_reachable_ms": 66.6,
+   "rejoin_ms": 42.4,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 84,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 0,
+   "t_kill_s": 165.415,
+   "t_kill_ns": 331423751366,
+   "term_before": 85,
+   "term_after": 86,
+   "failover_ms": 72.3,
+   "election_ms": 70.0,
+   "new_leader_commit_ms": 70.2,
+   "positions_before": {
+    "0": [
+     371046,
+     370961
+    ],
+    "1": [
+     371046,
+     370961
+    ],
+    "2": [
+     371048,
+     370963
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 14
+    },
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "rss_mb": [
+    98.0,
+    76.2,
+    null
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 48.2,
+   "client_reachable_ms": 61.7,
+   "rejoin_ms": 0.6,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 85,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 1,
+   "t_kill_s": 167.07,
+   "t_kill_ns": 333078113074,
+   "term_before": 86,
+   "term_after": 87,
+   "failover_ms": 62.7,
+   "election_ms": 57.7,
+   "new_leader_commit_ms": 58.0,
+   "positions_before": {
+    "0": [
+     374759,
+     374673
+    ],
+    "1": [
+     374758,
+     374672
+    ],
+    "2": [
+     374759,
+     374673
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "rss_mb": [
+    null,
+    76.6,
+    62.6
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 53.8,
+   "client_reachable_ms": 502.9,
+   "rejoin_ms": 0.6,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 86,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 0,
+   "t_kill_s": 169.157,
+   "t_kill_ns": 335165265967,
+   "term_before": 87,
+   "term_after": 88,
+   "failover_ms": 64.3,
+   "election_ms": 58.0,
+   "new_leader_commit_ms": 58.1,
+   "positions_before": {
+    "0": [
+     379414,
+     379327
+    ],
+    "1": [
+     379415,
+     379328
+    ],
+    "2": [
+     379415,
+     379328
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "rss_mb": [
+    104.7,
+    null,
+    63.3
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 36.7,
+   "client_reachable_ms": 342.7,
+   "rejoin_ms": 0.6,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 87,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 1,
+   "t_kill_s": 171.084,
+   "t_kill_ns": 337092702721,
+   "term_before": 88,
+   "term_after": 89,
+   "failover_ms": 79.4,
+   "election_ms": 77.2,
+   "new_leader_commit_ms": 77.4,
+   "positions_before": {
+    "0": [
+     383781,
+     383693
+    ],
+    "1": [
+     383780,
+     383692
+    ],
+    "2": [
+     383781,
+     383693
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 16
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "rss_mb": [
+    null,
+    73.4,
+    64.6
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 62.7,
+   "client_reachable_ms": 376.4,
+   "rejoin_ms": 0.6,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 88,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 0,
+   "t_kill_s": 173.06,
+   "t_kill_ns": 339068478486,
+   "term_before": 89,
+   "term_after": 90,
+   "failover_ms": 65.8,
+   "election_ms": 60.5,
+   "new_leader_commit_ms": 60.7,
+   "positions_before": {
+    "0": [
+     388189,
+     388100
+    ],
+    "1": [
+     388190,
+     388101
+    ],
+    "2": [
+     388190,
+     388101
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "rss_mb": [
+    108.9,
+    null,
+    65.2
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 48.1,
+   "client_reachable_ms": 372.3,
+   "rejoin_ms": 0.6,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 89,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 1,
+   "t_kill_s": 175.018,
+   "t_kill_ns": 341026202614,
+   "term_before": 90,
+   "term_after": 91,
+   "failover_ms": 56.3,
+   "election_ms": 51.6,
+   "new_leader_commit_ms": 51.8,
+   "positions_before": {
+    "0": [
+     392692,
+     392602
+    ],
+    "1": [
+     392691,
+     392601
+    ],
+    "2": [
+     392692,
+     392602
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 11,
+     "fired_timeout_ticks": 11
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "rss_mb": [
+    null,
+    87.0,
+    65.7
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 61.6,
+   "client_reachable_ms": 476.2,
+   "rejoin_ms": 0.6,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 90,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 2,
+   "t_kill_s": 177.071,
+   "t_kill_ns": 343079497810,
+   "term_before": 91,
+   "term_after": 92,
+   "failover_ms": 68.8,
+   "election_ms": 63.2,
+   "new_leader_commit_ms": 63.5,
+   "positions_before": {
+    "0": [
+     397429,
+     397338
+    ],
+    "1": [
+     397431,
+     397340
+    ],
+    "2": [
+     397431,
+     397340
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 13
+    }
+   },
+   "rss_mb": [
+    111.3,
+    null,
+    66.3
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 55.5,
+   "client_reachable_ms": 66.3,
+   "rejoin_ms": 31.8,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 91,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 0,
+   "t_kill_s": 178.849,
+   "t_kill_ns": 344857102180,
+   "term_before": 92,
+   "term_after": 93,
+   "failover_ms": 69.6,
+   "election_ms": 62.5,
+   "new_leader_commit_ms": 62.7,
+   "positions_before": {
+    "0": [
+     401479,
+     401387
+    ],
+    "1": [
+     401479,
+     401387
+    ],
+    "2": [
+     401481,
+     401389
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 13
+    },
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "rss_mb": [
+    113.1,
+    94.2,
+    null
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 47.9,
+   "client_reachable_ms": 446.8,
+   "rejoin_ms": 0.5,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 92,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 2,
+   "t_kill_s": 180.886,
+   "t_kill_ns": 346893912562,
+   "term_before": 93,
+   "term_after": 94,
+   "failover_ms": 59.9,
+   "election_ms": 60.3,
+   "new_leader_commit_ms": 60.5,
+   "positions_before": {
+    "0": [
+     406074,
+     405981
+    ],
+    "1": [
+     406073,
+     405980
+    ],
+    "2": [
+     406074,
+     405981
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    }
+   },
+   "rss_mb": [
+    null,
+    94.5,
+    81.3
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 36.1,
+   "client_reachable_ms": 354.7,
+   "rejoin_ms": 11.2,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 93,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 1,
+   "t_kill_s": 182.917,
+   "t_kill_ns": 348925414600,
+   "term_before": 94,
+   "term_after": 95,
+   "failover_ms": 51.0,
+   "election_ms": 50.4,
+   "new_leader_commit_ms": 50.6,
+   "positions_before": {
+    "0": [
+     410710,
+     410616
+    ],
+    "1": [
+     410711,
+     410617
+    ],
+    "2": [
+     410712,
+     410618
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 0
+    },
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 10,
+     "fired_timeout_ticks": 10
+    }
+   },
+   "rss_mb": [
+    49.9,
+    95.0,
+    null
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 48.9,
+   "client_reachable_ms": 49.4,
+   "rejoin_ms": 31.9,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 94,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 0,
+   "t_kill_s": 184.65,
+   "t_kill_ns": 350658085179,
+   "term_before": 95,
+   "term_after": 96,
+   "failover_ms": 75.7,
+   "election_ms": 72.6,
+   "new_leader_commit_ms": 72.7,
+   "positions_before": {
+    "0": [
+     414674,
+     414579
+    ],
+    "1": [
+     414675,
+     414580
+    ],
+    "2": [
+     414675,
+     414580
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 15
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 17,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "rss_mb": [
+    50.2,
+    null,
+    82.8
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 59.6,
+   "client_reachable_ms": 337.4,
+   "rejoin_ms": 0.5,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 95,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 1,
+   "t_kill_s": 186.583,
+   "t_kill_ns": 352591609673,
+   "term_before": 96,
+   "term_after": 97,
+   "failover_ms": 74.8,
+   "election_ms": 75.4,
+   "new_leader_commit_ms": 75.7,
+   "positions_before": {
+    "0": [
+     418921,
+     418825
+    ],
+    "1": [
+     418921,
+     418825
+    ],
+    "2": [
+     418921,
+     418825
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 15
+    },
+    "2": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "rss_mb": [
+    null,
+    108.7,
+    83.1
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 42.4,
+   "client_reachable_ms": 314.6,
+   "rejoin_ms": 0.6,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 96,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 1,
+   "new_leader": 2,
+   "t_kill_s": 188.494,
+   "t_kill_ns": 354502073261,
+   "term_before": 97,
+   "term_after": 98,
+   "failover_ms": 56.3,
+   "election_ms": 53.9,
+   "new_leader_commit_ms": 54.1,
+   "positions_before": {
+    "0": [
+     423180,
+     423083
+    ],
+    "1": [
+     423181,
+     423084
+    ],
+    "2": [
+     423181,
+     423084
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 17,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 11,
+     "fired_timeout_ticks": 11
+    }
+   },
+   "rss_mb": [
+    67.3,
+    null,
+    83.6
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 59.5,
+   "client_reachable_ms": 456.8,
+   "rejoin_ms": 0.6,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 97,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 0,
+   "t_kill_s": 190.529,
+   "t_kill_ns": 356537207157,
+   "term_before": 98,
+   "term_after": 99,
+   "failover_ms": 77.7,
+   "election_ms": 71.1,
+   "new_leader_commit_ms": 71.3,
+   "positions_before": {
+    "0": [
+     427837,
+     427739
+    ],
+    "1": [
+     427838,
+     427740
+    ],
+    "2": [
+     427839,
+     427741
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 14
+    },
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 14,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "rss_mb": [
+    67.7,
+    108.7,
+    null
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 54.7,
+   "client_reachable_ms": 374.2,
+   "rejoin_ms": 0.6,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  },
+  {
+   "kill": 98,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 0,
+   "new_leader": 2,
+   "t_kill_s": 192.501,
+   "t_kill_ns": 358509022211,
+   "term_before": 99,
+   "term_after": 100,
+   "failover_ms": 81.2,
+   "election_ms": 72.2,
+   "new_leader_commit_ms": 72.3,
+   "positions_before": {
+    "0": [
+     432314,
+     432216
+    ],
+    "1": [
+     432314,
+     432215
+    ],
+    "2": [
+     432315,
+     432216
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 16,
+     "fired_timeout_ticks": 0
+    },
+    "2": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 15,
+     "fired_timeout_ticks": 15
+    }
+   },
+   "rss_mb": [
+    null,
+    108.9,
+    93.2
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 44.0,
+   "client_reachable_ms": 454.0,
+   "rejoin_ms": 11.0,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "1": [],
+    "2": []
+   }
+  },
+  {
+   "kill": 99,
+   "fault": "kill",
+   "isolate_ms": null,
+   "killed": 2,
+   "new_leader": 0,
+   "t_kill_s": 194.567,
+   "t_kill_ns": 360575348166,
+   "term_before": 100,
+   "term_after": 101,
+   "failover_ms": 62.6,
+   "election_ms": 60.0,
+   "new_leader_commit_ms": 60.2,
+   "positions_before": {
+    "0": [
+     436918,
+     436818
+    ],
+    "1": [
+     436919,
+     436819
+    ],
+    "2": [
+     436920,
+     436820
+    ]
+   },
+   "client_timeline": [],
+   "survivors": {
+    "0": {
+     "pre_vote_rounds": 1,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 12,
+     "fired_timeout_ticks": 12
+    },
+    "1": {
+     "pre_vote_rounds": 0,
+     "refused_leader_alive": 0,
+     "dropped_ticks": 0,
+     "timeout_ticks_at_kill": 13,
+     "fired_timeout_ticks": 0
+    }
+   },
+   "rss_mb": [
+    73.9,
+    110.7,
+    null
+   ],
+   "restart_after_s": 0.5,
+   "restart_ready_ms": 59.3,
+   "client_reachable_ms": 404.0,
+   "rejoin_ms": 11.0,
+   "gap_after_s": 1.0,
+   "slow_passes": {
+    "0": [],
+    "1": []
+   }
+  }
+ ],
+ "check": {
+  "applied_messages": 443614,
+  "acknowledged": 221834,
+  "lost_acknowledged": 0,
+  "retried_duplicate_rejects": 6,
+  "duplicate_accepts": 0,
+  "reordered_acknowledged": 0,
+  "inputs_prefix_consistent": true,
+  "inputs_identical_across_replicas": true,
+  "lagging_replicas": [],
+  "events_identical_across_replicas": true,
+  "history_gaps": {
+   "inputs": [],
+   "events": []
+  },
+  "segments_per_replica": [
+   1,
+   1,
+   2
+  ],
+  "partial_history_replicas": [
+   2
+  ],
+  "logs_replay_identically": true,
+  "anomalies": [],
+  "anomalies_not_traced": 0
+ },
+ "commit": "8ca9afd9c255206e8354652cccdaa789faddb22e",
+ "floor": {
+  "run": 1,
+  "block": "gate",
+  "arm": "sync",
+  "order": [
+   "async",
+   "short",
+   "sync",
+   "sync",
+   "short",
+   "async"
+  ],
+  "rc": 0,
+  "short_tick_ms": 2,
+  "host": "ip-10-0-130-176",
+  "gh_run_id": "51805907211",
+  "prediction": {
+   "sha256": "7944b831010607639fc9b553b797d5a12f30be2a9f0b335b4d73701ae8a3dfc1",
+   "bytes": 35919
+  }
+ }
+}

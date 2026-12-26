@@ -1,0 +1,151 @@
+{
+ "source": "gh run view RUN --json databaseId,headSha,headBranch,event,createdAt,conclusion,jobs (GitHub's records), read 2026-12-25 after the last run ended; slot, suites and kills_runs as dispatched",
+ "workflow": "soaks.yml",
+ "scored_commit": "8ca9afd9c255206e8354652cccdaa789faddb22e",
+ "tag": {
+  "name": "failover-floor-pin",
+  "object": "af7db8a5f2fe9dedc28b5df021fd68f9df1eb2ca",
+  "peels_to": "8ca9afd9c255206e8354652cccdaa789faddb22e",
+  "pr_comment": "https://github.com/Savi-Swar/exchange-engine/pull/198#issuecomment-8071030453",
+  "pr_comment_created_at": "2026-12-25T16:24:25Z"
+ },
+ "dispatch_limit": 4,
+ "runs": [
+  {
+   "conclusion": "success",
+   "created_at": "2026-12-25T14:45:38Z",
+   "event": "workflow_dispatch",
+   "head_sha": "8ca9afd9c255206e8354652cccdaa789faddb22e",
+   "jobs": [
+    {
+     "blocks_run": 6,
+     "completed_at": "2026-12-25T14:56:00Z",
+     "conclusion": "success",
+     "name": "kills_floor (0)",
+     "started_at": "2026-12-25T14:45:52Z"
+    },
+    {
+     "blocks_run": 0,
+     "completed_at": "2026-12-25T15:02:04Z",
+     "conclusion": "success",
+     "name": "kills_floor (1)",
+     "started_at": "2026-12-25T14:56:10Z"
+    },
+    {
+     "blocks_run": 6,
+     "completed_at": "2026-12-25T15:12:05Z",
+     "conclusion": "success",
+     "name": "kills_floor (2)",
+     "started_at": "2026-12-25T15:02:09Z"
+    }
+   ],
+   "ref": "main",
+   "run": 51801856119,
+   "slot": null,
+   "suites": "kills_floor_dry",
+   "kills_runs": 3
+  },
+  {
+   "conclusion": "success",
+   "created_at": "2026-12-25T15:18:17Z",
+   "event": "workflow_dispatch",
+   "head_sha": "8ca9afd9c255206e8354652cccdaa789faddb22e",
+   "jobs": [
+    {
+     "blocks_run": 0,
+     "completed_at": "2026-12-25T15:38:09Z",
+     "conclusion": "success",
+     "name": "kills_floor (0)",
+     "started_at": "2026-12-25T15:18:35Z"
+    },
+    {
+     "blocks_run": 0,
+     "completed_at": "2026-12-25T15:57:52Z",
+     "conclusion": "success",
+     "name": "kills_floor (1)",
+     "started_at": "2026-12-25T15:38:19Z"
+    },
+    {
+     "blocks_run": 0,
+     "completed_at": "2026-12-25T16:17:47Z",
+     "conclusion": "success",
+     "name": "kills_floor (2)",
+     "started_at": "2026-12-25T15:58:00Z"
+    }
+   ],
+   "ref": "main",
+   "run": 51805907211,
+   "slot": 1,
+   "suites": "kills_floor",
+   "kills_runs": 3
+  },
+  {
+   "conclusion": "success",
+   "created_at": "2026-12-25T16:24:40Z",
+   "event": "workflow_dispatch",
+   "head_sha": "8ca9afd9c255206e8354652cccdaa789faddb22e",
+   "jobs": [
+    {
+     "blocks_run": 6,
+     "completed_at": "2026-12-25T18:30:58Z",
+     "conclusion": "success",
+     "name": "kills_floor (0)",
+     "started_at": "2026-12-25T16:24:58Z"
+    },
+    {
+     "blocks_run": 0,
+     "completed_at": "2026-12-25T18:50:53Z",
+     "conclusion": "success",
+     "name": "kills_floor (1)",
+     "started_at": "2026-12-25T18:31:20Z"
+    },
+    {
+     "blocks_run": 0,
+     "completed_at": "2026-12-25T19:10:33Z",
+     "conclusion": "success",
+     "name": "kills_floor (2)",
+     "started_at": "2026-12-25T18:51:07Z"
+    }
+   ],
+   "ref": "failover-floor-pin",
+   "run": 51814131329,
+   "slot": 2,
+   "suites": "kills_floor",
+   "kills_runs": 3
+  },
+  {
+   "conclusion": "success",
+   "created_at": "2026-12-25T19:12:09Z",
+   "event": "workflow_dispatch",
+   "head_sha": "8ca9afd9c255206e8354652cccdaa789faddb22e",
+   "jobs": [
+    {
+     "blocks_run": 6,
+     "completed_at": "2026-12-25T21:18:07Z",
+     "conclusion": "success",
+     "name": "kills_floor (0)",
+     "started_at": "2026-12-25T19:12:33Z"
+    },
+    {
+     "blocks_run": 0,
+     "completed_at": "2026-12-25T21:37:52Z",
+     "conclusion": "success",
+     "name": "kills_floor (1)",
+     "started_at": "2026-12-25T21:18:28Z"
+    },
+    {
+     "blocks_run": 6,
+     "completed_at": "2026-12-25T23:46:28Z",
+     "conclusion": "success",
+     "name": "kills_floor (2)",
+     "started_at": "2026-12-25T21:37:59Z"
+    }
+   ],
+   "ref": "failover-floor-pin",
+   "run": 51834561433,
+   "slot": 3,
+   "suites": "kills_floor",
+   "kills_runs": 3
+  }
+ ]
+}
