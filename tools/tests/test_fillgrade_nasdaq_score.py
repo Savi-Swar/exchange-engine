@@ -358,3 +358,29 @@ def test_a_preflight_log_is_never_a_result(tmp_path, artifacts):
     text = JOB.read_text()
     assert 'echo "fillgrade_job preflight ok"' in text
     assert text.index("preflight ok") < text.index('curl -sSfL --retry 3 -o "$work/in/$NAME"')
+
+
+def test_the_primary_is_claim_1_not_its_qv_line(tmp_path, artifacts):
+    a = copy.deepcopy(artifacts)
+    m = a["fillgrade.json"]["groups"]["all"]["estimators"]["on_touch"]["h60"]["multiple_of_qv"]
+    m["ci95"] = [0.4, 1.2]
+    res = nq.build(tmp_path / "r.json", COMMIT, [dispatch(tmp_path, "1", a)])
+    assert res["outcome"]["qv_clearly_positive"] == "held"
+    assert res["outcome"]["primary"] == "missed"
+
+
+def test_check_refuses_scored_artifacts_edited_into_a_void(tmp_path, artifacts):
+    out = tmp_path / "r.json"
+    nq.build(out, COMMIT, [dispatch(tmp_path, "1", artifacts)])
+    bad = json.loads(out.read_text())
+    bad["artifacts"]["fillgrade-host.json"]["mode"] = "bx"
+    out.write_text(json.dumps(bad))
+    with pytest.raises(nq.ScoreError, match="now void"):
+        nq.check(out)
+
+
+def test_two_input_lines_in_one_log_are_refused():
+    line = f"input: {nq.INPUT_NAME} {nq.INPUT_BYTES} bytes sha256 {SHA} (D30)\n"
+    log = f"repo Savi-Swar/exchange-engine commit {COMMIT}\n{line}{line}--- rc=0 seconds=1\n"
+    with pytest.raises(nq.ScoreError, match="more than one"):
+        nq.parse_log(log)
