@@ -28,10 +28,23 @@ on:
   pull_request:
     types: [labeled, synchronize]
 
-# A main push has a group of its own, so no main run is ever cancelled; a newer
-# push to a labelled PR cancels that PR's older run.
+# Only a run whose jobs will run joins a cancelling group. A main push has a
+# group of its own, so no main run is ever cancelled; a dispatch, or a PR event
+# that runs the jobs (the `rkv` label added, or a push to a labelled PR), joins
+# rkv-<ref> and cancels that ref's older run. Any other event (a push to an
+# unlabelled PR, another label added) skips its jobs, so it gets a group of its
+# own and cancels nothing: before, it cancelled a labelled run in progress.
+# The condition in parentheses is the jobs' `if:`, word for word;
+# tools/tests/test_rkv_workflow.py checks the three copies agree. A gate job
+# could state it once, but the workflow-level group cannot read a job's output,
+# so that needs job-level groups and one more runner per event.
 concurrency:
-  group: ${{ github.event_name == 'push' && format('rkv-push-{0}', github.sha) || format('rkv-{0}', github.ref) }}
+  group: >-
+    ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
+    (github.event.action == 'labeled' && github.event.label.name == 'rkv') ||
+    (github.event.action == 'synchronize' && contains(github.event.pull_request.labels.*.name, 'rkv')))
+    && (github.event_name == 'push' && format('rkv-push-{0}', github.sha) || format('rkv-{0}', github.ref))
+    || format('rkv-noop-{0}', github.run_id) }}
   cancel-in-progress: true
 
 permissions:
