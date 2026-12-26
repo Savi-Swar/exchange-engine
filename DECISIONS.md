@@ -783,9 +783,11 @@ on BX's 2019-12-30 day, where only 3 of the 50 chosen stocks were large-tick (RE
 question on a venue whose queues should be worth more: is QV clearly positive there?
 
 - **OK:** Control asked Savi "Do you OK one free Nasdaq main-exchange sample day for a
-  follow-up?" and Savi typed "okaying everything" (relayed word for word by Control,
-  2026-12-26). It covers exactly one free Nasdaq main-exchange ITCH 5.0 sample day from
-  emi.nasdaq.com, under D17's rules:
+  follow-up?" and Savi typed "okaying everhting" (quoted as typed, around 2026-12-26
+  20:19Z; relayed word for word by Control). Control read it as answering that pending
+  one-day question. Savi did not name the file; lane B chose it, for the reasons below. It
+  covers exactly one free Nasdaq main-exchange ITCH 5.0 sample day from emi.nasdaq.com,
+  under D17's rules:
   - downloaded and processed on offload runners only, never on the Mac;
   - the data is never committed and never in an artifact or a log; nothing per stock or
     per order leaves the runner (no tickers, no hex, D11); public outputs are aggregates
@@ -801,6 +803,10 @@ question on a venue whose queues should be worth more: is QV clearly positive th
   the file's own: the gzip stream's CRC-32 and length, which zlib verifies when the
   stream is read to its end (the tool fails otherwise), plus the size against the HEAD
   figure above. The job logs the size and the sha256 of what it downloaded.
+  D17's checksum verification is replaced for this file by size, gzip member CRC and cross-dispatch sha256 equality, because Nasdaq publishes no checksum (the .md5sum link returns 404, checked 2026-12-26 21:58 UTC).
+  Each dispatch also logs the HEAD response's ETag and Last-Modified beside the size
+  (`"64b3281599bfd51:0"` and `Tue, 31 Dec 2019 05:13:48 GMT` at that check), and the scorer
+  refuses to score dispatches that differ in any of the three (Control, 2026-12-26).
 - **Why this day:**
   - It is the same date as the BX day Project B scored, so the venue is the one thing
     that changes, not the market's day.
@@ -830,7 +836,7 @@ question on a venue whose queues should be worth more: is QV clearly positive th
   - a 2021-2026 `S…-v50.txt.gz` day (4.7 to 17.9 GB: larger, with less room on a
     runner, and another date);
   - a second BX day (not a main-exchange day, and not what the OK covers).
-- Savi: "okaying everything" (relayed by Control, 2026-12-26)
+- Savi: "okaying everhting" (as typed, around 2026-12-26 20:19Z; relayed by Control)
 
 ## Proposed for the next steps (not built yet)
 

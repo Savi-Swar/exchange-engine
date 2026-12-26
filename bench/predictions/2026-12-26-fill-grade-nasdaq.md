@@ -169,3 +169,26 @@ and `--- alive after the group kill: 0`. The tool built. HEAD `content-length` w
 3,524,013,057, matching. The runner had 89,481,188 KB free, more than twice the file. The
 last line was `fillgrade_job preflight ok`. Nothing was downloaded, and the run gave no
 figure any claim reads. Nothing above this addendum changes.
+
+## Addendum, 2026-12-26 (before the pin; Control's two additions on the checksum, before any dispatch that downloads the day)
+
+- **The server's identifiers for the file.** Each `--nasdaq` dispatch logs one line from
+  its HEAD request, `head: content-length <n> etag <value> last-modified <value> (D30)`,
+  read from the last response after redirects. A header that response leaves out is
+  logged as `none`. The scorer refuses to score, giving no outcome, when two dispatches'
+  head lines differ in any of the three. `none` in one dispatch and a value in another
+  counts as a difference (the strictest reading). A dispatch that completes without a head
+  line is void. The scored outcome records the head line beside the sha256. At a HEAD
+  checked at 2026-12-26 21:58 UTC the values were 3,524,013,057 bytes, ETag
+  `"64b3281599bfd51:0"` and Last-Modified `Tue, 31 Dec 2019 05:13:48 GMT`. These are not
+  constants of the scorer: it compares dispatches with each other, as for the sha256.
+- **D30 now says it plainly:** "D17's checksum verification is replaced for this file by
+  size, gzip member CRC and cross-dispatch sha256 equality, because Nasdaq publishes no
+  checksum (the .md5sum link returns 404, checked 2026-12-26 21:58 UTC)."
+- The new test of the job's header parsing found that a redirect's headers would have been
+  read as the file's. The parsing now resets at each status line. This was found and fixed
+  before any dispatch logged a head line. The preflight (run 52012811659, at
+  `5e0b2530222ff42310a51441adb4711ca2467433`) predates the head line. It was not a
+  dispatch of the scored job and gives no head line to compare.
+
+Nothing above this addendum changes.

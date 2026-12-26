@@ -109,10 +109,17 @@ def artifacts():
     return make_artifacts(day())
 
 
-def dispatch(tmp_path, run, art=None, rc=0, ok=True, commit=COMMIT, sha=SHA, name=None):
+ETAG = '"64b3281599bfd51:0"'
+LASTMOD = "Tue, 31 Dec 2019 05:13:48 GMT"
+HEAD = (str(nq.INPUT_BYTES), ETAG, LASTMOD)
+
+
+def dispatch(tmp_path, run, art=None, rc=0, ok=True, commit=COMMIT, sha=SHA, name=None, head=HEAD):
     d = tmp_path / run
     (d / "a").mkdir(parents=True)
     log = f"repo Savi-Swar/exchange-engine commit {commit}\nrunner x86_64\n"
+    if head:
+        log += f"head: content-length {head[0]} etag {head[1]} last-modified {head[2]} (D30)\n"
     if sha:
         log += f"input: {name or nq.INPUT_NAME} {nq.INPUT_BYTES} bytes sha256 {sha} (D30)\n"
     log += "fillgrade_job ok\n" if ok else ""
@@ -384,3 +391,85 @@ def test_two_input_lines_in_one_log_are_refused():
     log = f"repo Savi-Swar/exchange-engine commit {COMMIT}\n{line}{line}--- rc=0 seconds=1\n"
     with pytest.raises(nq.ScoreError, match="more than one"):
         nq.parse_log(log)
+
+
+# ------------------------------------------- the HEAD's size, ETag and Last-Modified
+
+
+def test_the_scored_outcome_carries_the_head(tmp_path, artifacts):
+    res = nq.build(tmp_path / "r.json", COMMIT, [dispatch(tmp_path, "1", artifacts)])
+    assert res["outcome"]["head"] == list(HEAD)
+
+
+@pytest.mark.parametrize(
+    "other",
+    [
+        (str(nq.INPUT_BYTES), '"0000:0"', LASTMOD),
+        (str(nq.INPUT_BYTES), ETAG, "Wed, 01 Jan 2020 00:00:00 GMT"),
+        ("3524013058", ETAG, LASTMOD),
+        (str(nq.INPUT_BYTES), "none", LASTMOD),  # absent in one dispatch, present in another
+    ],
+)
+def test_a_head_that_differs_between_dispatches_is_refused(tmp_path, artifacts, other):
+    first = dispatch(tmp_path, "1", rc=1, sha=None, head=other)
+    with pytest.raises(nq.ScoreError, match="differs between dispatches"):
+        nq.build(tmp_path / "r.json", COMMIT, [first, dispatch(tmp_path, "2", artifacts)])
+
+
+def test_absent_headers_logged_alike_do_not_crash_and_still_score(tmp_path, artifacts):
+    head = (str(nq.INPUT_BYTES), "none", "none")
+    runs = [
+        dispatch(tmp_path, "1", rc=1, sha=None, head=head),
+        dispatch(tmp_path, "2", artifacts, head=head),
+    ]
+    res = nq.build(tmp_path / "r.json", COMMIT, runs)
+    assert res["outcome"]["status"] == "scored"
+    assert res["outcome"]["head"] == list(head)
+    assert nq.check(tmp_path / "r.json") == 0
+
+
+def test_a_result_without_a_head_line_is_void(tmp_path, artifacts):
+    res = nq.build(tmp_path / "r.json", COMMIT, [dispatch(tmp_path, "1", artifacts, head=None)])
+    assert res["attempts"][0]["status"] == "void"
+    assert res["attempts"][0]["void"] == [nq.NO_HEAD]
+    assert res["outcome"]["status"] == "open"
+
+
+def test_check_refuses_a_scored_dispatch_edited_to_have_no_head_line(tmp_path, artifacts):
+    out = tmp_path / "r.json"
+    nq.build(out, COMMIT, [dispatch(tmp_path, "1", artifacts)])
+    bad = json.loads(out.read_text())
+    bad["attempts"][0]["head_line"] = None
+    bad["outcome"]["head"] = None
+    out.write_text(json.dumps(bad))
+    with pytest.raises(nq.ScoreError, match="head line"):
+        nq.check(out)
+
+
+def test_two_head_lines_in_one_log_are_refused():
+    line = f"head: content-length {nq.INPUT_BYTES} etag {ETAG} last-modified {LASTMOD} (D30)\n"
+    log = f"repo Savi-Swar/exchange-engine commit {COMMIT}\n{line}{line}--- rc=0 seconds=1\n"
+    with pytest.raises(nq.ScoreError, match="more than one head line"):
+        nq.parse_log(log)
+
+
+def test_the_jobs_header_parsing_gives_the_line_the_scorer_reads(tmp_path):
+    """Runs the job's own head_value function (bash + awk, as on the runner) on a redirect
+    followed by the real response's headers, one header absent."""
+    text = JOB.read_text()
+    fn = next(ln for ln in text.splitlines() if ln.strip().startswith("head_value()"))
+    echo = next(ln for ln in text.splitlines() if 'echo "head: content-length' in ln)
+    hdr = (
+        'HTTP/2 301\nlocation: elsewhere\netag: "old"\n\nHTTP/2 200\n'
+        f"Content-Length: {nq.INPUT_BYTES}\nlast-modified: {LASTMOD}\n"
+    )
+    script = (
+        f"hdr=$'{hdr}'\nmode=nasdaq\n{fn.strip()}\n"
+        "len=$(head_value content-length)\netag=$(head_value etag)\n"
+        f"lastmod=$(head_value last-modified)\n{echo.strip()}\n"
+    )
+    r = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+    log = f"repo Savi-Swar/exchange-engine commit {COMMIT}\n{r.stdout}"
+    # the redirect's etag is not the file's: the last response counts, and its etag is absent
+    assert nq.parse_log(log)["head_line"] == [str(nq.INPUT_BYTES), "none", LASTMOD]

@@ -11,7 +11,9 @@
 The claims are the BX prediction's, computed by scripts/fillgrade_score.py's claims() with
 its bands, which this prediction restates unchanged (a test checks each constant). What
 differs is the input, the void rules that name it, and the checksum: Nasdaq publishes none
-for this day, so the job logs the sha256 it computes and every dispatch must log the same.
+for this day, so the job logs the sha256 it computes and every dispatch must log the same;
+it also logs the HEAD's size, ETag and Last-Modified, which every dispatch must log the same
+(addendum of 2026-12-26 in the prediction).
 
 The constants below restate the prediction; where they and its text disagree, the text
 wins and this file changes, with a dated addendum there.
@@ -72,6 +74,9 @@ C4_MIN_RECALL = 0.9
 C4_MAX_ABS_MULTIPLE = 0.25
 FILES = ("fillgrade.json", "fillgrade-meta.json", "fillgrade-host.json")
 SHA_LINE = re.compile(r"input: (\S+) (\d+) bytes sha256 ([0-9a-f]{64}) \(D30\)$")
+# the job's HEAD line; a header the server leaves out is logged as "none"
+HEAD_LINE = re.compile(r"head: content-length (\S+) etag (.*) last-modified (.*) \(D30\)$")
+NO_HEAD = "no head line (size, ETag, Last-Modified) in the log"
 
 
 # ---------------------------------------------------------------- reading a dispatch
@@ -83,6 +88,10 @@ def parse_log(text: str) -> dict:
     if len(shas) > 1:
         raise ScoreError("more than one input line in one log")
     out["input_line"] = list(shas[0]) if shas else None
+    heads = [m.groups() for ln in text.splitlines() if (m := HEAD_LINE.match(ln.strip()))]
+    if len(heads) > 1:
+        raise ScoreError("more than one head line in one log")
+    out["head_line"] = list(heads[0]) if heads else None
     return out
 
 
@@ -191,12 +200,23 @@ def logged_sha(attempts: list[dict]) -> str | None:
     return shas.pop() if shas else None
 
 
+def logged_head(attempts: list[dict]) -> list[str] | None:
+    """The server's size, ETag and Last-Modified as the logs give them; every dispatch that
+    logged a head line must agree on all three. A header logged as "none" (absent) in one
+    dispatch and present in another is a difference."""
+    heads = {tuple(a["head_line"]) for a in attempts if a.get("head_line")}
+    if len(heads) > 1:
+        raise ScoreError("the server's size, ETag or Last-Modified differs between dispatches")
+    return list(heads.pop()) if heads else None
+
+
 def score_attempt(run: str, log: dict, art: dict, commit: str) -> dict:
     a = {
         "run": run,
         "rc": log["rc"],
         "commit": log["commit"],
         "input_line": log["input_line"],
+        "head_line": log["head_line"],
     }
     if log["commit"] != commit:
         raise ScoreError(f"{run}: log names commit {log['commit']}, not {commit}")
@@ -210,6 +230,8 @@ def score_attempt(run: str, log: dict, art: dict, commit: str) -> dict:
         return a
     sha = log["input_line"][2] if log["input_line"] else None
     v = void_reasons(art, sha)
+    if not log["head_line"]:
+        v.append(NO_HEAD)
     if v:
         a["status"] = "void"
         a["void"] = v
@@ -222,6 +244,7 @@ def outcome(attempts: list[dict], art: dict | None) -> dict:
     if len(attempts) > MAX_ATTEMPTS:
         raise ScoreError(f"{len(attempts)} dispatches: at most {MAX_ATTEMPTS}")
     sha = logged_sha(attempts)
+    head = logged_head(attempts)
     for i, a in enumerate(attempts):
         if a["status"] == "result":
             if i != len(attempts) - 1:
@@ -231,6 +254,7 @@ def outcome(attempts: list[dict], art: dict | None) -> dict:
                 "status": "scored",
                 "run": a["run"],
                 "input_sha256": sha,
+                "head": head,
                 "primary": c["c1_on_touch_half_qv"]["verdict"],
                 "qv_clearly_positive": c["q_qv_clearly_positive"]["verdict"],
                 "claims": c,
@@ -284,6 +308,8 @@ def check(path: Path) -> int:
             sha = a["input_line"][2] if a.get("input_line") else None
             if void_reasons(art, sha):
                 raise ScoreError(f"the scored artifacts now void: {void_reasons(art, sha)}")
+            if not a.get("head_line"):
+                raise ScoreError(f"the scored dispatch now void: {NO_HEAD}")
     again = outcome(res["attempts"], art)
     if again != res["outcome"]:
         raise ScoreError("outcome differs when recomputed")

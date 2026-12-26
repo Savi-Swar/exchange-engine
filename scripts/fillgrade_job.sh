@@ -71,7 +71,15 @@ mem_low=$(awk '/MemAvailable/{print $2}' /proc/meminfo)
 mem_pid=$!
 
 if [[ $mode == bx || $mode == nasdaq ]]; then
-  len=$(curl -sSfIL "$URL" | awk 'tolower($1)=="content-length:"{v=$2} END{print v}' | tr -d '\r')
+  # One HEAD; with -L only the last response's headers count (each status line resets them).
+  # A header the last response leaves out is "none".
+  hdr=$(curl -sSfIL "$URL" | tr -d '\r') || { echo "HEAD FAILED"; exit 1; }
+  head_value() { awk -v k="$1" '/^HTTP\//{v=""} tolower($1)==k":"{sub(/^[^:]*: */, ""); v=$0} END{print (v == "" ? "none" : v)}' <<<"$hdr"; }
+  len=$(head_value content-length)
+  etag=$(head_value etag)
+  lastmod=$(head_value last-modified)
+  # D30: the server's identifiers for the file, compared across dispatches by the scorer.
+  [[ $mode == nasdaq ]] && echo "head: content-length $len etag $etag last-modified $lastmod (D30)"
   [[ $len == "$BYTES" ]] || { echo "HEAD content-length $len, expected $BYTES: stop"; exit 1; }
   mkdir "$work/in" || exit 1
   # Room for the file twice over (the tool streams it, so nothing else of its size is written).
