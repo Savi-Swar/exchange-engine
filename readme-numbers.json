@@ -14935,13 +14935,13 @@
    "path": "artifacts.fillgrade.json.groups.all.queue_error.queue_all.age_60s.shares_mean_abs"
   },
   {
-   "context": "**P&L error, ticks per order at 60 s** (an estimator's mean value minus truth's, over every placement; above 0 overstates P&L), with the 95% interval from 10,000 bootstrap resamples over stocks. QV's interval reaches 0 over the 50 stocks, so no error is stated as a multiple of QV (D28). For scale, the mean half-spread is 7.31 ticks.",
+   "context": "**P&L error, ticks per order at 60 s** (an estimator's mean value minus truth's, over every placement; a positive error overstates P&L), with the 95% interval from 10,000 bootstrap resamples over stocks. QV's interval reaches 0 over the 50 stocks, so no error is stated as a multiple of QV (D28). For scale, the mean half-spread is 7.31 ticks.",
    "number": "10,000",
    "file": "bench/results/fill-grade-bx-20261226.json",
    "path": "artifacts.fillgrade.json.bootstrap.resamples"
   },
   {
-   "context": "**P&L error, ticks per order at 60 s** (an estimator's mean value minus truth's, over every placement; above 0 overstates P&L), with the 95% interval from 10,000 bootstrap resamples over stocks. QV's interval reaches 0 over the 50 stocks, so no error is stated as a multiple of QV (D28). For scale, the mean half-spread is 7.31 ticks.",
+   "context": "**P&L error, ticks per order at 60 s** (an estimator's mean value minus truth's, over every placement; a positive error overstates P&L), with the 95% interval from 10,000 bootstrap resamples over stocks. QV's interval reaches 0 over the 50 stocks, so no error is stated as a multiple of QV (D28). For scale, the mean half-spread is 7.31 ticks.",
    "number": "7.31",
    "file": "bench/results/fill-grade-bx-20261226.json",
    "path": "outcome.report.all.mean_half_spread_ticks"
@@ -15158,46 +15158,46 @@
    "scale": -1.0
   },
   {
-   "context": "**Claim 1 (primary): NOT HELD (undefined).** It predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. QV at 60 s is 0.088 ticks with a 95% interval of [−0.0058, 0.219], which reaches 0. The claim is therefore undefined, and the frozen text counts undefined as not held. on_touch's P&L error equals QV here. That is by construction, not a finding: on_touch's rule is close to the front order's, which the prediction's addendum said before the run. QV's interval also reaches 0 at 1 s ([−0.037, 0.224]) and 10 s ([−0.030, 0.211]).",
+   "context": "**Claim 1 (primary): NOT HELD (undefined).** It predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. QV at 60 s is 0.088 ticks with a 95% interval of [−0.0058, 0.219], which reaches 0. The claim is therefore undefined, and the frozen text counts undefined as not held. on_touch's P&L error equals QV here. That is by construction, not a finding: on_touch's rule is close to the front order's, which the prediction's addendum said before the run.",
    "number": "0.088",
    "file": "bench/results/fill-grade-bx-20261226.json",
    "path": "outcome.report.all.qv.h60.value"
   },
   {
-   "context": "**Claim 1 (primary): NOT HELD (undefined).** It predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. QV at 60 s is 0.088 ticks with a 95% interval of [−0.0058, 0.219], which reaches 0. The claim is therefore undefined, and the frozen text counts undefined as not held. on_touch's P&L error equals QV here. That is by construction, not a finding: on_touch's rule is close to the front order's, which the prediction's addendum said before the run. QV's interval also reaches 0 at 1 s ([−0.037, 0.224]) and 10 s ([−0.030, 0.211]).",
+   "context": "**Claim 1 (primary): NOT HELD (undefined).** It predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. QV at 60 s is 0.088 ticks with a 95% interval of [−0.0058, 0.219], which reaches 0. The claim is therefore undefined, and the frozen text counts undefined as not held. on_touch's P&L error equals QV here. That is by construction, not a finding: on_touch's rule is close to the front order's, which the prediction's addendum said before the run.",
    "number": "0.0058",
    "file": "bench/results/fill-grade-bx-20261226.json",
    "path": "outcome.report.all.qv.h60.ci95.0",
    "scale": -1.0
   },
   {
-   "context": "**Claim 1 (primary): NOT HELD (undefined).** It predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. QV at 60 s is 0.088 ticks with a 95% interval of [−0.0058, 0.219], which reaches 0. The claim is therefore undefined, and the frozen text counts undefined as not held. on_touch's P&L error equals QV here. That is by construction, not a finding: on_touch's rule is close to the front order's, which the prediction's addendum said before the run. QV's interval also reaches 0 at 1 s ([−0.037, 0.224]) and 10 s ([−0.030, 0.211]).",
+   "context": "**Claim 1 (primary): NOT HELD (undefined).** It predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. QV at 60 s is 0.088 ticks with a 95% interval of [−0.0058, 0.219], which reaches 0. The claim is therefore undefined, and the frozen text counts undefined as not held. on_touch's P&L error equals QV here. That is by construction, not a finding: on_touch's rule is close to the front order's, which the prediction's addendum said before the run.",
    "number": "0.219",
    "file": "bench/results/fill-grade-bx-20261226.json",
    "path": "outcome.report.all.qv.h60.ci95.1"
   },
   {
-   "context": "**Claim 1 (primary): NOT HELD (undefined).** It predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. QV at 60 s is 0.088 ticks with a 95% interval of [−0.0058, 0.219], which reaches 0. The claim is therefore undefined, and the frozen text counts undefined as not held. on_touch's P&L error equals QV here. That is by construction, not a finding: on_touch's rule is close to the front order's, which the prediction's addendum said before the run. QV's interval also reaches 0 at 1 s ([−0.037, 0.224]) and 10 s ([−0.030, 0.211]).",
+   "context": "QV's interval also reaches 0 at the shorter markouts: at 1 s ([−0.037, 0.224]) and 10 s ([−0.030, 0.211]).",
    "number": "0.037",
    "file": "bench/results/fill-grade-bx-20261226.json",
    "path": "outcome.report.all.qv.h1.ci95.0",
    "scale": -1.0
   },
   {
-   "context": "**Claim 1 (primary): NOT HELD (undefined).** It predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. QV at 60 s is 0.088 ticks with a 95% interval of [−0.0058, 0.219], which reaches 0. The claim is therefore undefined, and the frozen text counts undefined as not held. on_touch's P&L error equals QV here. That is by construction, not a finding: on_touch's rule is close to the front order's, which the prediction's addendum said before the run. QV's interval also reaches 0 at 1 s ([−0.037, 0.224]) and 10 s ([−0.030, 0.211]).",
+   "context": "QV's interval also reaches 0 at the shorter markouts: at 1 s ([−0.037, 0.224]) and 10 s ([−0.030, 0.211]).",
    "number": "0.224",
    "file": "bench/results/fill-grade-bx-20261226.json",
    "path": "outcome.report.all.qv.h1.ci95.1"
   },
   {
-   "context": "**Claim 1 (primary): NOT HELD (undefined).** It predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. QV at 60 s is 0.088 ticks with a 95% interval of [−0.0058, 0.219], which reaches 0. The claim is therefore undefined, and the frozen text counts undefined as not held. on_touch's P&L error equals QV here. That is by construction, not a finding: on_touch's rule is close to the front order's, which the prediction's addendum said before the run. QV's interval also reaches 0 at 1 s ([−0.037, 0.224]) and 10 s ([−0.030, 0.211]).",
+   "context": "QV's interval also reaches 0 at the shorter markouts: at 1 s ([−0.037, 0.224]) and 10 s ([−0.030, 0.211]).",
    "number": "0.030",
    "file": "bench/results/fill-grade-bx-20261226.json",
    "path": "outcome.report.all.qv.h10.ci95.0",
    "scale": -1.0
   },
   {
-   "context": "**Claim 1 (primary): NOT HELD (undefined).** It predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. QV at 60 s is 0.088 ticks with a 95% interval of [−0.0058, 0.219], which reaches 0. The claim is therefore undefined, and the frozen text counts undefined as not held. on_touch's P&L error equals QV here. That is by construction, not a finding: on_touch's rule is close to the front order's, which the prediction's addendum said before the run. QV's interval also reaches 0 at 1 s ([−0.037, 0.224]) and 10 s ([−0.030, 0.211]).",
+   "context": "QV's interval also reaches 0 at the shorter markouts: at 1 s ([−0.037, 0.224]) and 10 s ([−0.030, 0.211]).",
    "number": "0.211",
    "file": "bench/results/fill-grade-bx-20261226.json",
    "path": "outcome.report.all.qv.h10.ci95.1"
@@ -15215,28 +15215,28 @@
    "path": "artifacts.fillgrade-meta.json.counts.large_tick"
   },
   {
-   "context": "Claim 2 held: on_through's fill rate minus truth's is −0.085 (95% interval [−0.117, −0.056]), and it fills at 0.0009 of truth's rate. It is pessimistic by design: under Moallemi and Yuan's withdrawal rules an order leaves when its level empties or a better price appears, so a print through its price rarely finds it still there.",
+   "context": "Claim 2 held: on_through's fill rate minus truth's is −0.085 (95% interval [−0.117, −0.056]), and it fills at 0.0009 of truth's rate. The prediction's reason, stated before the run: it fills only on a print past p, which a regular order at the best sees only when a sweep goes through its level.",
    "number": "0.085",
    "file": "bench/results/fill-grade-bx-20261226.json",
    "path": "outcome.claims.c2_on_through_pessimistic.fill_rate_minus_truth.value",
    "scale": -1.0
   },
   {
-   "context": "Claim 2 held: on_through's fill rate minus truth's is −0.085 (95% interval [−0.117, −0.056]), and it fills at 0.0009 of truth's rate. It is pessimistic by design: under Moallemi and Yuan's withdrawal rules an order leaves when its level empties or a better price appears, so a print through its price rarely finds it still there.",
+   "context": "Claim 2 held: on_through's fill rate minus truth's is −0.085 (95% interval [−0.117, −0.056]), and it fills at 0.0009 of truth's rate. The prediction's reason, stated before the run: it fills only on a print past p, which a regular order at the best sees only when a sweep goes through its level.",
    "number": "0.117",
    "file": "bench/results/fill-grade-bx-20261226.json",
    "path": "outcome.claims.c2_on_through_pessimistic.fill_rate_minus_truth.ci95.0",
    "scale": -1.0
   },
   {
-   "context": "Claim 2 held: on_through's fill rate minus truth's is −0.085 (95% interval [−0.117, −0.056]), and it fills at 0.0009 of truth's rate. It is pessimistic by design: under Moallemi and Yuan's withdrawal rules an order leaves when its level empties or a better price appears, so a print through its price rarely finds it still there.",
+   "context": "Claim 2 held: on_through's fill rate minus truth's is −0.085 (95% interval [−0.117, −0.056]), and it fills at 0.0009 of truth's rate. The prediction's reason, stated before the run: it fills only on a print past p, which a regular order at the best sees only when a sweep goes through its level.",
    "number": "0.056",
    "file": "bench/results/fill-grade-bx-20261226.json",
    "path": "outcome.claims.c2_on_through_pessimistic.fill_rate_minus_truth.ci95.1",
    "scale": -1.0
   },
   {
-   "context": "Claim 2 held: on_through's fill rate minus truth's is −0.085 (95% interval [−0.117, −0.056]), and it fills at 0.0009 of truth's rate. It is pessimistic by design: under Moallemi and Yuan's withdrawal rules an order leaves when its level empties or a better price appears, so a print through its price rarely finds it still there.",
+   "context": "Claim 2 held: on_through's fill rate minus truth's is −0.085 (95% interval [−0.117, −0.056]), and it fills at 0.0009 of truth's rate. The prediction's reason, stated before the run: it fills only on a print past p, which a regular order at the best sees only when a sweep goes through its level.",
    "number": "0.0009",
    "file": "bench/results/fill-grade-bx-20261226.json",
    "path": "outcome.claims.c2_on_through_pessimistic.fill_share_of_truth"
@@ -15292,19 +15292,19 @@
    "path": "artifacts.fillgrade-meta.json.counts.c_fires_truth"
   },
   {
-   "context": "Only 3 of the 50 stocks are large-tick (one tick wide in at least half of the 09:30 to 10:00 samples); 15 have under 10 truth fills and 5 have none.",
+   "context": "Only 3 of the 50 stocks are large-tick (one tick wide in at least half of the one-second samples of the stock-selection window); 15 have under 10 truth fills and 5 have none.",
    "number": "3",
    "file": "bench/results/fill-grade-bx-20261226.json",
    "path": "artifacts.fillgrade-meta.json.counts.large_tick"
   },
   {
-   "context": "Only 3 of the 50 stocks are large-tick (one tick wide in at least half of the 09:30 to 10:00 samples); 15 have under 10 truth fills and 5 have none.",
+   "context": "Only 3 of the 50 stocks are large-tick (one tick wide in at least half of the one-second samples of the stock-selection window); 15 have under 10 truth fills and 5 have none.",
    "number": "15",
    "file": "bench/results/fill-grade-bx-20261226.json",
    "path": "outcome.report.all.stocks_under_10_truth_fills"
   },
   {
-   "context": "Only 3 of the 50 stocks are large-tick (one tick wide in at least half of the 09:30 to 10:00 samples); 15 have under 10 truth fills and 5 have none.",
+   "context": "Only 3 of the 50 stocks are large-tick (one tick wide in at least half of the one-second samples of the stock-selection window); 15 have under 10 truth fills and 5 have none.",
    "number": "5",
    "file": "bench/results/fill-grade-bx-20261226.json",
    "path": "outcome.report.all.stocks_with_no_truth_fill"
@@ -20270,7 +20270,7 @@
   {
    "context": "One pre-registered run grades the fill rules a backtest uses against the true queue of one Nasdaq BX day (2019-12-30). The ITCH handler rebuilds every order's place in its queue, so for each hypothetical order the run knows when it would truly have filled, and compares each estimator with that. The sample is 50 stocks and 99,904 hypothetical orders: at each of 1,000 seeded times per stock between 10:00 and 15:30, one order at the best bid and one at the best ask, each followed until it fills or is withdrawn (Moallemi and Yuan's protocol, D24). P&L is the 60 s markout in ticks per order. The yardstick is QV, the value of queue position: the front order's value minus the back order's (D28). One offload run (51936966759) on an AMD EPYC 9V74 GitHub-hosted VM (4 vCPUs, Ubuntu 26.04.1), the first dispatch at the pinned commit, scored under the frozen rules. The day is not unseen: Project A read it (D23).",
    "number": "60",
-   "reason": "the 60 s markout horizon or queue-sample age (DECISIONS.md D27, D28)"
+   "reason": "the 60 s markout horizon (DECISIONS.md D28)"
   },
   {
    "context": "One pre-registered run grades the fill rules a backtest uses against the true queue of one Nasdaq BX day (2019-12-30). The ITCH handler rebuilds every order's place in its queue, so for each hypothetical order the run knows when it would truly have filled, and compares each estimator with that. The sample is 50 stocks and 99,904 hypothetical orders: at each of 1,000 seeded times per stock between 10:00 and 15:30, one order at the best bid and one at the best ask, each followed until it fills or is withdrawn (Moallemi and Yuan's protocol, D24). P&L is the 60 s markout in ticks per order. The yardstick is QV, the value of queue position: the front order's value minus the back order's (D28). One offload run (51936966759) on an AMD EPYC 9V74 GitHub-hosted VM (4 vCPUs, Ubuntu 26.04.1), the first dispatch at the pinned commit, scored under the frozen rules. The day is not unseen: Project A read it (D23).",
@@ -20280,27 +20280,27 @@
   {
    "context": "**Queue position: the L2 model closest to the true L3 position is queue_none.** The four queue models (hftbacktest's family, D25) estimate the order's place from L2 data; truth reads it from L3. queue_none, which never moves the order up on a cancel, has the smallest mean absolute error at every age, as a fraction of the shares displayed at the order's price and in shares (in brackets). The median error is 0 for every model at every age. Samples are taken while the order is unfilled and its level is there: 82,021 at 1 s, 17,513 for queue_none at 60 s.",
    "number": "1",
-   "reason": "a queue-sample age in seconds (prediction choice 6) or claim number"
+   "reason": "a queue-sample age in seconds (prediction choice 6)"
   },
   {
    "context": "**Queue position: the L2 model closest to the true L3 position is queue_none.** The four queue models (hftbacktest's family, D25) estimate the order's place from L2 data; truth reads it from L3. queue_none, which never moves the order up on a cancel, has the smallest mean absolute error at every age, as a fraction of the shares displayed at the order's price and in shares (in brackets). The median error is 0 for every model at every age. Samples are taken while the order is unfilled and its level is there: 82,021 at 1 s, 17,513 for queue_none at 60 s.",
    "number": "60",
-   "reason": "the 60 s markout horizon or queue-sample age (DECISIONS.md D27, D28)"
+   "reason": "a queue-sample age in seconds (prediction choice 6)"
   },
   {
    "context": "| 1 s | 0.001 (0.9) | 0.011 (10.4) | 0.017 (10.6) | 0.023 (15.6) |",
    "number": "1",
-   "reason": "a queue-sample age in seconds (prediction choice 6) or claim number"
+   "reason": "a queue-sample age in seconds (prediction choice 6)"
   },
   {
    "context": "| 5 s | 0.005 (4.8) | 0.037 (52.6) | 0.051 (55.4) | 0.069 (80.5) |",
    "number": "5",
-   "reason": "a queue-sample age in seconds (prediction choice 6) or claim number"
+   "reason": "a queue-sample age in seconds (prediction choice 6)"
   },
   {
    "context": "| 10 s | 0.008 (8.1) | 0.056 (91.9) | 0.075 (99.1) | 0.098 (140.3) |",
    "number": "10",
-   "reason": "10:00, the placement window's start (DECISIONS.md D26)"
+   "reason": "a queue-sample age in seconds (prediction choice 6)"
   },
   {
    "context": "| 30 s | 0.016 (19.1) | 0.079 (186.9) | 0.096 (207.1) | 0.123 (283.1) |",
@@ -20310,27 +20310,27 @@
   {
    "context": "| 60 s | 0.020 (28.5) | 0.084 (208.9) | 0.098 (239.2) | 0.124 (306.4) |",
    "number": "60",
-   "reason": "the 60 s markout horizon or queue-sample age (DECISIONS.md D27, D28)"
+   "reason": "a queue-sample age in seconds (prediction choice 6)"
   },
   {
-   "context": "**P&L error, ticks per order at 60 s** (an estimator's mean value minus truth's, over every placement; above 0 overstates P&L), with the 95% interval from 10,000 bootstrap resamples over stocks. QV's interval reaches 0 over the 50 stocks, so no error is stated as a multiple of QV (D28). For scale, the mean half-spread is 7.31 ticks.",
+   "context": "**P&L error, ticks per order at 60 s** (an estimator's mean value minus truth's, over every placement; a positive error overstates P&L), with the 95% interval from 10,000 bootstrap resamples over stocks. QV's interval reaches 0 over the 50 stocks, so no error is stated as a multiple of QV (D28). For scale, the mean half-spread is 7.31 ticks.",
    "number": "60",
-   "reason": "the 60 s markout horizon or queue-sample age (DECISIONS.md D27, D28)"
+   "reason": "the 60 s markout horizon (DECISIONS.md D28)"
   },
   {
-   "context": "**P&L error, ticks per order at 60 s** (an estimator's mean value minus truth's, over every placement; above 0 overstates P&L), with the 95% interval from 10,000 bootstrap resamples over stocks. QV's interval reaches 0 over the 50 stocks, so no error is stated as a multiple of QV (D28). For scale, the mean half-spread is 7.31 ticks.",
-   "number": "0",
-   "reason": "zero, the bound an interval is tested against (frozen prediction)"
-  },
-  {
-   "context": "**P&L error, ticks per order at 60 s** (an estimator's mean value minus truth's, over every placement; above 0 overstates P&L), with the 95% interval from 10,000 bootstrap resamples over stocks. QV's interval reaches 0 over the 50 stocks, so no error is stated as a multiple of QV (D28). For scale, the mean half-spread is 7.31 ticks.",
+   "context": "**P&L error, ticks per order at 60 s** (an estimator's mean value minus truth's, over every placement; a positive error overstates P&L), with the 95% interval from 10,000 bootstrap resamples over stocks. QV's interval reaches 0 over the 50 stocks, so no error is stated as a multiple of QV (D28). For scale, the mean half-spread is 7.31 ticks.",
    "number": "95",
    "reason": "the confidence level of the bootstrap intervals (95%)"
   },
   {
-   "context": "**P&L error, ticks per order at 60 s** (an estimator's mean value minus truth's, over every placement; above 0 overstates P&L), with the 95% interval from 10,000 bootstrap resamples over stocks. QV's interval reaches 0 over the 50 stocks, so no error is stated as a multiple of QV (D28). For scale, the mean half-spread is 7.31 ticks.",
+   "context": "**P&L error, ticks per order at 60 s** (an estimator's mean value minus truth's, over every placement; a positive error overstates P&L), with the 95% interval from 10,000 bootstrap resamples over stocks. QV's interval reaches 0 over the 50 stocks, so no error is stated as a multiple of QV (D28). For scale, the mean half-spread is 7.31 ticks.",
+   "number": "0",
+   "reason": "zero, the bound an interval is tested against (frozen prediction)"
+  },
+  {
+   "context": "**P&L error, ticks per order at 60 s** (an estimator's mean value minus truth's, over every placement; a positive error overstates P&L), with the 95% interval from 10,000 bootstrap resamples over stocks. QV's interval reaches 0 over the 50 stocks, so no error is stated as a multiple of QV (D28). For scale, the mean half-spread is 7.31 ticks.",
    "number": "50",
-   "reason": "the stocks chosen (DECISIONS.md D26), stated again from the sample paragraph"
+   "reason": "the 50 stocks chosen (DECISIONS.md D26), restated from the sample paragraph"
   },
   {
    "context": "| estimator | P&L error | 95% interval | fill rate minus truth's |",
@@ -20340,7 +20340,7 @@
   {
    "context": "**queue_none is closest to the true queue position yet the most pessimistic queue model in P&L.** Its 60 s position error is 0.020 of the level, and its P&L error is −0.026 ticks (95% interval [−0.071, −0.003]), the only queue model whose interval lies below 0. This run does not say why.",
    "number": "60",
-   "reason": "the 60 s markout horizon or queue-sample age (DECISIONS.md D27, D28)"
+   "reason": "a queue-sample age in seconds (prediction choice 6)"
   },
   {
    "context": "**queue_none is closest to the true queue position yet the most pessimistic queue model in P&L.** Its 60 s position error is 0.020 of the level, and its P&L error is −0.026 ticks (95% interval [−0.071, −0.003]), the only queue model whose interval lies below 0. This run does not say why.",
@@ -20353,52 +20353,62 @@
    "reason": "zero, the bound an interval is tested against (frozen prediction)"
   },
   {
-   "context": "**Claim 1 (primary): NOT HELD (undefined).** It predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. QV at 60 s is 0.088 ticks with a 95% interval of [−0.0058, 0.219], which reaches 0. The claim is therefore undefined, and the frozen text counts undefined as not held. on_touch's P&L error equals QV here. That is by construction, not a finding: on_touch's rule is close to the front order's, which the prediction's addendum said before the run. QV's interval also reaches 0 at 1 s ([−0.037, 0.224]) and 10 s ([−0.030, 0.211]).",
+   "context": "**Claim 1 (primary): NOT HELD (undefined).** It predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. QV at 60 s is 0.088 ticks with a 95% interval of [−0.0058, 0.219], which reaches 0. The claim is therefore undefined, and the frozen text counts undefined as not held. on_touch's P&L error equals QV here. That is by construction, not a finding: on_touch's rule is close to the front order's, which the prediction's addendum said before the run.",
    "number": "1",
-   "reason": "a queue-sample age in seconds (prediction choice 6) or claim number"
+   "reason": "claim number in the prediction"
   },
   {
-   "context": "**Claim 1 (primary): NOT HELD (undefined).** It predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. QV at 60 s is 0.088 ticks with a 95% interval of [−0.0058, 0.219], which reaches 0. The claim is therefore undefined, and the frozen text counts undefined as not held. on_touch's P&L error equals QV here. That is by construction, not a finding: on_touch's rule is close to the front order's, which the prediction's addendum said before the run. QV's interval also reaches 0 at 1 s ([−0.037, 0.224]) and 10 s ([−0.030, 0.211]).",
+   "context": "**Claim 1 (primary): NOT HELD (undefined).** It predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. QV at 60 s is 0.088 ticks with a 95% interval of [−0.0058, 0.219], which reaches 0. The claim is therefore undefined, and the frozen text counts undefined as not held. on_touch's P&L error equals QV here. That is by construction, not a finding: on_touch's rule is close to the front order's, which the prediction's addendum said before the run.",
    "number": "0.5",
    "reason": "claim 1's band, half of QV (frozen prediction)"
   },
   {
-   "context": "**Claim 1 (primary): NOT HELD (undefined).** It predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. QV at 60 s is 0.088 ticks with a 95% interval of [−0.0058, 0.219], which reaches 0. The claim is therefore undefined, and the frozen text counts undefined as not held. on_touch's P&L error equals QV here. That is by construction, not a finding: on_touch's rule is close to the front order's, which the prediction's addendum said before the run. QV's interval also reaches 0 at 1 s ([−0.037, 0.224]) and 10 s ([−0.030, 0.211]).",
+   "context": "**Claim 1 (primary): NOT HELD (undefined).** It predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. QV at 60 s is 0.088 ticks with a 95% interval of [−0.0058, 0.219], which reaches 0. The claim is therefore undefined, and the frozen text counts undefined as not held. on_touch's P&L error equals QV here. That is by construction, not a finding: on_touch's rule is close to the front order's, which the prediction's addendum said before the run.",
    "number": "60",
-   "reason": "the 60 s markout horizon or queue-sample age (DECISIONS.md D27, D28)"
+   "reason": "the 60 s markout horizon (DECISIONS.md D28)"
   },
   {
-   "context": "**Claim 1 (primary): NOT HELD (undefined).** It predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. QV at 60 s is 0.088 ticks with a 95% interval of [−0.0058, 0.219], which reaches 0. The claim is therefore undefined, and the frozen text counts undefined as not held. on_touch's P&L error equals QV here. That is by construction, not a finding: on_touch's rule is close to the front order's, which the prediction's addendum said before the run. QV's interval also reaches 0 at 1 s ([−0.037, 0.224]) and 10 s ([−0.030, 0.211]).",
+   "context": "**Claim 1 (primary): NOT HELD (undefined).** It predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. QV at 60 s is 0.088 ticks with a 95% interval of [−0.0058, 0.219], which reaches 0. The claim is therefore undefined, and the frozen text counts undefined as not held. on_touch's P&L error equals QV here. That is by construction, not a finding: on_touch's rule is close to the front order's, which the prediction's addendum said before the run.",
    "number": "95",
    "reason": "the confidence level of the bootstrap intervals (95%)"
   },
   {
-   "context": "**Claim 1 (primary): NOT HELD (undefined).** It predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. QV at 60 s is 0.088 ticks with a 95% interval of [−0.0058, 0.219], which reaches 0. The claim is therefore undefined, and the frozen text counts undefined as not held. on_touch's P&L error equals QV here. That is by construction, not a finding: on_touch's rule is close to the front order's, which the prediction's addendum said before the run. QV's interval also reaches 0 at 1 s ([−0.037, 0.224]) and 10 s ([−0.030, 0.211]).",
+   "context": "**Claim 1 (primary): NOT HELD (undefined).** It predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. QV at 60 s is 0.088 ticks with a 95% interval of [−0.0058, 0.219], which reaches 0. The claim is therefore undefined, and the frozen text counts undefined as not held. on_touch's P&L error equals QV here. That is by construction, not a finding: on_touch's rule is close to the front order's, which the prediction's addendum said before the run.",
    "number": "0",
    "reason": "zero, the bound an interval is tested against (frozen prediction)"
   },
   {
-   "context": "**Claim 1 (primary): NOT HELD (undefined).** It predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. QV at 60 s is 0.088 ticks with a 95% interval of [−0.0058, 0.219], which reaches 0. The claim is therefore undefined, and the frozen text counts undefined as not held. on_touch's P&L error equals QV here. That is by construction, not a finding: on_touch's rule is close to the front order's, which the prediction's addendum said before the run. QV's interval also reaches 0 at 1 s ([−0.037, 0.224]) and 10 s ([−0.030, 0.211]).",
+   "context": "QV's interval also reaches 0 at the shorter markouts: at 1 s ([−0.037, 0.224]) and 10 s ([−0.030, 0.211]).",
+   "number": "0",
+   "reason": "zero, the bound an interval is tested against (frozen prediction)"
+  },
+  {
+   "context": "QV's interval also reaches 0 at the shorter markouts: at 1 s ([−0.037, 0.224]) and 10 s ([−0.030, 0.211]).",
+   "number": "1",
+   "reason": "the 1 s markout horizon (DECISIONS.md D28, secondary)"
+  },
+  {
+   "context": "QV's interval also reaches 0 at the shorter markouts: at 1 s ([−0.037, 0.224]) and 10 s ([−0.030, 0.211]).",
    "number": "10",
-   "reason": "10:00, the placement window's start (DECISIONS.md D26)"
+   "reason": "the 10 s markout horizon (DECISIONS.md D28, secondary)"
   },
   {
    "context": "**Why QV is near 0 here: a hypothesis, not tested.** The mean half-spread is 7.31 ticks and only 3 of the 50 stocks are large-tick, so queue position may be cheap on this day. Testing that needs a large-tick venue or day; this run does not.",
    "number": "0",
-   "reason": "zero, the bound an interval is tested against (frozen prediction)"
+   "reason": "zero, the value QV is near (the hypothesis paragraph's heading)"
   },
   {
    "context": "**Why QV is near 0 here: a hypothesis, not tested.** The mean half-spread is 7.31 ticks and only 3 of the 50 stocks are large-tick, so queue position may be cheap on this day. Testing that needs a large-tick venue or day; this run does not.",
    "number": "50",
-   "reason": "the stocks chosen (DECISIONS.md D26), stated again from the sample paragraph"
+   "reason": "the 50 stocks chosen (DECISIONS.md D26), restated from the sample paragraph"
   },
   {
-   "context": "Claim 2 held: on_through's fill rate minus truth's is −0.085 (95% interval [−0.117, −0.056]), and it fills at 0.0009 of truth's rate. It is pessimistic by design: under Moallemi and Yuan's withdrawal rules an order leaves when its level empties or a better price appears, so a print through its price rarely finds it still there.",
+   "context": "Claim 2 held: on_through's fill rate minus truth's is −0.085 (95% interval [−0.117, −0.056]), and it fills at 0.0009 of truth's rate. The prediction's reason, stated before the run: it fills only on a print past p, which a regular order at the best sees only when a sweep goes through its level.",
    "number": "2",
    "reason": "claim number in the prediction"
   },
   {
-   "context": "Claim 2 held: on_through's fill rate minus truth's is −0.085 (95% interval [−0.117, −0.056]), and it fills at 0.0009 of truth's rate. It is pessimistic by design: under Moallemi and Yuan's withdrawal rules an order leaves when its level empties or a better price appears, so a print through its price rarely finds it still there.",
+   "context": "Claim 2 held: on_through's fill rate minus truth's is −0.085 (95% interval [−0.117, −0.056]), and it fills at 0.0009 of truth's rate. The prediction's reason, stated before the run: it fills only on a print past p, which a regular order at the best sees only when a sweep goes through its level.",
    "number": "95",
    "reason": "the confidence level of the bootstrap intervals (95%)"
   },
@@ -20425,27 +20435,22 @@
   {
    "context": "Claim 5 held: 0 orders were filled first by a hidden trade while a displayed order was still at their price. 105 truth fills came first from a hidden trade, each in the nanosecond its level emptied.",
    "number": "5",
-   "reason": "a queue-sample age in seconds (prediction choice 6) or claim number"
+   "reason": "claim number in the prediction"
   },
   {
-   "context": "Only 3 of the 50 stocks are large-tick (one tick wide in at least half of the 09:30 to 10:00 samples); 15 have under 10 truth fills and 5 have none.",
+   "context": "Only 3 of the 50 stocks are large-tick (one tick wide in at least half of the one-second samples of the stock-selection window); 15 have under 10 truth fills and 5 have none.",
    "number": "50",
-   "reason": "the stocks chosen (DECISIONS.md D26), stated again from the sample paragraph"
+   "reason": "the 50 stocks chosen (DECISIONS.md D26), restated from the sample paragraph"
   },
   {
-   "context": "Only 3 of the 50 stocks are large-tick (one tick wide in at least half of the 09:30 to 10:00 samples); 15 have under 10 truth fills and 5 have none.",
-   "number": "09",
-   "reason": "09:30, the stock-selection window's start (DECISIONS.md D26)"
-  },
-  {
-   "context": "Only 3 of the 50 stocks are large-tick (one tick wide in at least half of the 09:30 to 10:00 samples); 15 have under 10 truth fills and 5 have none.",
+   "context": "Only 3 of the 50 stocks are large-tick (one tick wide in at least half of the one-second samples of the stock-selection window); 15 have under 10 truth fills and 5 have none.",
    "number": "10",
-   "reason": "10:00, the placement window's start (DECISIONS.md D26)"
+   "reason": "the summary's threshold for stocks with few truth fills (stocks_under_10_truth_fills in scripts/fillgrade_summarize.py)"
   },
   {
    "context": "Reported, not scored, n = 3: in the large-tick group QV's 60 s interval lies above 0 ([0.091, 0.204] ticks), on_touch's multiple of QV is 1.0 and queue_all's 0.29.",
    "number": "60",
-   "reason": "the 60 s markout horizon or queue-sample age (DECISIONS.md D27, D28)"
+   "reason": "the 60 s markout horizon (DECISIONS.md D28)"
   },
   {
    "context": "Reported, not scored, n = 3: in the large-tick group QV's 60 s interval lies above 0 ([0.091, 0.204] ticks), on_touch's multiple of QV is 1.0 and queue_all's 0.29.",
@@ -20460,12 +20465,12 @@
   {
    "context": "Fill estimators: one day of one venue (Nasdaq BX, 2019-12-30) and one run. 15 of the 50 stocks have under 10 truth fills and 5 have none. QV's interval reaches 0: no estimator's error is stated in units of QV. BX's mid, not the NBBO; a 60 s markout is noisy.",
    "number": "50",
-   "reason": "the stocks chosen (DECISIONS.md D26), stated again from the sample paragraph"
+   "reason": "the 50 stocks chosen (DECISIONS.md D26), restated from the sample paragraph"
   },
   {
    "context": "Fill estimators: one day of one venue (Nasdaq BX, 2019-12-30) and one run. 15 of the 50 stocks have under 10 truth fills and 5 have none. QV's interval reaches 0: no estimator's error is stated in units of QV. BX's mid, not the NBBO; a 60 s markout is noisy.",
    "number": "10",
-   "reason": "10:00, the placement window's start (DECISIONS.md D26)"
+   "reason": "the summary's threshold for stocks with few truth fills (stocks_under_10_truth_fills in scripts/fillgrade_summarize.py)"
   },
   {
    "context": "Fill estimators: one day of one venue (Nasdaq BX, 2019-12-30) and one run. 15 of the 50 stocks have under 10 truth fills and 5 have none. QV's interval reaches 0: no estimator's error is stated in units of QV. BX's mid, not the NBBO; a 60 s markout is noisy.",
@@ -20475,7 +20480,7 @@
   {
    "context": "Fill estimators: one day of one venue (Nasdaq BX, 2019-12-30) and one run. 15 of the 50 stocks have under 10 truth fills and 5 have none. QV's interval reaches 0: no estimator's error is stated in units of QV. BX's mid, not the NBBO; a 60 s markout is noisy.",
    "number": "60",
-   "reason": "the 60 s markout horizon or queue-sample age (DECISIONS.md D27, D28)"
+   "reason": "the 60 s markout horizon (DECISIONS.md D28)"
   }
  ],
  "cross_machine": [

@@ -205,9 +205,9 @@ at 1 s, 17,513 for queue_none at 60 s.
 | 60 s | 0.020 (28.5) | 0.084 (208.9) | 0.098 (239.2) | 0.124 (306.4) |
 
 **P&L error, ticks per order at 60 s** (an estimator's mean value minus truth's, over
-every placement; above 0 overstates P&L), with the 95% interval from 10,000 bootstrap
-resamples over stocks. QV's interval reaches 0 over the 50 stocks, so no error is stated
-as a multiple of QV (D28). For scale, the mean half-spread is 7.31 ticks.
+every placement; a positive error overstates P&L), with the 95% interval from 10,000
+bootstrap resamples over stocks. QV's interval reaches 0 over the 50 stocks, so no error
+is stated as a multiple of QV (D28). For scale, the mean half-spread is 7.31 ticks.
 
 | estimator | P&L error | 95% interval | fill rate minus truth's |
 |---|---|---|---|
@@ -229,8 +229,10 @@ overstates P&L by at least 0.5 of QV. QV at 60 s is 0.088 ticks with a 95% inter
 [−0.0058, 0.219], which reaches 0. The claim is therefore undefined, and the frozen text
 counts undefined as not held. on_touch's P&L error equals QV here. That is by
 construction, not a finding: on_touch's rule is close to the front order's, which the
-prediction's addendum said before the run. QV's interval also reaches 0 at 1 s ([−0.037,
-0.224]) and 10 s ([−0.030, 0.211]).
+prediction's addendum said before the run.
+
+QV's interval also reaches 0 at the shorter markouts: at 1 s ([−0.037, 0.224]) and 10 s
+([−0.030, 0.211]).
 
 **Why QV is near 0 here: a hypothesis, not tested.** The mean half-spread is 7.31 ticks
 and only 3 of the 50 stocks are large-tick, so queue position may be cheap on this day.
@@ -239,9 +241,9 @@ Testing that needs a large-tick venue or day; this run does not.
 The other claims, as scored:
 
 - Claim 2 held: on_through's fill rate minus truth's is −0.085 (95% interval [−0.117,
-  −0.056]), and it fills at 0.0009 of truth's rate. It is pessimistic by design: under
-  Moallemi and Yuan's withdrawal rules an order leaves when its level empties or a
-  better price appears, so a print through its price rarely finds it still there.
+  −0.056]), and it fills at 0.0009 of truth's rate. The prediction's reason, stated
+  before the run: it fills only on a print past p, which a regular order at the best
+  sees only when a sweep goes through its level.
 - Claim 3 missed: queue_all's interval [−0.023, 0.024] includes 0; and the largest
   absolute P&L error of the four queue models is queue_none's (−0.026), not queue_all's
   (0.006).
@@ -253,8 +255,9 @@ The other claims, as scored:
 
 Context:
 
-- Only 3 of the 50 stocks are large-tick (one tick wide in at least half of the 09:30 to
-  10:00 samples); 15 have under 10 truth fills and 5 have none.
+- Only 3 of the 50 stocks are large-tick (one tick wide in at least half of the
+  one-second samples of the stock-selection window); 15 have under 10 truth fills and 5
+  have none.
 - Reported, not scored, n = 3: in the large-tick group QV's 60 s interval lies above 0
   ([0.091, 0.204] ticks), on_touch's multiple of QV is 1.0 and queue_all's 0.29.
 - One run on one machine (AMD EPYC 9V74, 4 vCPUs, Ubuntu 26.04.1) over one day of one
