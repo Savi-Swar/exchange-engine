@@ -174,6 +174,96 @@ verifier read them privately before then and passed nothing on. Since then they 
 reported only as unscored attempts, not a claim (above). The fresh prediction scored new
 dispatches only.
 
+### Backtest fill estimators against the BX day's true queue (2026-12-26)
+
+One pre-registered run grades the fill rules a backtest uses against the true queue of
+one Nasdaq BX day (2019-12-30). The ITCH handler rebuilds every order's place in its
+queue, so for each hypothetical order the run knows when it would truly have filled, and
+compares each estimator with that. The sample is 50 stocks and 99,904 hypothetical
+orders: at each of 1,000 seeded times per stock between 10:00 and 15:30, one order at
+the best bid and one at the best ask, each followed until it fills or is withdrawn
+(Moallemi and Yuan's protocol, D24). P&L is the 60 s markout in ticks per order. The
+yardstick is QV, the value of queue position: the front order's value minus the back
+order's (D28). One offload run (51936966759) on an AMD EPYC 9V74 GitHub-hosted VM (4
+vCPUs, Ubuntu 26.04.1), the first dispatch at the pinned commit, scored under the frozen
+rules. The day is not unseen: Project A read it (D23).
+
+**Queue position: the L2 model closest to the true L3 position is queue_none.** The four
+queue models (hftbacktest's family, D25) estimate the order's place from L2 data; truth
+reads it from L3. queue_none, which never moves the order up on a cancel, has the
+smallest mean absolute error at every age, as a fraction of the shares displayed at the
+order's price and in shares (in brackets). The median error is 0 for every model at
+every age. Samples are taken while the order is unfilled and its level is there: 82,021
+at 1 s, 17,513 for queue_none at 60 s.
+
+| age | queue_none | queue_power2 | queue_prorata | queue_all |
+|---|---|---|---|---|
+| 1 s | 0.001 (0.9) | 0.011 (10.4) | 0.017 (10.6) | 0.023 (15.6) |
+| 5 s | 0.005 (4.8) | 0.037 (52.6) | 0.051 (55.4) | 0.069 (80.5) |
+| 10 s | 0.008 (8.1) | 0.056 (91.9) | 0.075 (99.1) | 0.098 (140.3) |
+| 30 s | 0.016 (19.1) | 0.079 (186.9) | 0.096 (207.1) | 0.123 (283.1) |
+| 60 s | 0.020 (28.5) | 0.084 (208.9) | 0.098 (239.2) | 0.124 (306.4) |
+
+**P&L error, ticks per order at 60 s** (an estimator's mean value minus truth's, over
+every placement; above 0 overstates P&L), with the 95% interval from 10,000 bootstrap
+resamples over stocks. QV's interval reaches 0 over the 50 stocks, so no error is stated
+as a multiple of QV (D28). For scale, the mean half-spread is 7.31 ticks.
+
+| estimator | P&L error | 95% interval | fill rate minus truth's |
+|---|---|---|---|
+| on_touch | 0.088 | [−0.006, 0.219] | 0.123 |
+| on_through | −0.066 | [−0.166, −0.011] | −0.085 |
+| queue_none | −0.026 | [−0.071, −0.003] | −0.015 |
+| queue_power2 | −0.006 | [−0.035, 0.010] | 0.040 |
+| queue_prorata | −0.002 | [−0.031, 0.015] | 0.045 |
+| queue_all | 0.006 | [−0.023, 0.024] | 0.048 |
+| l3_fifo | 0.0004 | [−0.0004, 0.0013] | −0.0005 |
+
+**queue_none is closest to the true queue position yet the most pessimistic queue model
+in P&L.** Its 60 s position error is 0.020 of the level, and its P&L error is −0.026
+ticks (95% interval [−0.071, −0.003]), the only queue model whose interval lies below 0.
+This run does not say why.
+
+**Claim 1 (primary): NOT HELD (undefined).** It predicted that a fill-on-touch backtest
+overstates P&L by at least 0.5 of QV. QV at 60 s is 0.088 ticks with a 95% interval of
+[−0.0058, 0.219], which reaches 0. The claim is therefore undefined, and the frozen text
+counts undefined as not held. on_touch's P&L error equals QV here. That is by
+construction, not a finding: on_touch's rule is close to the front order's, which the
+prediction's addendum said before the run. QV's interval also reaches 0 at 1 s ([−0.037,
+0.224]) and 10 s ([−0.030, 0.211]).
+
+**Why QV is near 0 here: a hypothesis, not tested.** The mean half-spread is 7.31 ticks
+and only 3 of the 50 stocks are large-tick, so queue position may be cheap on this day.
+Testing that needs a large-tick venue or day; this run does not.
+
+The other claims, as scored:
+
+- Claim 2 held: on_through's fill rate minus truth's is −0.085 (95% interval [−0.117,
+  −0.056]), and it fills at 0.0009 of truth's rate. It is pessimistic by design: under
+  Moallemi and Yuan's withdrawal rules an order leaves when its level empties or a
+  better price appears, so a print through its price rarely finds it still there.
+- Claim 3 missed: queue_all's interval [−0.023, 0.024] includes 0; and the largest
+  absolute P&L error of the four queue models is queue_none's (−0.026), not queue_all's
+  (0.006).
+- Claim 4 not held (undefined, because QV's interval reaches 0). Observed: l3_fifo's
+  precision against truth is 0.993 and its recall 0.988.
+- Claim 5 held: 0 orders were filled first by a hidden trade while a displayed order was
+  still at their price. 105 truth fills came first from a hidden trade, each in the
+  nanosecond its level emptied.
+
+Context:
+
+- Only 3 of the 50 stocks are large-tick (one tick wide in at least half of the 09:30 to
+  10:00 samples); 15 have under 10 truth fills and 5 have none.
+- Reported, not scored, n = 3: in the large-tick group QV's 60 s interval lies above 0
+  ([0.091, 0.204] ticks), on_touch's multiple of QV is 1.0 and queue_all's 0.29.
+- One run on one machine (AMD EPYC 9V74, 4 vCPUs, Ubuntu 26.04.1) over one day of one
+  venue. BX's own mid stands in for the NBBO, and no fees or rebates are modelled.
+- Prediction (claims, bands, void rules, the addendum before the pin and the outcome
+  addendum): `bench/predictions/2026-12-26-fill-grade.md`; record:
+  `bench/results/fill-grade-bx-20261226.json`, scored by `scripts/fillgrade_score.py` at
+  the commit tagged `fill-grade-pin`.
+
 ### A real day: Nasdaq BX, 2019-12-30
 
 The day's order flow for 24 stocks from Nasdaq's BX TotalView-ITCH file, converted
@@ -2062,6 +2152,10 @@ Kubernetes on kind: see [k8s/README.md](k8s/README.md).
 
 ## Limits
 
+- Fill estimators: one day of one venue (Nasdaq BX, 2019-12-30) and one run. 15 of the
+  50 stocks have under 10 truth fills and 5 have none. QV's interval reaches 0: no
+  estimator's error is stated in units of QV. BX's mid, not the NBBO; a 60 s markout is
+  noisy.
 - Tick to trade: loopback UDP on a shared GitHub-hosted VM, no NIC and no kernel
   bypass; one scored run on one CPU model. The p99 figures cover the scheduled-rate
   load (one packet every 20 µs) plus stalls up to 1 ms, not longer bursts, and the
