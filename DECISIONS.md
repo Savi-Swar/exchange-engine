@@ -775,6 +775,75 @@ estimator's error. D23 to D29 are its decisions; nothing is built yet.
   code unchanged (D12).
 - Savi:
 
+## D30. Project B follow-up: one Nasdaq main-exchange day
+
+Project B's scored BX run left its primary claim undefined: QV's 60 s interval reached 0
+on BX's 2019-12-30 day, where only 3 of the 50 chosen stocks were large-tick (README,
+"Backtest fill estimators against the BX day's true queue"). The follow-up asks the same
+question on a venue whose queues should be worth more: is QV clearly positive there?
+
+- **OK:** Control asked Savi "Do you OK one free Nasdaq main-exchange sample day for a
+  follow-up?" and Savi typed "okaying everhting" (quoted as typed, around 2026-12-26
+  20:19Z; relayed word for word by Control). Control read it as answering that pending
+  one-day question, so as approving one day. Savi did not name the file; lane B chose it,
+  for the reasons below. The terms below are Control's conditions, in the manner of D17,
+  not Savi's words: exactly one free Nasdaq main-exchange ITCH 5.0 sample day from
+  emi.nasdaq.com,
+  - downloaded and processed on offload runners only, never on the Mac;
+  - the data is never committed and never in an artifact or a log; nothing per stock or
+    per order leaves the runner (no tickers, no hex, D11); public outputs are aggregates
+    only;
+  - the file's name, size and sha256 are logged and its checksum is verified;
+  - no second day without another OK.
+- **File:** `12302019.NASDAQ_ITCH50.gz`, from
+  `https://emi.nasdaq.com/ITCH/Nasdaq%20ITCH/12302019.NASDAQ_ITCH50.gz`, 3,524,013,057
+  bytes (HEAD `content-length` on 2026-12-26; `last-modified` 2019-12-31). Read from the
+  directory listing and a HEAD request only; nothing from inside the file has been read.
+- **Checksum:** the listing names a `.md5sum` file beside it, but the server answers 404
+  for it (2026-12-26), so there is no published checksum to compare with. The check is
+  the file's own: the gzip stream's CRC-32 and length, which zlib verifies when the
+  stream is read to its end (the tool fails otherwise), plus the size against the HEAD
+  figure above. The job logs the size and the sha256 of what it downloaded.
+  D17's checksum verification is replaced for this file by size, gzip member CRC and cross-dispatch sha256 equality, because Nasdaq publishes no checksum (the .md5sum link returns 404, checked 2026-12-26 21:58 UTC).
+  Each dispatch also logs the HEAD response's ETag and Last-Modified beside the size
+  (`"64b3281599bfd51:0"` and `Tue, 31 Dec 2019 05:13:48 GMT` at that check), and the scorer
+  refuses to score dispatches that differ in any of the three (Control, 2026-12-26).
+  These are compared only across dispatches whose size and CRC checks passed; a dispatch
+  that failed either check is void, still listed, and counts toward the three allowed.
+  "Verified" for this file therefore means undamaged (size and every member's CRC-32 and
+  length) and the same file on every dispatch; it does not mean authenticated against a
+  hash Nasdaq published, since there is none.
+- **Why this day:**
+  - It is the same date as the BX day Project B scored, so the venue is the one thing
+    that changes, not the market's day.
+  - The main exchange is the primary listing venue, with the deepest displayed queues; a
+    one-tick spread, which makes a stock large-tick here (D26), should be common there
+    for the most active names, against 3 of 50 on BX. That expectation rests on the
+    venue, not the date: nothing public that is not per stock ranks the listed days by
+    how many names are large-tick.
+  - It is the smallest of the listed 2019-2020 days (3.5 GB against 3.7 to 5.6 GB for
+    the other seven), and far smaller than the 2021-2026 `S…-v50.txt.gz` days and the
+    two `itch50_…` files (4.7 to 17.9 GB), which leaves room on a runner's disk and
+    memory.
+  - Against it: it is a holiday-week day, so volume is likely below a typical day's, and
+    prices were higher than earlier in 2019 (a tick is a smaller share of a higher
+    price, which works against one-tick spreads). Both cut the same way for every
+    venue; the paired date was judged worth more.
+- **Handling:** as D17 and D29, with one change: the tool reads the gzip stream as it
+  decompresses, in chunks, instead of loading the file and its decompressed copy whole
+  (the decompressed size is not known before the run, and both copies at once could
+  exceed a runner's memory). The prediction names this change and its test.
+- **The day is not fully unseen.** The Nasdaq file itself has not been read by any
+  project. Its date's BX file has (D23), and Project B's BX outcome is known: the
+  prediction for this day is informed by it and says so.
+- **Alternatives:**
+  - `01302019.NASDAQ_ITCH50.gz` (lower prices than December 2019, so ticks are a larger
+    share of price; but another date, so venue and day both change);
+  - a 2021-2026 `S…-v50.txt.gz` day (4.7 to 17.9 GB: larger, with less room on a
+    runner, and another date);
+  - a second BX day (not a main-exchange day, and not what the OK covers).
+- Savi: "okaying everhting" (as typed, around 2026-12-26 20:19Z; relayed by Control)
+
 ## Proposed for the next steps (not built yet)
 
 - **D12, the truth check (step 2):** count executions whose named order is at the

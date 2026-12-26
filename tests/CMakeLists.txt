@@ -43,6 +43,12 @@ target_include_directories(exchange_tests PRIVATE ${PROJECT_SOURCE_DIR}/sdk/cpp/
   # legacy/: frozen copies of code the state-image and feed tests compare against.
   ${PROJECT_SOURCE_DIR}/tests)
 target_compile_definitions(exchange_tests PRIVATE EXCHANGE_FIXTURES="${PROJECT_SOURCE_DIR}/fixtures")
+# The streamed reader's gzip tests (itch_fillgrade_test.cpp) need zlib, as the tools do.
+find_package(ZLIB QUIET)
+if(ZLIB_FOUND)
+  target_compile_definitions(exchange_tests PRIVATE ITCH_HAVE_ZLIB)
+  target_link_libraries(exchange_tests PRIVATE ZLIB::ZLIB)
+endif()
 # -Wconversion fires inside gtest's own headers on some toolchains; keep ours strict.
 target_compile_options(exchange_tests PRIVATE -Wno-sign-conversion -Wno-conversion)
 include(GoogleTest)
