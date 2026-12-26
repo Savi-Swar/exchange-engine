@@ -28,13 +28,19 @@ def binds_port_0(fn: ast.FunctionDef) -> bool:
     return False
 
 
+def releasing_helpers(source: str) -> list[int]:
+    """Lines of free_port/free_ports helpers in source that bind port 0."""
+    return [
+        node.lineno
+        for node in ast.walk(ast.parse(source))
+        if isinstance(node, ast.FunctionDef) and node.name in ("free_port", "free_ports")
+        and binds_port_0(node)
+    ]  # fmt: skip
+
+
 def test_no_free_port_helper_releases_a_port_0_socket():
-    bad = []
-    for f in sorted(TESTS.glob("test_*.py")):
-        for node in ast.walk(ast.parse(f.read_text())):
-            if (isinstance(node, ast.FunctionDef) and node.name in ("free_port", "free_ports")
-                    and binds_port_0(node)):  # fmt: skip
-                bad.append(f"{f.name}:{node.lineno}")
+    bad = [f"{f.name}:{ln}" for f in sorted(TESTS.glob("test_*.py"))
+           for ln in releasing_helpers(f.read_text())]  # fmt: skip
     assert not bad, f"free_port helpers that bind port 0 and release it: {bad}"
 
 
@@ -51,7 +57,10 @@ def test_the_moved_tests_take_free_port_from_exchange_sdk_ports():
 
 
 def test_the_check_finds_a_releasing_helper():
-    src = 'def free_port():\n    with socket.socket() as s:\n        s.bind(("127.0.0.1", 0))\n'
-    assert binds_port_0(ast.parse(src).body[0])
-    kept = "def free_port():\n    return sdk.free_port()\n"
-    assert not binds_port_0(ast.parse(kept).body[0])
+    body = '    with socket.socket() as s:\n        s.bind(("127.0.0.1", 0))\n'
+    for name in ("free_port", "free_ports"):
+        assert releasing_helpers(f"x = 1\n\n\ndef {name}():\n{body}") == [4], name
+    assert releasing_helpers("def free_port():\n    return sdk.free_port()\n") == []
+    assert releasing_helpers(f"def free_udp_port():\n{body}") == []  # UDP only: allowed
+    held = 'def held():\n    s = socket.socket()\n    s.bind(("127.0.0.1", 0))\n    return s\n'
+    assert releasing_helpers(held) == []  # a kept socket is fine
