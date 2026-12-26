@@ -20,6 +20,7 @@ import time
 import types
 from pathlib import Path
 
+import exchange_sdk.ports as sdk_ports
 import pytest
 
 REPO = Path(__file__).resolve().parents[2]
@@ -1015,10 +1016,75 @@ def test_the_workflow_runs_the_predicted_design():
     assert cs.PREDICTION == "bench/predictions/2026-12-25-multihost-connect-first.md"
 
 
-def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+def shard_ports() -> dict:
+    """Ports for the cell's 3 shards: each its own exchange_sdk.ports.free_port() (below
+    the kernel's ephemeral range, checked by binding it, never given twice), not a base
+    whose base + 1 and + 2 nobody checked (issue 225)."""
+    return {kind: [sdk_ports.free_port() for _ in range(3)] for kind in ("grpc", "binary")}
+
+
+def hold(port: int) -> socket.socket | None:
+    """A listening socket on 0.0.0.0:port (the address a shard binds), or None if taken."""
+    h = socket.socket()
+    try:
+        h.bind(("0.0.0.0", port))
+        h.listen(1)
+        return h
+    except OSError:
+        h.close()
+        return None
+
+
+def test_shard_ports_are_each_checked_free_never_a_base_plus_i(monkeypatch, tmp_path):
+    """Forcing (issue 225): 6 ports from the port source, each with the 2 ports above it
+    held by this test (the base + 1 and + 2 a base-plus-i allocation would hand a shard).
+    Every port the shards get must be one the source gave, and must bind now."""
+    given, held = [], []
+    try:
+        for _ in range(200):
+            if len(given) == 6:
+                break
+            q = sdk_ports.free_port()
+            hs = [hold(q + 1), hold(q + 2)]
+            if all(hs) and q not in given and q + 1 not in given and q + 2 not in given:
+                held += hs
+                given.append(q)
+            else:
+                for h in hs:
+                    if h:
+                        h.close()
+        assert len(given) == 6, "no 6 ports with both neighbours free"
+        it = iter(given)
+        monkeypatch.setattr(sdk_ports, "free_port", lambda: next(it))
+        argv = []  # the ports Shards passes to its 3 exchange_servers, none started
+
+        class FakeProc:
+            pid = 0
+
+            def __init__(self, args, **_):
+                argv.append(args)
+
+        monkeypatch.setattr(cell.subprocess, "Popen", FakeProc)
+        monkeypatch.setattr(cell, "wait_port", lambda *_: None)
+        monkeypatch.setattr(cell, "cpu_s", lambda pid: 0.0)
+        cell.Shards(BUILD, tmp_path, "forcing", "echo", shard_ports(), 24)
+        used = [int(a[a.index(f) + 1]) for a in argv for f in ("--port", "--binary-port")]
+        assert len(argv) == 3 and sorted(used) == sorted(given), used
+        for p in used:
+            h = hold(p)
+            assert h is not None, f"port {p} given to a shard is taken"
+            h.close()
+    finally:
+        for h in held:
+            h.close()
+
+
+def test_three_ports_takes_a_base_or_three_distinct_ports():
+    assert cell.three_ports(50051) == [50051, 50052, 50053]
+    assert cell.three_ports([7, 3, 9]) == [7, 3, 9]
+    for bad in ([1, 2], [1, 1, 2]):
+        with pytest.raises(ValueError):
+            cell.three_ports(bad)
 
 
 @needs_build
@@ -1029,10 +1095,7 @@ def test_traced_shards_give_residence_for_every_request(tmp_path, arm, monkeypat
     records, PR 186), both arms."""
     if not Path("/proc/self/stat").exists():  # the cell's CPU figures read /proc (Linux)
         monkeypatch.setattr(cell, "cpu_s", lambda pid: 0.0)
-    g, b = free_port(), free_port()
-    while b in range(g, g + 3) or g in range(b, b + 3):
-        b = free_port()
-    sh = cell.Shards(BUILD, tmp_path, f"diag-{arm}-0", arm, {"grpc": g, "binary": b}, 24,
+    sh = cell.Shards(BUILD, tmp_path, f"diag-{arm}-0", arm, shard_ports(), 24,
                      trace=True)  # fmt: skip
     try:
         r = subprocess.run(
