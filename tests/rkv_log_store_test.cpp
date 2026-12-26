@@ -641,6 +641,39 @@ TEST(RkvLogStoreOffLoop, AnOwnCompactionCostsTheLoopNoRequestAndDeletesAfterTheM
   EXPECT_EQ(keys_with(s, st.prefix() + "log/"), 6u) << "covered entries deleted";
 }
 
+// The other half of the fairness rule: low work is not starved by a stream of high
+// jobs. Ten appends queued behind a compaction, one job each, while rkv answers
+// nothing: once released, a covered Delete goes out after each high job, so all six
+// are out before the tenth append's Put.
+TEST(RkvLogStoreOffLoop, LowWorkRunsBetweenHighJobsUnderAStreamOfAppends) {
+  KvServer s;
+  rkv::RkvLogStore st(options(s));
+  st.load();
+  auto log = entries(1, 1, 10);
+  st.append(log, 0, 10);
+  st.save_snapshot(6, 1, image(20));  // before start(): run here
+  st.start([] {});
+  const std::size_t mark = s.applied_count();
+  s.hold_writes();
+  ASSERT_TRUE(st.compact(6, 1));
+  for (raft::Index i = 11; i <= 20; ++i) {
+    add(log, 1, i, i);
+    st.append(log, log.size() - 1, i);
+  }
+  s.release_writes();
+  st.drain();
+  st.stop();
+  const auto ms = s.applied();
+  std::size_t deletes = 0, put20 = ms.size();
+  for (std::size_t i = mark; i < ms.size(); ++i) {
+    const raft::Index idx = log_index(st, str(ms[i].key));
+    if (!ms[i].put && put20 == ms.size()) ++deletes;
+    if (ms[i].put && idx == 20) put20 = i;
+  }
+  ASSERT_LT(put20, ms.size());
+  EXPECT_EQ(deletes, 6u) << "covered Deletes waited for the appends to end";
+}
+
 // Condition 1 of the #213 approval: with a garbage collection of 100,000 Deletes
 // queued on a slow store, an append waits for at most one low request, by the
 // request order and by this test's clock. A writer that runs low work FIFO with
