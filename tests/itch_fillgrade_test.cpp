@@ -318,6 +318,21 @@ TEST(FillGrade, AHiddenTradeAtThePriceFillsTruthButNotTheNoCArms) {
   EXPECT_EQ(why(h2->observer().orders[1], kTruth), kEndOfData);
 }
 
+TEST(FillGrade, AHiddenTradeAfterTheLevelEmptiedIsNotCountedAsBeforeDisplay) {
+  // Claim 5's count: a P at p in the nanosecond the level emptied fills truth, but no
+  // displayed order was left at p, so it is not "with display" (Verifier 2, OM3).
+  Day day;
+  day.tick();
+  day.f.D(kLoc, day.ahead[0]);
+  day.f.P(kLoc, kBid, 100);
+  auto h = run(day.f.d, one_time());
+  const Hypo& o = buy(*h);
+  EXPECT_EQ(why(o, kTruth), kHiddenTrade);
+  EXPECT_EQ(o.c_with_display, 0);
+  EXPECT_EQ(h->observer().n.c_fires_truth, 1u);
+  EXPECT_EQ(h->observer().n.c_with_display, 0u);
+}
+
 TEST(FillGrade, ABetterPriceOnTheSideWithdrawsAndAWorseOneDoesNot) {
   Day day;
   day.tick();
@@ -361,6 +376,24 @@ TEST(FillGrade, TheCutoffWithdrawsWhatIsStillLive) {
   auto h = run(day.f.d, one_time());
   EXPECT_EQ(why(buy(*h), kTruth), kCutoff);
   EXPECT_EQ(when(buy(*h), kTruth), hm(15, 59));
+}
+
+TEST(FillGrade, AMessageStampedExactlyAtTheCutoffSeesTheWithdrawalFirst) {
+  // 15:59:00 exactly: the cutoff is decided before that message (choice 5, OM12).
+  for (const uint64_t at : {hm(15, 59) - 1, hm(15, 59)}) {
+    Day day;
+    day.f.ts = at;
+    day.f.E(kLoc, day.ahead[0], 100);  // the first execution at p: the front order's fill
+    auto h = run(day.f.d, one_time());
+    const Hypo& o = buy(*h);
+    if (at < hm(15, 59)) {
+      EXPECT_EQ(st(o, kFront), kFilled);
+      EXPECT_EQ(when(o, kFront), at);
+    } else {
+      EXPECT_EQ(why(o, kFront), kCutoff);
+      EXPECT_EQ(why(o, kTruth), kCutoff);
+    }
+  }
 }
 
 TEST(FillGrade, QueueModelsFollowTheirCancelRules) {
@@ -473,6 +506,63 @@ TEST(FillGrade, TheUniverseIsTheTopByExecutionsAfterItsFilters) {
   EXPECT_EQ(g.large_tick()[0], 1);
   EXPECT_EQ(g.large_tick()[1], 0);
   EXPECT_EQ(g.n.window_samples, 1800u);
+}
+
+TEST(FillGrade, ExecutionsOnUnknownReferencesDoNotCountTowardRank) {
+  // Choice 7: an E or C counts only when its reference is on the book (OM10b).
+  Feed f;
+  f.ts = hm(9, 30) + 1;
+  for (const uint16_t loc : {uint16_t{1}, uint16_t{2}}) {
+    f.add(loc, 'B', kBid, 100);
+    f.add(loc, 'S', kAsk, 100);
+  }
+  f.ts = hm(9, 40);
+  for (int j = 0; j < 2; ++j) f.E(1, f.add(1, 'S', kAsk + 20 * kTick, 100), 100);
+  f.E(2, f.add(2, 'S', kAsk + 20 * kTick, 100), 100);
+  for (uint64_t ref = 900'000; ref < 900'003; ++ref) {
+    f.E(2, ref, 100);
+    f.C(2, ref + 10, 100, kAsk);
+  }
+  f.ts = kPlace;
+  f.add(9, 'B', kBid, 100);
+  auto h = std::make_unique<H>();
+  h->observer() = FillGrade(one_time(2));
+  h->feed(f.d.data(), f.d.size());  // the unknown references are the handler's anomalies
+  h->observer().finish(*h);
+  const FillGrade& g = h->observer();
+  ASSERT_EQ(g.chosen(), 2u);
+  EXPECT_EQ(g.chosen_locates_for_tests()[0], 1);  // 2 known executions beat 1 known + 6
+  EXPECT_EQ(g.chosen_locates_for_tests()[1], 2);
+}
+
+TEST(FillGrade, LargeTickAtExactlyHalfTheSamples) {
+  // 1,800 samples at 09:30:00 + k s, each the book before the first message at or after
+  // it. Stock 1 is one tick wide for samples 0-899 (exactly half: large), stock 2 for
+  // 0-898 (not), then each widens to two ticks (OM11).
+  Feed f;
+  f.ts = hm(9, 30) - 10;
+  uint64_t ask[3] = {0, 0, 0};
+  for (const uint16_t loc : {uint16_t{1}, uint16_t{2}}) {
+    f.add(loc, 'B', kBid, 100);
+    ask[loc] = f.add(loc, 'S', kAsk, 100);
+  }
+  f.ts = hm(9, 31);
+  for (int j = 0; j < 2; ++j) f.E(1, f.add(1, 'S', kAsk + 20 * kTick, 100), 100);
+  f.E(2, f.add(2, 'S', kAsk + 20 * kTick, 100), 100);
+  for (const uint16_t loc : {uint16_t{2}, uint16_t{1}}) {
+    f.ts = hm(9, 30) + (loc == 1 ? 900 : 899) * kSec - 1;
+    f.D(loc, ask[loc]);
+    f.add(loc, 'S', kAsk + kTick, 100);
+  }
+  f.ts = kPlace;
+  f.add(9, 'B', kBid, 100);
+  auto h = run(f.d, one_time(2));
+  const FillGrade& g = h->observer();
+  EXPECT_EQ(g.n.window_samples, 1800u);
+  ASSERT_EQ(g.chosen(), 2u);
+  EXPECT_EQ(g.chosen_locates_for_tests()[0], 1);
+  EXPECT_EQ(g.large_tick()[0], 1);
+  EXPECT_EQ(g.large_tick()[1], 0);
 }
 
 TEST(FillGrade, PlacementTimesAreFixedByTheSeedAndSorted) {

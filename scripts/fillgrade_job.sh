@@ -15,7 +15,8 @@
 set -uo pipefail
 : "${OUT:?OUT must name the folder offload uploads}"
 
-URL="https://emi.nasdaq.com/ITCH/Nasdaq%20BX%20ITCH/20191230.BX_ITCH_50.gz"
+NAME="20191230.BX_ITCH_50.gz"
+URL="https://emi.nasdaq.com/ITCH/Nasdaq%20BX%20ITCH/$NAME"
 BYTES=390561039
 SHA256=b7a56dafeaa8300308e24828b21f5595909b0fff3b5182b5c2f160917f76302f
 
@@ -61,13 +62,13 @@ if [[ $mode == bx ]]; then
   len=$(curl -sSfIL "$URL" | awk 'tolower($1)=="content-length:"{v=$2} END{print v}' | tr -d '\r')
   [[ $len == "$BYTES" ]] || { echo "HEAD content-length $len, expected $BYTES: stop"; exit 1; }
   mkdir "$work/in" || exit 1
-  curl -sSfL --retry 3 -o "$work/in/day.gz" "$URL" || { echo "DOWNLOAD FAILED"; exit 1; }
-  got=$(stat -c %s "$work/in/day.gz")
+  curl -sSfL --retry 3 -o "$work/in/$NAME" "$URL" || { echo "DOWNLOAD FAILED"; exit 1; }
+  got=$(stat -c %s "$work/in/$NAME")
   [[ $got == "$BYTES" ]] || { echo "downloaded $got bytes, expected $BYTES: stop"; exit 1; }
-  echo "$SHA256  $work/in/day.gz" | sha256sum -c --status || { echo "sha256 differs: stop"; exit 1; }
+  echo "$SHA256  $work/in/$NAME" | sha256sum -c --status || { echo "sha256 differs: stop"; exit 1; }
   echo "input: size and sha256 match DECISIONS.md D17"
   insha="\"$SHA256\""
-  input=("$work/in/day.gz")
+  input=("$work/in/$NAME")
 else
   input=(--synthetic "$events")
 fi

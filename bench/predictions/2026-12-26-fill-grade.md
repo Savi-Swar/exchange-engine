@@ -164,3 +164,46 @@ reduction) should end well inside the 30-minute limit and near D29's 10 minutes.
 ## Results
 
 (empty until the scored dispatch)
+
+## Addendum, 2026-12-26 (before the pin; written after Verifier 2's review of PR 219, before any BX dispatch)
+
+Nothing above changes, and no claim, band, void rule or scorer line changes. This
+addendum records four things.
+
+1. **The input record (a code fix, not a change of rule).** The text above names the file
+   `20191230.BX_ITCH_50.gz` and requires 390,561,039 bytes "on disk". The job saved the
+   download as `day.gz`, and the tool recorded that name with the decompressed size, so
+   every BX dispatch would have been void under the scorer's "another input name or size"
+   rule. The fix is in the tool and the job, not the scorer. The job now keeps the file
+   under its real name. The tool records `input.bytes` as the file's size on disk; the
+   decompressed stream is still counted as `handler.bytes_fed`. A test runs a gzip file
+   through the built tool, named and passed as the job passes it, and puts the tool's
+   input and settings into `void_reasons`. Only the size differs, because the test file
+   is not the day. With that size, `void_reasons` returns nothing.
+2. **What claim 1 tests.** `on_touch`'s rule is close to the front order's (choice 10), so
+   whenever QV's interval lies above 0, `on_touch`'s multiple of QV sits near 1 by
+   construction. Claim 1 is therefore, in substance, a test of whether QV's 95% interval
+   lies above 0 on this day. It is not an independent finding about fill-on-touch
+   backtests. Any README verdict on claim 1 will say both of these things.
+3. **The README's order (presentation only).** The section above says the README "leads
+   with claim 1's verdict". This addendum replaces that order and nothing else. Claim 1
+   stays the primary claim of the frozen text, and the scorer's `primary` field still
+   reads it. This is not a re-designation after the fact: the order is fixed here, before
+   the pin and before any BX output exists. The README will lead with the results that
+   could go either way, in this order:
+   - (a) **Which L2 queue model comes closest to the true L3 queue position.** The summary's
+     queue-position error for `queue_none`, `queue_prorata`, `queue_all` and `queue_power2`
+     at the 1, 5, 10, 30 and 60 s ages, in shares and as a fraction of the level. This is
+     reported, not scored, and no band is set for it.
+   - (b) **How big each estimator's P&L error is in units of QV,** with the bootstrap
+     interval. Where QV's interval reaches 0, the multiple is undefined (D28), and the
+     error is given in ticks and in half-spreads only.
+   - (c) Claim 1, below those, worded as in item 2. Then claims 2 to 5, each missed or
+     undefined claim reported as such.
+4. **A limit of truth (a).** Truth (a) reads join order only. Take an order displayed
+   below p that joined before the hypothetical order and executes at p, past its display
+   price. That is not a fill of the hypothetical order, even though display priority
+   would rank the displayed order at p first. Project A's committed counts for the day
+   (`bench/results/itch-truth-bx-20261224.json`) show no such execution: all 581,525
+   executions were on orders at the best level (`front_not_best` 0, `not_front` detail
+   `level_not_best` 0). An order displayed below the best price was never executed.

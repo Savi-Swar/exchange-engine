@@ -14,6 +14,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <vector>
@@ -143,7 +144,7 @@ void write_orders(const std::string& path, const fg::FillGrade& g) {
   }
 }
 
-std::string json_meta(const Args& a, size_t bytes_fed, size_t bytes_total, const Counters& c,
+std::string json_meta(const Args& a, size_t bytes_fed, uintmax_t file_bytes, const Counters& c,
                       const fg::FillGrade& g) {
   const fg::Counts& n = g.n;
   const fg::Config& cfg = g.config();
@@ -164,7 +165,7 @@ std::string json_meta(const Args& a, size_t bytes_fed, size_t bytes_total, const
                   a.synthetic, a.synth_seed, static_cast<unsigned>(a.synth_stocks));
     s += buf;
   } else {
-    s += "  \"input\": {\"name\": \"" + name + "\", \"bytes\": " + std::to_string(bytes_total) +
+    s += "  \"input\": {\"name\": \"" + name + "\", \"bytes\": " + std::to_string(file_bytes) +
          "},\n";
   }
   std::snprintf(buf, sizeof buf,
@@ -211,6 +212,9 @@ std::string json_meta(const Args& a, size_t bytes_fed, size_t bytes_total, const
 int main(int argc, char** argv) {
   const Args a = parse_args(argc, argv);
   std::vector<uint8_t> data;
+  // input.bytes is the file's size on disk (the gzip as downloaded, what D17 and the scorer
+  // check), not the decompressed stream; handler.bytes_fed counts the stream.
+  uintmax_t file_bytes = 0;
   if (a.synthetic) {
     fg::SynthConfig sc;
     sc.seed = a.synth_seed;
@@ -221,6 +225,12 @@ int main(int argc, char** argv) {
     std::string err;
     if (!load(a.input, data, err)) {
       std::fprintf(stderr, "itch_fillgrade: %s\n", err.c_str());
+      return 1;
+    }
+    std::error_code ec;
+    file_bytes = std::filesystem::file_size(a.input, ec);
+    if (ec) {
+      std::fprintf(stderr, "itch_fillgrade: cannot stat %s\n", a.input.c_str());
       return 1;
     }
   }
@@ -235,7 +245,7 @@ int main(int argc, char** argv) {
   }
   h->observer().finish(*h);
   write_orders(a.orders, h->observer());
-  const std::string meta = json_meta(a, fed, data.size(), h->counters(), h->observer());
+  const std::string meta = json_meta(a, fed, file_bytes, h->counters(), h->observer());
   if (a.json.empty()) {
     std::fputs(meta.c_str(), stdout);
   } else {

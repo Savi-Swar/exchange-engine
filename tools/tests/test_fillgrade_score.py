@@ -3,8 +3,13 @@
 from __future__ import annotations
 
 import copy
+import gzip
 import importlib.util
 import json
+import os
+import re
+import struct
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -135,6 +140,8 @@ def test_a_clean_dispatch_scores_and_check_agrees(tmp_path, artifacts, capsys):
         (lambda a: a["fillgrade.json"]["bootstrap"].update(resamples=100), "bootstrap"),
         (lambda a: a["fillgrade-meta.json"]["counts"].update(skipped_after_end=3), "truncated"),
         (lambda a: a["fillgrade-meta.json"]["counts"].update(chosen=49), "stocks chosen"),
+        (lambda a: a["fillgrade-meta.json"]["counts"].update(markouts_no_mid=1), "no mid"),
+        (lambda a: a["fillgrade-meta.json"]["input"].update(name="day.gz"), "name or size"),
         (lambda a: a.pop("fillgrade-host.json"), "missing artifact"),
     ],
 )
@@ -219,3 +226,119 @@ def test_the_constants_restate_the_prediction():
     text = (REPO / sc.PREDICTION).read_text()
     for s in ("0.5", "0.9", "0.25", "10,000", "seed 1", sc.INPUT_SHA256, "390,561,039"):
         assert s in text, s
+
+
+def test_qv_lower_end_exactly_zero_is_undefined(artifacts):
+    # "lies above 0": a lower end of exactly 0 does not.
+    agg = copy.deepcopy(artifacts["fillgrade.json"])
+    agg["groups"]["all"]["qv"]["h60"]["ci95"] = [0.0, 0.3]
+    c = sc.claims(agg)
+    assert c["c1_on_touch_half_qv"]["verdict"] == "undefined"
+    assert c["c4_l3_fifo_close"]["verdict"] == "undefined"
+    agg["groups"]["all"]["qv"]["h60"]["ci95"] = [1e-9, 0.3]
+    assert sc.claims(agg)["c1_on_touch_half_qv"]["verdict"] != "undefined"
+
+
+def test_c2_upper_end_exactly_zero_misses(artifacts):
+    # "below 0": an upper end of exactly 0 is not.
+    agg = copy.deepcopy(artifacts["fillgrade.json"])
+    g = agg["groups"]["all"]
+    e = g["estimators"]["on_through"]
+    e["fill_rate"] = 0.1 * g["regular"]["fill_rate"]
+    e["fill_rate_minus_truth"]["ci95"] = [-0.3, 0.0]
+    assert sc.claims(agg)["c2_on_through_pessimistic"]["verdict"] == "missed"
+    e["fill_rate_minus_truth"]["ci95"] = [-0.3, -1e-9]
+    assert sc.claims(agg)["c2_on_through_pessimistic"]["verdict"] == "held"
+
+
+def test_c4_reads_the_absolute_multiple(artifacts):
+    agg = copy.deepcopy(artifacts["fillgrade.json"])
+    m = agg["groups"]["all"]["estimators"]["l3_fifo"]["h60"]["multiple_of_qv"]
+    for value, verdict in ((-0.25, "held"), (0.25, "held"), (-0.26, "missed"), (-5.0, "missed")):
+        m["value"] = value
+        assert sc.claims(agg)["c4_l3_fifo_close"]["verdict"] == verdict, value
+
+
+def test_c4_precision_and_recall_bands(artifacts):
+    agg = copy.deepcopy(artifacts["fillgrade.json"])
+    l3 = agg["groups"]["all"]["estimators"]["l3_fifo"]
+    l3["h60"]["multiple_of_qv"]["value"] = 0.0
+    for p, r, verdict in (
+        (0.9, 0.9, "held"),
+        (0.8999, 1.0, "missed"),
+        (1.0, 0.8999, "missed"),
+        (None, 1.0, "missed"),
+    ):
+        l3["precision"], l3["recall"] = p, r
+        assert sc.claims(agg)["c4_l3_fifo_close"]["verdict"] == verdict, (p, r)
+
+
+# ------------------------------------------- the job's own invocation, through the tool
+
+
+JOB = REPO / "scripts" / "fillgrade_job.sh"
+
+
+def fillgrade_bin() -> Path:
+    env = os.environ.get("EXCHANGE_ITCH_FILLGRADE")
+    for c in ([Path(env)] if env else []) + [REPO / "build" / "src" / "itch" / "itch_fillgrade"]:
+        if c.is_file() and os.access(c, os.X_OK):
+            return c
+    pytest.skip("itch_fillgrade not built (set EXCHANGE_ITCH_FILLGRADE or build into ./build)")
+
+
+def job_value(name: str) -> str:
+    m = re.search(rf'^{name}="?([^"\n]+)"?$', JOB.read_text(), re.M)
+    assert m, name
+    return m.group(1)
+
+
+def test_the_job_downloads_and_passes_the_file_under_its_real_name():
+    text = JOB.read_text()
+    assert job_value("NAME") == sc.INPUT_NAME
+    assert int(job_value("BYTES")) == sc.INPUT_BYTES
+    assert job_value("SHA256") == sc.INPUT_SHA256
+    assert job_value("URL").endswith("/$NAME")
+    assert '-o "$work/in/$NAME"' in text
+    assert 'input=("$work/in/$NAME")' in text
+    assert "day.gz" not in text
+    # the tool line the BX run uses: defaults except --seed, which defaults to 1
+    assert re.search(r"^mode=.* seed=1 boot=10000 ", text, re.M)
+    assert 'itch_fillgrade "${input[@]}" \\\n  --seed "$seed" --orders "$work/orders.csv" ' in text
+
+
+def test_a_gzip_run_the_way_the_job_runs_it_is_not_void(tmp_path, artifacts, monkeypatch):
+    """The scorer tests build meta by hand; this one takes input and config from the built
+    tool, run on a gzip file named and passed as the job does (Verifier 2, PR 219)."""
+    tool = fillgrade_bin()
+    stream = struct.pack(">H", 12) + b"S" + struct.pack(">HH", 1, 0) + (0).to_bytes(6, "big")
+    stream += b"O"
+    src = tmp_path / "in" / job_value("NAME")
+    src.parent.mkdir()
+    src.write_bytes(gzip.compress(stream, mtime=0))
+    meta_path = tmp_path / "fillgrade-meta.json"
+    subprocess.run(
+        [str(tool), str(src), "--seed", "1", "--orders", str(tmp_path / "orders.csv")]
+        + ["--json", str(meta_path)],
+        check=True,
+        capture_output=True,
+        timeout=60,
+    )
+    tm = json.loads(meta_path.read_text())
+    on_disk = src.stat().st_size
+    assert on_disk != len(stream)  # the size is the file's, not the decompressed stream's
+    assert tm["input"] == {"name": sc.INPUT_NAME, "bytes": on_disk}
+    assert tm["handler"]["bytes_fed"] == len(stream)
+    assert tm["config"] == sc.CONFIG
+
+    rows = day()
+    m = meta(len(rows))
+    m["input"], m["config"] = tm["input"], tm["config"]
+    art = copy.deepcopy(artifacts)
+    art["fillgrade-meta.json"] = m
+    art["fillgrade.json"] = fs.summarize(rows, m, boot=300, seed=1)
+    art["fillgrade.json"]["bootstrap"] = dict(sc.BOOTSTRAP)  # as the fixture does
+    # Only the size can differ: the test file is not the 390,561,039-byte day.
+    assert sc.void_reasons(art) == ["input name or size differs"]
+    monkeypatch.setattr(sc, "INPUT_BYTES", on_disk)
+    assert sc.void_reasons(art) == []
