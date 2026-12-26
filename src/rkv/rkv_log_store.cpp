@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <thread>
 
 #include "raft/raft_log.h"
 
@@ -117,6 +118,7 @@ RkvLogStore::RkvLogStore(Options o) : o_(std::move(o)) {
 }
 
 RkvLogStore::~RkvLogStore() {
+  stop();
   if (put_count_ == 0) return;
   std::vector<std::uint32_t> v(put_micros_.begin(), put_micros_.end());
   std::sort(v.begin(), v.end());
@@ -156,6 +158,69 @@ std::optional<Clock::time_point> RkvLogStore::stop_requested_at() const {
   if (at == 0) return std::nullopt;
   return Clock::time_point(
       std::chrono::duration_cast<Clock::duration>(std::chrono::nanoseconds(at)));
+}
+
+void RkvLogStore::start(std::function<void()> on_durable) {
+  if (started_) return;
+  on_durable_ = std::move(on_durable);
+  started_ = true;
+  writer_ = std::thread([this] { writer_loop(); });
+}
+
+void RkvLogStore::stop() {
+  if (!started_) return;
+  // What is queued still goes to the store; one that is down then gives up after
+  // the grace instead of holding this join.
+  request_stop();
+  {
+    std::lock_guard<std::mutex> g(wmu_);
+    writer_stop_ = true;
+  }
+  wcv_.notify_all();
+  writer_.join();
+  started_ = false;
+}
+
+void RkvLogStore::run(std::function<void()> fn, bool wait) {
+  if (!started_) {
+    fn();
+    return;
+  }
+  std::unique_lock<std::mutex> lk(wmu_);
+  if (abandoned_) throw raft::StoreStopped("rkv store: a write was abandoned at stop");
+  const std::uint64_t seq = ++queued_;
+  jobs_.emplace_back(seq, std::move(fn));
+  wcv_.notify_one();
+  if (!wait) return;
+  dcv_.wait(lk, [&] { return ran_ >= seq || abandoned_; });
+  if (ran_ < seq) throw raft::StoreStopped("rkv store unavailable at stop");
+}
+
+void RkvLogStore::writer_loop() {
+  std::unique_lock<std::mutex> lk(wmu_);
+  while (true) {
+    wcv_.wait(lk, [&] { return !jobs_.empty() || writer_stop_; });
+    if (jobs_.empty()) return;  // stopped, and everything queued ran
+    auto job = std::move(jobs_.front());
+    jobs_.pop_front();
+    lk.unlock();
+    bool gave_up = false;
+    try {
+      job.second();
+    } catch (const raft::StoreStopped&) {
+      gave_up = true;  // must() printed the abandon line
+    }
+    lk.lock();
+    if (gave_up) {
+      // As after a crash at this write: nothing queued behind it runs.
+      abandoned_ = true;
+      jobs_.clear();
+      dcv_.notify_all();
+      return;
+    }
+    ran_ = job.first;
+    dcv_.notify_all();
+  }
 }
 
 ResponseBody RkvLogStore::must(RequestKind kind) {
@@ -368,14 +433,34 @@ raft::PersistentState RkvLogStore::load() {
   return ps;
 }
 
+// The three methods below wait for the writer: the host's loop sends nothing
+// that depends on them until they return.
 void RkvLogStore::save_meta(raft::Term term, const std::optional<raft::NodeId>& voted_for) {
+  run([&] { write_meta(term, voted_for); }, true);
+}
+
+void RkvLogStore::save_snapshot(raft::Index index, raft::Term term, const std::string& image) {
+  run([&] { write_snapshot(index, term, image); }, true);
+}
+
+void RkvLogStore::replace_log(raft::Index base, raft::Term base_term,
+                              const std::vector<raft::Entry>& log) {
+  run(
+      [&] {
+        write_replacement(base, base_term, log);
+        durable_ = 0;  // nothing appended since; the host counts the replaced log durable itself
+      },
+      true);
+}
+
+void RkvLogStore::write_meta(raft::Term term, const std::optional<raft::NodeId>& voted_for) {
   Bytes v;
   put_u64(v, term);
   put_u32(v, voted_for ? *voted_for + 1 : 0);
   put(meta_key(), std::move(v));
 }
 
-void RkvLogStore::save_snapshot(raft::Index index, raft::Term term, const std::string& image) {
+void RkvLogStore::write_snapshot(raft::Index index, raft::Term term, const std::string& image) {
   if (index == snap_index_ && snap_index_ != 0) {
     // Its chunks would be overwritten under a live manifest. The host saves a
     // snapshot only when its index moves.
@@ -409,7 +494,8 @@ void RkvLogStore::save_snapshot(raft::Index index, raft::Term term, const std::s
   for (std::uint32_t p = 0; p < old_n; ++p) del(chunk_key(old, p));
 }
 
-void RkvLogStore::replace_log(raft::Index base, raft::Term base_term, const std::vector<raft::Entry>& log) {
+void RkvLogStore::write_replacement(raft::Index base, raft::Term base_term,
+                                    const std::vector<raft::Entry>& log) {
   (void)base_term;  // the manifest holds the snapshot's term; load() checks the log against it
   for (std::size_t i = 0; i < log.size(); ++i) {
     if (log[i].index != base + 1 + i) {
@@ -451,9 +537,16 @@ void RkvLogStore::replace_log(raft::Index base, raft::Term base_term, const std:
   }
 }
 
+// Queued, not waited for: the host sends the entries at once, and counts them
+// (acknowledgements, the leader's own vote toward a commit) only up to
+// durable_index().
 void RkvLogStore::append(const std::vector<raft::Entry>& log, std::size_t from, raft::Index last) {
-  for (std::size_t i = from; i < log.size(); ++i) {
-    const raft::Entry& e = log[i];
+  std::vector<raft::Entry> fresh(log.begin() + static_cast<std::ptrdiff_t>(from), log.end());
+  run([this, fresh = std::move(fresh), last] { write_entries(fresh, last); }, false);
+}
+
+void RkvLogStore::write_entries(const std::vector<raft::Entry>& fresh, raft::Index last) {
+  for (const raft::Entry& e : fresh) {
     if (stored_terms_.empty()) first_ = e.index;
     if (e.index != first_ + stored_terms_.size()) {
       std::fprintf(stderr, "replica %u: rkv store: append of %llu after %llu stored from %llu\n", o_.replica,
@@ -461,13 +554,22 @@ void RkvLogStore::append(const std::vector<raft::Entry>& log, std::size_t from, 
                    static_cast<unsigned long long>(first_));
       std::abort();
     }
+    if (!o_.put_delay_file.empty()) {
+      int ms = 0;
+      if (std::FILE* f = std::fopen(o_.put_delay_file.c_str(), "r")) {
+        if (std::fscanf(f, "%d", &ms) != 1) ms = 0;
+        std::fclose(f);
+      }
+      if (ms > 0) std::this_thread::sleep_for(std::chrono::milliseconds(ms));
+    }
     Bytes v;
     put_u64(v, e.term);
     v.insert(v.end(), e.payload.begin(), e.payload.end());
     put(log_key(e.index), std::move(v));
     stored_terms_.push_back(e.term);
   }
-  (void)last;
+  durable_ = last;
+  if (on_durable_) on_durable_();
 }
 
 }  // namespace rkv

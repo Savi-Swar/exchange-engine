@@ -2,8 +2,11 @@
 // round trips, the request orders the header promises, and for append, conflict
 // replace, compaction and an installed snapshot, a crash after EVERY prefix of
 // the requests sent leaves a state that load() accepts and that the node had.
+#include "rkv/rkv_log_store.h"
+
 #include <gtest/gtest.h>
 
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <deque>
@@ -11,10 +14,11 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <thread>
+#include <utility>
 #include <vector>
 
 #include "raft/raft.h"
-#include "rkv/rkv_log_store.h"
 #include "rkv_kv_server.h"
 
 namespace {
@@ -449,6 +453,106 @@ TEST(RkvLogStoreDeathTest, ARejectedWriteAborts) {
   st.load();
   s.reject_writes = true;  // the server answers Error to every Put and Delete
   EXPECT_DEATH(st.save_meta(1, std::nullopt), "rejected");
+}
+
+// ---- the writer thread (start(): trailing durability) -----------------------
+
+// Polls `done` every millisecond for up to `ms`.
+bool eventually(const std::function<bool()>& done, int ms = 5000) {
+  for (int i = 0; i < ms; ++i) {
+    if (done()) return true;
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+  }
+  return done();
+}
+
+TEST(RkvLogStoreWriter, AnAppendReturnsAtOnceAndCountsDurableOnlyOnceRkvAcknowledged) {
+  KvServer s;
+  rkv::RkvLogStore st(options(s));
+  st.load();
+  std::atomic<int> woken{0};
+  st.start([&] { ++woken; });
+  EXPECT_TRUE(st.trailing_durability());
+  s.hold_writes();                    // rkv answers no Put until released
+  st.append(entries(1, 1, 3), 0, 3);  // returns with the first Put unanswered
+  std::this_thread::sleep_for(std::chrono::milliseconds(100));
+  EXPECT_EQ(st.durable_index(), 0u);
+  EXPECT_EQ(s.applied_count(), 0u);
+  EXPECT_EQ(woken.load(), 0);
+  s.release_writes();
+  ASSERT_TRUE(eventually([&] { return st.durable_index() == 3; }));
+  EXPECT_GE(woken.load(), 1);
+  EXPECT_EQ(s.applied_count(), 3u);
+  st.stop();
+  EXPECT_FALSE(st.abandoned());
+  EXPECT_EQ(load_fresh(s).log.size(), 3u);
+}
+
+// The order the host called the methods in is the order rkv sees the requests:
+// a conflict that truncates the log right after an append waits for that
+// append's Puts, then deletes the stale tail top down, then puts the new entries.
+// A replace run beside the queue (not through it) would delete entries the
+// writer has yet to put, and the writer would then put them back over the new log.
+TEST(RkvLogStoreWriter, ATruncationAfterAnAppendLandsAfterItsPuts) {
+  KvServer s;
+  rkv::RkvLogStore st(options(s));
+  st.load();
+  st.start([] {});
+  s.hold_writes();
+  st.append(entries(1, 1, 5), 0, 5);
+  std::vector<raft::Entry> next = entries(1, 1, 2);
+  add(next, 2, 3, 4);  // a new leader's entries conflict from index 3
+  std::atomic<bool> replaced{false};
+  std::thread t([&] {
+    st.replace_log(0, 0, next);
+    replaced = true;
+  });
+  std::this_thread::sleep_for(std::chrono::milliseconds(100));
+  EXPECT_FALSE(replaced.load()) << "replace_log returned before the append ahead of it ran";
+  EXPECT_EQ(s.applied_count(), 0u);
+  s.release_writes();
+  t.join();
+  EXPECT_EQ(st.durable_index(), 0u);  // nothing appended since the replace
+  const auto ms = s.applied();
+  std::vector<std::pair<bool, raft::Index>> got;
+  for (const auto& m : ms) got.emplace_back(m.put, log_index(st, str(m.key)));
+  const std::vector<std::pair<bool, raft::Index>> want{
+      {true, 1},  {true, 2},  {true, 3},  {true, 4}, {true, 5},  // the append
+      {false, 5}, {false, 4}, {false, 3},                        // the stale tail, top down
+      {true, 3},  {true, 4},                                     // the new entries
+  };
+  EXPECT_EQ(got, want);
+  st.stop();
+  const auto ps = load_fresh(s);
+  ASSERT_EQ(ps.log.size(), 4u);
+  EXPECT_EQ(ps.log[1].term, 1u);
+  EXPECT_EQ(ps.log[2].term, 2u);
+  EXPECT_EQ(ps.log[3].term, 2u);
+}
+
+TEST(RkvLogStoreWriter, AWriteAbandonedAtStopEndsTheWriterAndEveryLaterCallThrows) {
+  std::string addr;
+  {
+    KvServer gone;  // a port with nothing behind it once this closes
+    addr = gone.addr();
+  }
+  rkv::RkvLogStore::Options o;
+  o.client.addrs = {addr};
+  o.ns = "t";
+  o.replica = 1;
+  o.attempt_timeout = std::chrono::milliseconds(100);
+  o.stop_grace = std::chrono::milliseconds(200);
+  rkv::RkvLogStore st(std::move(o));
+  st.start([] {});
+  st.append(entries(1, 1, 2), 0, 2);  // the writer retries the unavailable store
+  std::this_thread::sleep_for(std::chrono::milliseconds(150));
+  EXPECT_FALSE(st.abandoned()) << "no stop yet: retried without end";
+  st.request_stop();
+  ASSERT_TRUE(eventually([&] { return st.abandoned(); }, 3000));
+  EXPECT_EQ(st.durable_index(), 0u);
+  EXPECT_THROW(st.append(entries(1, 3, 3), 0, 3), raft::StoreStopped);
+  EXPECT_THROW(st.save_meta(2, std::nullopt), raft::StoreStopped);
+  st.stop();
 }
 
 }  // namespace

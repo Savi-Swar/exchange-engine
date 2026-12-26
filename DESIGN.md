@@ -2143,17 +2143,73 @@ covered entries, and a log that a saved installed snapshot replaces at its own
 index with another term, dropped as Raft's InstallSnapshot drops it) and exits 3
 on damage (a gap, a missing chunk, a bad crc, a malformed value).
 
-Limits. Every write is synchronous (`trailing_durability()` is false) and the
-Raft loop is silent while a request is in flight, so an rkv Put slower than the
-election timeout (50 ms) costs a leader its seat: the fault `--raft-fsync-async`
-removed for files. Unavailable is retried forever while the replica runs (a
-hung disk). After a stop request (SIGTERM or SIGINT: exchange_server calls
+Writer thread (2026-12-26). From the host's `start()` one writer thread sends
+every request, in the order the host called the methods. `append()` queues its
+Puts and returns, so the loop sends the entries at once: `trailing_durability()`
+is true, `durable_index()` is the last entry whose Put rkv acknowledged, and the
+host runs `raft::Config::durable_acks`, the rule `--raft-fsync-async` uses for
+files (Ongaro's thesis, 10.2.1). A replica acknowledges entries, and a leader
+counts itself toward a commit, only up to its durable index, so whatever crashes
+between a send and a Put, a committed entry is in rkv for a majority.
+`save_meta()`, `save_snapshot()` and `replace_log()` still return only once rkv
+acknowledged their requests, and they run behind every append queued before
+them, so a truncation never lands ahead of the Puts it replaces. Before this, the
+loop waited for every Put before anything left the node. In the CI-matched
+offload rounds 12 to 21 at 123edb8 (runs 51885471563 and 51888220698), the 13
+leader passes of 35 ms or more spent mostly on appends (one Put per entry) took
+38.1 to 106.9 ms, against election timeouts of 50 to 85 ms, and main's
+replication-on-rkv run 51875164541 failed twice on leader moves.
+
+Limits. The loop still waits for a term or vote change, a snapshot and a replaced
+log. A compaction deletes each entry it covers with one request (100000 at the
+default `--snapshot-every`), and an image is one Put per 512 KiB chunk. A pass
+that saves one keeps the loop silent, as every pass did before. In the
+replication tests' snapshot and install tests, the leader passes of 35 ms or more
+spent mostly on a snapshot or a rewrite took 35.8 to 143.3 ms in rounds 12 to 21
+before this change and 39.6 to 168.6 ms in rounds 101 to 110 after it (a68a175,
+runs 51891165327 and 51893886667), against the 50 ms minimum election timeout
+less the 15 ms heartbeat interval. A leader in such a pass can lose its seat
+(issue 213). The writer's queue has no bound: while the leader's own Puts lag (a
+slow store, or an outage in which it keeps its seat and still takes orders),
+every queued append holds a copy of its entries, and memory grows until the store
+catches up or the replica stops. Unavailable is retried forever while
+the replica runs (a hung disk); an append retried on the writer does not hold the
+loop, so a leader with the store down keeps its seat and commits nothing until
+the store is back. After a stop request (SIGTERM or SIGINT: exchange_server calls
 `RaftHost::request_stop()` first, before the gRPC server's shutdown, which waits
 for the orders only the Raft loop answers) it is retried for a 2 s grace
 (`stop_grace`) from the first attempt that fails after the request, then the
-write is abandoned as after a crash: the loop ends before anything the write
-covers leaves the node, and the process exits with code 4
-(`kExitStopAbandonedWrite`; a clean stop exits 0). A store that answers never
+write is abandoned as after a crash and the process exits with code 4
+(`kExitStopAbandonedWrite`; a clean stop exits 0). A write the loop waits for
+ends the loop there. A queued append ends the writer: every later store call
+throws, and the host's stop reads the abandon after its join. Entries of an
+abandoned append may have left the node, but no acknowledgement or count rested
+on them.
+
+A follower now gets entries before the leader's Put of them returns, so a stop
+during an outage abandons a follower's write too, not only the leader's. Before
+the writer, a leader with the store down never sent the entry on, and its
+followers stopped clean. The follower exits 4 because that is what happened: it
+stopped holding an entry it could not store, the state a crash leaves, and on
+restart `load()` and the leader bring it back. A clean exit would say nothing
+held in memory was lost. The replicas share one rkv cluster, so one outage covers
+all three. An outage with no stop signal ends no replica: Unavailable is retried
+forever while one runs, so the leader keeps its seat and commits nothing, and the
+followers keep retrying their Puts. A stop of every replica during that outage
+makes each one holding an unstored entry exit 4. No acknowledged order is lost:
+an order is answered only once its entry commits, and an entry counts toward a
+commit only once a replica's Put of it returned (the leader's own included,
+`raft.cpp` `advance_commit`). So an acknowledged order is in a majority's store
+before the outage starts. An abandoned write may hold an acknowledged entry (a
+follower whose Put of it was still queued after a majority's returned), but an
+abandoned copy is never one an acknowledgement or a commit count rested on.
+`test_a_running_leader_rides_out_a_store_outage_longer_than_the_grace`
+holds the first half for all three replicas.
+`test_every_replica_stopped_in_a_store_outage_exits_as_a_crash_and_keeps_its_acks`
+holds the second: all three exit 4, then the order acknowledged before the
+outage is accepted exactly once after the restart.
+`test_no_order_is_acknowledged_on_one_put_of_three_or_lost_with_the_leader`
+holds the counting rule, and a leader counted before its Put fails it. A store that answers never
 sees the grace, so a write late in a stop completes and the stop is clean, and
 so does a write whose store is back within the grace. The bound with the store
 down: a write can start as late as the gRPC shutdown's 2 s (`kShutdownDeadline`;
@@ -2162,7 +2218,8 @@ first failing attempt runs to its own 5 s deadline, then the grace: about 9 s.
 No retry after that first failure runs past the grace, and the abandon line
 gives the measured time from it to the abandon.
 `tools/tests/test_replication.py` checks it in the rkv job: a leader with the
-store down, SIGTERM against a SIGKILL control (both restart and converge); a
+store down, SIGTERM against a SIGKILL control (both restart and converge), and
+the follower it sent the entry to abandoning its own write the same way; a
 store back within the grace; a stop with the store up and order streams open
 across it, which exits 0; and an outage longer than the grace with no stop,
 which the leader rides out. Every other

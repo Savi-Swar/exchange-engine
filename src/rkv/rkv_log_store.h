@@ -10,8 +10,17 @@
 //                                  chunk count u32 | crc32c of the image u32 (LE)
 //   P snapc/<index 16 hex>/<part 8 hex>   the image in chunks (512 KiB by default)
 //
-// Every write is synchronous: a method returns once rkv acknowledged every
-// request it sent, so trailing_durability() is false. The orders are chosen so
+// One writer thread sends every request from start() on (before it, the
+// caller's thread does), in the order the methods were called. save_meta(),
+// save_snapshot() and replace_log() return once rkv acknowledged every request
+// they sent; append() queues its Puts and returns at once, so
+// trailing_durability() is true and durable_index() is the last entry whose Put
+// rkv acknowledged. The host then runs raft::Config::durable_acks, as for
+// --raft-fsync-async: a replica acknowledges entries, and a leader counts itself
+// toward a commit, only up to its durable_index(), so the loop sends entries
+// before they are in rkv and a committed entry is still in rkv for a majority.
+// A method that waits runs behind every append queued before it, so a
+// truncation never lands ahead of the Puts it replaces. The orders are chosen so
 // that a crash between any two requests leaves a state load() accepts and that
 // this node legitimately had (tests/rkv_log_store_test.cpp checks every prefix;
 // a request of the previous process that applies late breaks this, see Limits):
@@ -38,8 +47,12 @@
 // a hung disk. After request_stop() (RaftHost::request_stop(), the first thing
 // exchange_server does once it stops) it is retried for Options::stop_grace
 // from the first attempt that fails after it, then the write is abandoned as
-// after a crash: StoreStopped ends the host's loop and the process exits with
-// exchange_server's kExitStopAbandonedWrite. A store that answers never sees
+// after a crash and the writer runs nothing queued behind it: abandoned() turns
+// true and every later call throws StoreStopped. A waiting method's throw ends
+// the host's loop; the host's stop() reads abandoned() after its join. Either
+// way the process exits with exchange_server's kExitStopAbandonedWrite. Entries
+// of an abandoned append may have left the node, but no acknowledgement or
+// count rested on them. A store that answers never sees
 // the grace, and a store back within it completes the write: the stop is then
 // clean. Rejected,
 // WrongCluster, WrongShard and Frozen print a message and abort, and so does
@@ -47,10 +60,14 @@
 // client before sending, never retried. Snapshot chunks are at most chunk_bytes
 // (512 KiB), so only a log entry that large can hit it.
 //
-// Limits. The Raft loop is silent while a request is in flight, so a Put slower
-// than the election timeout costs a leader its seat (the fault
-// --raft-fsync-async removed for files); rkv's own Put latency is the floor of
-// every append. No fencing: two processes started with the same shard and
+// Limits. The Raft loop still waits for save_meta(), save_snapshot() and
+// replace_log(), behind any queued appends: a term or vote change, a compaction
+// (one Delete per entry the snapshot covers: 100000 at the default
+// --snapshot-every) and an image (one Put per chunk) keep it silent for their
+// whole length, and a leader whose pass outlasts the followers' 50 ms minimum
+// election timeout, less the 15 ms heartbeat interval, can lose its seat
+// (issue 213). rkv's own Put latency is the floor of every commit: entries count
+// once a majority's Puts returned. No fencing: two processes started with the same shard and
 // replica id write the same keys, and the same hole is open across a plain
 // restart: a Put or Delete the previous process sent has another session id, so
 // one still held by a stalled rkv node can apply after the new process's load()
@@ -58,16 +75,22 @@
 // needs a request to outlive the restart, so it is rare, but nothing prevents
 // it. A stop that abandons a write opens the same window a SIGKILL does: the
 // abandoned request may still be held by an rkv node. The cluster must be one rkv shard (the client
-// does not route WrongShard). Not thread-safe: the Raft loop is the one caller.
+// does not route WrongShard). Not thread-safe: the Raft loop is the one caller
+// (request_stop() excepted); the writer is the store's own.
 #pragma once
 
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <cstdint>
 #include <deque>
+#include <functional>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
+#include <thread>
+#include <utility>
 #include <vector>
 
 #include "raft/log_store.h"
@@ -99,10 +122,13 @@ class RkvLogStore : public raft::LogStore {
     // attempt that fails after it, before the write is abandoned (StoreStopped). No
     // retry runs past it; a store that answers never sees it.
     std::chrono::milliseconds stop_grace{2000};
+    // Test only, a slow store: each Put of an appended entry first sleeps the
+    // milliseconds this file holds at that moment (missing or empty: none).
+    std::string put_delay_file;
   };
 
   explicit RkvLogStore(Options o);
-  ~RkvLogStore() override;  // prints the put latency percentiles to stderr
+  ~RkvLogStore() override;  // stops the writer; prints the put latency percentiles to stderr
   RkvLogStore(const RkvLogStore&) = delete;
   RkvLogStore& operator=(const RkvLogStore&) = delete;
 
@@ -112,6 +138,16 @@ class RkvLogStore : public raft::LogStore {
   void replace_log(raft::Index base, raft::Term base_term, const std::vector<raft::Entry>& log) override;
   void append(const std::vector<raft::Entry>& log, std::size_t from, raft::Index last) override;
   void request_stop() override;
+
+  // Trailing durability: after start(), append() queues the entries for the
+  // writer thread and returns; durable_index() is the last index whose Put rkv
+  // acknowledged (0: none since start() or the last replace_log()). Before
+  // start() (load(), tools, tests) every method runs on the caller's thread.
+  bool trailing_durability() const override { return true; }
+  raft::Index durable_index() const override { return durable_.load(); }
+  void start(std::function<void()> on_durable) override;
+  void stop() override;
+  bool abandoned() const override { return abandoned_.load(); }
 
   // Keys, for tests and tools.
   std::string prefix() const { return prefix_; }
@@ -131,6 +167,18 @@ class RkvLogStore : public raft::LogStore {
   Kvs scan_page(const std::string& start, const std::string& end);
   [[noreturn]] void damaged(const std::string& what) const;
   std::optional<Clock::time_point> stop_requested_at() const;
+  // Runs `fn` on the writer after everything queued before it, or here before
+  // start(). wait: return once it ran. Throws raft::StoreStopped once the writer
+  // gave up a write (abandoned()).
+  void run(std::function<void()> fn, bool wait);
+  void writer_loop();
+  // What the methods of the same names write, on the writer (or the caller's
+  // thread before start()).
+  void write_meta(raft::Term term, const std::optional<raft::NodeId>& voted_for);
+  void write_snapshot(raft::Index index, raft::Term term, const std::string& image);
+  void write_replacement(raft::Index base, raft::Term base_term,
+                         const std::vector<raft::Entry>& log);
+  void write_entries(const std::vector<raft::Entry>& fresh, raft::Index last);
 
   Options o_;
   std::unique_ptr<Client> client_;
@@ -145,6 +193,21 @@ class RkvLogStore : public raft::LogStore {
   std::uint32_t put_max_ = 0;
   // When request_stop() was called (steady clock, ns since its epoch); 0: not yet.
   std::atomic<std::int64_t> stop_at_ns_{0};
+
+  // The writer. Every store write after start() runs on it, in the order the
+  // methods were called; the fields above it are its own from then on (the caller
+  // waits for every method but append()).
+  std::thread writer_;
+  bool started_ = false;  // the host's thread only: start() to stop()
+  std::function<void()> on_durable_;
+  std::mutex wmu_;
+  std::condition_variable wcv_;  // a job was queued, or stop()
+  std::condition_variable dcv_;  // a job ran, or the writer gave up
+  std::deque<std::pair<std::uint64_t, std::function<void()>>> jobs_;
+  std::uint64_t queued_ = 0, ran_ = 0;
+  bool writer_stop_ = false;
+  std::atomic<bool> abandoned_{false};
+  std::atomic<raft::Index> durable_{0};
 };
 
 }  // namespace rkv

@@ -29,7 +29,9 @@ struct StoreSyncStats;  // raft/stage_stats.h
 
 // Thrown by a store method that gave up on a change after request_stop(): the
 // change may or may not be in the store, as after a crash at that point. The host
-// ends its loop there, so nothing the change would have covered leaves the node.
+// ends its loop there. A change the store makes durable on its own thread
+// (trailing_durability()) may already have left the node: acknowledgements and
+// the leader's own count wait for durable_index(), so nothing counted rests on it.
 struct StoreStopped : std::runtime_error {
   using std::runtime_error::runtime_error;
 };
@@ -102,6 +104,11 @@ class LogStore {
   virtual void start(std::function<void()> on_durable) { (void)on_durable; }
   // Waits for whatever start() set going.
   virtual void stop() {}
+  // Trailing durability: the store's own thread gave up a write after
+  // request_stop() (it threw StoreStopped there). The change may or may not be in
+  // the store. Every later call throws StoreStopped, and the host's stop() reads
+  // this, so the process ends as after a StoreStopped from one of the host's calls.
+  virtual bool abandoned() const { return false; }
   // From another thread, before the host joins its loop: a method still retrying
   // an unavailable store may then give up (after the store's grace) and throw
   // StoreStopped. A store that never retries without bound ignores it.
