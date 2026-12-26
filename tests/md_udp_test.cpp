@@ -3,6 +3,7 @@
 #include <gtest/gtest.h>
 
 #include <atomic>
+#include <cerrno>
 #include <thread>
 
 #include "exchange/md_udp_async.h"
@@ -31,10 +32,41 @@ TEST(MdUdp, EncodeDecodeRoundTrip) {
   EXPECT_FALSE(decode_packet(junk, sizeof junk, h, out));
 }
 
-TEST(MdUdp, LoopbackUnicastWithGapDetection) {
-  int port = 47000 + static_cast<int>(getpid() % 1000);
-  UdpSubscriber sub(port, "", 500);
+// The tests' subscribers bind port 0 and read the port back (issue 215: a port from
+// 50000 + pid % 1000 sits in Linux's ephemeral range, where another process's
+// automatically bound UDP socket can hold it, and under ctest -j4 the bind failed).
+// Port 0 sets no SO_REUSEADDR/SO_REUSEPORT, so the port is this socket's alone: a
+// socket with both flags cannot bind it too.
+TEST(MdUdp, PortZeroBindsAFreePortNoOtherSocketCanShare) {
+  UdpSubscriber sub(0, "", 100);
   ASSERT_TRUE(sub.ok());
+  const int port = sub.port();
+  ASSERT_GT(port, 0);
+  const int fd = ::socket(AF_INET, SOCK_DGRAM, 0);
+  ASSERT_GE(fd, 0);
+  int one = 1;
+  ::setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
+#ifdef SO_REUSEPORT
+  ::setsockopt(fd, SOL_SOCKET, SO_REUSEPORT, &one, sizeof one);
+#endif
+  sockaddr_in a{};
+  a.sin_family = AF_INET;
+  a.sin_port = htons(static_cast<uint16_t>(port));
+  a.sin_addr.s_addr = htonl(INADDR_ANY);
+  const int rc = ::bind(fd, reinterpret_cast<const sockaddr*>(&a), sizeof a);
+  const int err = errno;
+  ::close(fd);
+  EXPECT_NE(rc, 0) << "a reuse socket could bind the subscriber's port " << port;
+  if (rc != 0) {
+    EXPECT_EQ(err, EADDRINUSE);
+  }
+}
+
+TEST(MdUdp, LoopbackUnicastWithGapDetection) {
+  UdpSubscriber sub(0, "", 500);
+  ASSERT_TRUE(sub.ok());
+  const int port = sub.port();
+  ASSERT_GT(port, 0);
   UdpPublisher pub("127.0.0.1", port);
   ASSERT_TRUE(pub.ok());
   std::vector<MdUpdate> u(1, MdUpdate{MdType::Trade, 1, 0, 0, 1, 100, 5});
@@ -69,9 +101,10 @@ TEST(MdUdp, LoopbackUnicastWithGapDetection) {
 // one unit, in order, packet sequence unbroken. A 2-slot ring makes the producer
 // wait (a 95-update publish needs 3 slots), and stop() sends what is queued.
 TEST(MdUdpAsync, SendsEveryPublishInOrderThroughASmallRing) {
-  int port = 48000 + static_cast<int>(getpid() % 1000);
-  UdpSubscriber sub(port, "", 1000);
+  UdpSubscriber sub(0, "", 1000);
   ASSERT_TRUE(sub.ok());
+  const int port = sub.port();
+  ASSERT_GT(port, 0);
   const size_t sizes[] = {1, 95, 40, 41, 3, 80, 2};
   std::vector<MdUpdate> want;
   size_t packets = 0;
@@ -111,9 +144,10 @@ TEST(MdUdpAsync, SendsEveryPublishInOrderThroughASmallRing) {
 // Publishes with gaps longer than the spin make the thread sleep; each must still
 // be sent promptly (the producer wakes it), not at the next publish or at stop().
 TEST(MdUdpAsync, WakesASleepingPublisher) {
-  int port = 49000 + static_cast<int>(getpid() % 1000);
-  UdpSubscriber sub(port, "", 1000);
+  UdpSubscriber sub(0, "", 1000);
   ASSERT_TRUE(sub.ok());
+  const int port = sub.port();
+  ASSERT_GT(port, 0);
   AsyncUdpPublisher pub("127.0.0.1", port);
   std::vector<MdUpdate> u(1, MdUpdate{MdType::Trade, 1, 0, 0, 1, 100, 5});
   std::vector<MdUpdate> got;
@@ -130,9 +164,10 @@ TEST(MdUdpAsync, WakesASleepingPublisher) {
 // take the lock before the woken thread runs, so the thread sees stopping with a
 // slot still queued and must send it before exiting. Repeated, since it is a race.
 TEST(MdUdpAsync, StopSendsWhatAWokenThreadHasNotSentYet) {
-  int port = 50000 + static_cast<int>(getpid() % 1000);
-  UdpSubscriber sub(port, "", 1000);
+  UdpSubscriber sub(0, "", 1000);
   ASSERT_TRUE(sub.ok());
+  const int port = sub.port();
+  ASSERT_GT(port, 0);
   std::vector<MdUpdate> u(1, MdUpdate{MdType::Trade, 1, 0, 0, 1, 100, 5});
   std::vector<MdUpdate> got;
   for (int i = 0; i < 50; ++i) {
@@ -150,9 +185,10 @@ TEST(MdUdpAsync, StopSendsWhatAWokenThreadHasNotSentYet) {
 // or both wait for each other. A deadlock here fails after 2 s, and stop() frees
 // the producer so the test ends instead of hanging.
 TEST(MdUdpAsync, APublishThatFillsTheRingWakesASleepingThread) {
-  int port = 51000 + static_cast<int>(getpid() % 1000);
-  UdpSubscriber sub(port, "", 1000);
+  UdpSubscriber sub(0, "", 1000);
   ASSERT_TRUE(sub.ok());
+  const int port = sub.port();
+  ASSERT_GT(port, 0);
   std::vector<MdUpdate> v;
   for (int i = 0; i < 95; ++i)  // 3 slots in a 2-slot ring
     v.push_back(MdUpdate{MdType::Level, 0, 0, 1, static_cast<SeqNo>(i + 1), 100 + i, 10});
