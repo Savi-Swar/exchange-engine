@@ -2177,7 +2177,19 @@ write is abandoned as after a crash and the process exits with code 4
 ends the loop there. A queued append ends the writer: every later store call
 throws, and the host's stop reads the abandon after its join. Entries of an
 abandoned append may have left the node, but no acknowledgement or count rested
-on them. A store that answers never
+on them.
+
+A follower now gets entries before the leader's Put of them returns, so a stop
+during an outage abandons a follower's write too, not only the leader's. Before
+the writer, a leader with the store down never sent the entry on, and its
+followers stopped clean. The follower exits 4 because that is what happened: it
+stopped holding an entry it could not store, the state a crash leaves, and on
+restart `load()` and the leader bring it back. A clean exit would say nothing
+held in memory was lost. The outage alone stops no replica, because Unavailable
+is retried forever while one runs. The worst case: the replicas share one rkv
+cluster, so stopping all of them during an outage that covers it makes every
+replica holding an unstored entry exit 4. That entry is then in no store, but no
+client was told it was accepted, so no acknowledged order is lost. A store that answers never
 sees the grace, so a write late in a stop completes and the stop is clean, and
 so does a write whose store is back within the grace. The bound with the store
 down: a write can start as late as the gRPC shutdown's 2 s (`kShutdownDeadline`;
