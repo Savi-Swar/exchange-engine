@@ -115,6 +115,15 @@ TEST(RaftHostRkv, AnOwnCompactionCountsNoEntryWhosePutIsQueued) {
   copy.before_publish = [] {};
   host.set_image_copy(std::move(copy));
   host.start();
+  // A failed ASSERT returns with keys held: release them before the host stops, or
+  // its writer waits on a held Put for ever.
+  struct Release {
+    KvServer& s;
+    std::vector<std::string> keys;
+    ~Release() {
+      for (const auto& k : keys) s.release_key(k);
+    }
+  } release{s, {store->snap_key(), store->log_key(21)}};
 
   ASSERT_TRUE(wait_for([&] { return host.role() == raft::Role::Leader; }));
   ASSERT_TRUE(wait_for([&] { return host.commit_index() >= 1; }));  // its no-op
@@ -154,8 +163,9 @@ TEST(RaftHostRkv, AnOwnCompactionCountsNoEntryWhosePutIsQueued) {
   s.release_key(store->log_key(21));
   ASSERT_TRUE(wait_for([&] { return a21->done.load(); }));
   EXPECT_TRUE(a21->applied);
-  EXPECT_EQ(host.commit_index(), 21u);
-  EXPECT_EQ(store->durable_index(), 21u);
+  // The answer can come before the host publishes its commit index for the pass.
+  EXPECT_TRUE(wait_for([&] { return host.commit_index() == 21; })) << host.commit_index();
+  EXPECT_TRUE(wait_for([&] { return store->durable_index() == 21; })) << store->durable_index();
   host.request_stop();
   host.stop();
 }
