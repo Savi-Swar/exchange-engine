@@ -158,7 +158,8 @@ class RkvLogStore : public raft::LogStore {
   // thread before start()).
   void write_meta(raft::Term term, const std::optional<raft::NodeId>& voted_for);
   void write_snapshot(raft::Index index, raft::Term term, const std::string& image);
-  void write_replacement(raft::Index base, raft::Term base_term, const std::vector<raft::Entry>& log);
+  void write_replacement(raft::Index base, raft::Term base_term,
+                         const std::vector<raft::Entry>& log);
   void write_entries(const std::vector<raft::Entry>& fresh, raft::Index last);
 
   Options o_;

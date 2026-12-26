@@ -443,7 +443,8 @@ void RkvLogStore::save_snapshot(raft::Index index, raft::Term term, const std::s
   run([&] { write_snapshot(index, term, image); }, true);
 }
 
-void RkvLogStore::replace_log(raft::Index base, raft::Term base_term, const std::vector<raft::Entry>& log) {
+void RkvLogStore::replace_log(raft::Index base, raft::Term base_term,
+                              const std::vector<raft::Entry>& log) {
   run(
       [&] {
         write_replacement(base, base_term, log);
@@ -493,7 +494,8 @@ void RkvLogStore::write_snapshot(raft::Index index, raft::Term term, const std::
   for (std::uint32_t p = 0; p < old_n; ++p) del(chunk_key(old, p));
 }
 
-void RkvLogStore::write_replacement(raft::Index base, raft::Term base_term, const std::vector<raft::Entry>& log) {
+void RkvLogStore::write_replacement(raft::Index base, raft::Term base_term,
+                                    const std::vector<raft::Entry>& log) {
   (void)base_term;  // the manifest holds the snapshot's term; load() checks the log against it
   for (std::size_t i = 0; i < log.size(); ++i) {
     if (log[i].index != base + 1 + i) {

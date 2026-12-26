@@ -2,6 +2,8 @@
 // round trips, the request orders the header promises, and for append, conflict
 // replace, compaction and an installed snapshot, a crash after EVERY prefix of
 // the requests sent leaves a state that load() accepts and that the node had.
+#include "rkv/rkv_log_store.h"
+
 #include <gtest/gtest.h>
 
 #include <atomic>
@@ -17,7 +19,6 @@
 #include <vector>
 
 #include "raft/raft.h"
-#include "rkv/rkv_log_store.h"
 #include "rkv_kv_server.h"
 
 namespace {
@@ -472,7 +473,7 @@ TEST(RkvLogStoreWriter, AnAppendReturnsAtOnceAndCountsDurableOnlyOnceRkvAcknowle
   std::atomic<int> woken{0};
   st.start([&] { ++woken; });
   EXPECT_TRUE(st.trailing_durability());
-  s.hold_writes();  // rkv answers no Put until released
+  s.hold_writes();                    // rkv answers no Put until released
   st.append(entries(1, 1, 3), 0, 3);  // returns with the first Put unanswered
   std::this_thread::sleep_for(std::chrono::milliseconds(100));
   EXPECT_EQ(st.durable_index(), 0u);
@@ -517,8 +518,8 @@ TEST(RkvLogStoreWriter, ATruncationAfterAnAppendLandsAfterItsPuts) {
   for (const auto& m : ms) got.emplace_back(m.put, log_index(st, str(m.key)));
   const std::vector<std::pair<bool, raft::Index>> want{
       {true, 1},  {true, 2},  {true, 3},  {true, 4}, {true, 5},  // the append
-      {false, 5}, {false, 4}, {false, 3},                         // the stale tail, top down
-      {true, 3},  {true, 4},                                      // the new entries
+      {false, 5}, {false, 4}, {false, 3},                        // the stale tail, top down
+      {true, 3},  {true, 4},                                     // the new entries
   };
   EXPECT_EQ(got, want);
   st.stop();

@@ -133,7 +133,8 @@ class KvServer {
     return false;
   }
   rkv::ResponseBody handle(const rkv::Request& q) {
-    const bool write = std::holds_alternative<rkv::Put>(q.kind) || std::holds_alternative<rkv::Delete>(q.kind);
+    const bool write =
+        std::holds_alternative<rkv::Put>(q.kind) || std::holds_alternative<rkv::Delete>(q.kind);
     if (write) {
       std::unique_lock<std::mutex> lk(gate_mu_);
       gate_cv_.wait(lk, [&] { return !held_ || stop_; });
