@@ -466,6 +466,266 @@ is scored. This entry records what it leaves; no default changes.
   reply a longer, still bounded, wait.
 - Savi:
 
+## D23. Project B: the question, the day, and what leaves the runner
+
+Project B (approved by Savi on 2026-12-24, after Project A) grades the fill estimators a
+backtester can build against the fills Nasdaq's queue would have given, and prices each
+estimator's error. D23 to D29 are its decisions; nothing is built yet.
+
+- **Default:**
+  - **Question:** how wrong is each estimator (D25) about whether, and when, a resting
+    order fills, against the truth from the handler's per-order queue (D24), and what does
+    that error do to the order's P&L, in units of the value of queue position (D28)?
+  - **Data:** `20191230.BX_ITCH_50.gz` only, fetched on offload runners under D17 (size and
+    sha256 checked, read in place, deleted at the end of the job). Savi's 2026-12-24 OK
+    covers this file only; no other Nasdaq day is used without his OK, and if one turns out
+    to be needed the lane says so and stops. Project B does not read the Mac copy.
+  - **What leaves the runner:** aggregates only, per D11: counts, means, quantiles and
+    bootstrap intervals over the whole sample or a named group (D26), never a ticker, a
+    locate, a per-stock or per-order row, or hex. Offload logs and artifacts are public, so
+    the reduction to aggregates runs inside the job, before anything is printed or
+    uploaded; the per-stock sums the bootstrap needs are made and dropped there.
+- **Alternatives:**
+  - run on the Mac copy, as Project A's truth check did (D11 allows it, but it would give
+    BX figures before the prediction and leave per-order files on the Mac);
+  - a second day as a confirmation set (needs Savi's OK; not asked for now);
+  - LOBSTER sample files (another venue and year, and no truth check behind them).
+- **Why:** one day of one venue whose L3 queue the handler already rebuilds and D12 has
+  checked, on a download path Project A proved.
+- Savi:
+
+## D24. Truth: the hypothetical order, and when it is truly filled
+
+- **Default:** the artificial orders of Moallemi and Yuan's backtest (their section 5.1,
+  D28), with one change from D12. An order is infinitesimal: it changes no one's behaviour
+  and fills, or not, at one instant. A **regular** order joins the back of the best level
+  on its side; a **front** order (their "touch order") joins its front and exists only
+  for the yardstick (D28).
+  Truth is the handler's per-order FIFO (D4), as D12 checked it. For a buy at price p (a
+  sell mirrors it):
+  - **Join:** at placement time t, on the book after every message stamped before t.
+    Every displayed order at p then is ahead of the regular order; every order that joins
+    p later is behind, including a replaced order (a U loses its place). An X keeps an
+    order's place. Built as a join number given to each order when it is linked (the
+    observer's `linked` hook): ahead means joined before the placement.
+  - **Shares ahead** (the true queue position): the displayed shares left on the orders
+    ahead.
+  - **Filled** at the first of:
+    - (a) an E or C on the buy side at an execution price equal to p, on an order that is
+      not ahead (Moallemi and Yuan's rule: a later order at the same price executes);
+    - (b) an E or C on the buy side at an execution price below p (a trade-through);
+    - (c) a P (a match against a non-displayed order) at a price at or below p, by price
+      alone (the side byte is not used).
+  - **Not a fill:** an E or C on an order ahead (it moves the order up), and a C priced
+    past the display price. That is D12's class: such an order ranks at a better,
+    non-displayed price, so it is ahead of every displayed order at p whenever it joined
+    (2,686 C executions on the day, 1,244 of them on an order with others ahead).
+  - **The front order** fills at the first E or C on its side at execution price p or
+    worse, on any order, or at (c).
+  - **Withdrawn**, worth 0, at the first of:
+    - a better price on the same side (an A, F or U above p): the order is no longer at
+      the best (Moallemi and Yuan's rule);
+    - the level at p holding no displayed order, unless a fill event (a) to (c), or a sell
+      added at or below p, follows in the same nanosecond, which is a fill. This extends
+      Moallemi and Yuan's "every other order cancelled" rule to a level emptied by
+      executions, so the order never sits alone at a price no real order holds; a sweep
+      that went on past p would have reached it;
+    - the stock's trading state leaving `T` (an H message);
+    - 15:59:00, so every 60 s markout ends by 16:00, before the closing cross.
+- **Alternatives:**
+  - Moallemi and Yuan's fill rule as written (any later order at p executes, whatever the
+    C's price): it counts D12's past-display executions as fills. Kept as the `l3_fifo`
+    estimator (D25);
+  - a 100-share order with partial fills: needs each aggressor's size, which ITCH does not
+    show (only the resting orders' fills);
+  - an order that stays at its price when the market moves away: it would rest alone where
+    no real order is, in a book that never existed, and ITCH cannot show what would have
+    traded with it;
+  - queue position from a walk over references (the same answer as join numbers, D4).
+- **Why:** every rule reads only what ITCH shows; the infinitesimal order is the standard
+  no-impact assumption (Moallemi and Yuan, 5.1); and the fill rule reads execution prices
+  because D12 found executions one cent past the display price on orders behind displayed
+  ones.
+- **Limits:** an order displayed at p but ranked at a better hidden price, and behind the
+  regular order in time, is ahead of it in truth but invisible until it executes, so the
+  true shares ahead leave it out (its execution is still handled: it is not a fill).
+  Non-displayed orders show only as P. The counterfactual is that of every backtest: real
+  participants would have traded differently against a real order.
+- Savi:
+
+## D25. The estimators
+
+- **Default:** seven estimators, each fed only what a backtester with that data has, and
+  each with no parameter fitted to the day.
+  - **The L2 stream:** for every ITCH message on a sampled stock, the displayed size at the
+    affected price before and after, and a print (price, shares, time) for each printable
+    E, each printable C at the C's price, and each P. An ITCH message is either a trade or
+    a depth change, so this stream tells a depth drop from a trade exactly: the best case
+    for a market-by-price backtester. Snapshot or bar data would do worse; the result says
+    so and does not measure it.
+  - All share D24's placement and withdrawal rules, which L2 can see, and differ only in
+    when they call an order filled. For a buy at p, with Q̂ the estimated shares ahead:
+  1. **`on_touch`:** filled at the first print at or below p. No queue (a bar backtest's
+     "the low reached the limit").
+  2. **`on_through`:** filled at the first print below p. No queue.
+  3. **The queue family:** Q̂ starts at the displayed size at p at placement (the back of
+     the level). A print at p of v shares fills the order if v > Q̂, and otherwise takes v
+     off Q̂. A print below p fills it. A size increase at p is behind it. A size drop of Δ
+     at p with no print at p is a cancel to a backtester (D12's past-display executions
+     land here: they print one cent away). Then, with L the size before the drop, and
+     Q̂ = min(Q̂, size after) in every variant:
+     - **`queue_none`:** no cancel is ahead (hftbacktest's `RiskAdverseQueueModel`);
+     - **`queue_prorata`:** Q̂ loses Δ·Q̂/L (hftbacktest's `ProbQueueModel` with
+       `PowerProbQueueFunc`, n = 1);
+     - **`queue_all`:** Q̂ = max(0, Q̂ − Δ): every cancel is ahead;
+     - **`queue_power2`:** hftbacktest's `ProbQueueModel` with `PowerProbQueueFunc`,
+       n = 2 (its examples' "SquareProbQueueModel"): with front = Q̂ and back = L − Q̂,
+       prob = back² / (back² + front²) is the chance a drop is behind, and
+       Q̂ ← front − (1 − prob)·Δ + min(back − prob·Δ, 0). The expected value, no random
+       draw.
+  4. **`l3_fifo`:** the exact queue from L3, by display price (hftbacktest's
+     `L3FIFOQueueModel`, and Moallemi and Yuan's rule as written): filled when an order
+     displayed at p that joined after it executes, whatever a C's price, or when an order
+     displayed below p executes; P is not used. It differs from truth only on D12's
+     past-display executions and on P.
+  - The hftbacktest models are read at commit 5f3ec40 (MIT,
+    `hftbacktest/src/backtest/models/queue.rs`, 2026-12-26) and restated here; no code is
+    copied.
+- **Alternatives:**
+  - a fitted fill-hazard model: it needs a day to fit on, and fitting on this day is
+    look-ahead. It waits for a second day (D23);
+  - random draws in the probability models: the same expectation plus seed noise;
+  - hftbacktest's log functions and n = 3: left out, because n = 1 and n = 2 are the
+    common choices and each extra arm is another comparison;
+  - a learned L2 estimator trained on L3 states (Firoozye and Treleaven, arXiv 2612.36065,
+    2026-12-22, which reports queue-position error, not fills or P&L): it needs training
+    data beyond this day.
+- **Why:** these are the rules backtesters ship: fill on touch, fill on trade-through, a
+  queue under three cancel assumptions and one probabilistic rule, and an L3 FIFO. Each is
+  built from its data alone, so its error against truth is the error a backtest makes.
+- Savi:
+
+## D26. The sample: stocks, times, sides, and no look-ahead
+
+- **Default:**
+  - **Stocks:** rank by E and C executions from 09:30:00 to 10:00:00, before the first
+    placement, and take the top 50. Leave out a stock with a best bid under $1.00 at any
+    1-second sample of that window, or a trading state other than `T` in it. The
+    **large-tick** group (Moallemi and Yuan's domain) is the stocks whose BX spread is
+    exactly $0.01 at half or more of those samples. Stocks are chosen in the run and never
+    named.
+  - **Times:** per stock, 1,000 placement times drawn uniformly from 10:00:00 to 15:30:00
+    (Moallemi and Yuan's 1,000 per stock-day in the same window) by a generator whose seed
+    the prediction fixes, with a buy and a sell at each: up to 100,000 placements, each
+    with a regular and a front order. A placement is skipped, and counted, when
+    a side is empty, the book is locked or crossed, or the stock is not in `T`.
+  - **No look-ahead:**
+    - a placement reads the book before its time only;
+    - estimators read the L2 or L3 stream up to the current message and never truth's
+      state;
+    - the stock set and the groups use 09:30 to 10:00 only;
+    - nothing is fitted on the day (n = 2 is hftbacktest's example, not a fit);
+    - the markout reads the mid after the fill: it is the outcome being scored, the same
+      for every estimator and truth, never an input to a decision.
+    - A test checks that cutting the input at any time changes no decision made before it.
+- **Alternatives:**
+  - rank by the whole day's executions (the sample then depends on the afternoon it is
+    scored on);
+  - every stock (thin books, where few orders fill);
+  - Moallemi and Yuan's random side (half the orders for the same pass);
+  - a placement at every book event (oversamples busy moments).
+- **Why:** queue value is large only where the tick binds and the queue is long, so the
+  sample is the most active stocks with a large-tick group; the window and the seed are
+  fixed before the scored day is read.
+- Savi:
+
+## D27. Metrics
+
+- **Default**, for each estimator against truth, over each order's life:
+  - **Fill classification:** both fill, estimator only (a false fill), truth only (a
+    missed fill), neither; the estimated fill rate minus the true one; precision and
+    recall.
+  - **Fill-time error,** on orders both fill: estimated minus true fill time, median and
+    10th and 90th percentiles, and the shares earlier, in the same nanosecond, and later.
+  - **Queue-position error** (the queue family; `l3_fifo` is exact by construction;
+    `on_touch` and `on_through` keep no queue): Q̂ minus the true shares ahead, in shares
+    and as a fraction of the level's displayed size, at 1, 5, 10, 30 and 60 s after
+    placement, while both orders are live and unfilled; signed median and mean absolute.
+  - **Bias direction:** optimistic if the estimator fills more often, earlier, or values
+    the orders higher than truth (D28); pessimistic the other way; "mixed" when these
+    disagree. Each component is reported with its sign.
+  - **Uncertainty:** a bootstrap over stocks (10,000 resamples, seed in the prediction)
+    for every mean and difference; one day, so stocks are the unit.
+- **Alternatives:** queue error per book event (weights busy moments); scoring cancel
+  attribution (Firoozye and Treleaven's measure, which says nothing about fills).
+- **Why:** a backtest goes wrong by filling the wrong orders, filling at the wrong time,
+  or holding the wrong place in the queue; these measure each, and their sign.
+- Savi:
+
+## D28. P&L: markouts, and Moallemi and Yuan's queue value as the yardstick
+
+- **Source:** Ciamac C. Moallemi and Kai Yuan, "A Model for Queue Position Valuation in a
+  Limit Order Book", Columbia Business School working paper (initial version December
+  2016, revised June 2017; SSRN 2996221), read 2026-12-26.
+- **What is taken from it:**
+  - the value of an order as fill probability times (liquidity premium minus adverse
+    selection), their equation (1);
+  - their backtest protocol (section 5.1) for truth (D24);
+  - their measured value of an artificial order: the execution price against the mid one
+    minute after the execution, in ticks, 0 if not filled;
+  - the yardstick: the front (their "touch") order's value minus the regular (back)
+    order's, the value of queue position. In their Table 3 (nine large-tick stocks,
+    NASDAQ ITCH, August 2013) the simulated regular values are −0.04 to 0.15 ticks, the
+    touch values 0.03 to 0.31, and the gap 0.05 to 0.17 ticks.
+  - Not taken: their parametric model (its calibration needs trade-size, price-jump and
+    cancel fits and a market-impact constant from other data) and their 0.3-tick rebate.
+- **Default:**
+  - **Value of an order:** V = p − m for a sell and m − p for a buy, in ticks of $0.01,
+    with m the BX mid 60 s after the fill (the last two-sided mid at or before then); 0 if
+    unfilled. An estimator's V̂ uses its own fill time.
+  - **Decomposition** (their equation 1): α the fill rate; δ, the order's price against
+    the mid at placement (half the spread for an order at the best); AS, the mid's move
+    against the order from placement to 60 s after the fill. On a fill V = δ − AS.
+  - **P&L error:** mean V̂ minus mean V over all placements, in ticks per order, split into
+    false fills, missed fills and the timing of joint fills.
+  - **Yardstick:** QV = mean V of truth's front orders minus mean V of truth's regular
+    orders, on the same placements. Each estimator's error is reported as a multiple of
+    QV, and of the mean half-spread. A multiple of 1 or more means the estimator's error
+    is as large as the whole value of being first in the queue.
+  - Secondary markouts at 1 s and 10 s.
+- **Alternatives:**
+  - the NBBO mid (not in ITCH; BX's own quote is what the file has);
+  - fees and rebates: BX's 2019 schedule is not modelled; its effect scales with the fill
+    count, which D27 reports;
+  - calibrating their model and comparing its predicted values (above).
+- **Why:** an estimator's fill errors matter through the P&L a backtest reports, and
+  queue value is the natural unit, because it is what a correct queue model is worth over
+  assuming the front.
+- **Limits:** BX's mid is not the NBBO; one day, and a 60 s markout is noisy (Moallemi and
+  Yuan pooled 30 days).
+- Savi:
+
+## D29. Runs: one pass, a frozen prediction, offload
+
+- **Default:**
+  - one C++ observer on `Handler` (as D12's `TruthStudy`) runs truth and the seven
+    estimators in one pass over the day; the reduction to aggregates runs in the same
+    offload job (Python with `-I`);
+  - a dry run on synthetic ITCH first, then a frozen prediction with its scorer, cleared
+    by a verifier, before any BX run; the primary claim and bands are set there;
+  - the scored run on offload: one job in flight, judged by `--- rc=`, raw aggregate JSON
+    written after each part, jobs of about 10 minutes or split by stock. Nothing is timed,
+    so the CPU model is recorded but not gated;
+  - stopping rule: the scored result is the first dispatch that completes with the sha256
+    matching; a dispatch that ends with no result may be repeated twice; no dispatch after
+    a result has been read.
+- **Alternatives:** a Python truth simulator over the converter (it keeps 24 stocks and
+  takes 45 times as long as the handler on them, DESIGN.md 19); a pass per estimator
+  (more dispatches, the same answer).
+- **Why:** the handler already holds the exact queue, and an observer leaves its timed
+  code unchanged (D12).
+- Savi:
+
 ## Proposed for the next steps (not built yet)
 
 - **D12, the truth check (step 2):** count executions whose named order is at the
