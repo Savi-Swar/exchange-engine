@@ -2193,8 +2193,10 @@ makes each one holding an unstored entry exit 4. No acknowledged order is lost:
 an order is answered only once its entry commits, and an entry counts toward a
 commit only once a replica's Put of it returned (the leader's own included,
 `raft.cpp` `advance_commit`). So an acknowledged order is in a majority's store
-before the outage starts, and an abandoned write only ever holds entries no
-client was told about. `test_a_running_leader_rides_out_a_store_outage_longer_than_the_grace`
+before the outage starts. An abandoned write may hold an acknowledged entry (a
+follower whose Put of it was still queued after a majority's returned), but an
+abandoned copy is never one an acknowledgement or a commit count rested on.
+`test_a_running_leader_rides_out_a_store_outage_longer_than_the_grace`
 holds the first half for all three replicas.
 `test_every_replica_stopped_in_a_store_outage_exits_as_a_crash_and_keeps_its_acks`
 holds the second: all three exit 4, then the order acknowledged before the
