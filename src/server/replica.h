@@ -1300,13 +1300,15 @@ class RaftHost {
       bool compacted = false;
       if (ps.snapshot_index <= old_last && persisted_entries_ > 0) {
         const raft::Index si = ps.snapshot_index;
-        const bool kept = old_last == si ? ps.snapshot_term == persisted_last_term_
-                                         : old_last - si <= ps.log.size() &&
-                                               ps.log[old_last - si - 1].term == persisted_last_term_;
+        const bool kept = old_last == si
+                              ? ps.snapshot_term == persisted_last_term_
+                              : old_last - si <= ps.log.size() &&
+                                    ps.log[old_last - si - 1].term == persisted_last_term_;
         if (kept) {
           const auto tc = std::chrono::steady_clock::now();
           compacted = store_->compact(si, ps.snapshot_term);
-          if (compacted && slow_.on()) slow_.add(raft::PassPart::Rewrite, std::chrono::steady_clock::now() - tc);
+          if (compacted && slow_.on())
+            slow_.add(raft::PassPart::Rewrite, std::chrono::steady_clock::now() - tc);
         }
       }
       if (compacted) {

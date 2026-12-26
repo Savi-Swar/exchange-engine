@@ -470,10 +470,11 @@ raft::PersistentState RkvLogStore::load() {
       const raft::Index want = live.empty() ? si + 1 : live.back().index + 1;
       if (idx != want) {
         if (live.empty()) {
-          damaged("the log starts at " + std::to_string(idx) + ", after snapshot " + std::to_string(si) +
-                  " + 1");
+          damaged("the log starts at " + std::to_string(idx) + ", after snapshot " +
+                  std::to_string(si) + " + 1");
         }
-        damaged("the log jumps from " + std::to_string(live.back().index) + " to " + std::to_string(idx));
+        damaged("the log jumps from " + std::to_string(live.back().index) + " to " +
+                std::to_string(idx));
       }
       live.push_back({get_u64(v, 0), idx, std::string(v.begin() + 8, v.end())});
     }
@@ -720,8 +721,9 @@ void RkvLogStore::write_replacement(raft::Index base, raft::Term base_term,
 // otherwise), and load() deletes them.
 void RkvLogStore::write_compaction(raft::Index base, raft::Term base_term) {
   if (snap_index_ < base) {
-    std::fprintf(stderr, "replica %u: rkv store: compaction to %llu ahead of snapshot %llu\n", o_.replica,
-                 static_cast<unsigned long long>(base), static_cast<unsigned long long>(snap_index_));
+    std::fprintf(stderr, "replica %u: rkv store: compaction to %llu ahead of snapshot %llu\n",
+                 o_.replica, static_cast<unsigned long long>(base),
+                 static_cast<unsigned long long>(snap_index_));
     std::abort();
   }
   if (!stored_terms_.empty() && first_ <= base && base < first_ + stored_terms_.size() &&

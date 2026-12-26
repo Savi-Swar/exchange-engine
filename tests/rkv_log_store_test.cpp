@@ -273,7 +273,8 @@ void check_state(const raft::PersistentState& ps, const Shape& before, const Sha
   SCOPED_TRACE(where);
   bool known = (ps.snapshot_index == before.si && ps.snapshot_term == before.st) ||
                (ps.snapshot_index == after.si && ps.snapshot_term == after.st);
-  for (const auto& [i, t] : also) known = known || (ps.snapshot_index == i && ps.snapshot_term == t);
+  for (const auto& [i, t] : also)
+    known = known || (ps.snapshot_index == i && ps.snapshot_term == t);
   ASSERT_TRUE(known) << "snapshot " << ps.snapshot_index;
   raft::Term prev = ps.snapshot_term;
   for (std::size_t i = 0; i < ps.log.size(); ++i) {
@@ -292,8 +293,8 @@ void check_state(const raft::PersistentState& ps, const Shape& before, const Sha
 // and then, for every prefix of the Puts and Deletes `op` sent, loads a fresh
 // store from the map as it stood after that prefix.
 void every_crash_point(const std::function<void(rkv::RkvLogStore&)>& setup,
-                       const std::function<void(rkv::RkvLogStore&)>& op, std::size_t want_requests_at_least,
-                       const Snaps& also = {}) {
+                       const std::function<void(rkv::RkvLogStore&)>& op,
+                       std::size_t want_requests_at_least, const Snaps& also = {}) {
   KvServer s;
   Shape before, after;
   rkv_test::Kv kv0;
@@ -322,7 +323,8 @@ void every_crash_point(const std::function<void(rkv::RkvLogStore&)>& setup,
     t.set_kv(kv);
     rkv::RkvLogStore st(options(t));
     const auto ps = st.load();
-    check_state(ps, before, after, "crash after " + std::to_string(n) + " of " + std::to_string(ms.size() - mark),
+    check_state(ps, before, after,
+                "crash after " + std::to_string(n) + " of " + std::to_string(ms.size() - mark),
                 also);
     // And what load() repaired loads again to the same state.
     const auto again = load_fresh(t);
@@ -560,7 +562,6 @@ TEST(RkvLogStoreWriter, AWriteAbandonedAtStopEndsTheWriterAndEveryLaterCallThrow
   st.stop();
 }
 
-
 // ---- issue 213: the image and the compaction off the loop -------------------
 
 std::size_t keys_with(const KvServer& s, const std::string& prefix) {
@@ -610,13 +611,17 @@ TEST(RkvLogStoreOffLoop, AnOwnCompactionCostsTheLoopNoRequestAndDeletesAfterTheM
       kinds.push_back((ms[i].put ? "p" : "d") + std::to_string(log_index(st, k)));
     }
   }
-  const std::vector<std::string> want{"c", "c", "c", "c", "c", "m", "d1", "d2", "d3", "d4", "d5", "d6"};
+  const std::vector<std::string> want{"c",  "c",  "c",  "c",  "c",  "m",
+                                      "d1", "d2", "d3", "d4", "d5", "d6"};
   std::vector<std::string> low;
   std::size_t p11 = kinds.size(), p12 = kinds.size();
   for (std::size_t i = 0; i < kinds.size(); ++i) {
-    if (kinds[i] == "p11") p11 = i;
-    else if (kinds[i] == "p12") p12 = i;
-    else low.push_back(kinds[i]);
+    if (kinds[i] == "p11")
+      p11 = i;
+    else if (kinds[i] == "p12")
+      p12 = i;
+    else
+      low.push_back(kinds[i]);
   }
   EXPECT_EQ(low, want) << "the image, then the covered entries ascending";
   ASSERT_LT(p11, kinds.size());
@@ -701,7 +706,8 @@ TEST(RkvLogStoreOffLoop, AnAppendWaitsAtMostOneLowRequestBehindAHundredThousandD
   s.write_delay_us = 5000;
   ASSERT_TRUE(st.compact(kN, 1));
   // The garbage collection is under way.
-  ASSERT_TRUE(eventually([&] { return s.applied_count() >= 2 + (image(20).size() + 15) / 16 + 3; }, 10000));
+  ASSERT_TRUE(
+      eventually([&] { return s.applied_count() >= 2 + (image(20).size() + 15) / 16 + 3; }, 10000));
   const std::size_t mark = s.applied_count();
   const auto t0 = std::chrono::steady_clock::now();
   std::vector<raft::Entry> next{{1, kN + 1, std::string("e") + '\0'}};
@@ -799,7 +805,8 @@ TEST(RkvLogStoreOffLoop, ACrashRightAfterACompactionWithNoDeleteYetLoads) {
     at_manifest = s.applied_count() - mark;
     s.hold_writes();  // the compaction's first Delete waits here
     ASSERT_TRUE(st.compact(6, 1));
-    ASSERT_TRUE(eventually([&] { return s.writes_in_flight() == 1; })) << "the first covered Delete";
+    ASSERT_TRUE(eventually([&] { return s.writes_in_flight() == 1; }))
+        << "the first covered Delete";
     after_compact = s.applied_count() - mark;  // compact's high job ran; it sent nothing
     s.release_writes();
     st.drain();
@@ -856,18 +863,17 @@ TEST(RkvLogStoreOffLoop, CrashAtEveryPointOfPublishCompactAndAppendsInterleaved)
 // own compaction's Deletes are still queued: the marker Delete (the entry at the
 // snapshot index, another term) goes out in the replace job, before its Puts.
 TEST(RkvLogStoreOffLoop, CrashAtEveryPointOfAConflictingInstallWithGarbagePending) {
-  every_crash_point(
-      [](rkv::RkvLogStore& st) { st.append(entries(1, 1, 10), 0, 10); },
-      [](rkv::RkvLogStore& st) {
-        st.start([] {});
-        st.publish_snapshot(4, 1, image(20));
-        ASSERT_TRUE(st.compact(4, 1));  // Deletes of 1..4 queued low
-        st.save_snapshot(8, 2, image(40));
-        st.replace_log(8, 2, entries(2, 9, 12));
-        st.drain();
-        st.stop();
-      },
-      2 + 1 + 3 + 1 + 4 + 2 + 1 + 4, {{4, 1}});
+  every_crash_point([](rkv::RkvLogStore& st) { st.append(entries(1, 1, 10), 0, 10); },
+                    [](rkv::RkvLogStore& st) {
+                      st.start([] {});
+                      st.publish_snapshot(4, 1, image(20));
+                      ASSERT_TRUE(st.compact(4, 1));  // Deletes of 1..4 queued low
+                      st.save_snapshot(8, 2, image(40));
+                      st.replace_log(8, 2, entries(2, 9, 12));
+                      st.drain();
+                      st.stop();
+                    },
+                    2 + 1 + 3 + 1 + 4 + 2 + 1 + 4, {{4, 1}});
 }
 
 TEST(RkvLogStoreOffLoop, TheMarkerDeleteComesBeforeAnyPutOfTheReplacement) {

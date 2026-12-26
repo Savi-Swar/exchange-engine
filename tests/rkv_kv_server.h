@@ -152,7 +152,8 @@ class KvServer {
       std::unique_lock<std::mutex> lk(gate_mu_);
       gate_cv_.wait(lk, [&] { return !held_ || stop_; });
     }
-    if (write && write_delay_us > 0) std::this_thread::sleep_for(std::chrono::microseconds(write_delay_us.load()));
+    if (write && write_delay_us > 0)
+      std::this_thread::sleep_for(std::chrono::microseconds(write_delay_us.load()));
     std::lock_guard<std::mutex> g(mu_);
     ++requests_;
     if (write && reject_writes) return rkv::Error{"refused by the test"};

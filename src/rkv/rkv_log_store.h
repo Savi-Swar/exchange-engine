@@ -92,20 +92,18 @@
 // load() at a restart deletes leftover covered entries one request each (up to
 // --snapshot-every of them): a slow restart. Low work adds up to one rkv request
 // (a 512 KiB chunk Put is the largest) to a high job's wait, and a compaction's
-// Deletes finish at the writer's spare rate. rkv's own Put latency is the floor of every commit: entries count
-// once a majority's Puts returned. No fencing: two processes started with the same shard and
-// replica id write the same keys, and the same hole is open across a plain
-// restart: a Put or Delete the previous process sent has another session id, so
-// one still held by a stalled rkv node can apply after the new process's load()
-// and its writes (an old-term Put over a new entry, or a Delete of one). That
-// needs a request to outlive the restart, so it is rare, but nothing prevents
-// it. A stop that abandons a write opens the same window a SIGKILL does: the
-// abandoned request may still be held by an rkv node. stop() runs every queued
-// high job and drops queued low requests (garbage load() removes; the host joins
-// its image thread first). The cluster must be one rkv shard (the client does not
-// route WrongShard). Not thread-safe: the Raft loop is the one caller
-// (request_stop() and the image thread's publish_snapshot() excepted); the
-// writer is the store's own.
+// Deletes finish at the writer's spare rate. rkv's own Put latency is the floor of every commit:
+// entries count once a majority's Puts returned. No fencing: two processes started with the same
+// shard and replica id write the same keys, and the same hole is open across a plain restart: a Put
+// or Delete the previous process sent has another session id, so one still held by a stalled rkv
+// node can apply after the new process's load() and its writes (an old-term Put over a new entry,
+// or a Delete of one). That needs a request to outlive the restart, so it is rare, but nothing
+// prevents it. A stop that abandons a write opens the same window a SIGKILL does: the abandoned
+// request may still be held by an rkv node. stop() runs every queued high job and drops queued low
+// requests (garbage load() removes; the host joins its image thread first). The cluster must be one
+// rkv shard (the client does not route WrongShard). Not thread-safe: the Raft loop is the one
+// caller (request_stop() and the image thread's publish_snapshot() excepted); the writer is the
+// store's own.
 #pragma once
 
 #include <atomic>
