@@ -269,3 +269,69 @@ def test_a_name_past_column_80_is_still_seen(tmp_path):
         if p.poll() is None:
             p.kill()
             p.wait()
+
+
+BUSY_THREADS = (
+    "import os, sys, threading\n"
+    "out = open(sys.argv[1], 'ab', buffering=0)\n"
+    "def spin():\n"
+    "    while True:\n"
+    "        out.write(b'x')\n"
+    "for _ in range(4):\n"
+    "    threading.Thread(target=spin, daemon=True).start()\n"
+    "print('ready', flush=True)\n"
+    "threading.Event().wait()\n"
+)
+
+
+def test_sigstop_returns_once_the_child_has_stopped_and_it_writes_nothing_after(tmp_path):
+    """procstop.sigstop: kill(SIGSTOP) returns before the process stops, so the
+    helper waits until every thread is stopped. A child of four threads that write
+    without pause: running before, stopped (and writing nothing) once sigstop()
+    returned, running again after SIGCONT."""
+    f = tmp_path / "w"
+    p = subprocess.Popen(
+        [sys.executable, "-c", BUSY_THREADS, str(f)], stdout=subprocess.PIPE, text=True
+    )
+    try:
+        assert p.stdout.readline() == "ready\n"
+        assert not procstop.is_stopped(p.pid), "a running child read as stopped"
+        procstop.sigstop(p)
+        assert procstop.is_stopped(p.pid)
+        size = f.stat().st_size
+        time.sleep(0.2)
+        assert f.stat().st_size == size, "the child wrote after sigstop() returned"
+        p.send_signal(signal.SIGCONT)
+        end = time.monotonic() + 5
+        while procstop.is_stopped(p.pid) or f.stat().st_size == size:
+            assert time.monotonic() < end, "the child did not run again after SIGCONT"
+            time.sleep(0.01)
+    finally:
+        p.send_signal(signal.SIGCONT)
+        p.kill()
+        p.wait()
+
+
+def test_sigstop_fails_on_a_process_that_does_not_stop(tmp_path, monkeypatch):
+    """A stop that never takes effect fails loudly after the timeout instead of
+    letting the test go on with the process running."""
+    p = subprocess.Popen(
+        [sys.executable, "-c", "print('ready', flush=True)\nimport time\ntime.sleep(60)\n"],
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        assert p.stdout.readline() == "ready\n"
+        monkeypatch.setattr(procstop, "is_stopped", lambda pid: False)
+        t0 = time.monotonic()
+        try:
+            procstop.sigstop(p, timeout=0.2)
+        except AssertionError as e:
+            assert "not stopped 0.2 s after SIGSTOP" in str(e)
+        else:
+            raise AssertionError("sigstop returned for a process that never read as stopped")
+        assert time.monotonic() - t0 < 3
+    finally:
+        p.send_signal(signal.SIGCONT)
+        p.kill()
+        p.wait()

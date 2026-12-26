@@ -34,6 +34,38 @@ def stop(named: Sequence[tuple[str, subprocess.Popen]], timeout: float = 5.0) ->
     return killed
 
 
+def is_stopped(pid: int) -> bool:
+    """True when the process is in a job-control stop: on Linux every thread of it
+    (state T or t in /proc/<pid>/task/*/stat), elsewhere the process state ps reads
+    (macOS suspends the whole task). False while any thread still runs."""
+    task = Path(f"/proc/{pid}/task")
+    if task.is_dir():
+        try:
+            for t in task.iterdir():
+                s = (t / "stat").read_text()
+                if s[s.rindex(")") + 2] not in "Tt":
+                    return False
+        except (OSError, ValueError):  # a thread came or went: read again
+            return False
+        return True
+    r = subprocess.run(["ps", "-o", "state=", "-p", str(pid)], capture_output=True, text=True)
+    return r.stdout.strip().startswith("T")
+
+
+def sigstop(p: subprocess.Popen, timeout: float = 5.0) -> None:
+    """SIGSTOP `p` and return once it has stopped. kill() returns before that: on
+    Linux one thread is woken and the group stop begins only when it runs, so the
+    process's other threads can go on (receive, write, answer) for as long as that
+    takes on a busy machine. A test that relies on the process doing nothing waits
+    here."""
+    p.send_signal(signal.SIGSTOP)
+    end = time.monotonic() + timeout
+    while not is_stopped(p.pid):
+        if time.monotonic() > end:
+            raise AssertionError(f"pid {p.pid} not stopped {timeout:g} s after SIGSTOP")
+        time.sleep(0.001)
+
+
 # -- processes that are not our children ------------------------------------------------
 # scripts/ten_shards_cell.py starts exchange_server and loadgen itself and records each one
 # in <work>/server.pids ("<name> <pid>" per line) as it starts it. If the cell dies
