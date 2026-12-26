@@ -149,8 +149,18 @@ def releasing_functions(source: str) -> list[int]:
             and releases_port_0(n)]  # fmt: skip
 
 
+def scanned() -> list[Path]:
+    return sorted(TESTS.rglob("*.py"))
+
+
+def test_the_scan_covers_conftest_and_subdirectories():
+    files = scanned()
+    assert TESTS / "conftest.py" in files
+    assert any(f.parent != TESTS for f in files)  # e.g. evidence/reconnect_backoff/
+
+
 def test_no_test_code_releases_a_port_0_socket_and_uses_its_port():
-    bad = [f"{f.relative_to(TESTS)}:{ln}" for f in sorted(TESTS.rglob("*.py"))
+    bad = [f"{f.relative_to(TESTS)}:{ln}" for f in scanned()
            for ln in releasing_functions(f.read_text())]  # fmt: skip
     assert not bad, f"port-0 sockets released before their port is used: {bad}"
 
