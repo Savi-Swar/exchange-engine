@@ -10,6 +10,7 @@
 #include <unistd.h>
 
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <deque>
 #include <map>
@@ -95,6 +96,10 @@ class KvServer {
   }
   std::size_t requests() const { return requests_; }
   std::atomic<bool> reject_writes{false};  // answer Error to every Put and Delete
+  // Every Put and Delete first sleeps this long (a slow store; 0: none).
+  std::atomic<int> write_delay_us{0};
+  // Puts and Deletes received and not yet answered (held, delayed or running).
+  int writes_in_flight() const { return in_flight_.load(); }
   // Every Put and Delete waits, unanswered, from hold_writes() to release_writes().
   void hold_writes() {
     std::lock_guard<std::mutex> g(gate_mu_);
@@ -109,6 +114,7 @@ class KvServer {
   }
 
  private:
+  std::atomic<int> in_flight_{0};
   bool readable(int fd) {
     while (!stop_) {
       pollfd p{fd, POLLIN, 0};
@@ -135,10 +141,18 @@ class KvServer {
   rkv::ResponseBody handle(const rkv::Request& q) {
     const bool write =
         std::holds_alternative<rkv::Put>(q.kind) || std::holds_alternative<rkv::Delete>(q.kind);
+    struct InFlight {
+      std::atomic<int>* n;
+      ~InFlight() {
+        if (n) --*n;
+      }
+    } in_flight{write ? &in_flight_ : nullptr};
     if (write) {
+      ++in_flight_;
       std::unique_lock<std::mutex> lk(gate_mu_);
       gate_cv_.wait(lk, [&] { return !held_ || stop_; });
     }
+    if (write && write_delay_us > 0) std::this_thread::sleep_for(std::chrono::microseconds(write_delay_us.load()));
     std::lock_guard<std::mutex> g(mu_);
     ++requests_;
     if (write && reject_writes) return rkv::Error{"refused by the test"};

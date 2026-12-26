@@ -138,6 +138,15 @@ class RkvLogStore : public raft::LogStore {
   void replace_log(raft::Index base, raft::Term base_term, const std::vector<raft::Entry>& log) override;
   void append(const std::vector<raft::Entry>& log, std::size_t from, raft::Index last) override;
   void request_stop() override;
+  // The host's image thread: chunks, then the manifest, on the low queue; returns
+  // once the manifest is in rkv (or the image was dropped: one at or past `index` is
+  // held). The loop's later save_snapshot() of it sends nothing.
+  bool publish_snapshot(raft::Index index, raft::Term term, const std::string& image) override;
+  // False unless a snapshot at or past `base` is held (its manifest acknowledged).
+  // Else queued, not waited for: drops the covered entries from what the store
+  // remembers and deletes their keys on the low queue, ascending. Writes nothing
+  // on the high queue.
+  bool compact(raft::Index base, raft::Term base_term) override;
 
   // Trailing durability: after start(), append() queues the entries for the
   // writer thread and returns; durable_index() is the last index whose Put rkv
@@ -148,6 +157,14 @@ class RkvLogStore : public raft::LogStore {
   void start(std::function<void()> on_durable) override;
   void stop() override;
   bool abandoned() const override { return abandoned_.load(); }
+
+  // Tests: waits until both queues are empty and the writer is between requests.
+  void drain();
+  // Requests sent by a method the caller waited for (save_meta, save_snapshot,
+  // replace_log) since start(): the requests the Raft loop waits on.
+  std::uint64_t waited_meta_requests() const { return waited_[0].load(); }
+  std::uint64_t waited_snapshot_requests() const { return waited_[1].load(); }
+  std::uint64_t waited_replace_requests() const { return waited_[2].load(); }
 
   // Keys, for tests and tools.
   std::string prefix() const { return prefix_; }
@@ -169,8 +186,12 @@ class RkvLogStore : public raft::LogStore {
   std::optional<Clock::time_point> stop_requested_at() const;
   // Runs `fn` on the writer after everything queued before it, or here before
   // start(). wait: return once it ran. Throws raft::StoreStopped once the writer
-  // gave up a write (abandoned()).
-  void run(std::function<void()> fn, bool wait);
+  // gave up a write (abandoned()). `waited` (1 meta, 2 snapshot, 3 replace; 0 none)
+  // names what the caller waits for, for the waited_*_requests() counts.
+  void run(std::function<void()> fn, bool wait, int waited = 0);
+  // One low-queue request (a Put or Delete, or none), run on the writer between high
+  // jobs; run here at once before start(). Callable from the writer.
+  void queue_low(std::function<void()> step);
   void writer_loop();
   // What the methods of the same names write, on the writer (or the caller's
   // thread before start()).
@@ -179,6 +200,8 @@ class RkvLogStore : public raft::LogStore {
   void write_replacement(raft::Index base, raft::Term base_term,
                          const std::vector<raft::Entry>& log);
   void write_entries(const std::vector<raft::Entry>& fresh, raft::Index last);
+  void write_compaction(raft::Index base, raft::Term base_term);
+  void set_held(raft::Index index, raft::Term term);
 
   Options o_;
   std::unique_ptr<Client> client_;
@@ -187,6 +210,7 @@ class RkvLogStore : public raft::LogStore {
   raft::Index first_ = 1;            // index of stored_terms_[0]
   std::deque<raft::Term> stored_terms_;
   raft::Index snap_index_ = 0;
+  raft::Term snap_term_ = 0;
   std::uint32_t snap_chunks_ = 0;
   std::deque<std::uint32_t> put_micros_;
   std::uint64_t put_count_ = 0;
@@ -197,15 +221,32 @@ class RkvLogStore : public raft::LogStore {
   // The writer. Every store write after start() runs on it, in the order the
   // methods were called; the fields above it are its own from then on (the caller
   // waits for every method but append()).
+  //
+  // Two queues. High (jobs_): every method's job, FIFO, as the methods were called.
+  // Low (low_): single requests the caller does not wait on, FIFO among themselves:
+  // the host's own image (publish_snapshot) and garbage (covered entries, chunks of
+  // no snapshot). After each high job the writer runs one low request, and low runs
+  // freely while high is empty: a high job waits at most one low request.
   std::thread writer_;
-  bool started_ = false;  // the host's thread only: start() to stop()
+  std::atomic<bool> started_{false};  // start() to stop()
   std::function<void()> on_durable_;
   std::mutex wmu_;
   std::condition_variable wcv_;  // a job was queued, or stop()
-  std::condition_variable dcv_;  // a job ran, or the writer gave up
+  std::condition_variable dcv_;  // a job or a low request ran, or the writer ended
   std::deque<std::pair<std::uint64_t, std::function<void()>>> jobs_;
+  std::deque<std::function<void()>> low_;
+  bool low_due_ = false;  // a high job ran since the last low request
+  bool busy_ = false;     // the writer is running a job or a request
+  bool writer_done_ = false;
   std::uint64_t queued_ = 0, ran_ = 0;
   bool writer_stop_ = false;
+  int waiting_kind_ = 0;  // the writer's: what the running high job's caller waits for
+  std::atomic<std::uint64_t> waited_[3] = {0, 0, 0};
+  std::atomic<std::uint64_t> published_{0}, compactions_{0};
+  // The snapshot whose manifest rkv acknowledged, for the caller's checks.
+  mutable std::mutex held_mu_;
+  raft::Index held_index_ = 0;
+  raft::Term held_term_ = 0;
   std::atomic<bool> abandoned_{false};
   std::atomic<raft::Index> durable_{0};
 };

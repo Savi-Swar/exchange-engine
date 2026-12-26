@@ -119,6 +119,16 @@ RkvLogStore::RkvLogStore(Options o) : o_(std::move(o)) {
 
 RkvLogStore::~RkvLogStore() {
   stop();
+  if (published_ || compactions_ || waited_[0] || waited_[1] || waited_[2]) {
+    std::fprintf(stderr,
+                 "replica %u: rkv store: %llu images published and %llu compactions off the loop; "
+                 "the loop waited for %llu meta, %llu snapshot and %llu replace requests\n",
+                 o_.replica, static_cast<unsigned long long>(published_.load()),
+                 static_cast<unsigned long long>(compactions_.load()),
+                 static_cast<unsigned long long>(waited_[0].load()),
+                 static_cast<unsigned long long>(waited_[1].load()),
+                 static_cast<unsigned long long>(waited_[2].load()));
+  }
   if (put_count_ == 0) return;
   std::vector<std::uint32_t> v(put_micros_.begin(), put_micros_.end());
   std::sort(v.begin(), v.end());
@@ -169,8 +179,10 @@ void RkvLogStore::start(std::function<void()> on_durable) {
 
 void RkvLogStore::stop() {
   if (!started_) return;
-  // What is queued still goes to the store; one that is down then gives up after
-  // the grace instead of holding this join.
+  // What is queued on the high queue still goes to the store; one that is down
+  // then gives up after the grace instead of holding this join. Queued low
+  // requests are dropped: garbage that load() removes, and the host joined its
+  // image thread (the one caller that waits on the low queue) before this.
   request_stop();
   {
     std::lock_guard<std::mutex> g(wmu_);
@@ -181,7 +193,7 @@ void RkvLogStore::stop() {
   started_ = false;
 }
 
-void RkvLogStore::run(std::function<void()> fn, bool wait) {
+void RkvLogStore::run(std::function<void()> fn, bool wait, int waited) {
   if (!started_) {
     fn();
     return;
@@ -189,36 +201,88 @@ void RkvLogStore::run(std::function<void()> fn, bool wait) {
   std::unique_lock<std::mutex> lk(wmu_);
   if (abandoned_) throw raft::StoreStopped("rkv store: a write was abandoned at stop");
   const std::uint64_t seq = ++queued_;
-  jobs_.emplace_back(seq, std::move(fn));
+  if (wait && waited > 0) {
+    jobs_.emplace_back(seq, [this, waited, fn = std::move(fn)] {
+      waiting_kind_ = waited;
+      struct Reset {
+        int& k;
+        ~Reset() { k = 0; }
+      } reset{waiting_kind_};
+      fn();
+    });
+  } else {
+    jobs_.emplace_back(seq, std::move(fn));
+  }
   wcv_.notify_one();
   if (!wait) return;
   dcv_.wait(lk, [&] { return ran_ >= seq || abandoned_; });
   if (ran_ < seq) throw raft::StoreStopped("rkv store unavailable at stop");
 }
 
+void RkvLogStore::queue_low(std::function<void()> step) {
+  if (!started_) {
+    step();
+    return;
+  }
+  {
+    std::lock_guard<std::mutex> g(wmu_);
+    if (abandoned_ || writer_done_) return;
+    low_.push_back(std::move(step));
+  }
+  wcv_.notify_one();
+}
+
+void RkvLogStore::drain() {
+  if (!started_) return;
+  std::unique_lock<std::mutex> lk(wmu_);
+  dcv_.wait(lk, [&] { return (jobs_.empty() && low_.empty() && !busy_) || writer_done_; });
+}
+
 void RkvLogStore::writer_loop() {
   std::unique_lock<std::mutex> lk(wmu_);
   while (true) {
-    wcv_.wait(lk, [&] { return !jobs_.empty() || writer_stop_; });
-    if (jobs_.empty()) return;  // stopped, and everything queued ran
-    auto job = std::move(jobs_.front());
-    jobs_.pop_front();
+    wcv_.wait(lk, [&] { return !jobs_.empty() || !low_.empty() || writer_stop_; });
+    if (writer_stop_ && jobs_.empty()) {  // stopped, and every high job ran
+      low_.clear();
+      writer_done_ = true;
+      dcv_.notify_all();
+      return;
+    }
+    // One low request after each high job, and low freely while high is empty;
+    // while stopping, high jobs only.
+    const bool low = !writer_stop_ && !low_.empty() && (jobs_.empty() || low_due_);
+    std::function<void()> fn;
+    std::uint64_t seq = 0;
+    if (low) {
+      fn = std::move(low_.front());
+      low_.pop_front();
+      low_due_ = false;
+    } else {
+      seq = jobs_.front().first;
+      fn = std::move(jobs_.front().second);
+      jobs_.pop_front();
+      low_due_ = true;
+    }
+    busy_ = true;
     lk.unlock();
     bool gave_up = false;
     try {
-      job.second();
+      fn();
     } catch (const raft::StoreStopped&) {
       gave_up = true;  // must() printed the abandon line
     }
     lk.lock();
+    busy_ = false;
     if (gave_up) {
       // As after a crash at this write: nothing queued behind it runs.
       abandoned_ = true;
       jobs_.clear();
+      low_.clear();
+      writer_done_ = true;
       dcv_.notify_all();
       return;
     }
-    ran_ = job.first;
+    if (!low) ran_ = seq;
     dcv_.notify_all();
   }
 }
@@ -274,6 +338,7 @@ ResponseBody RkvLogStore::must(RequestKind kind) {
 }
 
 void RkvLogStore::put(const std::string& key, Bytes value) {
+  if (waiting_kind_ > 0) ++waited_[waiting_kind_ - 1];
   const auto t0 = Clock::now();
   const ResponseBody b = must(Put{to_bytes(key), std::move(value)});
   if (!std::holds_alternative<Ok>(b)) {
@@ -289,6 +354,7 @@ void RkvLogStore::put(const std::string& key, Bytes value) {
 }
 
 void RkvLogStore::del(const std::string& key) {
+  if (waiting_kind_ > 0) ++waited_[waiting_kind_ - 1];
   const ResponseBody b = must(Delete{to_bytes(key)});
   if (!std::holds_alternative<Ok>(b)) {
     std::fprintf(stderr, "replica %u: rkv delete %s answered %s\n", o_.replica, key.c_str(), body_name(b));
@@ -347,7 +413,9 @@ raft::PersistentState RkvLogStore::load() {
     ps.snapshot_term = st;
     ps.snapshot = std::move(image);
     snap_index_ = si;
+    snap_term_ = st;
     snap_chunks_ = n;
+    set_held(si, st);
   }
 
   // Chunks of no snapshot: written before a manifest that never came, or left by
@@ -373,74 +441,79 @@ raft::PersistentState RkvLogStore::load() {
     for (const auto& k : stale) del(k);
   }
 
-  // The log, in pages.
+  // The log, in pages. Entries at or below the snapshot are garbage, whatever
+  // their shape: a compaction deletes them on the low queue, ascending, and a
+  // replacement deletes the one at the snapshot index first when it has another
+  // term, so they may have gaps. They are deleted here; only the entry at the
+  // snapshot index is read (below). The entries above it must start at si + 1
+  // and have no gap.
   const std::string lo = prefix_ + "log/", hi = prefix_ + "log0";
-  std::vector<raft::Entry> stored;
+  std::vector<raft::Index> covered;
+  std::optional<raft::Term> term_at_si;
+  std::vector<raft::Entry> live;
   std::string start = lo;
-  while (true) {
+  bool more = true;
+  while (more) {
     const Kvs page = scan_page(start, hi);
+    raft::Index last_idx = 0;
     for (const auto& [k, v] : page.kvs) {
       const std::string key = to_string(k);
       std::uint64_t idx = 0;
       if (!parse_hex(key, lo.size(), 16, idx)) damaged("malformed log key " + key);
       if (v.size() < 8) damaged("log entry " + std::to_string(idx) + " has no term");
-      if (!stored.empty() && idx != stored.back().index + 1) {
-        damaged("the log jumps from " + std::to_string(stored.back().index) + " to " + std::to_string(idx));
+      last_idx = idx;
+      if (idx <= si) {
+        covered.push_back(idx);
+        if (idx == si) term_at_si = get_u64(v, 0);
+        continue;
       }
-      stored.push_back({get_u64(v, 0), idx, std::string(v.begin() + 8, v.end())});
+      const raft::Index want = live.empty() ? si + 1 : live.back().index + 1;
+      if (idx != want) {
+        if (live.empty()) {
+          damaged("the log starts at " + std::to_string(idx) + ", after snapshot " + std::to_string(si) +
+                  " + 1");
+        }
+        damaged("the log jumps from " + std::to_string(live.back().index) + " to " + std::to_string(idx));
+      }
+      live.push_back({get_u64(v, 0), idx, std::string(v.begin() + 8, v.end())});
     }
-    if (page.kvs.size() < o_.scan_page) break;
-    if (stored.back().index == UINT64_MAX) break;
-    start = log_key(stored.back().index + 1);
-  }
-  if (!stored.empty() && stored.front().index > si + 1) {
-    damaged("the log starts at " + std::to_string(stored.front().index) + ", after snapshot " +
-            std::to_string(si) + " + 1");
-  }
-  if (!stored.empty()) {
-    first_ = stored.front().index;
-    for (const auto& e : stored) stored_terms_.push_back(e.term);
-  } else {
-    first_ = si + 1;
+    more = page.kvs.size() >= o_.scan_page && last_idx != UINT64_MAX;
+    if (more) start = log_key(last_idx + 1);
   }
 
   // An installed snapshot saved, its conflicting log not yet replaced: Raft drops
   // that log (InstallSnapshot), and so does this repair, top down.
-  bool conflict = false;
-  for (const auto& e : stored) {
-    if (e.index == si && e.term != st) conflict = true;
-  }
+  const bool conflict = term_at_si && *term_at_si != st;
   if (conflict) {
     std::fprintf(stderr,
                  "replica %u: rkv store: the log at snapshot index %llu has another term; dropping the "
                  "log the snapshot replaced\n",
                  o_.replica, static_cast<unsigned long long>(si));
-    while (!stored_terms_.empty() && first_ + stored_terms_.size() - 1 > si) {
-      del(log_key(first_ + stored_terms_.size() - 1));
-      stored_terms_.pop_back();
-    }
+    for (auto it = live.rbegin(); it != live.rend(); ++it) del(log_key(it->index));
+    live.clear();
   }
   // Entries the snapshot covers, ascending.
-  while (!stored_terms_.empty() && first_ <= si) {
-    del(log_key(first_));
-    stored_terms_.pop_front();
-    ++first_;
-  }
-  if (stored_terms_.empty()) first_ = si + 1;
-  for (auto& e : stored) {
-    if (e.index > si && !conflict) ps.log.push_back(std::move(e));
-  }
+  for (const raft::Index i : covered) del(log_key(i));
+  first_ = si + 1;
+  for (const auto& e : live) stored_terms_.push_back(e.term);
+  ps.log = std::move(live);
   return ps;
 }
 
 // The three methods below wait for the writer: the host's loop sends nothing
 // that depends on them until they return.
 void RkvLogStore::save_meta(raft::Term term, const std::optional<raft::NodeId>& voted_for) {
-  run([&] { write_meta(term, voted_for); }, true);
+  run([&] { write_meta(term, voted_for); }, true, 1);
 }
 
+// A snapshot held already (published by the image thread, or older than the one
+// held) sends nothing, as FileLogStore::save_snapshot skips it.
 void RkvLogStore::save_snapshot(raft::Index index, raft::Term term, const std::string& image) {
-  run([&] { write_snapshot(index, term, image); }, true);
+  {
+    std::lock_guard<std::mutex> g(held_mu_);
+    if (index < held_index_ || (index == held_index_ && term == held_term_ && index != 0)) return;
+  }
+  run([&] { write_snapshot(index, term, image); }, true, 2);
 }
 
 void RkvLogStore::replace_log(raft::Index base, raft::Term base_term,
@@ -450,7 +523,91 @@ void RkvLogStore::replace_log(raft::Index base, raft::Term base_term,
         write_replacement(base, base_term, log);
         durable_ = 0;  // nothing appended since; the host counts the replaced log durable itself
       },
-      true);
+      true, 3);
+}
+
+void RkvLogStore::set_held(raft::Index index, raft::Term term) {
+  std::lock_guard<std::mutex> g(held_mu_);
+  held_index_ = index;
+  held_term_ = term;
+}
+
+bool RkvLogStore::publish_snapshot(raft::Index index, raft::Term term, const std::string& image) {
+  struct Pub {
+    std::uint32_t written = 0;  // chunks Put so far
+    bool skip = false;          // one at or past `index` is held: dropped
+    bool done = false;
+  };
+  auto pub = std::make_shared<Pub>();
+  const std::size_t n = (image.size() + o_.chunk_bytes - 1) / o_.chunk_bytes;
+  if (n > UINT32_MAX) {
+    std::fprintf(stderr, "replica %u: rkv store: snapshot too large\n", o_.replica);
+    std::abort();
+  }
+  const std::string* img = &image;  // this call waits until every step ran or was dropped
+  for (std::size_t p = 0; p < n; ++p) {
+    queue_low([this, pub, img, index, p] {
+      if (pub->skip || index <= snap_index_) {  // an install at or past it landed meanwhile
+        pub->skip = true;
+        return;
+      }
+      const std::size_t at = p * o_.chunk_bytes;
+      const std::size_t len = std::min(o_.chunk_bytes, img->size() - at);
+      put(chunk_key(index, static_cast<std::uint32_t>(p)),
+          Bytes(img->begin() + static_cast<std::ptrdiff_t>(at),
+                img->begin() + static_cast<std::ptrdiff_t>(at + len)));
+      pub->written = static_cast<std::uint32_t>(p + 1);
+    });
+  }
+  queue_low([this, pub, img, index, term, n] {
+    if (pub->skip || index <= snap_index_) {
+      // Dropped: its chunks are garbage, deleted on the low queue (and by load()
+      // if a crash comes first). Not those of a snapshot of the same index stored
+      // meanwhile, whose keys they share.
+      for (std::uint32_t p = 0; p < pub->written; ++p) {
+        if (index == snap_index_ && p < snap_chunks_) continue;
+        const std::string k = chunk_key(index, p);
+        queue_low([this, k] { del(k); });
+      }
+    } else {
+      Bytes man;
+      put_u64(man, index);
+      put_u64(man, term);
+      put_u64(man, img->size());
+      put_u32(man, static_cast<std::uint32_t>(n));
+      put_u32(man, raft::crc32c(img->data(), img->size()));
+      put(snap_key(), std::move(man));  // the switch
+      const raft::Index old = snap_index_;
+      const std::uint32_t old_n = snap_chunks_;
+      snap_index_ = index;
+      snap_term_ = term;
+      snap_chunks_ = static_cast<std::uint32_t>(n);
+      set_held(index, term);
+      ++published_;
+      for (std::uint32_t p = 0; p < old_n; ++p) {
+        const std::string k = chunk_key(old, p);
+        queue_low([this, k] { del(k); });
+      }
+    }
+    std::lock_guard<std::mutex> g(wmu_);
+    pub->done = true;
+  });
+  if (!started_) return true;
+  std::unique_lock<std::mutex> lk(wmu_);
+  dcv_.wait(lk, [&] { return pub->done || abandoned_ || writer_done_; });
+  // Abandoned at a stop, or dropped by stop(): not stored. The loop's save_snapshot()
+  // of it then writes it on the high queue (and throws there if the store is gone).
+  return true;
+}
+
+bool RkvLogStore::compact(raft::Index base, raft::Term base_term) {
+  {
+    std::lock_guard<std::mutex> g(held_mu_);
+    if (held_index_ < base) return false;  // never ahead of the manifest that covers it
+  }
+  run([this, base, base_term] { write_compaction(base, base_term); }, false);
+  ++compactions_;
+  return true;
 }
 
 void RkvLogStore::write_meta(raft::Term term, const std::optional<raft::NodeId>& voted_for) {
@@ -461,11 +618,13 @@ void RkvLogStore::write_meta(raft::Term term, const std::optional<raft::NodeId>&
 }
 
 void RkvLogStore::write_snapshot(raft::Index index, raft::Term term, const std::string& image) {
+  // Held already: published meanwhile by the image thread, or older than the one
+  // held. Skipped, as save_snapshot() skips it when it can see that.
+  if (index < snap_index_ || (index == snap_index_ && term == snap_term_ && index != 0)) return;
   if (index == snap_index_ && snap_index_ != 0) {
-    // Its chunks would be overwritten under a live manifest. The host saves a
-    // snapshot only when its index moves.
-    std::fprintf(stderr, "replica %u: rkv store: snapshot %llu saved twice\n", o_.replica,
-                 static_cast<unsigned long long>(index));
+    // Its chunks would be overwritten under a live manifest.
+    std::fprintf(stderr, "replica %u: rkv store: snapshot %llu saved twice with another term\n",
+                 o_.replica, static_cast<unsigned long long>(index));
     std::abort();
   }
   const std::size_t n = (image.size() + o_.chunk_bytes - 1) / o_.chunk_bytes;
@@ -490,13 +649,19 @@ void RkvLogStore::write_snapshot(raft::Index index, raft::Term term, const std::
   const raft::Index old = snap_index_;
   const std::uint32_t old_n = snap_chunks_;
   snap_index_ = index;
+  snap_term_ = term;
   snap_chunks_ = static_cast<std::uint32_t>(n);
-  for (std::uint32_t p = 0; p < old_n; ++p) del(chunk_key(old, p));
+  set_held(index, term);
+  // The old chunks are garbage now: the low queue deletes them (load() does, if a
+  // crash comes first).
+  for (std::uint32_t p = 0; p < old_n; ++p) {
+    const std::string k = chunk_key(old, p);
+    queue_low([this, k] { del(k); });
+  }
 }
 
 void RkvLogStore::write_replacement(raft::Index base, raft::Term base_term,
                                     const std::vector<raft::Entry>& log) {
-  (void)base_term;  // the manifest holds the snapshot's term; load() checks the log against it
   for (std::size_t i = 0; i < log.size(); ++i) {
     if (log[i].index != base + 1 + i) {
       std::fprintf(stderr, "replica %u: rkv store: replace_log given index %llu at position %zu\n", o_.replica,
@@ -519,9 +684,21 @@ void RkvLogStore::write_replacement(raft::Index base, raft::Term base_term,
     del(log_key(last()));
     stored_terms_.pop_back();
   }
-  // 2. What the snapshot covers, ascending.
+  // 2. What the snapshot covers. The entry at base, if it has another term than the
+  //    snapshot (what load() reads as "installed, log not yet replaced"), is deleted
+  //    now, before any Put of step 3. The rest is garbage: the low queue deletes it,
+  //    ascending, after this job.
+  bool mark_gone = false;
+  if (!stored_terms_.empty() && first_ <= base && base <= last() &&
+      stored_terms_[base - first_] != base_term) {
+    del(log_key(base));
+    mark_gone = true;
+  }
   while (!stored_terms_.empty() && first_ <= base) {
-    del(log_key(first_));
+    if (!(mark_gone && first_ == base)) {
+      const std::string key = log_key(first_);
+      queue_low([this, key] { del(key); });
+    }
     stored_terms_.pop_front();
     ++first_;
   }
@@ -535,6 +712,31 @@ void RkvLogStore::write_replacement(raft::Index base, raft::Term base_term,
     put(log_key(i), std::move(v));
     stored_terms_.push_back(e.term);
   }
+}
+
+// A compaction's high job: no request. The entries at or below base leave what the
+// store remembers, and the low queue deletes their keys, ascending. A crash before
+// those Deletes leaves them beside a manifest at or past base (compact() refuses
+// otherwise), and load() deletes them.
+void RkvLogStore::write_compaction(raft::Index base, raft::Term base_term) {
+  if (snap_index_ < base) {
+    std::fprintf(stderr, "replica %u: rkv store: compaction to %llu ahead of snapshot %llu\n", o_.replica,
+                 static_cast<unsigned long long>(base), static_cast<unsigned long long>(snap_index_));
+    std::abort();
+  }
+  if (!stored_terms_.empty() && first_ <= base && base < first_ + stored_terms_.size() &&
+      stored_terms_[base - first_] != base_term) {
+    std::fprintf(stderr, "replica %u: rkv store: compaction to %llu whose entry has another term\n",
+                 o_.replica, static_cast<unsigned long long>(base));
+    std::abort();
+  }
+  while (!stored_terms_.empty() && first_ <= base) {
+    const std::string k = log_key(first_);
+    queue_low([this, k] { del(k); });
+    stored_terms_.pop_front();
+    ++first_;
+  }
+  if (stored_terms_.empty()) first_ = base + 1;
 }
 
 // Queued, not waited for: the host sends the entries at once, and counts them

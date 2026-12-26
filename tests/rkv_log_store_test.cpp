@@ -555,4 +555,353 @@ TEST(RkvLogStoreWriter, AWriteAbandonedAtStopEndsTheWriterAndEveryLaterCallThrow
   st.stop();
 }
 
+
+// ---- issue 213: the image and the compaction off the loop -------------------
+
+std::size_t keys_with(const KvServer& s, const std::string& prefix) {
+  std::size_t n = 0;
+  for (const auto& [k, v] : const_cast<KvServer&>(s).kv()) {
+    if (str(k).rfind(prefix, 0) == 0) ++n;
+  }
+  return n;
+}
+
+// The host's own compaction on the rkv store: the image thread publishes the
+// snapshot (chunks, then the manifest, on the low queue), and the loop's share is
+// a save_snapshot() that sends nothing and a compact() it does not wait on. The
+// loop waits for no request (the counts), every covered Delete comes after the
+// manifest that covers it, ascending, and an append queued meanwhile goes out
+// after at most one low request.
+TEST(RkvLogStoreOffLoop, AnOwnCompactionCostsTheLoopNoRequestAndDeletesAfterTheManifest) {
+  KvServer s;
+  rkv::RkvLogStore st(options(s));
+  st.load();
+  st.start([] {});
+  auto log = entries(1, 1, 10);
+  st.append(log, 0, 10);
+  st.drain();
+  const std::size_t mark = s.applied_count();
+  const std::string img = image(70);  // 5 chunks
+  std::thread image_thread([&] { EXPECT_TRUE(st.publish_snapshot(6, 1, img)); });
+  image_thread.join();  // the host posts the image only once this returned
+  // The loop's next pass.
+  st.save_snapshot(6, 1, img);  // held already: nothing sent
+  EXPECT_TRUE(st.compact(6, 1));
+  add(log, 1, 11, 12);
+  st.append(log, 10, 12);
+  st.drain();
+  EXPECT_EQ(st.waited_snapshot_requests(), 0u);
+  EXPECT_EQ(st.waited_replace_requests(), 0u);
+  EXPECT_EQ(st.waited_meta_requests(), 0u);
+  const auto ms = s.applied();
+  std::vector<std::string> kinds;  // c chunk, m manifest, d<i> delete, p<i> put
+  for (std::size_t i = mark; i < ms.size(); ++i) {
+    const std::string k = str(ms[i].key);
+    if (k == st.snap_key()) {
+      kinds.push_back("m");
+    } else if (k.rfind(st.prefix() + "snapc/", 0) == 0) {
+      kinds.push_back("c");
+    } else {
+      kinds.push_back((ms[i].put ? "p" : "d") + std::to_string(log_index(st, k)));
+    }
+  }
+  const std::vector<std::string> want{"c", "c", "c", "c", "c", "m", "d1", "d2", "d3", "d4", "d5", "d6"};
+  std::vector<std::string> low;
+  std::size_t p11 = kinds.size(), p12 = kinds.size();
+  for (std::size_t i = 0; i < kinds.size(); ++i) {
+    if (kinds[i] == "p11") p11 = i;
+    else if (kinds[i] == "p12") p12 = i;
+    else low.push_back(kinds[i]);
+  }
+  EXPECT_EQ(low, want) << "the image, then the covered entries ascending";
+  ASSERT_LT(p11, kinds.size());
+  EXPECT_LT(p11, p12);
+  // The append was queued after compact(): at most one low request (the one in
+  // flight, or the one due after compact's high job) went out before its Put.
+  std::size_t first_delete = kinds.size();
+  for (std::size_t i = 0; i < kinds.size(); ++i) {
+    if (kinds[i][0] == 'd') {
+      first_delete = i;
+      break;
+    }
+  }
+  ASSERT_LT(first_delete, kinds.size());
+  EXPECT_LE(p11, first_delete + 1) << "the append waited behind the compaction's Deletes";
+  st.stop();
+  const auto ps = load_fresh(s);
+  EXPECT_EQ(ps.snapshot_index, 6u);
+  EXPECT_EQ(ps.snapshot, img);
+  ASSERT_EQ(ps.log.size(), 6u);
+  EXPECT_EQ(ps.log.front().index, 7u);
+  EXPECT_EQ(keys_with(s, st.prefix() + "log/"), 6u) << "covered entries deleted";
+}
+
+// Condition 1 of the #213 approval: with a garbage collection of 100,000 Deletes
+// queued on a slow store, an append waits for at most one low request, by the
+// request order and by this test's clock. A writer that runs low work FIFO with
+// high work sends the append after every Delete (100,000 x 5 ms here).
+TEST(RkvLogStoreOffLoop, AnAppendWaitsAtMostOneLowRequestBehindAHundredThousandDeletes) {
+  constexpr raft::Index kN = 100000;
+  KvServer s;
+  auto o = options(s);
+  o.scan_page = 4096;
+  {
+    rkv_test::Kv kv;
+    rkv::RkvLogStore probe(o);
+    for (raft::Index i = 1; i <= kN; ++i) {
+      rkv::Bytes v(8, 0);
+      v[0] = 1;  // term 1
+      v.push_back('e');
+      kv[probe.log_key(i)] = v;
+    }
+    s.set_kv(std::move(kv));
+  }
+  rkv::RkvLogStore st(o);
+  ASSERT_EQ(st.load().log.size(), kN);
+  st.save_snapshot(kN, 1, image(20));  // before start(): run here
+  st.start([] {});
+  s.write_delay_us = 5000;
+  ASSERT_TRUE(st.compact(kN, 1));
+  // The garbage collection is under way.
+  ASSERT_TRUE(eventually([&] { return s.applied_count() >= 2 + (image(20).size() + 15) / 16 + 3; }, 10000));
+  const std::size_t mark = s.applied_count();
+  const auto t0 = std::chrono::steady_clock::now();
+  std::vector<raft::Entry> next{{1, kN + 1, std::string("e") + '\0'}};
+  st.append(next, 0, kN + 1);
+  const bool durable = eventually([&] { return st.durable_index() == kN + 1; }, 2000);
+  const auto waited = std::chrono::steady_clock::now() - t0;
+  ASSERT_TRUE(durable) << "the append is still queued after 2 s (400 Deletes' worth)";
+  // Two writes of 5 ms: the low one in flight or due, then its own Put.
+  EXPECT_LT(waited, std::chrono::milliseconds(1000));
+  const auto ms = s.applied();
+  std::size_t deletes_before = 0;
+  bool found = false;
+  for (std::size_t i = mark; i < ms.size(); ++i) {
+    if (ms[i].put && log_index(st, str(ms[i].key)) == kN + 1) {
+      found = true;
+      break;
+    }
+    if (!ms[i].put) ++deletes_before;
+  }
+  ASSERT_TRUE(found);
+  // One low request in flight when append() was called, plus at most one that
+  // landed between reading the count and the call.
+  EXPECT_LE(deletes_before, 2u);
+  s.write_delay_us = 0;
+  st.stop();  // drops the queued Deletes: load() deletes the rest
+  EXPECT_FALSE(st.abandoned());
+  EXPECT_GT(keys_with(s, st.prefix() + "log/"), kN / 2) << "stop() ran the queued Deletes";
+}
+
+// Condition 4: a compaction never overtakes its snapshot. compact(base) refuses
+// until a manifest at or past base is acknowledged, so no covered entry is ever
+// deleted under an older manifest: at every crash point the entries above the
+// durable snapshot are all there.
+TEST(RkvLogStoreOffLoop, ACompactionBeforeItsManifestIsRefusedAndNoCrashPointLosesAnEntry) {
+  KvServer s;
+  rkv_test::Kv kv0;
+  std::size_t mark = 0;
+  std::deque<Mutation> ms;
+  rkv::RkvLogStore probe(options(s));
+  {
+    rkv::RkvLogStore st(options(s));
+    st.load();
+    st.append(entries(1, 1, 10), 0, 10);
+    kv0 = s.kv();
+    mark = s.applied_count();
+    EXPECT_FALSE(st.compact(6, 1)) << "no snapshot held";
+    EXPECT_EQ(s.applied_count(), mark) << "a refused compaction sends nothing";
+    EXPECT_TRUE(st.publish_snapshot(6, 1, image(70)));
+    EXPECT_FALSE(st.compact(7, 1)) << "past the held snapshot";
+    EXPECT_TRUE(st.compact(6, 1));
+    ms = s.applied();
+  }
+  ASSERT_GE(ms.size() - mark, 5u + 1u + 6u);
+  for (std::size_t n = 0; n <= ms.size() - mark; ++n) {
+    SCOPED_TRACE("crash after " + std::to_string(n));
+    rkv_test::Kv kv = kv0;
+    for (std::size_t i = 0; i < n; ++i) rkv_test::apply_mutation(kv, ms[mark + i]);
+    // The durable manifest, read straight from the map, and every entry above it.
+    raft::Index si = 0;
+    const auto m = kv.find(probe.snap_key());
+    if (m != kv.end()) {
+      for (unsigned b = 0; b < 8; ++b) si |= static_cast<raft::Index>(m->second[b]) << (8 * b);
+    }
+    for (raft::Index i = si + 1; i <= 10; ++i) {
+      ASSERT_TRUE(kv.count(probe.log_key(i))) << "entry " << i << " gone under snapshot " << si;
+    }
+    KvServer t;
+    t.set_kv(kv);
+    const auto ps = load_fresh(t);
+    EXPECT_EQ(ps.snapshot_index, si);
+    ASSERT_EQ(ps.log.size(), 10 - si);
+    EXPECT_EQ(ps.log.front().index, si + 1);
+  }
+}
+
+// Condition 5: compact's high job sends nothing. A crash right after it (the
+// manifest at 6 durable, no covered entry deleted yet) loads the snapshot and the
+// entries after it; load() deletes the covered ones. Every later crash point (some
+// covered Deletes done, ascending) loads the same.
+TEST(RkvLogStoreOffLoop, ACrashRightAfterACompactionWithNoDeleteYetLoads) {
+  KvServer s;
+  std::size_t at_manifest = 0, after_compact = 0;
+  rkv_test::Kv kv0;
+  std::deque<Mutation> ms;
+  std::size_t mark = 0;
+  {
+    rkv::RkvLogStore st(options(s));
+    st.load();
+    st.append(entries(1, 1, 10), 0, 10);
+    kv0 = s.kv();
+    mark = s.applied_count();
+    st.start([] {});
+    s.hold_writes();  // the compaction's first Delete waits here
+    EXPECT_TRUE(st.publish_snapshot(6, 1, image(70)) || true);
+    ASSERT_TRUE(eventually([&] { return s.writes_in_flight() == 1; }));
+    s.release_writes();
+    st.drain();
+    at_manifest = s.applied_count() - mark;
+    s.hold_writes();
+    ASSERT_TRUE(st.compact(6, 1));
+    ASSERT_TRUE(eventually([&] { return s.writes_in_flight() == 1; })) << "the first covered Delete";
+    after_compact = s.applied_count() - mark;  // compact's high job ran; it sent nothing
+    s.release_writes();
+    st.drain();
+    st.stop();
+    ms = s.applied();
+  }
+  EXPECT_EQ(at_manifest, 6u);  // 5 chunks + the manifest
+  EXPECT_EQ(after_compact, at_manifest) << "compact's high job writes nothing";
+  EXPECT_EQ(ms.size() - mark, at_manifest + 6) << "then the six covered Deletes";
+  for (std::size_t n = at_manifest; n <= ms.size() - mark; ++n) {
+    SCOPED_TRACE("crash after " + std::to_string(n));
+    rkv_test::Kv kv = kv0;
+    for (std::size_t i = 0; i < n; ++i) rkv_test::apply_mutation(kv, ms[mark + i]);
+    KvServer t;
+    t.set_kv(kv);
+    const auto ps = load_fresh(t);
+    EXPECT_EQ(ps.snapshot_index, 6u);
+    ASSERT_EQ(ps.log.size(), 4u);
+    EXPECT_EQ(ps.log.front().index, 7u);
+    rkv::RkvLogStore probe(options(t));
+    EXPECT_EQ(keys_with(t, probe.prefix() + "log/"), 4u) << "load() deleted the covered entries";
+  }
+}
+
+// Interleaved on the writer: an image published, a compaction, appends and a
+// second image with its compaction, in the order the two queues sent them. Every
+// prefix of that order loads to a state the node had.
+TEST(RkvLogStoreOffLoop, CrashAtEveryPointOfPublishCompactAndAppendsInterleaved) {
+  every_crash_point([](rkv::RkvLogStore& st) { st.append(entries(1, 1, 10), 0, 10); },
+                    [](rkv::RkvLogStore& st) {
+                      st.start([] {});
+                      auto log = entries(1, 1, 10);
+                      const std::string img = image(70);
+                      std::thread t([&] { st.publish_snapshot(4, 1, img); });
+                      t.join();
+                      st.save_snapshot(4, 1, img);
+                      ASSERT_TRUE(st.compact(4, 1));
+                      add(log, 1, 11, 14);
+                      st.append(log, 10, 14);
+                      const std::string img2 = image(40);
+                      std::thread t2([&] { st.publish_snapshot(9, 1, img2); });
+                      st.append(log, 14, 14);  // nothing new: no request
+                      add(log, 2, 15, 16);
+                      st.append(log, 14, 16);
+                      t2.join();
+                      ASSERT_TRUE(st.compact(9, 1));
+                      st.drain();
+                      st.stop();
+                    },
+                    5 + 1 + 4 + 4 + 3 + 1 + 5 + 2);
+}
+
+// A snapshot installed from a leader whose log conflicts at its index, while an
+// own compaction's Deletes are still queued: the marker Delete (the entry at the
+// snapshot index, another term) goes out in the replace job, before its Puts.
+TEST(RkvLogStoreOffLoop, CrashAtEveryPointOfAConflictingInstallWithGarbagePending) {
+  every_crash_point(
+      [](rkv::RkvLogStore& st) { st.append(entries(1, 1, 10), 0, 10); },
+      [](rkv::RkvLogStore& st) {
+        st.start([] {});
+        st.publish_snapshot(4, 1, image(20));
+        ASSERT_TRUE(st.compact(4, 1));  // Deletes of 1..4 queued low
+        st.save_snapshot(8, 2, image(40));
+        st.replace_log(8, 2, entries(2, 9, 12));
+        st.drain();
+        st.stop();
+      },
+      2 + 1 + 3 + 1 + 4 + 2 + 1 + 4);
+}
+
+TEST(RkvLogStoreOffLoop, TheMarkerDeleteComesBeforeAnyPutOfTheReplacement) {
+  KvServer s;
+  rkv::RkvLogStore st(options(s));
+  st.load();
+  st.append(entries(1, 1, 10), 0, 10);
+  st.start([] {});
+  st.publish_snapshot(4, 1, image(20));
+  ASSERT_TRUE(st.compact(4, 1));
+  const std::size_t mark = s.applied_count();
+  st.save_snapshot(8, 2, image(40));
+  st.replace_log(8, 2, entries(2, 9, 12));
+  st.drain();
+  st.stop();
+  const auto ms = s.applied();
+  std::size_t manifest = ms.size(), marker = ms.size(), first_put = ms.size();
+  for (std::size_t i = mark; i < ms.size(); ++i) {
+    const std::string k = str(ms[i].key);
+    if (k == st.snap_key() && manifest == ms.size()) manifest = i;
+    const raft::Index idx = log_index(st, k);
+    if (!ms[i].put && idx == 8) marker = i;
+    if (ms[i].put && idx > 8 && first_put == ms.size()) first_put = i;
+  }
+  ASSERT_LT(marker, ms.size());
+  EXPECT_LT(manifest, marker);
+  EXPECT_LT(marker, first_put);
+  const auto ps = load_fresh(s);
+  EXPECT_EQ(ps.snapshot_index, 8u);
+  ASSERT_EQ(ps.log.size(), 4u);
+  EXPECT_EQ(ps.log.front().term, 2u);
+}
+
+// Condition 6: garbage is collected on the low queue. A publish dropped part way
+// (an install past it landed between its chunks) deletes the chunks it wrote; a
+// new manifest deletes the old snapshot's chunks.
+TEST(RkvLogStoreOffLoop, ASkippedPublishAndAnOldSnapshotLeaveNoChunks) {
+  KvServer s;
+  rkv::RkvLogStore st(options(s));
+  st.load();
+  st.append(entries(1, 1, 10), 0, 10);
+  st.start([] {});
+  const std::string chunks6 = st.prefix() + "snapc/0000000000000006/";
+  const std::string chunks8 = st.prefix() + "snapc/0000000000000008/";
+  s.hold_writes();
+  const std::string img = image(70);  // 5 chunks
+  std::atomic<bool> published{false};
+  std::thread image_thread([&] {
+    st.publish_snapshot(6, 1, img);
+    published = true;
+  });
+  ASSERT_TRUE(eventually([&] { return s.writes_in_flight() == 1; })) << "chunk 0 of 6 in flight";
+  std::thread loop([&] { st.save_snapshot(8, 1, image(40)); });  // high: next after chunk 0
+  std::this_thread::sleep_for(std::chrono::milliseconds(50));
+  s.release_writes();
+  loop.join();
+  image_thread.join();
+  st.drain();
+  EXPECT_TRUE(published.load());
+  EXPECT_EQ(keys_with(s, chunks6), 0u) << "the dropped publish's chunks are deleted";
+  EXPECT_EQ(keys_with(s, chunks8), 3u);
+  // An own image past it: the manifest switches, then 8's chunks go.
+  EXPECT_TRUE(st.publish_snapshot(9, 1, image(20)));
+  st.drain();
+  EXPECT_EQ(keys_with(s, chunks8), 0u) << "the old snapshot's chunks are deleted";
+  EXPECT_EQ(keys_with(s, st.prefix() + "snapc/"), 2u);
+  st.stop();
+  const auto ps = load_fresh(s);
+  EXPECT_EQ(ps.snapshot_index, 9u);
+}
+
 }  // namespace

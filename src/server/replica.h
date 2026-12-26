@@ -1291,9 +1291,33 @@ class RaftHost {
       store_->save_snapshot(ps.snapshot_index, ps.snapshot_term, ps.snapshot);
       note_max(snapshot_save_max_us_, t0);
       if (slow_.on()) slow_.add(raft::PassPart::Snapshot, std::chrono::steady_clock::now() - t0);
-      persisted_snapshot_index_ = ps.snapshot_index;
-      persisted_entries_ = ps.log.size() + 1;  // force the replacement below
-      persisted_last_term_ = 0;
+      // A compaction and nothing else: every persisted entry above the new snapshot
+      // is still in the log (the node's entry at the last persisted index has the
+      // term persisted there: Log Matching, as in the append test below). Then the
+      // store may drop the covered entries without a rewrite (LogStore::compact()),
+      // and what is new goes through append() below.
+      const raft::Index old_last = persisted_snapshot_index_ + persisted_entries_;
+      bool compacted = false;
+      if (ps.snapshot_index <= old_last && persisted_entries_ > 0) {
+        const raft::Index si = ps.snapshot_index;
+        const bool kept = old_last == si ? ps.snapshot_term == persisted_last_term_
+                                         : old_last - si <= ps.log.size() &&
+                                               ps.log[old_last - si - 1].term == persisted_last_term_;
+        if (kept) {
+          const auto tc = std::chrono::steady_clock::now();
+          compacted = store_->compact(si, ps.snapshot_term);
+          if (compacted && slow_.on()) slow_.add(raft::PassPart::Rewrite, std::chrono::steady_clock::now() - tc);
+        }
+      }
+      if (compacted) {
+        persisted_entries_ = old_last - ps.snapshot_index;
+        if (persisted_entries_ == 0) persisted_last_term_ = 0;
+        persisted_snapshot_index_ = ps.snapshot_index;
+      } else {
+        persisted_snapshot_index_ = ps.snapshot_index;
+        persisted_entries_ = ps.log.size() + 1;  // force the replacement below
+        persisted_last_term_ = 0;
+      }
     }
     // Append-only fast path: the persisted prefix is unchanged.
     bool prefix_ok = ps.log.size() >= persisted_entries_ &&
