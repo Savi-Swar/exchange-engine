@@ -162,11 +162,11 @@ std::string json_meta(const Args& a, size_t bytes_fed, size_t bytes_total, const
                   "  \"input\": {\"synthetic_events\": %" PRIu64 ", \"synth_seed\": %" PRIu64
                   ", \"synth_stocks\": %u},\n",
                   a.synthetic, a.synth_seed, static_cast<unsigned>(a.synth_stocks));
+    s += buf;
   } else {
-    std::snprintf(buf, sizeof buf, "  \"input\": {\"name\": \"%s\", \"bytes\": %zu},\n",
-                  name.c_str(), bytes_total);
+    s += "  \"input\": {\"name\": \"" + name + "\", \"bytes\": " + std::to_string(bytes_total) +
+         "},\n";
   }
-  s += buf;
   std::snprintf(buf, sizeof buf,
                 "  \"config\": {\"seed\": %" PRIu64
                 ", \"stocks\": %u, \"per_stock\": %u, "

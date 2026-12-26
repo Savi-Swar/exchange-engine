@@ -122,7 +122,8 @@ struct SplitMix64 {
   }
   // Uniform in [0, n): the high 64 bits of next() * n.
   uint64_t below(uint64_t n) {
-    return static_cast<uint64_t>((static_cast<unsigned __int128>(next()) * n) >> 64);
+    __extension__ typedef unsigned __int128 u128;  // GCC and Clang; -Wpedantic-clean
+    return static_cast<uint64_t>((static_cast<u128>(next()) * n) >> 64);
   }
 };
 

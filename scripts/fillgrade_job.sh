@@ -19,7 +19,7 @@ URL="https://emi.nasdaq.com/ITCH/Nasdaq%20BX%20ITCH/20191230.BX_ITCH_50.gz"
 BYTES=390561039
 SHA256=b7a56dafeaa8300308e24828b21f5595909b0fff3b5182b5c2f160917f76302f
 
-mode="" events=0 seed=1 boot=10000
+mode="" events=0 seed=1 boot=10000 insha=null
 while (($#)); do
   case $1 in
     --synthetic) mode=synthetic events=$2; shift 2 ;;
@@ -39,7 +39,9 @@ sudo apt-get update -q >/dev/null
 sudo apt-get install -y -q ninja-build cmake g++ zlib1g-dev time >/dev/null || { echo "APT FAILED"; exit 1; }
 grep -m1 PRETTY_NAME /etc/os-release
 cmake -S . -B build -G Ninja -DEXCHANGE_BUILD_TESTS=OFF >/dev/null || { echo "CONFIGURE FAILED"; exit 1; }
-cmake --build build --target itch_fillgrade >/dev/null || { echo "BUILD FAILED"; exit 1; }
+# A failed build prints its log's tail: compiler output, no market data.
+cmake --build build --target itch_fillgrade >"$work/build.log" 2>&1 ||
+  { tail -40 "$work/build.log"; echo "BUILD FAILED"; exit 1; }
 
 mem_low=$(awk '/MemAvailable/{print $2}' /proc/meminfo)
 (while sleep 1; do awk '/MemAvailable/{print $2}' /proc/meminfo; done >"$work/mem.txt") &
@@ -54,6 +56,7 @@ if [[ $mode == bx ]]; then
   [[ $got == "$BYTES" ]] || { echo "downloaded $got bytes, expected $BYTES: stop"; exit 1; }
   echo "$SHA256  $work/in/day.gz" | sha256sum -c --status || { echo "sha256 differs: stop"; exit 1; }
   echo "input: size and sha256 match DECISIONS.md D17"
+  insha="\"$SHA256\""
   input=("$work/in/day.gz")
 else
   input=(--synthetic "$events")
@@ -83,7 +86,7 @@ echo "summarize done in $((t2 - t1)) s"
 
 cpu=$(lscpu | awk -F: '/Model name/{gsub(/^ +/, "", $2); print $2; exit}')
 cat >"$OUT/fillgrade-host.json" <<EOF
-{"mode": "$mode", "synthetic_events": $events, "seed": $seed, "boot": $boot,
+{"mode": "$mode", "synthetic_events": $events, "input_sha256": $insha, "seed": $seed, "boot": $boot,
  "cpu_model": "$cpu", "nproc": $(nproc), "mem_available_kb_start": $mem_low,
  "mem_available_kb_min": ${mem_min:-null}, "tool_peak_rss_kb": $tool_rss_kb,
  "tool_wall_s": $tool_s, "summarize_wall_s": $((t2 - t1)),
