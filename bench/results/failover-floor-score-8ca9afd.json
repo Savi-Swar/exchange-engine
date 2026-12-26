@@ -1,0 +1,1117 @@
+{
+ "prediction": "bench/predictions/2026-12-25-failover-shared-disk-floor.md",
+ "commit": "8ca9afd9c255206e8354652cccdaa789faddb22e",
+ "files": [
+  "51805907211/kills-floor-0-pre/kills-floor-0-gate-result.json",
+  "51805907211/kills-floor-0-pre/kills-floor-0-gate.json",
+  "51805907211/kills-floor-0-pre/kills-floor-0-killfree-0-sync.json",
+  "51805907211/kills-floor-0-pre/kills-floor-0-killfree-1-async.json",
+  "51805907211/kills-floor-0-pre/kills-floor-0-killfree-2-short.json",
+  "51805907211/kills-floor-1-pre/kills-floor-1-gate-result.json",
+  "51805907211/kills-floor-1-pre/kills-floor-1-gate.json",
+  "51805907211/kills-floor-1-pre/kills-floor-1-killfree-0-async.json",
+  "51805907211/kills-floor-1-pre/kills-floor-1-killfree-1-short.json",
+  "51805907211/kills-floor-1-pre/kills-floor-1-killfree-2-sync.json",
+  "51805907211/kills-floor-2-pre/kills-floor-2-gate-result.json",
+  "51805907211/kills-floor-2-pre/kills-floor-2-gate.json",
+  "51805907211/kills-floor-2-pre/kills-floor-2-killfree-0-short.json",
+  "51805907211/kills-floor-2-pre/kills-floor-2-killfree-1-sync.json",
+  "51805907211/kills-floor-2-pre/kills-floor-2-killfree-2-async.json",
+  "51805907211/kills-floor-probe-0/kills-floor-probe-0.jsonl",
+  "51805907211/kills-floor-probe-1/kills-floor-probe-1.jsonl",
+  "51805907211/kills-floor-probe-2/kills-floor-probe-2.jsonl",
+  "51814131329/kills-floor-0-0/kills-floor-0-0-sync.json",
+  "51814131329/kills-floor-0-1/kills-floor-0-1-async.json",
+  "51814131329/kills-floor-0-2/kills-floor-0-2-short.json",
+  "51814131329/kills-floor-0-3/kills-floor-0-3-short.json",
+  "51814131329/kills-floor-0-4/kills-floor-0-4-async.json",
+  "51814131329/kills-floor-0-5/kills-floor-0-5-sync.json",
+  "51814131329/kills-floor-0-pre/kills-floor-0-gate-result.json",
+  "51814131329/kills-floor-0-pre/kills-floor-0-gate.json",
+  "51814131329/kills-floor-0-pre/kills-floor-0-killfree-0-sync.json",
+  "51814131329/kills-floor-0-pre/kills-floor-0-killfree-1-async.json",
+  "51814131329/kills-floor-0-pre/kills-floor-0-killfree-2-short.json",
+  "51814131329/kills-floor-1-pre/kills-floor-1-gate-result.json",
+  "51814131329/kills-floor-1-pre/kills-floor-1-gate.json",
+  "51814131329/kills-floor-1-pre/kills-floor-1-killfree-0-async.json",
+  "51814131329/kills-floor-1-pre/kills-floor-1-killfree-1-short.json",
+  "51814131329/kills-floor-1-pre/kills-floor-1-killfree-2-sync.json",
+  "51814131329/kills-floor-2-pre/kills-floor-2-gate-result.json",
+  "51814131329/kills-floor-2-pre/kills-floor-2-gate.json",
+  "51814131329/kills-floor-2-pre/kills-floor-2-killfree-0-short.json",
+  "51814131329/kills-floor-2-pre/kills-floor-2-killfree-1-sync.json",
+  "51814131329/kills-floor-2-pre/kills-floor-2-killfree-2-async.json",
+  "51814131329/kills-floor-probe-0/kills-floor-probe-0.jsonl",
+  "51814131329/kills-floor-probe-1/kills-floor-probe-1.jsonl",
+  "51814131329/kills-floor-probe-2/kills-floor-probe-2.jsonl",
+  "51834561433/kills-floor-0-0/kills-floor-0-0-sync.json",
+  "51834561433/kills-floor-0-1/kills-floor-0-1-async.json",
+  "51834561433/kills-floor-0-2/kills-floor-0-2-short.json",
+  "51834561433/kills-floor-0-3/kills-floor-0-3-short.json",
+  "51834561433/kills-floor-0-4/kills-floor-0-4-async.json",
+  "51834561433/kills-floor-0-5/kills-floor-0-5-sync.json",
+  "51834561433/kills-floor-0-pre/kills-floor-0-gate-result.json",
+  "51834561433/kills-floor-0-pre/kills-floor-0-gate.json",
+  "51834561433/kills-floor-0-pre/kills-floor-0-killfree-0-sync.json",
+  "51834561433/kills-floor-0-pre/kills-floor-0-killfree-1-async.json",
+  "51834561433/kills-floor-0-pre/kills-floor-0-killfree-2-short.json",
+  "51834561433/kills-floor-1-pre/kills-floor-1-gate-result.json",
+  "51834561433/kills-floor-1-pre/kills-floor-1-gate.json",
+  "51834561433/kills-floor-1-pre/kills-floor-1-killfree-0-async.json",
+  "51834561433/kills-floor-1-pre/kills-floor-1-killfree-1-short.json",
+  "51834561433/kills-floor-1-pre/kills-floor-1-killfree-2-sync.json",
+  "51834561433/kills-floor-2-0/kills-floor-2-0-short.json",
+  "51834561433/kills-floor-2-1/kills-floor-2-1-sync.json",
+  "51834561433/kills-floor-2-2/kills-floor-2-2-async.json",
+  "51834561433/kills-floor-2-3/kills-floor-2-3-async.json",
+  "51834561433/kills-floor-2-4/kills-floor-2-4-sync.json",
+  "51834561433/kills-floor-2-5/kills-floor-2-5-short.json",
+  "51834561433/kills-floor-2-pre/kills-floor-2-gate-result.json",
+  "51834561433/kills-floor-2-pre/kills-floor-2-gate.json",
+  "51834561433/kills-floor-2-pre/kills-floor-2-killfree-0-short.json",
+  "51834561433/kills-floor-2-pre/kills-floor-2-killfree-1-sync.json",
+  "51834561433/kills-floor-2-pre/kills-floor-2-killfree-2-async.json",
+  "51834561433/kills-floor-probe-0/kills-floor-probe-0.jsonl",
+  "51834561433/kills-floor-probe-1/kills-floor-probe-1.jsonl",
+  "51834561433/kills-floor-probe-2/kills-floor-probe-2.jsonl"
+ ],
+ "description": {
+  "note": "description: reported, not scored, never on the verdict line (addendum 3); the text never defined a per-class F rule or how E1 to E4 scale to the short arm",
+  "F_per_job": {
+   "51814131329-0": {
+    "cpu_model": "Intel(R) Xeon(R) 6973P-C",
+    "disk_model": "MSFT NVMe Accelerator v1.0",
+    "async_mu_lo": 2.6441,
+    "async_mu_hi": 10.6499,
+    "async_slow_kills": 3
+   },
+   "51834561433-0": {
+    "cpu_model": "Intel(R) Xeon(R) 6973P-C",
+    "disk_model": "MSFT NVMe Accelerator v1.0",
+    "async_mu_lo": 2.9147,
+    "async_mu_hi": 11.2429,
+    "async_slow_kills": 2
+   },
+   "51834561433-2": {
+    "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "disk_model": "Virtual Disk",
+    "async_mu_lo": 3.0814,
+    "async_mu_hi": 11.0827,
+    "async_slow_kills": 3
+   }
+  },
+  "short_E1_to_E4": {
+   "short": {
+    "between_kills": 2,
+    "within_failovers": 16,
+    "term_span": 3258,
+    "kills": 3240,
+    "extra_elections": 18,
+    "between_per_kill": 0.00062,
+    "within_per_kill": 0.00494,
+    "terms_per_kill": 1.0056
+   },
+   "async": {
+    "between_kills": 3,
+    "within_failovers": 12,
+    "term_span": 3255,
+    "kills": 3240,
+    "extra_elections": 15,
+    "between_per_kill": 0.00093,
+    "within_per_kill": 0.0037,
+    "terms_per_kill": 1.0046
+   },
+   "reference_12_24_per_kill": {
+    "baseline_between": 0.01267,
+    "baseline_within": 0.00167,
+    "baseline_terms_per_kill": 1.0143,
+    "bound_between": 0.02067,
+    "bound_within": 0.004,
+    "bound_terms_per_kill": 1.0247
+   }
+  },
+  "unexcluded_slow_per_arm": {
+   "sync": 2,
+   "async": 15,
+   "short": 7
+  },
+  "stop_sigkill": {
+   "51814131329-0": {},
+   "51834561433-0": {},
+   "51834561433-2": {}
+  }
+ },
+ "dispatches": [
+  "51805907211",
+  "51814131329",
+  "51834561433"
+ ],
+ "problems": [],
+ "jobs": {
+  "51805907211-0": {
+   "dispatch": "51805907211",
+   "run": 0,
+   "order": [
+    "sync",
+    "async",
+    "short",
+    "short",
+    "async",
+    "sync"
+   ],
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "disk_model": "Virtual Disk",
+   "mount": {
+    "device": "/dev/root",
+    "mount": "/",
+    "fstype": "ext4",
+    "options": "rw,relatime,discard,journal_async_commit,nobarrier,errors=remount-ro,commit=30,data=writeback"
+   },
+   "host": "runnervmee2he",
+   "gate": {
+    "pass": false,
+    "stalls20": 0,
+    "reason": "0 stalls of 20 ms or more in the window (gate 7)",
+    "problem": null
+   },
+   "killfree": {
+    "sync": {
+     "usable": true,
+     "elections": 0,
+     "leaderless_samples": 0,
+     "samples": 151,
+     "minutes": 5.0
+    },
+    "async": {
+     "usable": true,
+     "elections": 0,
+     "leaderless_samples": 0,
+     "samples": 151,
+     "minutes": 5.0
+    },
+    "short": {
+     "usable": true,
+     "elections": 0,
+     "leaderless_samples": 0,
+     "samples": 151,
+     "minutes": 5.0
+    }
+   },
+   "status": "gated out"
+  },
+  "51805907211-1": {
+   "dispatch": "51805907211",
+   "run": 1,
+   "order": [
+    "async",
+    "short",
+    "sync",
+    "sync",
+    "short",
+    "async"
+   ],
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "disk_model": null,
+   "mount": {
+    "device": "/dev/mapper/cow-root",
+    "mount": "/",
+    "fstype": "ext4",
+    "options": "rw,relatime,discard,journal_async_commit,nobarrier,errors=remount-ro,commit=30,data=writeback"
+   },
+   "host": "ip-10-0-130-176",
+   "gate": {
+    "pass": false,
+    "stalls20": 0,
+    "reason": "0 stalls of 20 ms or more in the window (gate 7)",
+    "problem": null
+   },
+   "killfree": {
+    "async": {
+     "usable": true,
+     "elections": 0,
+     "leaderless_samples": 0,
+     "samples": 151,
+     "minutes": 5.0
+    },
+    "short": {
+     "usable": true,
+     "elections": 0,
+     "leaderless_samples": 0,
+     "samples": 151,
+     "minutes": 5.0
+    },
+    "sync": {
+     "usable": true,
+     "elections": 0,
+     "leaderless_samples": 0,
+     "samples": 151,
+     "minutes": 5.0
+    }
+   },
+   "status": "gated out"
+  },
+  "51805907211-2": {
+   "dispatch": "51805907211",
+   "run": 2,
+   "order": [
+    "short",
+    "sync",
+    "async",
+    "async",
+    "sync",
+    "short"
+   ],
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "disk_model": "Virtual Disk",
+   "mount": {
+    "device": "/dev/root",
+    "mount": "/",
+    "fstype": "ext4",
+    "options": "rw,relatime,discard,journal_async_commit,nobarrier,errors=remount-ro,commit=30,data=writeback"
+   },
+   "host": "runnervmee2he",
+   "gate": {
+    "pass": false,
+    "stalls20": 0,
+    "reason": "0 stalls of 20 ms or more in the window (gate 7)",
+    "problem": null
+   },
+   "killfree": {
+    "short": {
+     "usable": true,
+     "elections": 0,
+     "leaderless_samples": 0,
+     "samples": 151,
+     "minutes": 5.0
+    },
+    "sync": {
+     "usable": true,
+     "elections": 0,
+     "leaderless_samples": 0,
+     "samples": 151,
+     "minutes": 5.0
+    },
+    "async": {
+     "usable": true,
+     "elections": 0,
+     "leaderless_samples": 0,
+     "samples": 151,
+     "minutes": 5.0
+    }
+   },
+   "status": "gated out"
+  },
+  "51814131329-0": {
+   "dispatch": "51814131329",
+   "run": 0,
+   "order": [
+    "sync",
+    "async",
+    "short",
+    "short",
+    "async",
+    "sync"
+   ],
+   "cpu_model": "Intel(R) Xeon(R) 6973P-C",
+   "disk_model": "MSFT NVMe Accelerator v1.0",
+   "mount": {
+    "device": "/dev/root",
+    "mount": "/",
+    "fstype": "ext4",
+    "options": "rw,relatime,discard,journal_async_commit,nobarrier,errors=remount-ro,commit=30,data=writeback"
+   },
+   "host": "runnervmee2he",
+   "gate": {
+    "pass": true,
+    "stalls20": 66,
+    "reason": "66 stalls of 20 ms or more in the window (gate 7)",
+    "problem": null
+   },
+   "killfree": {
+    "sync": {
+     "usable": true,
+     "elections": 5,
+     "leaderless_samples": 0,
+     "samples": 151,
+     "minutes": 5.0
+    },
+    "async": {
+     "usable": true,
+     "elections": 0,
+     "leaderless_samples": 0,
+     "samples": 151,
+     "minutes": 5.0
+    },
+    "short": {
+     "usable": true,
+     "elections": 2,
+     "leaderless_samples": 0,
+     "samples": 151,
+     "minutes": 5.0
+    }
+   },
+   "problems": [],
+   "arms": {
+    "sync": {
+     "scored_kills": 1017,
+     "slow_kills": 0,
+     "slow_failover_ms": [],
+     "slow_untouched": 0,
+     "untouched_kills": 988,
+     "f0_median_ms": 64.3,
+     "load_hours": 0.5591,
+     "probe_stalls_20ms": 954,
+     "probe_rate_per_h": 1706.5,
+     "mu_lo": 2.087,
+     "mu_hi": 9.3772,
+     "unexcluded_slow": 0,
+     "blocks": [
+      {
+       "block": 0,
+       "scored": 508,
+       "slow": 0,
+       "unexcluded_slow": 0,
+       "elections": {
+        "between_kills": 5,
+        "within_failovers": 0,
+        "term_span": 545,
+        "kills": 540
+       },
+       "stop_sigkill": []
+      },
+      {
+       "block": 5,
+       "scored": 509,
+       "slow": 0,
+       "unexcluded_slow": 0,
+       "elections": {
+        "between_kills": 11,
+        "within_failovers": 0,
+        "term_span": 551,
+        "kills": 540
+       },
+       "stop_sigkill": []
+      }
+     ]
+    },
+    "async": {
+     "scored_kills": 1019,
+     "slow_kills": 3,
+     "slow_failover_ms": [
+      110.4,
+      114.2,
+      129.8
+     ],
+     "slow_untouched": 0,
+     "untouched_kills": 996,
+     "f0_median_ms": 64.5,
+     "load_hours": 0.5613,
+     "probe_stalls_20ms": 961,
+     "probe_rate_per_h": 1712.0,
+     "mu_lo": 2.6441,
+     "mu_hi": 10.6499,
+     "unexcluded_slow": 5,
+     "blocks": [
+      {
+       "block": 1,
+       "scored": 510,
+       "slow": 2,
+       "unexcluded_slow": 3,
+       "elections": {
+        "between_kills": 1,
+        "within_failovers": 3,
+        "term_span": 544,
+        "kills": 540
+       },
+       "stop_sigkill": []
+      },
+      {
+       "block": 4,
+       "scored": 509,
+       "slow": 1,
+       "unexcluded_slow": 2,
+       "elections": {
+        "between_kills": 0,
+        "within_failovers": 2,
+        "term_span": 542,
+        "kills": 540
+       },
+       "stop_sigkill": []
+      }
+     ]
+    },
+    "short": {
+     "scored_kills": 1018,
+     "slow_kills": 1,
+     "slow_failover_ms": [
+      129.1
+     ],
+     "slow_untouched": 0,
+     "untouched_kills": 1004,
+     "f0_median_ms": 27.2,
+     "load_hours": 0.5497,
+     "probe_stalls_20ms": 988,
+     "probe_rate_per_h": 1797.3,
+     "mu_lo": 0.1712,
+     "mu_hi": 0.6487,
+     "unexcluded_slow": 2,
+     "blocks": [
+      {
+       "block": 2,
+       "scored": 508,
+       "slow": 1,
+       "unexcluded_slow": 1,
+       "elections": {
+        "between_kills": 0,
+        "within_failovers": 4,
+        "term_span": 544,
+        "kills": 540
+       },
+       "stop_sigkill": []
+      },
+      {
+       "block": 3,
+       "scored": 510,
+       "slow": 0,
+       "unexcluded_slow": 1,
+       "elections": {
+        "between_kills": 0,
+        "within_failovers": 3,
+        "term_span": 543,
+        "kills": 540
+       },
+       "stop_sigkill": []
+      }
+     ]
+    }
+   },
+   "informative_rate_per_h": 1738.2,
+   "informative_on": "all scored blocks",
+   "status": "informative"
+  },
+  "51814131329-1": {
+   "dispatch": "51814131329",
+   "run": 1,
+   "order": [
+    "async",
+    "short",
+    "sync",
+    "sync",
+    "short",
+    "async"
+   ],
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "disk_model": null,
+   "mount": {
+    "device": "/dev/mapper/cow-root",
+    "mount": "/",
+    "fstype": "ext4",
+    "options": "rw,relatime,discard,journal_async_commit,nobarrier,errors=remount-ro,commit=30,data=writeback"
+   },
+   "host": "ip-10-0-130-82",
+   "gate": {
+    "pass": false,
+    "stalls20": 0,
+    "reason": "0 stalls of 20 ms or more in the window (gate 7)",
+    "problem": null
+   },
+   "killfree": {
+    "async": {
+     "usable": true,
+     "elections": 0,
+     "leaderless_samples": 0,
+     "samples": 151,
+     "minutes": 5.0
+    },
+    "short": {
+     "usable": true,
+     "elections": 0,
+     "leaderless_samples": 0,
+     "samples": 151,
+     "minutes": 5.0
+    },
+    "sync": {
+     "usable": true,
+     "elections": 0,
+     "leaderless_samples": 0,
+     "samples": 151,
+     "minutes": 5.0
+    }
+   },
+   "status": "gated out"
+  },
+  "51814131329-2": {
+   "dispatch": "51814131329",
+   "run": 2,
+   "order": [
+    "short",
+    "sync",
+    "async",
+    "async",
+    "sync",
+    "short"
+   ],
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "disk_model": null,
+   "mount": {
+    "device": "/dev/mapper/cow-root",
+    "mount": "/",
+    "fstype": "ext4",
+    "options": "rw,relatime,discard,journal_async_commit,nobarrier,errors=remount-ro,commit=30,data=writeback"
+   },
+   "host": "ip-10-0-134-235",
+   "gate": {
+    "pass": false,
+    "stalls20": 0,
+    "reason": "0 stalls of 20 ms or more in the window (gate 7)",
+    "problem": null
+   },
+   "killfree": {
+    "short": {
+     "usable": true,
+     "elections": 0,
+     "leaderless_samples": 0,
+     "samples": 151,
+     "minutes": 5.0
+    },
+    "sync": {
+     "usable": true,
+     "elections": 0,
+     "leaderless_samples": 0,
+     "samples": 151,
+     "minutes": 5.0
+    },
+    "async": {
+     "usable": true,
+     "elections": 0,
+     "leaderless_samples": 0,
+     "samples": 151,
+     "minutes": 5.0
+    }
+   },
+   "status": "gated out"
+  },
+  "51834561433-0": {
+   "dispatch": "51834561433",
+   "run": 0,
+   "order": [
+    "sync",
+    "async",
+    "short",
+    "short",
+    "async",
+    "sync"
+   ],
+   "cpu_model": "Intel(R) Xeon(R) 6973P-C",
+   "disk_model": "MSFT NVMe Accelerator v1.0",
+   "mount": {
+    "device": "/dev/root",
+    "mount": "/",
+    "fstype": "ext4",
+    "options": "rw,relatime,discard,journal_async_commit,nobarrier,errors=remount-ro,commit=30,data=writeback"
+   },
+   "host": "runnervmee2he",
+   "gate": {
+    "pass": true,
+    "stalls20": 68,
+    "reason": "68 stalls of 20 ms or more in the window (gate 7)",
+    "problem": null
+   },
+   "killfree": {
+    "sync": {
+     "usable": true,
+     "elections": 2,
+     "leaderless_samples": 0,
+     "samples": 151,
+     "minutes": 5.0
+    },
+    "async": {
+     "usable": true,
+     "elections": 0,
+     "leaderless_samples": 0,
+     "samples": 151,
+     "minutes": 5.0
+    },
+    "short": {
+     "usable": true,
+     "elections": 0,
+     "leaderless_samples": 0,
+     "samples": 151,
+     "minutes": 5.0
+    }
+   },
+   "problems": [],
+   "arms": {
+    "sync": {
+     "scored_kills": 1018,
+     "slow_kills": 0,
+     "slow_failover_ms": [],
+     "slow_untouched": 0,
+     "untouched_kills": 991,
+     "f0_median_ms": 65.8,
+     "load_hours": 0.5573,
+     "probe_stalls_20ms": 955,
+     "probe_rate_per_h": 1713.7,
+     "mu_lo": 2.7476,
+     "mu_hi": 11.2909,
+     "unexcluded_slow": 1,
+     "blocks": [
+      {
+       "block": 0,
+       "scored": 509,
+       "slow": 0,
+       "unexcluded_slow": 0,
+       "elections": {
+        "between_kills": 5,
+        "within_failovers": 0,
+        "term_span": 545,
+        "kills": 540
+       },
+       "stop_sigkill": []
+      },
+      {
+       "block": 5,
+       "scored": 509,
+       "slow": 0,
+       "unexcluded_slow": 1,
+       "elections": {
+        "between_kills": 12,
+        "within_failovers": 0,
+        "term_span": 552,
+        "kills": 540
+       },
+       "stop_sigkill": []
+      }
+     ]
+    },
+    "async": {
+     "scored_kills": 1019,
+     "slow_kills": 2,
+     "slow_failover_ms": [
+      130.3,
+      153.8
+     ],
+     "slow_untouched": 0,
+     "untouched_kills": 1005,
+     "f0_median_ms": 65.2,
+     "load_hours": 0.5595,
+     "probe_stalls_20ms": 962,
+     "probe_rate_per_h": 1719.5,
+     "mu_lo": 2.9147,
+     "mu_hi": 11.2429,
+     "unexcluded_slow": 4,
+     "blocks": [
+      {
+       "block": 1,
+       "scored": 509,
+       "slow": 1,
+       "unexcluded_slow": 2,
+       "elections": {
+        "between_kills": 0,
+        "within_failovers": 4,
+        "term_span": 544,
+        "kills": 540
+       },
+       "stop_sigkill": []
+      },
+      {
+       "block": 4,
+       "scored": 510,
+       "slow": 1,
+       "unexcluded_slow": 2,
+       "elections": {
+        "between_kills": 2,
+        "within_failovers": 1,
+        "term_span": 543,
+        "kills": 540
+       },
+       "stop_sigkill": []
+      }
+     ]
+    },
+    "short": {
+     "scored_kills": 1017,
+     "slow_kills": 2,
+     "slow_failover_ms": [
+      105.8,
+      125.7
+     ],
+     "slow_untouched": 0,
+     "untouched_kills": 999,
+     "f0_median_ms": 27.7,
+     "load_hours": 0.5483,
+     "probe_stalls_20ms": 976,
+     "probe_rate_per_h": 1780.0,
+     "mu_lo": 0.1932,
+     "mu_hi": 0.6362,
+     "unexcluded_slow": 2,
+     "blocks": [
+      {
+       "block": 2,
+       "scored": 508,
+       "slow": 1,
+       "unexcluded_slow": 1,
+       "elections": {
+        "between_kills": 0,
+        "within_failovers": 1,
+        "term_span": 541,
+        "kills": 540
+       },
+       "stop_sigkill": []
+      },
+      {
+       "block": 3,
+       "scored": 509,
+       "slow": 1,
+       "unexcluded_slow": 1,
+       "elections": {
+        "between_kills": 0,
+        "within_failovers": 4,
+        "term_span": 544,
+        "kills": 540
+       },
+       "stop_sigkill": []
+      }
+     ]
+    }
+   },
+   "informative_rate_per_h": 1737.4,
+   "informative_on": "all scored blocks",
+   "status": "informative"
+  },
+  "51834561433-1": {
+   "dispatch": "51834561433",
+   "run": 1,
+   "order": [
+    "async",
+    "short",
+    "sync",
+    "sync",
+    "short",
+    "async"
+   ],
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "disk_model": null,
+   "mount": {
+    "device": "/dev/mapper/cow-root",
+    "mount": "/",
+    "fstype": "ext4",
+    "options": "rw,relatime,discard,journal_async_commit,nobarrier,errors=remount-ro,commit=30,data=writeback"
+   },
+   "host": "ip-10-0-141-150",
+   "gate": {
+    "pass": false,
+    "stalls20": 0,
+    "reason": "0 stalls of 20 ms or more in the window (gate 7)",
+    "problem": null
+   },
+   "killfree": {
+    "async": {
+     "usable": true,
+     "elections": 0,
+     "leaderless_samples": 0,
+     "samples": 151,
+     "minutes": 5.0
+    },
+    "short": {
+     "usable": true,
+     "elections": 0,
+     "leaderless_samples": 0,
+     "samples": 151,
+     "minutes": 5.0
+    },
+    "sync": {
+     "usable": true,
+     "elections": 0,
+     "leaderless_samples": 0,
+     "samples": 151,
+     "minutes": 5.0
+    }
+   },
+   "status": "gated out"
+  },
+  "51834561433-2": {
+   "dispatch": "51834561433",
+   "run": 2,
+   "order": [
+    "short",
+    "sync",
+    "async",
+    "async",
+    "sync",
+    "short"
+   ],
+   "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+   "disk_model": "Virtual Disk",
+   "mount": {
+    "device": "/dev/root",
+    "mount": "/",
+    "fstype": "ext4",
+    "options": "rw,relatime,discard,journal_async_commit,nobarrier,errors=remount-ro,commit=30,data=writeback"
+   },
+   "host": "runnervmee2he",
+   "gate": {
+    "pass": true,
+    "stalls20": 61,
+    "reason": "61 stalls of 20 ms or more in the window (gate 7)",
+    "problem": null
+   },
+   "killfree": {
+    "short": {
+     "usable": true,
+     "elections": 2,
+     "leaderless_samples": 0,
+     "samples": 151,
+     "minutes": 5.0
+    },
+    "sync": {
+     "usable": true,
+     "elections": 0,
+     "leaderless_samples": 0,
+     "samples": 151,
+     "minutes": 5.0
+    },
+    "async": {
+     "usable": true,
+     "elections": 0,
+     "leaderless_samples": 0,
+     "samples": 151,
+     "minutes": 5.0
+    }
+   },
+   "problems": [],
+   "arms": {
+    "sync": {
+     "scored_kills": 1020,
+     "slow_kills": 1,
+     "slow_failover_ms": [
+      135.7
+     ],
+     "slow_untouched": 0,
+     "untouched_kills": 999,
+     "f0_median_ms": 65.6,
+     "load_hours": 0.5712,
+     "probe_stalls_20ms": 848,
+     "probe_rate_per_h": 1484.6,
+     "mu_lo": 1.7333,
+     "mu_hi": 8.3696,
+     "unexcluded_slow": 1,
+     "blocks": [
+      {
+       "block": 1,
+       "scored": 510,
+       "slow": 1,
+       "unexcluded_slow": 1,
+       "elections": {
+        "between_kills": 2,
+        "within_failovers": 0,
+        "term_span": 542,
+        "kills": 540
+       },
+       "stop_sigkill": []
+      },
+      {
+       "block": 4,
+       "scored": 510,
+       "slow": 0,
+       "unexcluded_slow": 0,
+       "elections": {
+        "between_kills": 7,
+        "within_failovers": 0,
+        "term_span": 547,
+        "kills": 540
+       },
+       "stop_sigkill": []
+      }
+     ]
+    },
+    "async": {
+     "scored_kills": 1020,
+     "slow_kills": 3,
+     "slow_failover_ms": [
+      101.0,
+      112.5,
+      122.5
+     ],
+     "slow_untouched": 1,
+     "untouched_kills": 993,
+     "f0_median_ms": 65.3,
+     "load_hours": 0.5723,
+     "probe_stalls_20ms": 942,
+     "probe_rate_per_h": 1645.9,
+     "mu_lo": 3.0814,
+     "mu_hi": 11.0827,
+     "unexcluded_slow": 6,
+     "blocks": [
+      {
+       "block": 2,
+       "scored": 510,
+       "slow": 0,
+       "unexcluded_slow": 3,
+       "elections": {
+        "between_kills": 0,
+        "within_failovers": 2,
+        "term_span": 542,
+        "kills": 540
+       },
+       "stop_sigkill": []
+      },
+      {
+       "block": 3,
+       "scored": 510,
+       "slow": 3,
+       "unexcluded_slow": 3,
+       "elections": {
+        "between_kills": 0,
+        "within_failovers": 0,
+        "term_span": 540,
+        "kills": 540
+       },
+       "stop_sigkill": []
+      }
+     ]
+    },
+    "short": {
+     "scored_kills": 1019,
+     "slow_kills": 3,
+     "slow_failover_ms": [
+      101.6,
+      108.5,
+      250.5
+     ],
+     "slow_untouched": 0,
+     "untouched_kills": 994,
+     "f0_median_ms": 28.4,
+     "load_hours": 0.5618,
+     "probe_stalls_20ms": 964,
+     "probe_rate_per_h": 1715.8,
+     "mu_lo": 1.1022,
+     "mu_hi": 1.8691,
+     "unexcluded_slow": 3,
+     "blocks": [
+      {
+       "block": 0,
+       "scored": 509,
+       "slow": 0,
+       "unexcluded_slow": 0,
+       "elections": {
+        "between_kills": 2,
+        "within_failovers": 0,
+        "term_span": 542,
+        "kills": 540
+       },
+       "stop_sigkill": []
+      },
+      {
+       "block": 5,
+       "scored": 510,
+       "slow": 3,
+       "unexcluded_slow": 3,
+       "elections": {
+        "between_kills": 0,
+        "within_failovers": 4,
+        "term_span": 544,
+        "kills": 540
+       },
+       "stop_sigkill": []
+      }
+     ]
+    }
+   },
+   "informative_rate_per_h": 1615.0,
+   "informative_on": "all scored blocks",
+   "status": "informative"
+  }
+ },
+ "informative_jobs": [
+  "51814131329-0",
+  "51834561433-0",
+  "51834561433-2"
+ ],
+ "arms": {
+  "sync": {
+   "scored_kills": 3055,
+   "slow_kills": 1,
+   "mu_lo": 6.5679,
+   "mu_hi": 29.0377,
+   "killfree_jobs": 3,
+   "killfree_minutes": 15.0,
+   "killfree_elections": 7,
+   "spurious_elections_per_h": 28.0
+  },
+  "async": {
+   "scored_kills": 3058,
+   "slow_kills": 8,
+   "mu_lo": 8.6402,
+   "mu_hi": 32.975500000000004,
+   "killfree_jobs": 3,
+   "killfree_minutes": 15.0,
+   "killfree_elections": 0,
+   "spurious_elections_per_h": 0.0
+  },
+  "short": {
+   "scored_kills": 3054,
+   "slow_kills": 6,
+   "mu_lo": 1.4666000000000001,
+   "mu_hi": 3.154,
+   "killfree_jobs": 3,
+   "killfree_minutes": 15.0,
+   "killfree_elections": 4,
+   "spurious_elections_per_h": 16.0
+  }
+ },
+ "verdict": "informative",
+ "claims": {
+  "F": {
+   "mu_lo": 8.6402,
+   "mu_hi": 32.975500000000004,
+   "mu_lo_over_model_error": 5.7601,
+   "observed": 8,
+   "p_at_or_below": 0.870991,
+   "verdict": "held",
+   "above_mu_hi": false
+  },
+  "P_sync_over_async": {
+   "hi": 1,
+   "lo": 8,
+   "split_p": 0.998047,
+   "fires": false,
+   "verdict": "no difference shown"
+  },
+  "P_async_over_short": {
+   "hi": 8,
+   "lo": 6,
+   "split_p": 0.395264,
+   "fires": false,
+   "verdict": "no difference shown"
+  },
+  "short_elections": {
+   "hi": 4,
+   "lo": 0,
+   "split_p": 0.0625,
+   "fires": false,
+   "verdict": "not shown unusable"
+  },
+  "rows": {
+   "sync": {
+    "met": false,
+    "line": "this run did not meet the row",
+    "spurious_elections_per_h": 28.0,
+    "async_spurious_elections_per_h": 0.0
+   },
+   "async": {
+    "met": false,
+    "line": "this run did not meet the row",
+    "spurious_elections_per_h": 0.0,
+    "async_spurious_elections_per_h": 0.0
+   },
+   "short": {
+    "met": false,
+    "line": "this run did not meet the row (short arm: separate, dated line)",
+    "spurious_elections_per_h": 16.0,
+    "async_spurious_elections_per_h": 0.0
+   }
+  }
+ },
+ "dir": "bench/results/failover-floor-8ca9afd"
+}

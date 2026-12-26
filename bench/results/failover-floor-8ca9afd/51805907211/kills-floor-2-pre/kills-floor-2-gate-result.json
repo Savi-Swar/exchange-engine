@@ -1,0 +1,13 @@
+{
+ "t0_ns": 96353801565,
+ "window_ns": [
+  141353801565,
+  276353801565
+ ],
+ "kills": 100,
+ "covered": true,
+ "stalls20": 0,
+ "gate_n": 7,
+ "pass": false,
+ "reason": "0 stalls of 20 ms or more in the window (gate 7)"
+}

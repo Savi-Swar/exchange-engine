@@ -1,0 +1,4356 @@
+{
+ "arm": "sync",
+ "tick_ms": 5,
+ "seconds": 300.0,
+ "t_start_ns": 892158345816,
+ "t_load_ns": 892284197617,
+ "t_stop_ns": 1192512342960,
+ "acked": 173731,
+ "failed_calls": 0,
+ "replicas": [
+  {
+   "term": 1,
+   "role": "leader",
+   "dropped_ticks": 86,
+   "pass": {
+    "count": 953376,
+    "sum_ns": 89706646432,
+    "hist": [
+     4,
+     127733,
+     106341,
+     6260,
+     15621,
+     2091,
+     244128,
+     103467,
+     342358,
+     5048,
+     128,
+     93,
+     46,
+     32,
+     12,
+     10,
+     4,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "term": 1,
+   "role": "follower",
+   "dropped_ticks": 66,
+   "pass": {
+    "count": 415774,
+    "sum_ns": 66423854308,
+    "hist": [
+     0,
+     13695,
+     41412,
+     4256,
+     5078,
+     3484,
+     474,
+     385,
+     338161,
+     8551,
+     107,
+     83,
+     41,
+     24,
+     7,
+     11,
+     5,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "term": 1,
+   "role": "follower",
+   "dropped_ticks": 77,
+   "pass": {
+    "count": 416370,
+    "sum_ns": 66261301271,
+    "hist": [
+     0,
+     11588,
+     44058,
+     4323,
+     4911,
+     3633,
+     463,
+     488,
+     337213,
+     9410,
+     105,
+     94,
+     43,
+     19,
+     5,
+     8,
+     9,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   }
+  }
+ ],
+ "stop_sigkill": [],
+ "samples": [
+  [
+   892284195585,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   894286151216,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   896287795379,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   898289468784,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   900290906147,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   902292591105,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   904294230528,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   906295787269,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   908297232106,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   910298712299,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   912300242674,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   914301903121,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   916303424597,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   918305087082,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   920306879112,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   922308384810,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   924309803775,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   926311592740,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   928313078368,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   930314502469,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   932315950576,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   934317635177,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   936319210989,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   938320756194,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   940322245471,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   942323908355,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   944325563571,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   946326948447,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   948328467439,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   950329817548,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   952331319593,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   954332866010,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   956334355354,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   958336040739,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   960337562989,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   962339234938,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   964340648262,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   966342142776,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   968343573714,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   970345178826,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   972346664352,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   974348400587,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   976349861702,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   978351400679,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   980353028351,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   982354579487,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   984356158274,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   986357732984,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   988359146900,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   990360681200,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   992362118308,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   994363685956,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   996365185112,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   998366739449,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1000368345086,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1002369783534,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1004371255821,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1006372711126,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1008374214243,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1010375713480,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1012377149883,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1014378615386,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1016380132239,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1018381545301,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1020383190480,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1022384796190,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1024386344767,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1026387830804,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1028389491862,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1030390937724,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1032392624553,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1034394181241,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1036395579521,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1038397018153,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1040398319955,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1042399850712,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1044401389289,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1046402879530,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1048404447614,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1050406243237,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1052407753758,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1054409342658,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1056410786689,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1058412192761,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1060413755005,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1062415284364,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1064416891165,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1066418616521,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1068420147102,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1070421598041,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1072423144762,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1074424378565,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1076425977894,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1078427457617,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1080428909409,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1082430411189,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1084431946848,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1086433205726,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1088434672313,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1090436099676,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1092437744423,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1094439059482,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1096440629143,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1098442131865,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1100443480690,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1102445085489,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1104446531544,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1106448022986,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1108449420208,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1110451046109,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1112452680130,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1114454253315,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1116455917103,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1118457385374,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1120458875525,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1122460397073,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1124461758730,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1126463424308,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1128464963084,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1130466342477,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1132467786370,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1134469591042,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1136470894540,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1138472577518,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1140473927373,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1142475462193,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1144476726704,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1146478347319,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1148479820087,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1150481246554,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1152482725673,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1154484282697,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1156485659495,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1158487058558,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1160488371018,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1162489886689,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1164491250806,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1166492717792,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1168494126489,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1170495759118,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1172497281793,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1174498680160,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1176499979160,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1178501409351,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1180502850230,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1182504239434,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1184505989780,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1186507429983,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1188508958394,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1190510323824,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ],
+  [
+   1192511844451,
+   [
+    [
+     1,
+     "leader"
+    ],
+    [
+     1,
+     "follower"
+    ],
+    [
+     1,
+     "follower"
+    ]
+   ]
+  ]
+ ],
+ "elections": 0,
+ "leaderless_samples": 0,
+ "slow_passes": [
+  [
+   {
+    "replica": 0,
+    "t_ns": 892284936389,
+    "late_us": 0,
+    "pass_us": 44929,
+    "step_us": 5,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 3886,
+    "send_us": 13,
+    "restore_us": 0,
+    "apply_us": 1,
+    "image_us": 0,
+    "extend_us": 41012,
+    "cpu_us": 142,
+    "vcsw": 2,
+    "ivcsw": 0,
+    "role": "L",
+    "term": 1,
+    "other_us": 12
+   },
+   {
+    "replica": 0,
+    "t_ns": 892329896856,
+    "late_us": 44108,
+    "pass_us": 3,
+    "step_us": 2,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 0,
+    "send_us": 0,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 3,
+    "vcsw": 0,
+    "ivcsw": 0,
+    "role": "L",
+    "term": 1,
+    "other_us": 1
+   },
+   {
+    "replica": 0,
+    "t_ns": 892344586942,
+    "late_us": 0,
+    "pass_us": 41339,
+    "step_us": 2,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 41317,
+    "send_us": 13,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 103,
+    "vcsw": 1,
+    "ivcsw": 0,
+    "role": "L",
+    "term": 1,
+    "other_us": 7
+   },
+   {
+    "replica": 0,
+    "t_ns": 892385961014,
+    "late_us": 40172,
+    "pass_us": 3,
+    "step_us": 2,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 0,
+    "send_us": 0,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 3,
+    "vcsw": 0,
+    "ivcsw": 0,
+    "role": "L",
+    "term": 1,
+    "other_us": 1
+   },
+   {
+    "replica": 0,
+    "t_ns": 892390964505,
+    "late_us": 0,
+    "pass_us": 43223,
+    "step_us": 4,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 43202,
+    "send_us": 12,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 175,
+    "vcsw": 2,
+    "ivcsw": 0,
+    "role": "L",
+    "term": 1,
+    "other_us": 5
+   },
+   {
+    "replica": 0,
+    "t_ns": 892434216500,
+    "late_us": 38428,
+    "pass_us": 3,
+    "step_us": 2,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 0,
+    "send_us": 0,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 3,
+    "vcsw": 0,
+    "ivcsw": 0,
+    "role": "L",
+    "term": 1,
+    "other_us": 1
+   },
+   {
+    "replica": 0,
+    "t_ns": 926325128496,
+    "late_us": 0,
+    "pass_us": 22753,
+    "step_us": 3,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 22729,
+    "send_us": 13,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 134,
+    "vcsw": 1,
+    "ivcsw": 0,
+    "role": "L",
+    "term": 1,
+    "other_us": 8
+   },
+   {
+    "replica": 0,
+    "t_ns": 926347904664,
+    "late_us": 22116,
+    "pass_us": 4,
+    "step_us": 3,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 0,
+    "send_us": 0,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 4,
+    "vcsw": 0,
+    "ivcsw": 0,
+    "role": "L",
+    "term": 1,
+    "other_us": 1
+   },
+   {
+    "replica": 0,
+    "t_ns": 950003120069,
+    "late_us": 0,
+    "pass_us": 34953,
+    "step_us": 1,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 34932,
+    "send_us": 10,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 99,
+    "vcsw": 1,
+    "ivcsw": 0,
+    "role": "L",
+    "term": 1,
+    "other_us": 10
+   },
+   {
+    "replica": 0,
+    "t_ns": 950038116413,
+    "late_us": 32328,
+    "pass_us": 33,
+    "step_us": 2,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 0,
+    "send_us": 1,
+    "restore_us": 0,
+    "apply_us": 29,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 33,
+    "vcsw": 0,
+    "ivcsw": 0,
+    "role": "L",
+    "term": 1,
+    "other_us": 1
+   },
+   {
+    "replica": 0,
+    "t_ns": 978718682077,
+    "late_us": 0,
+    "pass_us": 21486,
+    "step_us": 2,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 21469,
+    "send_us": 9,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 149,
+    "vcsw": 1,
+    "ivcsw": 0,
+    "role": "L",
+    "term": 1,
+    "other_us": 6
+   },
+   {
+    "replica": 0,
+    "t_ns": 1049194715674,
+    "late_us": 0,
+    "pass_us": 31023,
+    "step_us": 1,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 30998,
+    "send_us": 15,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 82,
+    "vcsw": 1,
+    "ivcsw": 0,
+    "role": "L",
+    "term": 1,
+    "other_us": 9
+   },
+   {
+    "replica": 0,
+    "t_ns": 1049225776017,
+    "late_us": 29987,
+    "pass_us": 3,
+    "step_us": 2,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 0,
+    "send_us": 0,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 3,
+    "vcsw": 0,
+    "ivcsw": 0,
+    "role": "L",
+    "term": 1,
+    "other_us": 1
+   },
+   {
+    "replica": 0,
+    "t_ns": 1094575933597,
+    "late_us": 0,
+    "pass_us": 23742,
+    "step_us": 1,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 23717,
+    "send_us": 15,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 76,
+    "vcsw": 1,
+    "ivcsw": 0,
+    "role": "L",
+    "term": 1,
+    "other_us": 9
+   },
+   {
+    "replica": 0,
+    "t_ns": 1094610721854,
+    "late_us": 0,
+    "pass_us": 22949,
+    "step_us": 1,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 22931,
+    "send_us": 11,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 59,
+    "vcsw": 1,
+    "ivcsw": 0,
+    "role": "L",
+    "term": 1,
+    "other_us": 6
+   },
+   {
+    "replica": 0,
+    "t_ns": 1094633689034,
+    "late_us": 22900,
+    "pass_us": 25,
+    "step_us": 4,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 0,
+    "send_us": 20,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 10,
+    "vcsw": 1,
+    "ivcsw": 0,
+    "role": "L",
+    "term": 1,
+    "other_us": 1
+   },
+   {
+    "replica": 0,
+    "t_ns": 1123434506856,
+    "late_us": 0,
+    "pass_us": 23315,
+    "step_us": 3,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 23288,
+    "send_us": 14,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 107,
+    "vcsw": 1,
+    "ivcsw": 0,
+    "role": "L",
+    "term": 1,
+    "other_us": 10
+   },
+   {
+    "replica": 0,
+    "t_ns": 1123457848091,
+    "late_us": 22059,
+    "pass_us": 5,
+    "step_us": 4,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 0,
+    "send_us": 0,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 5,
+    "vcsw": 0,
+    "ivcsw": 0,
+    "role": "L",
+    "term": 1,
+    "other_us": 1
+   },
+   {
+    "replica": 0,
+    "t_ns": 1141325696675,
+    "late_us": 0,
+    "pass_us": 32622,
+    "step_us": 2,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 32598,
+    "send_us": 13,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 88,
+    "vcsw": 1,
+    "ivcsw": 0,
+    "role": "L",
+    "term": 1,
+    "other_us": 9
+   },
+   {
+    "replica": 0,
+    "t_ns": 1141358354598,
+    "late_us": 32566,
+    "pass_us": 3,
+    "step_us": 1,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 0,
+    "send_us": 0,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 3,
+    "vcsw": 0,
+    "ivcsw": 0,
+    "role": "L",
+    "term": 1,
+    "other_us": 2
+   }
+  ],
+  [
+   {
+    "replica": 1,
+    "t_ns": 926291941124,
+    "late_us": 0,
+    "pass_us": 32377,
+    "step_us": 3,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 32343,
+    "send_us": 5,
+    "restore_us": 0,
+    "apply_us": 14,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 150,
+    "vcsw": 1,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 12
+   },
+   {
+    "replica": 1,
+    "t_ns": 926324347597,
+    "late_us": 27791,
+    "pass_us": 8,
+    "step_us": 4,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 0,
+    "send_us": 3,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 8,
+    "vcsw": 0,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 1
+   },
+   {
+    "replica": 1,
+    "t_ns": 957011902456,
+    "late_us": 0,
+    "pass_us": 34160,
+    "step_us": 3,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 34132,
+    "send_us": 6,
+    "restore_us": 0,
+    "apply_us": 7,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 74,
+    "vcsw": 1,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 12
+   },
+   {
+    "replica": 1,
+    "t_ns": 957046080178,
+    "late_us": 29523,
+    "pass_us": 6,
+    "step_us": 3,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 0,
+    "send_us": 3,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 7,
+    "vcsw": 0,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 0
+   },
+   {
+    "replica": 1,
+    "t_ns": 978699165604,
+    "late_us": 0,
+    "pass_us": 40978,
+    "step_us": 3,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 40948,
+    "send_us": 6,
+    "restore_us": 0,
+    "apply_us": 10,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 61,
+    "vcsw": 1,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 11
+   },
+   {
+    "replica": 1,
+    "t_ns": 978740191279,
+    "late_us": 38634,
+    "pass_us": 5,
+    "step_us": 4,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 0,
+    "send_us": 0,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 4,
+    "vcsw": 0,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 1
+   },
+   {
+    "replica": 1,
+    "t_ns": 987741933664,
+    "late_us": 0,
+    "pass_us": 25863,
+    "step_us": 5,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 25836,
+    "send_us": 7,
+    "restore_us": 0,
+    "apply_us": 4,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 159,
+    "vcsw": 1,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 11
+   },
+   {
+    "replica": 1,
+    "t_ns": 987767820623,
+    "late_us": 21264,
+    "pass_us": 3,
+    "step_us": 2,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 0,
+    "send_us": 0,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 3,
+    "vcsw": 0,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 1
+   },
+   {
+    "replica": 1,
+    "t_ns": 1007719598063,
+    "late_us": 0,
+    "pass_us": 36176,
+    "step_us": 3,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 36149,
+    "send_us": 5,
+    "restore_us": 0,
+    "apply_us": 6,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 79,
+    "vcsw": 1,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 13
+   },
+   {
+    "replica": 1,
+    "t_ns": 1007755808098,
+    "late_us": 34251,
+    "pass_us": 10,
+    "step_us": 4,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 0,
+    "send_us": 4,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 10,
+    "vcsw": 0,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 2
+   },
+   {
+    "replica": 1,
+    "t_ns": 1018449782282,
+    "late_us": 0,
+    "pass_us": 42086,
+    "step_us": 13,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 42053,
+    "send_us": 6,
+    "restore_us": 0,
+    "apply_us": 5,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 51,
+    "vcsw": 1,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 9
+   },
+   {
+    "replica": 1,
+    "t_ns": 1018491905390,
+    "late_us": 40348,
+    "pass_us": 6,
+    "step_us": 4,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 0,
+    "send_us": 1,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 6,
+    "vcsw": 0,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 1
+   },
+   {
+    "replica": 1,
+    "t_ns": 1037327821168,
+    "late_us": 0,
+    "pass_us": 27917,
+    "step_us": 3,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 27891,
+    "send_us": 7,
+    "restore_us": 0,
+    "apply_us": 6,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 128,
+    "vcsw": 1,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 10
+   },
+   {
+    "replica": 1,
+    "t_ns": 1037355766590,
+    "late_us": 24210,
+    "pass_us": 4,
+    "step_us": 3,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 0,
+    "send_us": 0,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 4,
+    "vcsw": 0,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 1
+   },
+   {
+    "replica": 1,
+    "t_ns": 1049166243156,
+    "late_us": 0,
+    "pass_us": 27626,
+    "step_us": 2,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 27595,
+    "send_us": 7,
+    "restore_us": 0,
+    "apply_us": 11,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 95,
+    "vcsw": 1,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 11
+   },
+   {
+    "replica": 1,
+    "t_ns": 1049193903457,
+    "late_us": 27346,
+    "pass_us": 5,
+    "step_us": 4,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 0,
+    "send_us": 0,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 5,
+    "vcsw": 0,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 1
+   },
+   {
+    "replica": 1,
+    "t_ns": 1065969774229,
+    "late_us": 0,
+    "pass_us": 29935,
+    "step_us": 18,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 29885,
+    "send_us": 9,
+    "restore_us": 0,
+    "apply_us": 11,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 97,
+    "vcsw": 1,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 12
+   },
+   {
+    "replica": 1,
+    "t_ns": 1065999730635,
+    "late_us": 28174,
+    "pass_us": 4,
+    "step_us": 3,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 0,
+    "send_us": 0,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 4,
+    "vcsw": 0,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 1
+   },
+   {
+    "replica": 1,
+    "t_ns": 1079885255666,
+    "late_us": 0,
+    "pass_us": 44966,
+    "step_us": 3,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 44929,
+    "send_us": 9,
+    "restore_us": 0,
+    "apply_us": 14,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 74,
+    "vcsw": 1,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 11
+   },
+   {
+    "replica": 1,
+    "t_ns": 1079930245983,
+    "late_us": 43689,
+    "pass_us": 6,
+    "step_us": 3,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 0,
+    "send_us": 2,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 6,
+    "vcsw": 0,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 1
+   },
+   {
+    "replica": 1,
+    "t_ns": 1110613675472,
+    "late_us": 0,
+    "pass_us": 27970,
+    "step_us": 3,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 27944,
+    "send_us": 7,
+    "restore_us": 0,
+    "apply_us": 6,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 123,
+    "vcsw": 1,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 10
+   },
+   {
+    "replica": 1,
+    "t_ns": 1110641680236,
+    "late_us": 25123,
+    "pass_us": 8,
+    "step_us": 5,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 0,
+    "send_us": 1,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 8,
+    "vcsw": 0,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 2
+   },
+   {
+    "replica": 1,
+    "t_ns": 1123408822421,
+    "late_us": 0,
+    "pass_us": 24814,
+    "step_us": 4,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 24784,
+    "send_us": 10,
+    "restore_us": 0,
+    "apply_us": 5,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 88,
+    "vcsw": 1,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 11
+   },
+   {
+    "replica": 1,
+    "t_ns": 1123433664665,
+    "late_us": 22108,
+    "pass_us": 4,
+    "step_us": 3,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 0,
+    "send_us": 0,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 4,
+    "vcsw": 0,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 1
+   },
+   {
+    "replica": 1,
+    "t_ns": 1152043327284,
+    "late_us": 0,
+    "pass_us": 30320,
+    "step_us": 4,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 30268,
+    "send_us": 8,
+    "restore_us": 0,
+    "apply_us": 12,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 108,
+    "vcsw": 1,
+    "ivcsw": 1,
+    "role": "F",
+    "term": 1,
+    "other_us": 28
+   },
+   {
+    "replica": 1,
+    "t_ns": 1152073678490,
+    "late_us": 27121,
+    "pass_us": 6,
+    "step_us": 5,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 0,
+    "send_us": 0,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 6,
+    "vcsw": 0,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 1
+   },
+   {
+    "replica": 1,
+    "t_ns": 1180598264430,
+    "late_us": 0,
+    "pass_us": 21318,
+    "step_us": 2,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 21286,
+    "send_us": 7,
+    "restore_us": 0,
+    "apply_us": 11,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 94,
+    "vcsw": 1,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 12
+   }
+  ],
+  [
+   {
+    "replica": 2,
+    "t_ns": 926291972973,
+    "late_us": 0,
+    "pass_us": 33824,
+    "step_us": 6,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 33788,
+    "send_us": 8,
+    "restore_us": 0,
+    "apply_us": 12,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 73,
+    "vcsw": 1,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 10
+   },
+   {
+    "replica": 2,
+    "t_ns": 926325818341,
+    "late_us": 30201,
+    "pass_us": 6,
+    "step_us": 4,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 0,
+    "send_us": 0,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 5,
+    "vcsw": 0,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 2
+   },
+   {
+    "replica": 2,
+    "t_ns": 957011896357,
+    "late_us": 0,
+    "pass_us": 34083,
+    "step_us": 3,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 34049,
+    "send_us": 7,
+    "restore_us": 0,
+    "apply_us": 12,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 98,
+    "vcsw": 1,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 12
+   },
+   {
+    "replica": 2,
+    "t_ns": 957046063231,
+    "late_us": 30446,
+    "pass_us": 11,
+    "step_us": 5,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 0,
+    "send_us": 6,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 12,
+    "vcsw": 0,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 0
+   },
+   {
+    "replica": 2,
+    "t_ns": 987741957263,
+    "late_us": 0,
+    "pass_us": 23821,
+    "step_us": 4,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 23791,
+    "send_us": 8,
+    "restore_us": 0,
+    "apply_us": 5,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 68,
+    "vcsw": 1,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 13
+   },
+   {
+    "replica": 2,
+    "t_ns": 987765802743,
+    "late_us": 20185,
+    "pass_us": 3,
+    "step_us": 3,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 0,
+    "send_us": 0,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 3,
+    "vcsw": 0,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 0
+   },
+   {
+    "replica": 2,
+    "t_ns": 1007719597542,
+    "late_us": 0,
+    "pass_us": 36182,
+    "step_us": 3,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 36153,
+    "send_us": 9,
+    "restore_us": 0,
+    "apply_us": 4,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 88,
+    "vcsw": 1,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 13
+   },
+   {
+    "replica": 2,
+    "t_ns": 1007755811578,
+    "late_us": 35194,
+    "pass_us": 8,
+    "step_us": 5,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 0,
+    "send_us": 2,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 7,
+    "vcsw": 0,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 1
+   },
+   {
+    "replica": 2,
+    "t_ns": 1018449786670,
+    "late_us": 0,
+    "pass_us": 62053,
+    "step_us": 10,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 62019,
+    "send_us": 8,
+    "restore_us": 0,
+    "apply_us": 5,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 82,
+    "vcsw": 1,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 11
+   },
+   {
+    "replica": 2,
+    "t_ns": 1018511873624,
+    "late_us": 61256,
+    "pass_us": 12,
+    "step_us": 8,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 0,
+    "send_us": 3,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 12,
+    "vcsw": 0,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 1
+   },
+   {
+    "replica": 2,
+    "t_ns": 1037327829154,
+    "late_us": 0,
+    "pass_us": 31968,
+    "step_us": 18,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 31926,
+    "send_us": 10,
+    "restore_us": 0,
+    "apply_us": 4,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 124,
+    "vcsw": 1,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 10
+   },
+   {
+    "replica": 2,
+    "t_ns": 1037359823655,
+    "late_us": 29206,
+    "pass_us": 4,
+    "step_us": 3,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 0,
+    "send_us": 0,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 4,
+    "vcsw": 0,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 1
+   },
+   {
+    "replica": 2,
+    "t_ns": 1049166264314,
+    "late_us": 0,
+    "pass_us": 27677,
+    "step_us": 2,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 27574,
+    "send_us": 7,
+    "restore_us": 0,
+    "apply_us": 11,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 76,
+    "vcsw": 1,
+    "ivcsw": 1,
+    "role": "F",
+    "term": 1,
+    "other_us": 83
+   },
+   {
+    "replica": 2,
+    "t_ns": 1049193955304,
+    "late_us": 23338,
+    "pass_us": 7,
+    "step_us": 2,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 0,
+    "send_us": 4,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 7,
+    "vcsw": 0,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 1
+   },
+   {
+    "replica": 2,
+    "t_ns": 1065969755374,
+    "late_us": 0,
+    "pass_us": 40212,
+    "step_us": 15,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 40164,
+    "send_us": 8,
+    "restore_us": 0,
+    "apply_us": 12,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 107,
+    "vcsw": 1,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 13
+   },
+   {
+    "replica": 2,
+    "t_ns": 1066009994895,
+    "late_us": 39377,
+    "pass_us": 26,
+    "step_us": 4,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 0,
+    "send_us": 21,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 26,
+    "vcsw": 0,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 1
+   },
+   {
+    "replica": 2,
+    "t_ns": 1079885212255,
+    "late_us": 0,
+    "pass_us": 28551,
+    "step_us": 3,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 28516,
+    "send_us": 7,
+    "restore_us": 0,
+    "apply_us": 13,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 88,
+    "vcsw": 1,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 12
+   },
+   {
+    "replica": 2,
+    "t_ns": 1079913800571,
+    "late_us": 28183,
+    "pass_us": 9,
+    "step_us": 4,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 0,
+    "send_us": 4,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 9,
+    "vcsw": 0,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 1
+   },
+   {
+    "replica": 2,
+    "t_ns": 1110613712304,
+    "late_us": 0,
+    "pass_us": 28022,
+    "step_us": 4,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 27995,
+    "send_us": 5,
+    "restore_us": 0,
+    "apply_us": 3,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 114,
+    "vcsw": 1,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 15
+   },
+   {
+    "replica": 2,
+    "t_ns": 1110641748700,
+    "late_us": 26131,
+    "pass_us": 3,
+    "step_us": 2,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 0,
+    "send_us": 0,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 3,
+    "vcsw": 0,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 1
+   },
+   {
+    "replica": 2,
+    "t_ns": 1123408825346,
+    "late_us": 0,
+    "pass_us": 32863,
+    "step_us": 3,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 32834,
+    "send_us": 8,
+    "restore_us": 0,
+    "apply_us": 5,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 76,
+    "vcsw": 1,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 13
+   },
+   {
+    "replica": 2,
+    "t_ns": 1123441716618,
+    "late_us": 31099,
+    "pass_us": 4,
+    "step_us": 3,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 0,
+    "send_us": 0,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 4,
+    "vcsw": 0,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 1
+   },
+   {
+    "replica": 2,
+    "t_ns": 1152043383882,
+    "late_us": 0,
+    "pass_us": 40241,
+    "step_us": 3,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 40209,
+    "send_us": 8,
+    "restore_us": 0,
+    "apply_us": 10,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 59,
+    "vcsw": 1,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 11
+   },
+   {
+    "replica": 2,
+    "t_ns": 1152083651689,
+    "late_us": 38034,
+    "pass_us": 7,
+    "step_us": 4,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 0,
+    "send_us": 2,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 7,
+    "vcsw": 0,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 1
+   },
+   {
+    "replica": 2,
+    "t_ns": 1172059750776,
+    "late_us": 0,
+    "pass_us": 37816,
+    "step_us": 6,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 37772,
+    "send_us": 9,
+    "restore_us": 0,
+    "apply_us": 17,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 120,
+    "vcsw": 1,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 12
+   },
+   {
+    "replica": 2,
+    "t_ns": 1172097587604,
+    "late_us": 36970,
+    "pass_us": 2230,
+    "step_us": 5,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 2209,
+    "send_us": 7,
+    "restore_us": 0,
+    "apply_us": 2,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 58,
+    "vcsw": 1,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 7
+   },
+   {
+    "replica": 2,
+    "t_ns": 1180598249987,
+    "late_us": 0,
+    "pass_us": 33348,
+    "step_us": 3,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 33313,
+    "send_us": 9,
+    "restore_us": 0,
+    "apply_us": 11,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 110,
+    "vcsw": 1,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 12
+   },
+   {
+    "replica": 2,
+    "t_ns": 1180631626050,
+    "late_us": 31008,
+    "pass_us": 6,
+    "step_us": 5,
+    "meta_us": 0,
+    "snapshot_us": 0,
+    "rewrite_us": 0,
+    "append_us": 0,
+    "send_us": 0,
+    "restore_us": 0,
+    "apply_us": 0,
+    "image_us": 0,
+    "extend_us": 0,
+    "cpu_us": 8,
+    "vcsw": 0,
+    "ivcsw": 0,
+    "role": "F",
+    "term": 1,
+    "other_us": 1
+   }
+  ]
+ ],
+ "run": 2,
+ "k": 1,
+ "commit": "8ca9afd9c255206e8354652cccdaa789faddb22e",
+ "host": "runnervmee2he",
+ "gh_run_id": "51834561433",
+ "prediction": {
+  "sha256": "7944b831010607639fc9b553b797d5a12f30be2a9f0b335b4d73701ae8a3dfc1",
+  "bytes": 35919
+ }
+}
