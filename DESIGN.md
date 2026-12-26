@@ -2215,7 +2215,8 @@ they cannot be split, and the 14 have no recorded range beyond "under 35 ms".
 The store-outage tests ran and passed in every round of both arms. Leader
 changes above the file store's in the same test and round went from 4 to 0. In
 each run both arms share one runner and alternate within each round, the first
-arm swapped every round. Every run passed in both arms. `test_the_leaders_own_compactions_cost_its_loop_no_rkv_request` pins the
+arm swapped every round. Every run passed in both arms.
+`test_the_leaders_own_compactions_cost_its_loop_no_rkv_request` pins the
 mechanism in the rkv job: over the leader's own compactions its loop waits for
 no snapshot and no replace request.
 
