@@ -1,13 +1,16 @@
 // RaftHost on the rkv store, against the in-process rkv double (rkv_kv_server.h):
-// what the host does with the store around its own compaction (issue 213). One
-// replica, so the leader's own durable index is the whole commit rule, and holds
-// on single keys of the double fix the order of every step. No clock decides a
-// result; the waits below only bound a hang.
+// what the host does with the store around its own image and compaction (issue
+// 213). One replica, so the leader's own durable index is the whole commit rule,
+// and holds on single keys of the double fix the order of every step. Only the
+// stop test's bound is a clock (PR 206's); the other waits only bound a hang.
 #include <gtest/gtest.h>
 
 #include <atomic>
 #include <chrono>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -76,6 +79,73 @@ void submit(exchange::RaftHost& h, uint64_t id, const std::shared_ptr<Answer>& a
            });
 }
 
+// One replica on a WatchedStore over the double, images every 20 entries at 20,
+// 40, ... from an image copy that counts orders. Held keys are released before
+// the host goes (a failed ASSERT returns with them held, and the host's stop would
+// wait on a held Put through the store's grace).
+struct Rig {
+  explicit Rig(const std::function<void(rkv::RkvLogStore::Options&)>& tweak = {}) {
+    rkv::RkvLogStore::Options o;
+    o.client.addrs = {s.addr()};
+    o.ns = "h";
+    o.chunk_bytes = 16;
+    if (tweak) tweak(o);
+    store = std::make_shared<WatchedStore>(o);
+    exchange::ReplicaConfig cfg;
+    cfg.replicas = {"127.0.0.1:1"};  // one replica: never dialled
+    cfg.id = 0;
+    cfg.store = store;
+    cfg.snapshot_every = 20;
+    cfg.image_phase = 0;  // images at 20, 40, ...
+    host = std::make_unique<exchange::RaftHost>(
+        cfg, [this](const exchange::Message&, std::vector<exchange::Event>&) { ++applied; },
+        [] { return std::string(); }, [](const std::string&) { return true; });
+    exchange::RaftHost::ImageCopy copy;
+    copy.apply = [this](const exchange::Message&) {
+      std::lock_guard<std::mutex> g(copy_mu);
+      ++copy_applied;
+    };
+    copy.restore = [](const std::string&) { return true; };
+    copy.take = [this] {
+      std::lock_guard<std::mutex> g(copy_mu);
+      return "image after " + std::to_string(copy_applied) + " orders";
+    };
+    copy.before_publish = [this] { ++publishing; };
+    host->set_image_copy(std::move(copy));
+    host->start();
+  }
+  ~Rig() {
+    for (const auto& k : held) s.release_key(k);
+    host.reset();
+  }
+  void hold(const std::string& k) {
+    held.push_back(k);
+    s.hold_key(k);
+  }
+  // Leader, then orders until entry 19 is committed (1 is its no-op).
+  void commit_to_19() {
+    ASSERT_TRUE(wait_for([&] { return host->role() == raft::Role::Leader; }));
+    ASSERT_TRUE(wait_for([&] { return host->commit_index() >= 1; }));
+    for (uint64_t id = 1; host->commit_index() < 19; ++id) {
+      auto a = std::make_shared<Answer>();
+      submit(*host, id, a);
+      ASSERT_TRUE(wait_for([&] { return a->done.load(); }));
+      ASSERT_TRUE(a->applied);
+    }
+    ASSERT_EQ(host->commit_index(), 19u);
+    ASSERT_EQ(host->snapshot_index(), 0u);
+  }
+
+  KvServer s;
+  std::shared_ptr<WatchedStore> store;
+  std::atomic<uint64_t> applied{0};
+  std::mutex copy_mu;  // the image thread uses these until the host stops
+  uint64_t copy_applied = 0;
+  std::atomic<int> publishing{0};  // images handed to publish_snapshot()
+  std::vector<std::string> held;
+  std::unique_ptr<exchange::RaftHost> host;
+};
+
 // The leader's own compaction goes through LogStore::compact(), which changes no
 // entry: it must not count as durable an entry whose Put is still queued (the
 // replace_log() path marks the whole log durable because it waited for every Put).
@@ -84,62 +154,14 @@ void submit(exchange::RaftHost& h, uint64_t id, const std::shared_ptr<Answer>& a
 // while 21's Put waits. 21 must not commit, and its order must not be answered,
 // until that Put is acknowledged.
 TEST(RaftHostRkv, AnOwnCompactionCountsNoEntryWhosePutIsQueued) {
-  KvServer s;
-  rkv::RkvLogStore::Options o;
-  o.client.addrs = {s.addr()};
-  o.ns = "h";
-  o.chunk_bytes = 16;
-  auto store = std::make_shared<WatchedStore>(o);
+  Rig r;
+  auto& host = *r.host;
+  auto& s = r.s;
+  auto& store = r.store;
+  ASSERT_NO_FATAL_FAILURE(r.commit_to_19());
 
-  exchange::ReplicaConfig cfg;
-  cfg.replicas = {"127.0.0.1:1"};  // one replica: never dialled
-  cfg.id = 0;
-  cfg.store = store;
-  cfg.snapshot_every = 20;
-  cfg.image_phase = 0;  // images at 20, 40, ...
-  std::atomic<uint64_t> applied{0};
-  // Declared before the host: its image thread uses them until the host stops.
-  std::mutex copy_mu;
-  uint64_t copy_applied = 0;
-  exchange::RaftHost host(
-      cfg, [&](const exchange::Message&, std::vector<exchange::Event>&) { ++applied; },
-      [] { return std::string(); }, [](const std::string&) { return true; });
-  exchange::RaftHost::ImageCopy copy;
-  copy.apply = [&](const exchange::Message&) {
-    std::lock_guard<std::mutex> g(copy_mu);
-    ++copy_applied;
-  };
-  copy.restore = [](const std::string&) { return true; };
-  copy.take = [&] {
-    std::lock_guard<std::mutex> g(copy_mu);
-    return "image after " + std::to_string(copy_applied) + " orders";
-  };
-  copy.before_publish = [] {};
-  host.set_image_copy(std::move(copy));
-  host.start();
-  // A failed ASSERT returns with keys held: release them before the host stops, or
-  // its writer waits on a held Put for ever.
-  struct Release {
-    KvServer& s;
-    std::vector<std::string> keys;
-    ~Release() {
-      for (const auto& k : keys) s.release_key(k);
-    }
-  } release{s, {store->snap_key(), store->log_key(21)}};
-
-  ASSERT_TRUE(wait_for([&] { return host.role() == raft::Role::Leader; }));
-  ASSERT_TRUE(wait_for([&] { return host.commit_index() >= 1; }));  // its no-op
-  for (uint64_t id = 1; host.commit_index() < 19; ++id) {
-    auto a = std::make_shared<Answer>();
-    submit(host, id, a);
-    ASSERT_TRUE(wait_for([&] { return a->done.load(); }));
-    ASSERT_TRUE(a->applied);
-  }
-  ASSERT_EQ(host.commit_index(), 19u);
-  ASSERT_EQ(host.snapshot_index(), 0u);
-
-  s.hold_key(store->snap_key());
-  s.hold_key(store->log_key(21));
+  r.hold(store->snap_key());
+  r.hold(store->log_key(21));
   auto a20 = std::make_shared<Answer>();
   submit(host, 1000, a20);  // index 20: its Put goes; then the image's manifest Put waits
   ASSERT_TRUE(wait_for([&] { return a20->done.load(); }));
@@ -171,6 +193,65 @@ TEST(RaftHostRkv, AnOwnCompactionCountsNoEntryWhosePutIsQueued) {
   EXPECT_TRUE(wait_for([&] { return store->durable_index() == 21; })) << store->durable_index();
   host.request_stop();
   host.stop();
+}
+
+// stop() joins the image thread before the store's stop(), and that thread can be
+// inside publish_snapshot(), waiting on a manifest Put the store does not answer
+// (here a held key; an outage looks the same to the writer: each attempt fails at
+// its deadline and is retried). After request_stop() the writer gives that Put up
+// one attempt plus the grace later and marks the store abandoned, which must end
+// the publish's wait, so the join, and the stop, return within PR 206's bound for
+// a store write pending at a stop (one attempt + the grace + 3 s of slack; the
+// server's bound adds its gRPC shutdown deadline, which a RaftHost has none of),
+// and the stop counts as an abandoned write: exchange_server's exit 4.
+TEST(RaftHostRkv, AStopWithTheImagesManifestPutUnansweredReturnsWithinTheBoundAsAbandoned) {
+  constexpr auto kAttempt = 300ms, kGrace = 200ms;
+  constexpr auto kBound = kAttempt + kGrace + 3s;
+  Rig r([&](rkv::RkvLogStore::Options& o) {
+    o.attempt_timeout = kAttempt;
+    o.stop_grace = kGrace;
+  });
+  auto& host = *r.host;
+  ASSERT_NO_FATAL_FAILURE(r.commit_to_19());
+
+  r.hold(r.store->snap_key());
+  auto a20 = std::make_shared<Answer>();
+  submit(host, 1000, a20);  // index 20: the image at 20 is published; its manifest Put waits
+  ASSERT_TRUE(wait_for([&] { return a20->done.load(); }));
+  ASSERT_TRUE(wait_for([&] { return r.s.writes_waiting_on_keys() == 1; }));
+  ASSERT_EQ(r.publishing.load(), 1);
+  // Past an attempt's deadline: the writer is retrying the manifest Put, and the
+  // image thread still waits in publish_snapshot().
+  std::this_thread::sleep_for(kAttempt + 100ms);
+  ASSERT_FALSE(r.store->abandoned()) << "no stop yet: retried without end";
+  EXPECT_EQ(host.snapshot_index(), 0u);  // nothing compacted: the manifest is not in
+
+  const auto t0 = std::chrono::steady_clock::now();
+  host.request_stop();
+  std::atomic<bool> stopped{false};
+  std::thread stopper([&] {
+    host.stop();
+    stopped = true;
+  });
+  const bool in_bound = wait_for([&] { return stopped.load(); }, kBound);
+  const auto ms =
+      std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0)
+          .count();
+  if (!wait_for([&] { return stopped.load(); }, 10s)) {
+    // A hang: the image thread never left publish_snapshot(). Nothing can join it.
+    std::fprintf(stderr, "host stop still running %lld ms after request_stop(): hung\n",
+                 static_cast<long long>(ms) + 10000);
+    std::fflush(stderr);
+    std::_Exit(1);
+  }
+  stopper.join();
+  EXPECT_TRUE(in_bound) << "stop took " << ms << " ms, bound "
+                        << std::chrono::duration_cast<std::chrono::milliseconds>(kBound).count()
+                        << " ms";
+  std::printf("stop with the manifest Put unanswered returned in %lld ms\n",
+              static_cast<long long>(ms));
+  EXPECT_TRUE(r.store->abandoned());
+  EXPECT_TRUE(host.store_write_abandoned()) << "exchange_server would exit 0, not 4";
 }
 
 }  // namespace
