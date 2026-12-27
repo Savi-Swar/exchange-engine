@@ -11,6 +11,7 @@ import importlib.util
 import json
 import os
 import re
+import select
 import signal
 import socket
 import struct
@@ -85,16 +86,37 @@ def stop(p: subprocess.Popen) -> None:
         raise AssertionError("shard ignored SIGTERM") from None
 
 
+def read_through_line(p: subprocess.Popen, pattern: bytes, timeout: float) -> bytes:
+    """p's stderr up to and including its first line matching pattern (re.match); fails if
+    p exits or the line does not come within timeout."""
+    got, deadline = b"", time.monotonic() + timeout
+    fd = p.stderr.fileno()
+    while time.monotonic() < deadline:
+        if select.select([fd], [], [], 0.1)[0]:
+            chunk = os.read(fd, 4096)
+            if not chunk:
+                break  # EOF: p exited
+            got += chunk
+            if any(re.match(pattern, ln) for ln in got.split(b"\n")[:-1]):
+                return got
+    raise AssertionError(f"no {pattern!r} line (rc {p.poll()}): {got.decode()[-2000:]}")
+
+
 @needs_build
 @pytest.mark.timing
 def test_a_slow_connect_is_not_a_backlog(tmp_path):
-    """The shard starts listening about 1 s after loadgen starts: loadgen's first connect
-    is refused and retried every 100 ms (connect_tcp), as 24 connects in a row are slow
-    across hosts. Connecting first, the start comes after that time, so the run is not
+    """The shard starts listening 1 s after loadgen begins connecting: loadgen's first
+    connect is refused and retried every 100 ms (connect_tcp), as 24 connects in a row are
+    slow across hosts. Connecting first, the start comes after that time, so the run is not
     behind schedule by it (stamped first, it was about 1 s - 300 ms behind). The approved
     test delayed accept() by 50 ms per connection instead, but the kernel completes the
     handshake before accept(), so a slow accept() never slows connect(); a listener that
-    refuses and then comes up late does, through connect_tcp's own retry."""
+    refuses and then comes up late does, through connect_tcp's own retry.
+
+    The 1 s counts from loadgen's "loadgen: N messages ..." line, which it prints after
+    loading its input and just before it stamps connect_begin (loadgen_main.cpp). Counted
+    from loadgen's launch, as before issue 229, its own startup came out of the window:
+    connect_ns 656876000 once on a Mac."""
     port, bport = free_port(), free_port()
     out = tmp_path / "lg.json"
     t_launch = time.time_ns()
@@ -104,13 +126,20 @@ def test_a_slow_connect_is_not_a_backlog(tmp_path):
          "--binary-client", "shared", "--rate", "10000", "--warmup", "0", "--json", str(out)],
         stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
     )  # fmt: skip
+    try:
+        head = read_through_line(lg, rb"loadgen: \d+ messages, ", 30)
+    except AssertionError:
+        lg.kill()
+        lg.wait()
+        raise
     time.sleep(1.0)
     t_listen = time.time_ns()
     s = shard(port, bport, tmp_path / "s0")
     try:
-        _, err = lg.communicate(timeout=60)
+        _, rest = lg.communicate(timeout=60)
     finally:
         stop(s)
+    err = head + rest
     assert lg.returncode == 0, err.decode()[-2000:]
     r = json.loads(out.read_text())
     assert r["errors"] == 0 and r["messages"] == 2000
