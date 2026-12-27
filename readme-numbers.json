@@ -16234,7 +16234,7 @@
   {
    "context": "with a system indexing process at 0.30 cores, over the 0.25 limit), so the miss",
    "number": "0.25",
-   "reason": "the prediction's Spotlight bound, claim 2 (bench/predictions/2026-12-24-m4-grpc-quiet.md)"
+   "reason": "the prediction's indexing-process bound, claim 2 (bench/predictions/2026-12-24-m4-grpc-quiet.md)"
   },
   {
    "context": "Rerun with the Mac otherwise quiet, 2026-12-24: still not met",
@@ -16264,7 +16264,7 @@
   {
    "context": "In one of the 3 engine runs a system indexing process used 0.30 cores, over the prediction's 0.25 limit",
    "number": "0.25",
-   "reason": "the prediction's Spotlight bound, claim 2 (bench/predictions/2026-12-24-m4-grpc-quiet.md)"
+   "reason": "the prediction's indexing-process bound, claim 2 (bench/predictions/2026-12-24-m4-grpc-quiet.md)"
   },
   {
    "context": "Another session's Python job (about 0.05 cores) ran through the window",
@@ -18623,7 +18623,7 @@
   {
    "context": "the shards had 9 cores at best",
    "number": "9",
-   "reason": "the M4's 10 cores less the one the Spotlight process was using"
+   "reason": "the M4's 10 cores less the one the system indexing process was using"
   },
   {
    "context": "higher here than on 2026-12-04; that run",
