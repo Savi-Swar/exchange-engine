@@ -267,6 +267,110 @@ Context:
   `bench/results/fill-grade-bx-20261226.json`, scored by `scripts/fillgrade_score.py` at
   the commit tagged `fill-grade-pin`.
 
+### Backtest fill estimators against one Nasdaq main-exchange day's true queue (2026-12-26)
+
+The pre-registered follow-up to the BX run above asks claim 1's question again on one day
+of Nasdaq's own book: the same date, 2019-12-30 (a holiday-week Monday), 50 stocks and
+100,000 hypothetical orders, with the BX run's placement protocol, markout, bootstrap and
+bands unchanged (D30). The design differs only in the venue; the tool reads the file
+streamed instead of whole. One offload run (52025778494) on an Intel Xeon 6975P-C
+GitHub-hosted VM (4 vCPUs, Ubuntu 26.04.1), at the pinned commit, scored under the frozen
+rules. It read 268,744,780 messages with 0 handler anomalies. Every figure in this section
+is that one day's, for those 50 stocks and 100,000 orders.
+
+**Claim 1 (primary): NOT HELD.** QV at 60 s was −0.0587 ticks, 95% CI [−0.0995, −0.0242],
+wholly below 0. The claim predicted that a fill-on-touch backtest overstates P&L by at
+least 0.5 of QV. On this day on_touch understated P&L (error −0.058, 95% interval
+[−0.099, −0.024]). The frozen rule scores it undefined, which counts as not held, because no
+multiple of QV is formed when QV's interval does not lie above 0. The "is QV clearly
+positive?" line is missed: the interval lies below 0.
+
+**The sign is a result, not an error.** On this day, under this fill model, a queued
+order's mean value at 60 s was below zero (−0.0929 ticks per order at the back of the best
+level, −0.1516 at the front), and the front order's was below the back order's. Adverse
+selection at the front of the queue is a plausible reading; it is an untested hypothesis.
+
+**P&L error, ticks per order at 60 s, on this day** (an estimator's mean value minus
+truth's, over every placement; a positive error overstates P&L), with the 95% interval from
+10,000 bootstrap resamples over stocks. No error is stated as a multiple of QV, since QV's
+interval is not above 0. For scale, the mean half-spread is 2.40 ticks. on_touch's error is
+close to QV by construction, as on BX: its rule is close to the front order's.
+
+| estimator | P&L error | 95% interval | fill rate minus truth's |
+|---|---|---|---|
+| on_touch | −0.058 | [−0.099, −0.024] | 0.189 |
+| on_through | 0.078 | [0.056, 0.103] | −0.182 |
+| queue_none | 0.014 | [0.007, 0.021] | −0.040 |
+| queue_power2 | −0.012 | [−0.020, −0.004] | 0.057 |
+| queue_prorata | −0.006 | [−0.014, 0.002] | 0.063 |
+| queue_all | 0.003 | [−0.007, 0.012] | 0.070 |
+| l3_fifo | 0.011 | [0.001, 0.021] | 0.0009 |
+
+The other claims, as scored:
+
+- Claim 2 held: on_through's fill rate minus truth's is −0.182 (95% interval [−0.219,
+  −0.147]), and it fills at 0.058 of truth's rate.
+- Claim 3 missed: queue_all's interval [−0.007, 0.012] includes 0; and the largest absolute
+  P&L error of the four queue models is queue_none's (0.014), not queue_all's (0.003).
+- Claim 4 not held (undefined, because QV's interval does not lie above 0). Observed:
+  l3_fifo's precision against truth is 0.939 and its recall 0.944.
+- Claim 5 missed: 36 regular orders were filled first by a hidden trade while a displayed
+  order was still at their price. With rule (c) off, as the frozen text then requires for
+  the headline metrics, QV at 60 s is −0.0557 (95% interval [−0.0948, −0.0228]) and
+  on_touch's P&L error at 60 s is −0.055 (95% interval [−0.094, −0.022]).
+
+**Dispatches.** Two, both from the pinned commit (tag `fill-grade-nasdaq-pin`), at most
+three allowed. The first (52025178772) has no result: lane B cancelled it during the
+download, before any figure, because its 30-minute limit was judged too short. The download
+had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic
+estimate of the job came to more than 30 minutes. Its log holds the commit, the OS line and
+the server's head line for the file, nothing more; the record lists it as `no_result`, and
+it counts toward the three. The second (52025778494) is the result. It ran with a 90-minute
+limit, a change from the 30 in the frozen job line made after the first dispatch under the
+rule that a limit is at least twice a pessimistic estimate, before any figure existed. It took
+1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took
+888 s, about 4 MB/s. Both
+logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256,
+which the record holds, and passed the size and gzip CRC checks. No further day was taken;
+another needs Savi's OK.
+
+Context, each figure reported, not scored:
+
+| figure, this day | value |
+|---|---|
+| QV at 1 s (95% interval) | 0.0071 [−0.0195, 0.0384], spans 0 |
+| QV at 10 s (95% interval) | −0.0649 [−0.1051, −0.0302] |
+| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0290, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013 |
+| peak live orders in the book | 1,924,078 |
+| tool peak RSS / lowest MemAvailable, KB | 376,888 / 14,524,848 |
+
+**The two days side by side**, one run each on the same date, the same metric names. The
+design is the same except the venue, and BX's thin-stock limit (stocks with under 10 truth
+fills) does not apply to this day.
+
+| metric | BX (51936966759) | Nasdaq main exchange (52025778494) |
+|---|---|---|
+| runner (outcomes do not depend on it; no timings compared) | AMD EPYC 9V74 | Intel Xeon 6975P-C |
+| messages read | 29,156,757 | 268,744,780 |
+| hypothetical orders | 99,904 | 100,000 |
+| QV at 60 s (95% interval) | 0.088 [−0.0058, 0.219] | −0.0587 [−0.0995, −0.0242] |
+| on_touch P&L error at 60 s | 0.088 | −0.058 |
+| regular / front fill rate | 0.085 / 0.208 | 0.193 / 0.382 |
+| mean half-spread, ticks | 7.31 | 2.40 |
+| stocks with under 10 truth fills | 15 | 0 |
+| l3_fifo precision / recall | 0.993 / 0.988 | 0.939 / 0.944 |
+| claims 1 / 2 / 3 / 4 / 5 | not held (undefined) / held / missed / not held (undefined) / held | not held (undefined) / held / missed / not held (undefined) / missed |
+| tool peak RSS, KB | 1,531,256 (file read whole) | 376,888 (file streamed) |
+
+Limits:
+
+- One run on one machine over one day of one venue (2019-12-30, a holiday-week Monday).
+  Nasdaq's own mid stands in for the NBBO, and no fees or rebates are modelled.
+- Prediction (claims, bands, void rules, the addenda before the pin and the outcome
+  addendum): `bench/predictions/2026-12-26-fill-grade-nasdaq.md`; record:
+  `bench/results/fill-grade-nasdaq-20261226.json`, scored by
+  `scripts/fillgrade_nasdaq_score.py` at the commit tagged `fill-grade-nasdaq-pin`.
+
 ### A real day: Nasdaq BX, 2019-12-30
 
 The day's order flow for 24 stocks from Nasdaq's BX TotalView-ITCH file, converted
@@ -2159,6 +2263,10 @@ Kubernetes on kind: see [k8s/README.md](k8s/README.md).
   50 stocks have under 10 truth fills and 5 have none. QV's interval reaches 0: no
   estimator's error is stated in units of QV. BX's mid, not the NBBO; a 60 s markout is
   noisy.
+- Fill estimators, Nasdaq follow-up: one day of one venue (Nasdaq's main exchange,
+  2019-12-30, a holiday-week Monday) and one scored run. QV's interval lies below 0: no
+  estimator's error is stated in units of QV. Nasdaq's own mid, not the NBBO; a 60 s
+  markout is noisy. No further day was taken; another needs Savi's OK.
 - Tick to trade: loopback UDP on a shared GitHub-hosted VM, no NIC and no kernel
   bypass; one scored run on one CPU model. The p99 figures cover the scheduled-rate
   load (one packet every 20 µs) plus stalls up to 1 ms, not longer bursts, and the
