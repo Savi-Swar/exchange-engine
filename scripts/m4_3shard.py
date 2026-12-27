@@ -52,6 +52,9 @@ import tempfile
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import auction_ceiling as ac  # noqa: E402  (exchange_sdk.ports.free_port, here or by path)
+
 PUBLIC_PORTS = (8790, 8000)
 TIME = re.compile(r"^(?:(\d+):)?(\d+):(\d+(?:\.\d+)?)$")
 
@@ -349,9 +352,10 @@ def cool_down(limit: float = 1.5, cap_s: float = 180) -> dict:
 
 
 def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+    """exchange_sdk.ports.free_port(): below the kernel's ephemeral range, checked free, never
+    the same twice. It used to bind port 0 and release it, a port from the ephemeral range
+    that anything could take before the shard bound it (issue 225)."""
+    return ac.free_port()
 
 
 def wait_port(port: int, proc: subprocess.Popen, timeout: float = 20) -> None:

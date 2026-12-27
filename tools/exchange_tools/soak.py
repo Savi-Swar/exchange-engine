@@ -43,7 +43,7 @@ from exchange_sdk.machine import machine_state
 from exchange_sdk.wire import MSG, NEW, REPLACE
 
 from exchange_tools.bench import git_commit, machine_info, sha256
-from exchange_tools.e2e import check_logs, start_shards, stop_shards
+from exchange_tools.e2e import check_logs, shard_ports, start_shards, stop_shards
 
 REPO = Path(__file__).resolve().parents[2]
 PROGRESS = re.compile(r"progress (\d+) s: sent (\d+), accepted (\d+), rejects (\d+), errors (\d+)")
@@ -219,7 +219,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--rate", type=int, default=2000)
     ap.add_argument("--hours", type=float, default=24.0)
     ap.add_argument("--sample-min", type=float, default=10.0)
-    ap.add_argument("--base-port", type=int, default=50061)
+    ap.add_argument(
+        "--base-port",
+        type=int,
+        help="shard i on base + i, the whole block checked free first "
+        "(default: a free port per shard)",
+    )
     ap.add_argument("--logs", type=Path)
     ap.add_argument("--keep-logs", action="store_true")
     ap.add_argument("--out", type=Path)
@@ -231,8 +236,9 @@ def main(argv: list[str] | None = None) -> int:
     loops = max(1, math.ceil(a.rate * a.hours * 3600 / n))
     root = a.logs or Path(tempfile.mkdtemp(prefix="soak-"))
     machine = machine_info()
-    procs = start_shards(server, a.shards, a.symbols, a.base_port, root, "fast", False)
-    targets = ",".join(f"127.0.0.1:{a.base_port + i}" for i in range(a.shards))
+    ports = shard_ports(a.shards, a.base_port)
+    procs = start_shards(server, a.shards, a.symbols, ports, root, "fast", False)
+    targets = ",".join(f"127.0.0.1:{p}" for p in ports)
     lg_log, lg_json = root / "loadgen.log", root / "loadgen.json"
     t0 = time.monotonic()
     with open(lg_log, "w") as err:

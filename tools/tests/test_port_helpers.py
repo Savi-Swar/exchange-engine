@@ -1,5 +1,5 @@
-"""No test code hands out a port by binding port 0, releasing the socket and using the port
-later (issue 225).
+"""No test, tool or script hands out a port by binding port 0, releasing the socket and using
+the port later (issue 225).
 
 A port the kernel picks for a port-0 bind comes from its ephemeral range, the range it also
 draws outbound connections' local ports from (TCP and UDP alike). Once the socket closes,
@@ -16,8 +16,8 @@ flags. An ordinary socket holding the port, such as an outbound UDP socket the k
 to an ephemeral port, still makes their bind fail. So a collision is not harmless, and
 there is no UDP exemption.
 
-The rule, per function (any name, def or async def) in tools/tests, recursively, conftest.py
-included: a socket is bound to a port-0 address (bind or socket.create_server; a tuple or a
+The rule, per function (any name, def or async def) in tools/tests (recursively, conftest.py
+included), tools/exchange_tools (recursively) and scripts/*.py: a socket is bound to a port-0 address (bind or socket.create_server; a tuple or a
 list, IPv4 or IPv6, the port or the whole address as a literal or a name assigned one in the
 same function), the port is read with getsockname() (into a name, a tuple unpack such as
 `_, port = s.getsockname()`, or an annotated `port: int = ...`), and either
@@ -38,8 +38,9 @@ What it still misses, so a reviewer reads these by hand:
   - a port passed on through an attribute, a container or a global, not a return;
   - a port or address computed or passed in rather than assigned a literal in the function;
   - a lambda;
-  - files outside tools/tests (scripts/, sdk/python), where scripts/m4_3shard.py and
-    scripts/trace_cost_ab.py still release port-0 sockets (benchmarks; out of scope in PR 227).
+  - files outside those three places: sdk/python is not scanned, because
+    exchange_sdk.ports.os_assigned_port() is that very release on purpose (the fallback
+    when no room is left below the ephemeral range); the rule finds nothing else there.
 """
 
 from __future__ import annotations
@@ -52,6 +53,7 @@ from pathlib import Path
 from exchange_sdk.ports import free_port
 
 TESTS = Path(__file__).resolve().parent
+REPO = TESTS.parents[1]
 MOVED = ("test_connect_first.py", "test_multihost_score.py", "test_multihost_trace.py",
          "test_md_ws_fanout.py", "test_md_udp_fanout.py")  # fmt: skip
 FUNCS = (ast.FunctionDef, ast.AsyncFunctionDef)
@@ -187,17 +189,20 @@ def releasing_functions(source: str) -> list[int]:
 
 
 def scanned() -> list[Path]:
-    return sorted(TESTS.rglob("*.py"))
+    tools = REPO / "tools" / "exchange_tools"
+    return sorted([*TESTS.rglob("*.py"), *tools.rglob("*.py"), *(REPO / "scripts").glob("*.py")])
 
 
-def test_the_scan_covers_conftest_and_subdirectories():
+def test_the_scan_covers_conftest_subdirectories_tools_and_scripts():
     files = scanned()
     assert TESTS / "conftest.py" in files
-    assert any(f.parent != TESTS for f in files)  # e.g. evidence/reconnect_backoff/
+    assert any(f.parent != TESTS and TESTS in f.parents for f in files)  # e.g. evidence/...
+    for f in ("tools/exchange_tools/e2e.py", "scripts/m4_3shard.py", "scripts/trace_cost_ab.py"):
+        assert REPO / f in files
 
 
 def test_no_test_code_releases_a_port_0_socket_and_uses_its_port():
-    bad = [f"{f.relative_to(TESTS)}:{ln}" for f in scanned()
+    bad = [f"{f.relative_to(REPO)}:{ln}" for f in scanned()
            for ln in releasing_functions(f.read_text())]  # fmt: skip
     assert not bad, f"port-0 sockets released before their port is used: {bad}"
 

@@ -24,6 +24,8 @@ import tempfile
 import time
 from pathlib import Path
 
+from exchange_sdk.ports import free_port
+
 from exchange_tools.bench import fmt_ns, git_commit, machine_info, sha256
 
 
@@ -40,16 +42,50 @@ def wait_port(port: int, timeout: float = 10.0) -> None:
     raise SystemExit(f"port {port} not ready after {timeout}s")
 
 
+def port_is_free(port: int) -> bool:
+    """Nothing holds port on any address: the check exchange_sdk.ports.free_port() makes."""
+    with socket.socket() as s:
+        try:
+            s.bind(("0.0.0.0", port))
+        except OSError:
+            return False
+    return True
+
+
+def shard_ports(shards: int, base: int | None = None) -> list[int]:
+    """The shards' gRPC ports.
+
+    No base (the default): each its own exchange_sdk.ports.free_port(), below the kernel's
+    ephemeral range, checked free and never the same twice, so a port something already
+    holds is never picked. The default used to be the block 50051+i (soak 50061+i), which
+    failed as one shard's bind error once anything held one of its ports (issue 225).
+    A base: the block base .. base + shards - 1, every port in it checked free first, so a
+    held port stops the run here, by name, before any shard starts."""
+    if base is None:
+        return [free_port() for _ in range(shards)]
+    ports = list(range(base, base + shards))
+    held = [p for p in ports if not port_is_free(p)]
+    if held:
+        raise SystemExit(
+            f"--base-port {base}: port(s) {held} of {ports[0]}..{ports[-1]} are in use; "
+            "omit --base-port to take free ports"
+        )
+    return ports
+
+
 def start_shards(
     server: Path,
     shards: int,
     symbols: int,
-    base_port: int,
+    ports: int | list[int],
     logroot: Path,
     book: str,
     echo: bool,
     extra_args: list[str] | None = None,
 ):
+    """ports: one per shard (from shard_ports), or a base port for base + i."""
+    if isinstance(ports, int):
+        ports = [ports + i for i in range(shards)]
     procs = []
     for i in range(shards):
         d = logroot / f"shard{i}"
@@ -57,7 +93,7 @@ def start_shards(
         cmd = [
             str(server),
             "--port",
-            str(base_port + i),
+            str(ports[i]),
             "--shard",
             str(i),
             "--shards",
@@ -74,7 +110,7 @@ def start_shards(
         cmd += extra_args or []
         procs.append(subprocess.Popen(cmd, stderr=subprocess.DEVNULL))
     for i in range(shards):
-        wait_port(base_port + i)
+        wait_port(ports[i])
     return procs
 
 
@@ -253,7 +289,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--mode", choices=["unary", "stream"], default="unary")
     ap.add_argument("--book", choices=["fast", "map"], default="fast")
     ap.add_argument("--repeat", type=int, default=3)
-    ap.add_argument("--base-port", type=int, default=50051)
+    ap.add_argument(
+        "--base-port",
+        type=int,
+        help="shard i on base + i, the whole block checked free first "
+        "(default: a free port per shard)",
+    )
     ap.add_argument(
         "--targets", help="comma-separated; skip launching shards (e.g. a kind cluster)"
     )
@@ -273,6 +314,9 @@ def main(argv: list[str] | None = None) -> int:
         if not b.is_file():
             raise SystemExit(f"missing {b}; build with -DEXCHANGE_BUILD_GRPC=ON")
     repo = Path(__file__).resolve().parents[2]
+    # an explicit block is checked once: between runs the shards' old connections can
+    # still hold its ports in TIME_WAIT, which the servers' own binds allow
+    fixed = None if a.targets or a.base_port is None else shard_ports(a.shards, a.base_port)
 
     def do_runs(echo: bool) -> list[dict]:
         runs = []
@@ -284,10 +328,9 @@ def main(argv: list[str] | None = None) -> int:
                 if a.targets:
                     targets = a.targets.split(",")
                 else:
-                    procs = start_shards(
-                        server, a.shards, a.symbols, a.base_port, logroot, a.book, echo
-                    )
-                    targets = [f"127.0.0.1:{a.base_port + i}" for i in range(a.shards)]
+                    ports = fixed or shard_ports(a.shards)
+                    procs = start_shards(server, a.shards, a.symbols, ports, logroot, a.book, echo)
+                    targets = [f"127.0.0.1:{p}" for p in ports]
                 print(f"[{'echo' if echo else 'engine'} run {rep}] -> {targets}", file=sys.stderr)
                 lg = run_loadgen(loadgen, targets, a, tmp)
                 logs = []

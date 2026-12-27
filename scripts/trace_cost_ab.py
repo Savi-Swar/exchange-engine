@@ -47,6 +47,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import auction_ceiling as ac  # noqa: E402  (exchange_sdk.ports.free_port)
 import serve_trace_summary as sts  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
@@ -60,13 +61,9 @@ AA = ("aa_x", "aa_y")
 
 
 def free_ports(n: int) -> list[int]:
-    socks = [socket.socket() for _ in range(n)]
-    for s in socks:
-        s.bind(("127.0.0.1", 0))
-    ports = [s.getsockname()[1] for s in socks]
-    for s in socks:
-        s.close()
-    return ports
+    """n exchange_sdk.ports.free_port() ports (below the ephemeral range, checked free, never
+    repeated). It used to bind n port-0 sockets and close them (issue 225)."""
+    return [ac.free_port() for _ in range(n)]
 
 
 def cpu_s(pid: int) -> float:
