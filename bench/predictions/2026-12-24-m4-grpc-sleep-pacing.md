@@ -327,3 +327,112 @@ Claim 3 scores as pushed. Committed before any run:
   turns up below the range. A port-0 bind cannot return a port a running server holds.
   Neither the Mac (the range starts at 49152) nor the Linux runners (32768) take the
   fallback.
+
+## Outcome 2026-12-27: the scored run (one window, no rerun)
+
+The text above is unchanged. Result: `bench/results/m4-3shard-grpc-sleep-20261227.json`,
+written by the frozen command and scored by `scripts/m4_grpc_sleep_score.py build` at
+ac28499b99133f35c409be7a31e8ca7c4fae72b1 (main after PR 232; the record's
+`source_dirty` is false). `check` matches.
+
+- Scorer sha256: `scripts/m4_grpc_sleep_score.py`
+  95a67c52d8aa5669b9e950dbc4b5058e51e9d976ec5f2c42c2490adca055191c;
+  `scripts/m4_grpc_quiet_score.py`
+  65ea124c6ab5739348b52d3a423ab33a608c6969a7ef4a88e1be4e789a0f0bd2, the pinned
+  `QUIET_SCORER_SHA256`.
+- The input's sha256 is the 12-17 file's (a9961146...a27382ab).
+  `settings_mismatch`, `failed_runs` and `missing` are empty.
+
+**Verdict, by the frozen rule:** "Not decided: the Mac was not quiet in 1 of 12 runs (a
+system indexing process over its 0.25-core limit)."
+
+- **Claim 2 (quiet): not met, in 1 run of 12.** Block 1, the reference client
+  (cb1conn), engine arm: the system indexing category (the record's `spotlight_cores`)
+  read 0.337 core against the 0.25 limit. The foreign total was 0.456 core and the
+  busiest foreign process 0.335 core, in that category. No recorded field explains the
+  rise. The #3 run (2026-12-24) failed its quiet record at the same block and position.
+  The other 11 runs were quiet: foreign total 0.09 to 0.242 core, busiest foreign
+  process 0.03 to 0.071, indexing category at most 0.02. The cool-down gate was met
+  before every run and the Mac was on AC power before and after each.
+- **Claim 1 (sound): met.** All 12 runs: 0 errors, 99.62% of 150,000/s, and every engine
+  run's shard logs replay to the same events.
+- **Claims 3 to 6: not scored.** The scorer's `status` words read "not scored (needs 2)"
+  and its booleans read false. "What would mean what" gives the wording above for claim
+  2 failing.
+- **No second window was taken.** The Run section's rules hold: no rerun, a run that
+  fails the quiet record still counts.
+
+**Reported, not scored** (section 3's unvoided reading, never the verdict; the
+scorer's `unvoided_reading`, `plain_reading` "drawn"):
+
+| | reading |
+|---|---|
+| claim 3's parts | rate kept in 6 of 6 (0.9962); cb1sleep's response p99 at most cb1conn's in 6 of 6 (ratios 0.46 to 0.73) |
+| claim 4, unvoided | under in 3 of 3 (819,200, 851,968 and 819,200 ns) |
+| claim 4b, unvoided | under in 3 of 3 (688,128, 688,128 and 655,360 ns) |
+| claim 5, unvoided | under in 3 of 3 (655,360, 655,360 and 720,896 ns) |
+| claim 6, unvoided | in 6 of 6 (cb1sleep over cb1conn loadgen cores 0.74 to 0.79) |
+
+- In words: not decided by the frozen rule; read without the quiet claim, cb1sleep's
+  engine response p99 was under the 950,272 ns bound in 3 of 3 runs.
+- cb1conn in the same blocks, engine: response p99 1,703,936, 1,835,008 and 1,572,864
+  ns; RTT p99 1,048,576, 1,048,576 and 983,040 ns. Echo: response p99 1,179,648,
+  917,504 and 983,040 ns; RTT p99 753,664, 655,360 and 720,896 ns.
+- Recorded in no claim: `max_behind_schedule` 10.59 to 20.85 ms over the 12 runs;
+  p99.9 and max per run under `tails`.
+
+**Per run** (cores; "indexing category" is the claim 2 field):
+
+| block | client | arm | response p99 (ns) | RTT p99 (ns) | cool-down cpubusy | foreign total | busiest foreign process | indexing category | quiet |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 | cb1conn | engine | 1,703,936 | 1,048,576 | 0.5 | 0.16 | 0.046 | 0.019 | yes |
+| 0 | cb1conn | echo | 1,179,648 | 753,664 | 0.4 | 0.196 | 0.07 | 0.02 | yes |
+| 0 | cb1sleep | echo | 655,360 | 524,288 | 0.3 | 0.143 | 0.059 | 0.008 | yes |
+| 0 | cb1sleep | engine | 819,200 | 688,128 | 0.3 | 0.108 | 0.038 | 0.004 | yes |
+| 1 | cb1sleep | engine | 851,968 | 688,128 | 0.3 | 0.116 | 0.04 | 0.009 | yes |
+| 1 | cb1sleep | echo | 655,360 | 524,288 | 0.3 | 0.106 | 0.034 | 0.002 | yes |
+| 1 | cb1conn | echo | 917,504 | 655,360 | 0.3 | 0.097 | 0.035 | 0.004 | yes |
+| 1 | cb1conn | engine | 1,835,008 | 1,048,576 | 0.3 | 0.456 | 0.335 | 0.337 | no |
+| 2 | cb1conn | engine | 1,572,864 | 983,040 | 0.3 | 0.134 | 0.038 | 0.011 | yes |
+| 2 | cb1conn | echo | 983,040 | 720,896 | 0.4 | 0.09 | 0.03 | 0.001 | yes |
+| 2 | cb1sleep | echo | 720,896 | 557,056 | 0.3 | 0.242 | 0.071 | 0.006 | yes |
+| 2 | cb1sleep | engine | 819,200 | 655,360 | 0.4 | 0.127 | 0.05 | 0.002 | yes |
+
+**The window:**
+
+- **Fresh check at lock time** (07:17:11Z, by category): AC power, battery full, lid
+  open, no sleep or wake events that day, cpubusy 0.4, 0.3 and 0.4, no other bench
+  lock, no foreign process at 1 GB+ resident or over 20% CPU, no photo-analysis CPU.
+- **Public servers:** :8790 and :8000 were listening and left alone. Their CPU was 0.0
+  to 0.001 core in every run.
+- **HARD lock:** written 07:17Z, deleted 07:26:28Z. The harness ran 07:17:26Z to
+  07:22:42Z with rc 0. The lock stayed about 4 min after the run because of the
+  poll interval; nothing was timed in that time.
+- **Measured processes:** sampled at 07:17:30Z in the first run, the harness, the 3
+  shards and loadgen ran at nice 0 (pri 31). The run was started from a foreground
+  script, not through guarded.
+- **Build:** a fresh detached worktree at ac28499, Release with gRPC (AppleClang
+  21.0.0, Homebrew grpc 1.85.4, protobuf 36.2). The input was regenerated by gen-flow
+  (`-n 3000000 -k 24 -s 1`) and its sha256 checked before the lock; it sits in the
+  worktree as an ignored link, so the tree stayed clean.
+- Cool-down waits were 1.4 to 1.5 s.
+
+### Correction 2026-12-27, to the outcome above
+
+The outcome above stays as pushed at 8759d1ef617c0c3b94a03331ac42677649986f49.
+
+- **cb1conn's engine figures against the bound.** Section 3 asks for cb1conn's engine
+  response p99 and RTT p99 per run against the bound. The outcome gave the figures with
+  no reading. Against the 950,272 ns bound, by the reading rule above:
+  - response p99: over in 3 of 3 (1,703,936, 1,835,008 and 1,572,864 ns). This is the
+    scorers' `reading` function on each figure; the record stores no response reading
+    for cb1conn.
+  - RTT p99: over, over and undecided (1,048,576, 1,048,576 and 983,040 ns), as the
+    scorer's `rtt_p99_reading` per run. 983,040 ns straddles 1 ms and is not met.
+- **The result file.** The outcome says the result was written by the frozen command.
+  It is the harness output with the `scored` and `input_detail` fields that `build`
+  adds in place, as for #3. The harness output before `build` equals the committed file
+  without those two fields.
+- **The window record.** The lock's write and delete times and the input's sha256
+  check just before the lock were read from the run's console output, not from a
+  saved file.

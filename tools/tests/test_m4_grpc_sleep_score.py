@@ -436,3 +436,57 @@ def test_check_prints_status_on_the_claims_line_and_the_label_on_the_unvoided_li
     assert "unvoided" not in lines[0] and "4_engine_response" not in lines[0]
     u = {k: v for k, v in s["unvoided_reading"].items() if k[0] in "456"}
     assert lines[2] == f"unvoided reading (the addendum's, not the verdict) {u}"
+
+
+# The scored run, 2026-12-27: the outcome addendum, its correction and the README quote it
+
+
+RECORD_1227 = REPO / "bench" / "results" / "m4-3shard-grpc-sleep-20261227.json"
+VERDICT_1227 = (
+    "Not decided: the Mac was not quiet in 1 of 12 runs "
+    "(a system indexing process over its 0.25-core limit)"
+)
+
+
+def test_the_scored_run_is_not_decided_and_quotes_its_figures():
+    d = json.loads(RECORD_1227.read_text())
+    s = ss.score(d)
+    assert s == d["scored"]  # check: the committed verdict is the scorer's
+    assert s["status"]["1_sound"] == "met"
+    assert s["status"]["2_quiet"] == "not met"
+    later = [k for k in s["status"] if k[0] in "3456"]
+    assert len(later) == 5
+    assert {s["status"][k] for k in later} == {"not scored (needs 2)"}
+    assert s["unquiet_runs"] == [[1, "cb1conn", "engine"]]
+    assert s["fair_parts"] == {"rate_kept": True, "response_at_most_reference": True}
+    u = s["unvoided_reading"]
+    assert u["plain_reading"] == "drawn"
+    assert [x[1:] for x in u["readings"]["4_engine_response_p99"]] == [
+        [819_200, "under"], [851_968, "under"], [819_200, "under"]]  # fmt: skip
+    assert [x[1:] for x in u["readings"]["4b_engine_rtt_p99"]] == [
+        [688_128, "under"], [688_128, "under"], [655_360, "under"]]  # fmt: skip
+    assert [x[1:] for x in u["readings"]["5_echo_response_p99"]] == [
+        [655_360, "under"], [655_360, "under"], [720_896, "under"]]  # fmt: skip
+    assert (u[U4], u[U4B], u[U5], u[U6]) == (True, True, True, True)
+    ratios = s["cb1sleep_over_cb1conn"]
+    cores = [x for arm in ("engine", "echo") for x in ratios[arm]["loadgen_cores"]]
+    assert (min(cores), max(cores)) == (0.7438, 0.7887)  # README: 0.74 to 0.79
+    # the reference client's engine runs against the bound (the correction)
+    conn = [r for r in s["runs"] if r["client"] == "cb1conn" and r["arm"] == "engine"]
+    assert [r["block"] for r in conn] == [0, 1, 2]
+    resp = [r["response_p99_ns"] for r in conn]
+    assert resp == [1_703_936, 1_835_008, 1_572_864]
+    assert [ss.q.reading(x) for x in resp] == ["over", "over", "over"]
+    assert [r["rtt_p99_ns"] for r in conn] == [1_048_576, 1_048_576, 983_040]
+    assert [r["rtt_p99_reading"] for r in conn] == ["over", "over", "undecided"]
+
+
+def test_the_readme_gives_the_scored_runs_verdict_and_readings():
+    text = " ".join((REPO / "README.md").read_text().split())
+    assert text.count(VERDICT_1227) == 2  # the row and the bullet
+    reference = (
+        "over the bound in 3 of 3 (1.70, 1.84 and 1.57 ms) and RTT p99 over, over and "
+        "undecided (1.05, 1.05 and 0.98 ms; 983,040 ns straddles 1 ms)"
+    )
+    assert text.count(reference) == 2
+    assert "under the 950,272 ns bound in 3 of 3 runs, 819.2, 852.0 and 819.2 µs" in text

@@ -16020,6 +16020,129 @@
    "file": "bench/results/fill-grade-nasdaq-20261226.json",
    "path": "artifacts.fillgrade.json.c_off.all.estimators.on_touch.h60.pnl_error.ci95.1",
    "scale": -1.0
+  },
+  {
+   "context": "engine response p99 819.2, 852.0 and 819.2 µs and RTT p99 688.1, 688.1 and 655.4 µs in 3 runs",
+   "number": "819.2",
+   "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
+   "path": "scored.runs.3.response_p99_ns",
+   "scale": 0.001
+  },
+  {
+   "context": "engine response p99 819.2, 852.0 and 819.2 µs and RTT p99 688.1, 688.1 and 655.4 µs in 3 runs",
+   "number": "852.0",
+   "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
+   "path": "scored.runs.4.response_p99_ns",
+   "scale": 0.001
+  },
+  {
+   "context": "engine response p99 819.2, 852.0 and 819.2 µs and RTT p99 688.1, 688.1 and 655.4 µs in 3 runs",
+   "number": "688.1",
+   "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
+   "path": "scored.runs.3.rtt_p99_ns",
+   "scale": 0.001
+  },
+  {
+   "context": "engine response p99 819.2, 852.0 and 819.2 µs and RTT p99 688.1, 688.1 and 655.4 µs in 3 runs",
+   "number": "655.4",
+   "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
+   "path": "scored.runs.11.rtt_p99_ns",
+   "scale": 0.001
+  },
+  {
+   "context": "over the bound in 3 of 3 (1.70, 1.84 and 1.57 ms) and RTT p99 over, over and undecided (1.05, 1.05 and 0.98 ms; 983,040 ns straddles 1 ms)",
+   "number": "1.70",
+   "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
+   "path": "scored.runs.0.response_p99_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "over the bound in 3 of 3 (1.70, 1.84 and 1.57 ms) and RTT p99 over, over and undecided (1.05, 1.05 and 0.98 ms; 983,040 ns straddles 1 ms)",
+   "number": "1.84",
+   "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
+   "path": "scored.runs.7.response_p99_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "over the bound in 3 of 3 (1.70, 1.84 and 1.57 ms) and RTT p99 over, over and undecided (1.05, 1.05 and 0.98 ms; 983,040 ns straddles 1 ms)",
+   "number": "1.57",
+   "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
+   "path": "scored.runs.8.response_p99_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "over the bound in 3 of 3 (1.70, 1.84 and 1.57 ms) and RTT p99 over, over and undecided (1.05, 1.05 and 0.98 ms; 983,040 ns straddles 1 ms)",
+   "number": "1.05",
+   "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
+   "path": "scored.runs.0.rtt_p99_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "over the bound in 3 of 3 (1.70, 1.84 and 1.57 ms) and RTT p99 over, over and undecided (1.05, 1.05 and 0.98 ms; 983,040 ns straddles 1 ms)",
+   "number": "0.98",
+   "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
+   "path": "scored.runs.8.rtt_p99_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "under the 950,272 ns bound in 3 of 3 runs, 819.2, 852.0 and 819.2 µs, and its RTT p99 688.1, 688.1 and 655.4 µs;",
+   "number": "819.2",
+   "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
+   "path": "scored.runs.3.response_p99_ns",
+   "scale": 0.001
+  },
+  {
+   "context": "under the 950,272 ns bound in 3 of 3 runs, 819.2, 852.0 and 819.2 µs, and its RTT p99 688.1, 688.1 and 655.4 µs;",
+   "number": "852.0",
+   "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
+   "path": "scored.runs.4.response_p99_ns",
+   "scale": 0.001
+  },
+  {
+   "context": "under the 950,272 ns bound in 3 of 3 runs, 819.2, 852.0 and 819.2 µs, and its RTT p99 688.1, 688.1 and 655.4 µs;",
+   "number": "688.1",
+   "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
+   "path": "scored.runs.3.rtt_p99_ns",
+   "scale": 0.001
+  },
+  {
+   "context": "under the 950,272 ns bound in 3 of 3 runs, 819.2, 852.0 and 819.2 µs, and its RTT p99 688.1, 688.1 and 655.4 µs;",
+   "number": "655.4",
+   "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
+   "path": "scored.runs.11.rtt_p99_ns",
+   "scale": 0.001
+  },
+  {
+   "context": "with the echo server, response p99 655.4, 655.4 and 720.9 µs",
+   "number": "655.4",
+   "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
+   "path": "scored.runs.2.response_p99_ns",
+   "scale": 0.001
+  },
+  {
+   "context": "with the echo server, response p99 655.4, 655.4 and 720.9 µs",
+   "number": "720.9",
+   "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
+   "path": "scored.runs.10.response_p99_ns",
+   "scale": 0.001
+  },
+  {
+   "context": "used 0.74 to 0.79 times the spinning client's loadgen cores",
+   "number": "0.74",
+   "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
+   "path": "scored.cb1sleep_over_cb1conn.echo.loadgen_cores.2"
+  },
+  {
+   "context": "used 0.74 to 0.79 times the spinning client's loadgen cores",
+   "number": "0.79",
+   "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
+   "path": "scored.cb1sleep_over_cb1conn.engine.loadgen_cores.1"
+  },
+  {
+   "context": "over the bound in 3 of 3 (1.70, 1.84 and 1.57 ms) and RTT p99 over, over and undecided (1.05, 1.05 and 0.98 ms; 983,040 ns straddles 1 ms)",
+   "number": "983,040",
+   "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
+   "path": "scored.runs.8.rtt_p99_ns"
   }
  ],
  "literal": [
@@ -21425,6 +21548,71 @@
    "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0290, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013 |",
    "number": "2013",
    "reason": "the year of Moallemi and Yuan's Table 3 sample, quoted from the frozen prediction"
+  },
+  {
+   "context": "engine response p99 819.2, 852.0 and 819.2 µs and RTT p99 688.1, 688.1 and 655.4 µs in 3 runs",
+   "number": "3",
+   "reason": "engine runs per client in the prediction's run set (3 blocks)"
+  },
+  {
+   "context": "Not decided: the Mac was not quiet in 1 of 12 runs (a system indexing process over its 0.25-core limit)",
+   "number": "1",
+   "reason": "the scorer's unquiet_runs has one entry (block 1, cb1conn, engine)"
+  },
+  {
+   "context": "Not decided: the Mac was not quiet in 1 of 12 runs (a system indexing process over its 0.25-core limit)",
+   "number": "12",
+   "reason": "runs in the prediction's run set: 3 blocks x 2 clients x 2 arms"
+  },
+  {
+   "context": "Not decided: the Mac was not quiet in 1 of 12 runs (a system indexing process over its 0.25-core limit)",
+   "number": "0.25",
+   "reason": "the prediction's claim 2 bound for the indexing category (bench/predictions/2026-12-24-m4-grpc-sleep-pacing.md)"
+  },
+  {
+   "context": "each under the 950,272 ns bound",
+   "number": "950,272",
+   "reason": "the prediction's claim 4 bound, the histogram bucket under 1 ms (bench/predictions/2026-12-24-m4-grpc-sleep-pacing.md)"
+  },
+  {
+   "context": "single host, 2026-12-27: a separate row",
+   "number": "2026",
+   "reason": "date of the scored run (its result file name)"
+  },
+  {
+   "context": "on a quiet M4, 2026-12-27: not decided",
+   "number": "2026",
+   "reason": "date of the scored run (its result file name)"
+  },
+  {
+   "context": "engine run in block 1. It was the same block and position where the 2026-12-24 rerun",
+   "number": "1",
+   "reason": "the block of the run that failed the quiet record (scored.unquiet_runs)"
+  },
+  {
+   "context": "engine run in block 1. It was the same block and position where the 2026-12-24 rerun",
+   "number": "2026",
+   "reason": "date of the earlier rerun (its prediction and result names)"
+  },
+  {
+   "context": "under the 950,272 ns bound in 3 of 3 runs, 819.2, 852.0 and 819.2 µs, and its RTT p99 688.1, 688.1 and 655.4 µs;",
+   "number": "950,272",
+   "reason": "the prediction's claim 4 bound, the histogram bucket under 1 ms (bench/predictions/2026-12-24-m4-grpc-sleep-pacing.md)"
+  },
+  {
+   "context": "under the 950,272 ns bound in 3 of 3 runs, 819.2, 852.0 and 819.2 µs, and its RTT p99 688.1, 688.1 and 655.4 µs;",
+   "number": "3",
+   "reason": "engine runs per client in the prediction's run set (3 blocks)"
+  },
+  {
+   "context": "over the bound in 3 of 3 (1.70, 1.84 and 1.57 ms) and RTT p99 over, over and undecided (1.05, 1.05 and 0.98 ms; 983,040 ns straddles 1 ms)",
+   "number": "3",
+   "reason": "cb1conn engine runs in the prediction's run set (3 blocks), each over the bound by the scorers' reading function"
+  },
+  {
+   "context": "over the bound in 3 of 3 (1.70, 1.84 and 1.57 ms) and RTT p99 over, over and undecided (1.05, 1.05 and 0.98 ms; 983,040 ns straddles 1 ms)",
+   "number": "1",
+   "reason": "the roadmap's 1 ms target; the prediction's reading rule says 983,040 ns straddles it"
   }
  ],
  "cross_machine": [
