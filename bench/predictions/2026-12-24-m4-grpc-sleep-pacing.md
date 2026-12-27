@@ -416,3 +416,23 @@ scorer's `unvoided_reading`, `plain_reading` "drawn"):
   (`-n 3000000 -k 24 -s 1`) and its sha256 checked before the lock; it sits in the
   worktree as an ignored link, so the tree stayed clean.
 - Cool-down waits were 1.4 to 1.5 s.
+
+### Correction 2026-12-27, to the outcome above
+
+The outcome above stays as pushed at 8759d1ef617c0c3b94a03331ac42677649986f49.
+
+- **cb1conn's engine figures against the bound.** Section 3 asks for cb1conn's engine
+  response p99 and RTT p99 per run against the bound. The outcome gave the figures with
+  no reading. Against the 950,272 ns bound, by the reading rule above:
+  - response p99: over in 3 of 3 (1,703,936, 1,835,008 and 1,572,864 ns). This is the
+    scorers' `reading` function on each figure; the record stores no response reading
+    for cb1conn.
+  - RTT p99: over, over and undecided (1,048,576, 1,048,576 and 983,040 ns), as the
+    scorer's `rtt_p99_reading` per run. 983,040 ns straddles 1 ms and is not met.
+- **The result file.** The outcome says the result was written by the frozen command.
+  It is the harness output with the `scored` and `input_detail` fields that `build`
+  adds in place, as for #3. The harness output before `build` equals the committed file
+  without those two fields.
+- **The window record.** The lock's write and delete times and the input's sha256
+  check just before the lock were read from the run's console output, not from a
+  saved file.

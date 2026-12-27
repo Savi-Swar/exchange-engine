@@ -16050,35 +16050,35 @@
    "scale": 0.001
   },
   {
-   "context": "response p99 1.70, 1.84 and 1.57 ms and RTT p99 1.05, 1.05 and 0.98 ms",
+   "context": "over the bound in 3 of 3 (1.70, 1.84 and 1.57 ms) and RTT p99 over, over and undecided (1.05, 1.05 and 0.98 ms; 983,040 ns straddles 1 ms)",
    "number": "1.70",
    "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
    "path": "scored.runs.0.response_p99_ns",
    "scale": 1e-06
   },
   {
-   "context": "response p99 1.70, 1.84 and 1.57 ms and RTT p99 1.05, 1.05 and 0.98 ms",
+   "context": "over the bound in 3 of 3 (1.70, 1.84 and 1.57 ms) and RTT p99 over, over and undecided (1.05, 1.05 and 0.98 ms; 983,040 ns straddles 1 ms)",
    "number": "1.84",
    "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
    "path": "scored.runs.7.response_p99_ns",
    "scale": 1e-06
   },
   {
-   "context": "response p99 1.70, 1.84 and 1.57 ms and RTT p99 1.05, 1.05 and 0.98 ms",
+   "context": "over the bound in 3 of 3 (1.70, 1.84 and 1.57 ms) and RTT p99 over, over and undecided (1.05, 1.05 and 0.98 ms; 983,040 ns straddles 1 ms)",
    "number": "1.57",
    "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
    "path": "scored.runs.8.response_p99_ns",
    "scale": 1e-06
   },
   {
-   "context": "response p99 1.70, 1.84 and 1.57 ms and RTT p99 1.05, 1.05 and 0.98 ms",
+   "context": "over the bound in 3 of 3 (1.70, 1.84 and 1.57 ms) and RTT p99 over, over and undecided (1.05, 1.05 and 0.98 ms; 983,040 ns straddles 1 ms)",
    "number": "1.05",
    "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
    "path": "scored.runs.0.rtt_p99_ns",
    "scale": 1e-06
   },
   {
-   "context": "response p99 1.70, 1.84 and 1.57 ms and RTT p99 1.05, 1.05 and 0.98 ms",
+   "context": "over the bound in 3 of 3 (1.70, 1.84 and 1.57 ms) and RTT p99 over, over and undecided (1.05, 1.05 and 0.98 ms; 983,040 ns straddles 1 ms)",
    "number": "0.98",
    "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
    "path": "scored.runs.8.rtt_p99_ns",
@@ -16137,6 +16137,12 @@
    "number": "0.79",
    "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
    "path": "scored.cb1sleep_over_cb1conn.engine.loadgen_cores.1"
+  },
+  {
+   "context": "over the bound in 3 of 3 (1.70, 1.84 and 1.57 ms) and RTT p99 over, over and undecided (1.05, 1.05 and 0.98 ms; 983,040 ns straddles 1 ms)",
+   "number": "983,040",
+   "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
+   "path": "scored.runs.8.rtt_p99_ns"
   }
  ],
  "literal": [
@@ -21597,6 +21603,16 @@
    "context": "under the 950,272 ns bound in 3 of 3 runs, 819.2, 852.0 and 819.2 µs, and its RTT p99 688.1, 688.1 and 655.4 µs;",
    "number": "3",
    "reason": "engine runs per client in the prediction's run set (3 blocks)"
+  },
+  {
+   "context": "over the bound in 3 of 3 (1.70, 1.84 and 1.57 ms) and RTT p99 over, over and undecided (1.05, 1.05 and 0.98 ms; 983,040 ns straddles 1 ms)",
+   "number": "3",
+   "reason": "cb1conn engine runs in the prediction's run set (3 blocks), each over the bound by the scorers' reading function"
+  },
+  {
+   "context": "over the bound in 3 of 3 (1.70, 1.84 and 1.57 ms) and RTT p99 over, over and undecided (1.05, 1.05 and 0.98 ms; 983,040 ns straddles 1 ms)",
+   "number": "1",
+   "reason": "the roadmap's 1 ms target; the prediction's reading rule says 983,040 ns straddles it"
   }
  ],
  "cross_machine": [
