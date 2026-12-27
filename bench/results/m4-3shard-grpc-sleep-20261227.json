@@ -1,0 +1,3121 @@
+{
+  "cpu_model": "Apple M4",
+  "cores": {
+    "performance": 4,
+    "efficiency": 6
+  },
+  "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+  "commit": "ac28499b99133f35c409be7a31e8ca7c4fae72b1",
+  "source_dirty": false,
+  "input": "flow_3m_24sym.bin",
+  "symbols": 24,
+  "shards": 3,
+  "rate": 150000,
+  "warmup": 30000,
+  "gate": {
+    "busy_cores": 0.5,
+    "cap_s": 600.0
+  },
+  "mode": "stream",
+  "loadgen_args": [],
+  "clients": {
+    "cb1conn": [
+      "--stream-client",
+      "callback",
+      "--stream-channels",
+      "per-target"
+    ],
+    "cb1sleep": [
+      "--stream-client",
+      "callback",
+      "--stream-channels",
+      "per-target",
+      "--wait",
+      "sleep"
+    ]
+  },
+  "order": [
+    [
+      0,
+      "cb1conn",
+      "engine"
+    ],
+    [
+      0,
+      "cb1conn",
+      "echo"
+    ],
+    [
+      0,
+      "cb1sleep",
+      "echo"
+    ],
+    [
+      0,
+      "cb1sleep",
+      "engine"
+    ],
+    [
+      1,
+      "cb1sleep",
+      "engine"
+    ],
+    [
+      1,
+      "cb1sleep",
+      "echo"
+    ],
+    [
+      1,
+      "cb1conn",
+      "echo"
+    ],
+    [
+      1,
+      "cb1conn",
+      "engine"
+    ],
+    [
+      2,
+      "cb1conn",
+      "engine"
+    ],
+    [
+      2,
+      "cb1conn",
+      "echo"
+    ],
+    [
+      2,
+      "cb1sleep",
+      "echo"
+    ],
+    [
+      2,
+      "cb1sleep",
+      "engine"
+    ]
+  ],
+  "rows": [
+    {
+      "arm": "engine",
+      "run": 0,
+      "wall_s": 21.219,
+      "loadgen": {
+        "mode": "stream",
+        "wait": "spin",
+        "binary_client": "none",
+        "binary_tick_us": 0.0,
+        "binary_sends": 0,
+        "pace": "symbol",
+        "stream_client": "callback",
+        "stream_pacers": 3,
+        "stream_channels": "per-target",
+        "targets": 3,
+        "workers": 24,
+        "messages": 3000000,
+        "warmup": 30000,
+        "offered_rate": 150000.0,
+        "achieved_rate": 149424.620573,
+        "seconds": 20.077013,
+        "start_unix_ns": 1798355850273499625,
+        "end_unix_ns": 1798355870350512292,
+        "start_steady_ns": 2033940543175833,
+        "errors": 0,
+        "status_frames": 0,
+        "streams_failed": 0,
+        "binary_stalled_connections": 0,
+        "binary_send_stalled_connections": 0,
+        "events": 3527360,
+        "trades": 453018,
+        "rejects": 0,
+        "max_behind_schedule_ns": 17220458,
+        "connect_ns": 0,
+        "loops": 1,
+        "accepted": 2190669,
+        "rtt": {
+          "p50_ns": 237568,
+          "p90_ns": 507904,
+          "p99_ns": 1048576,
+          "p999_ns": 2752512,
+          "max_ns": 9599000,
+          "mean_ns": 303251.5,
+          "count": 2970000
+        },
+        "response_time": {
+          "p50_ns": 294912,
+          "p90_ns": 688128,
+          "p99_ns": 1703936,
+          "p999_ns": 5767168,
+          "max_ns": 18915458,
+          "mean_ns": 408573.0,
+          "count": 2970000
+        }
+      },
+      "shard_cpu_s": [
+        31.72,
+        31.56,
+        31.39
+      ],
+      "shard_cores": [
+        1.495,
+        1.487,
+        1.479
+      ],
+      "loadgen_thread_cores": [
+        0.787,
+        0.697,
+        0.693,
+        0.235
+      ],
+      "loadgen_threads": 17,
+      "loadgen_cores": 4.16,
+      "loadgen_cpu_samples": 20,
+      "loadgen_thread_cores_sum": 4.269,
+      "shard_thread_cores": [
+        [
+          0.173,
+          0.172,
+          0.172,
+          0.171
+        ],
+        [
+          0.171,
+          0.171,
+          0.171,
+          0.17
+        ],
+        [
+          0.172,
+          0.17,
+          0.17,
+          0.17
+        ]
+      ],
+      "shard_threads": [
+        19,
+        19,
+        19
+      ],
+      "spotlight": {
+        "cores": 0.019,
+        "processes": 6
+      },
+      "foreign": {
+        "cores": 0.16,
+        "by_category": {
+          "browser": 0.01,
+          "claude": 0.033,
+          "other": 0.052,
+          "python": 0.047,
+          "spotlight": 0.019
+        },
+        "max_process_cores": 0.046,
+        "max_process_category": "python",
+        "interval_max_total_cores": 0.28,
+        "interval_max_process_cores": 0.087,
+        "samples": 21,
+        "seconds": 21.217
+      },
+      "public_servers": {
+        "8790": {
+          "pids": [
+            18345
+          ],
+          "cores": 0.0
+        },
+        "8000": {
+          "pids": [
+            97871
+          ],
+          "cores": 0.0
+        }
+      },
+      "cool_down": {
+        "waited_s": 1.4,
+        "cpubusy": 0.5,
+        "limit": 0.5,
+        "cap_s": 600.0,
+        "quiet_gate_met": true
+      },
+      "machine_before": {
+        "time": "2026-12-27T07:17:28Z",
+        "cpubusy": 0.4,
+        "load_1m": 1.78,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "6.9 102048 python",
+          "2.3 42288 other",
+          "1.0 2736 other",
+          "0.6 326880 claude",
+          "0.6 528560 claude",
+          "0.4 976 other",
+          "0.2 109792 browser",
+          "0.2 54352 other",
+          "0.2 2000 other",
+          "0.2 976 other"
+        ],
+        "memory_free_pct": 68,
+        "swap": "total = 5120.00M  used = 3646.94M  free = 1473.06M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "machine_after": {
+        "time": "2026-12-27T07:17:51Z",
+        "cpubusy": 0.3,
+        "load_1m": 7.3,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "16.0 140064 other",
+          "15.4 141024 other",
+          "15.2 137312 other",
+          "5.5 101776 python",
+          "1.5 42304 other",
+          "1.3 26688 python",
+          "0.7 323520 claude",
+          "0.5 20144 other",
+          "0.4 522432 claude",
+          "0.2 116320 other"
+        ],
+        "memory_free_pct": 66,
+        "swap": "total = 5120.00M  used = 3646.94M  free = 1473.06M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "logs_replay_identical": [
+        true,
+        true,
+        true
+      ],
+      "client": "cb1conn",
+      "block": 0
+    },
+    {
+      "arm": "echo",
+      "run": 0,
+      "wall_s": 21.15,
+      "loadgen": {
+        "mode": "stream",
+        "wait": "spin",
+        "binary_client": "none",
+        "binary_tick_us": 0.0,
+        "binary_sends": 0,
+        "pace": "symbol",
+        "stream_client": "callback",
+        "stream_pacers": 3,
+        "stream_channels": "per-target",
+        "targets": 3,
+        "workers": 24,
+        "messages": 3000000,
+        "warmup": 30000,
+        "offered_rate": 150000.0,
+        "achieved_rate": 149425.048529,
+        "seconds": 20.076955,
+        "start_unix_ns": 1798355876932408750,
+        "end_unix_ns": 1798355897009363916,
+        "start_steady_ns": 2033967202117750,
+        "errors": 0,
+        "status_frames": 0,
+        "streams_failed": 0,
+        "binary_stalled_connections": 0,
+        "binary_send_stalled_connections": 0,
+        "events": 0,
+        "trades": 0,
+        "rejects": 0,
+        "max_behind_schedule_ns": 15291291,
+        "connect_ns": 0,
+        "loops": 1,
+        "accepted": 0,
+        "rtt": {
+          "p50_ns": 212992,
+          "p90_ns": 409600,
+          "p99_ns": 753664,
+          "p999_ns": 1507328,
+          "max_ns": 4113833,
+          "mean_ns": 256463.3,
+          "count": 2970000
+        },
+        "response_time": {
+          "p50_ns": 253952,
+          "p90_ns": 524288,
+          "p99_ns": 1179648,
+          "p999_ns": 2621440,
+          "max_ns": 6274625,
+          "mean_ns": 325186.1,
+          "count": 2970000
+        }
+      },
+      "shard_cpu_s": [
+        29.48,
+        29.8,
+        29.99
+      ],
+      "shard_cores": [
+        1.394,
+        1.409,
+        1.418
+      ],
+      "loadgen_thread_cores": [
+        0.807,
+        0.748,
+        0.746,
+        0.235
+      ],
+      "loadgen_threads": 17,
+      "loadgen_cores": 4.304,
+      "loadgen_cpu_samples": 20,
+      "loadgen_thread_cores_sum": 4.403,
+      "shard_thread_cores": [
+        [
+          0.161,
+          0.16,
+          0.16,
+          0.159
+        ],
+        [
+          0.163,
+          0.161,
+          0.161,
+          0.161
+        ],
+        [
+          0.164,
+          0.163,
+          0.163,
+          0.163
+        ]
+      ],
+      "shard_threads": [
+        19,
+        19,
+        19
+      ],
+      "spotlight": {
+        "cores": 0.02,
+        "processes": 10
+      },
+      "foreign": {
+        "cores": 0.196,
+        "by_category": {
+          "browser": 0.008,
+          "claude": 0.008,
+          "other": 0.05,
+          "python": 0.109,
+          "spotlight": 0.02,
+          "windowserver": 0.002
+        },
+        "max_process_cores": 0.07,
+        "max_process_category": "python",
+        "interval_max_total_cores": 0.894,
+        "interval_max_process_cores": 0.699,
+        "samples": 21,
+        "seconds": 21.149
+      },
+      "public_servers": {
+        "8790": {
+          "pids": [
+            18345
+          ],
+          "cores": 0.0
+        },
+        "8000": {
+          "pids": [
+            97871
+          ],
+          "cores": 0.001
+        }
+      },
+      "cool_down": {
+        "waited_s": 1.5,
+        "cpubusy": 0.4,
+        "limit": 0.5,
+        "cap_s": 600.0,
+        "quiet_gate_met": true
+      },
+      "machine_before": {
+        "time": "2026-12-27T07:17:54Z",
+        "cpubusy": 0.5,
+        "load_1m": 7.3,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "6.9 101296 python",
+          "2.3 42304 other",
+          "0.9 309984 claude",
+          "0.3 15440 other",
+          "0.2 448432 browser",
+          "0.2 116000 other",
+          "0.1 474608 browser",
+          "0.1 2016 other",
+          "0.1 50128 other",
+          "0.1 515392 claude"
+        ],
+        "memory_free_pct": 66,
+        "swap": "total = 5120.00M  used = 3646.94M  free = 1473.06M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "machine_after": {
+        "time": "2026-12-27T07:18:17Z",
+        "cpubusy": 0.3,
+        "load_1m": 9.12,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "14.3 143584 other",
+          "13.6 143632 other",
+          "13.5 143664 other",
+          "7.4 99232 python",
+          "1.9 42288 other",
+          "1.2 191920 python",
+          "0.6 2240 other",
+          "0.5 1728 other",
+          "0.5 464160 browser",
+          "0.4 116112 other"
+        ],
+        "memory_free_pct": 66,
+        "swap": "total = 5120.00M  used = 3646.94M  free = 1473.06M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "client": "cb1conn",
+      "block": 0
+    },
+    {
+      "arm": "echo",
+      "run": 0,
+      "wall_s": 21.108,
+      "loadgen": {
+        "mode": "stream",
+        "wait": "sleep",
+        "binary_client": "none",
+        "binary_tick_us": 0.0,
+        "binary_sends": 0,
+        "pace": "symbol",
+        "stream_client": "callback",
+        "stream_pacers": 3,
+        "stream_channels": "per-target",
+        "targets": 3,
+        "workers": 24,
+        "messages": 3000000,
+        "warmup": 30000,
+        "offered_rate": 150000.0,
+        "achieved_rate": 149424.595149,
+        "seconds": 20.077016,
+        "start_unix_ns": 1798355902926167792,
+        "end_unix_ns": 1798355923003183875,
+        "start_steady_ns": 2033993195908875,
+        "errors": 0,
+        "status_frames": 0,
+        "streams_failed": 0,
+        "binary_stalled_connections": 0,
+        "binary_send_stalled_connections": 0,
+        "events": 0,
+        "trades": 0,
+        "rejects": 0,
+        "max_behind_schedule_ns": 11292041,
+        "connect_ns": 0,
+        "loops": 1,
+        "accepted": 0,
+        "rtt": {
+          "p50_ns": 188416,
+          "p90_ns": 311296,
+          "p99_ns": 524288,
+          "p999_ns": 917504,
+          "max_ns": 3452334,
+          "mean_ns": 207698.3,
+          "count": 2970000
+        },
+        "response_time": {
+          "p50_ns": 262144,
+          "p90_ns": 409600,
+          "p99_ns": 655360,
+          "p999_ns": 1114112,
+          "max_ns": 3538625,
+          "mean_ns": 291457.0,
+          "count": 2970000
+        }
+      },
+      "shard_cpu_s": [
+        35.24,
+        35.35,
+        35.24
+      ],
+      "shard_cores": [
+        1.67,
+        1.675,
+        1.67
+      ],
+      "loadgen_thread_cores": [
+        0.279,
+        0.279,
+        0.279,
+        0.277
+      ],
+      "loadgen_threads": 17,
+      "loadgen_cores": 3.267,
+      "loadgen_cpu_samples": 20,
+      "loadgen_thread_cores_sum": 3.333,
+      "shard_thread_cores": [
+        [
+          0.193,
+          0.191,
+          0.191,
+          0.19
+        ],
+        [
+          0.193,
+          0.192,
+          0.192,
+          0.192
+        ],
+        [
+          0.192,
+          0.192,
+          0.192,
+          0.191
+        ]
+      ],
+      "shard_threads": [
+        19,
+        19,
+        19
+      ],
+      "spotlight": {
+        "cores": 0.008,
+        "processes": 4
+      },
+      "foreign": {
+        "cores": 0.143,
+        "by_category": {
+          "browser": 0.018,
+          "claude": 0.009,
+          "other": 0.047,
+          "python": 0.061,
+          "spotlight": 0.008
+        },
+        "max_process_cores": 0.059,
+        "max_process_category": "python",
+        "interval_max_total_cores": 0.483,
+        "interval_max_process_cores": 0.418,
+        "samples": 21,
+        "seconds": 21.107
+      },
+      "public_servers": {
+        "8790": {
+          "pids": [
+            18345
+          ],
+          "cores": 0.0
+        },
+        "8000": {
+          "pids": [
+            97871
+          ],
+          "cores": 0.0
+        }
+      },
+      "cool_down": {
+        "waited_s": 1.5,
+        "cpubusy": 0.3,
+        "limit": 0.5,
+        "cap_s": 600.0,
+        "quiet_gate_met": true
+      },
+      "machine_before": {
+        "time": "2026-12-27T07:18:20Z",
+        "cpubusy": 0.3,
+        "load_1m": 8.55,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "6.5 99296 python",
+          "2.0 509808 claude",
+          "1.8 42288 other",
+          "0.3 20304 other",
+          "0.3 116112 other",
+          "0.1 16160 spotlight",
+          "0.1 2016 other",
+          "0.1 44304 claude",
+          "0.1 142384 other",
+          "0.1 142464 other"
+        ],
+        "memory_free_pct": 66,
+        "swap": "total = 5120.00M  used = 3646.94M  free = 1473.06M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "machine_after": {
+        "time": "2026-12-27T07:18:43Z",
+        "cpubusy": 0.4,
+        "load_1m": 10.91,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "13.6 143600 other",
+          "13.4 143584 other",
+          "13.1 143488 other",
+          "7.4 327664 browser",
+          "5.7 102832 browser",
+          "5.5 103024 python",
+          "5.3 443088 browser",
+          "3.5 42352 other",
+          "3.4 80752 python",
+          "1.6 154896 browser"
+        ],
+        "memory_free_pct": 66,
+        "swap": "total = 5120.00M  used = 3646.94M  free = 1473.06M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "client": "cb1sleep",
+      "block": 0
+    },
+    {
+      "arm": "engine",
+      "run": 0,
+      "wall_s": 21.046,
+      "loadgen": {
+        "mode": "stream",
+        "wait": "sleep",
+        "binary_client": "none",
+        "binary_tick_us": 0.0,
+        "binary_sends": 0,
+        "pace": "symbol",
+        "stream_client": "callback",
+        "stream_pacers": 3,
+        "stream_channels": "per-target",
+        "targets": 3,
+        "workers": 24,
+        "messages": 3000000,
+        "warmup": 30000,
+        "offered_rate": 150000.0,
+        "achieved_rate": 149424.60507,
+        "seconds": 20.077015,
+        "start_unix_ns": 1798355929039862791,
+        "end_unix_ns": 1798355949116877541,
+        "start_steady_ns": 2034019309636041,
+        "errors": 0,
+        "status_frames": 0,
+        "streams_failed": 0,
+        "binary_stalled_connections": 0,
+        "binary_send_stalled_connections": 0,
+        "events": 3527360,
+        "trades": 453018,
+        "rejects": 0,
+        "max_behind_schedule_ns": 12510167,
+        "connect_ns": 0,
+        "loops": 1,
+        "accepted": 2190669,
+        "rtt": {
+          "p50_ns": 196608,
+          "p90_ns": 360448,
+          "p99_ns": 688128,
+          "p999_ns": 2097152,
+          "max_ns": 9633875,
+          "mean_ns": 234419.3,
+          "count": 2970000
+        },
+        "response_time": {
+          "p50_ns": 278528,
+          "p90_ns": 475136,
+          "p99_ns": 819200,
+          "p999_ns": 2621440,
+          "max_ns": 12099167,
+          "mean_ns": 325095.6,
+          "count": 2970000
+        }
+      },
+      "shard_cpu_s": [
+        37.31,
+        37.37,
+        37.32
+      ],
+      "shard_cores": [
+        1.773,
+        1.776,
+        1.773
+      ],
+      "loadgen_thread_cores": [
+        0.27,
+        0.269,
+        0.268,
+        0.268
+      ],
+      "loadgen_threads": 17,
+      "loadgen_cores": 3.17,
+      "loadgen_cpu_samples": 20,
+      "loadgen_thread_cores_sum": 3.234,
+      "shard_thread_cores": [
+        [
+          0.203,
+          0.203,
+          0.202,
+          0.202
+        ],
+        [
+          0.203,
+          0.203,
+          0.203,
+          0.193
+        ],
+        [
+          0.204,
+          0.203,
+          0.203,
+          0.202
+        ]
+      ],
+      "shard_threads": [
+        19,
+        19,
+        19
+      ],
+      "spotlight": {
+        "cores": 0.004,
+        "processes": 4
+      },
+      "foreign": {
+        "cores": 0.108,
+        "by_category": {
+          "browser": 0.006,
+          "claude": 0.008,
+          "other": 0.05,
+          "photos": 0.0,
+          "python": 0.038,
+          "spotlight": 0.004,
+          "windowserver": 0.001
+        },
+        "max_process_cores": 0.038,
+        "max_process_category": "python",
+        "interval_max_total_cores": 0.164,
+        "interval_max_process_cores": 0.058,
+        "samples": 21,
+        "seconds": 21.045
+      },
+      "public_servers": {
+        "8790": {
+          "pids": [
+            18345
+          ],
+          "cores": 0.0
+        },
+        "8000": {
+          "pids": [
+            97871
+          ],
+          "cores": 0.0
+        }
+      },
+      "cool_down": {
+        "waited_s": 1.5,
+        "cpubusy": 0.3,
+        "limit": 0.5,
+        "cap_s": 600.0,
+        "quiet_gate_met": true
+      },
+      "machine_before": {
+        "time": "2026-12-27T07:18:47Z",
+        "cpubusy": 0.3,
+        "load_1m": 10.11,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "6.9 103024 python",
+          "1.4 42304 other",
+          "0.4 976 other",
+          "0.4 443088 browser",
+          "0.3 976 other",
+          "0.2 22992 spotlight",
+          "0.1 17056 spotlight",
+          "0.1 1872 other",
+          "0.1 2016 other",
+          "0.1 95808 spotlight"
+        ],
+        "memory_free_pct": 66,
+        "swap": "total = 5120.00M  used = 3646.94M  free = 1473.06M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "machine_after": {
+        "time": "2026-12-27T07:19:09Z",
+        "cpubusy": 0.3,
+        "load_1m": 13.16,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "18.7 168752 other",
+          "17.4 168816 other",
+          "17.3 168816 other",
+          "6.6 103024 python",
+          "3.9 25152 python",
+          "2.8 42304 other",
+          "0.7 115456 other",
+          "0.4 102880 browser",
+          "0.4 15696 spotlight",
+          "0.3 22944 spotlight"
+        ],
+        "memory_free_pct": 66,
+        "swap": "total = 5120.00M  used = 3646.94M  free = 1473.06M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "logs_replay_identical": [
+        true,
+        true,
+        true
+      ],
+      "client": "cb1sleep",
+      "block": 0
+    },
+    {
+      "arm": "engine",
+      "run": 1,
+      "wall_s": 21.064,
+      "loadgen": {
+        "mode": "stream",
+        "wait": "sleep",
+        "binary_client": "none",
+        "binary_tick_us": 0.0,
+        "binary_sends": 0,
+        "pace": "symbol",
+        "stream_client": "callback",
+        "stream_pacers": 3,
+        "stream_channels": "per-target",
+        "targets": 3,
+        "workers": 24,
+        "messages": 3000000,
+        "warmup": 30000,
+        "offered_rate": 150000.0,
+        "achieved_rate": 149424.583985,
+        "seconds": 20.077018,
+        "start_unix_ns": 1798355955622066917,
+        "end_unix_ns": 1798355975699084500,
+        "start_steady_ns": 2034045891871625,
+        "errors": 0,
+        "status_frames": 0,
+        "streams_failed": 0,
+        "binary_stalled_connections": 0,
+        "binary_send_stalled_connections": 0,
+        "events": 3527360,
+        "trades": 453018,
+        "rejects": 0,
+        "max_behind_schedule_ns": 19439708,
+        "connect_ns": 0,
+        "loops": 1,
+        "accepted": 2190669,
+        "rtt": {
+          "p50_ns": 204800,
+          "p90_ns": 360448,
+          "p99_ns": 688128,
+          "p999_ns": 1638400,
+          "max_ns": 8953292,
+          "mean_ns": 237361.7,
+          "count": 2970000
+        },
+        "response_time": {
+          "p50_ns": 278528,
+          "p90_ns": 475136,
+          "p99_ns": 851968,
+          "p999_ns": 2097152,
+          "max_ns": 9004333,
+          "mean_ns": 327514.8,
+          "count": 2970000
+        }
+      },
+      "shard_cpu_s": [
+        37.17,
+        37.5,
+        37.36
+      ],
+      "shard_cores": [
+        1.765,
+        1.78,
+        1.774
+      ],
+      "loadgen_thread_cores": [
+        0.272,
+        0.269,
+        0.268,
+        0.267
+      ],
+      "loadgen_threads": 17,
+      "loadgen_cores": 3.192,
+      "loadgen_cpu_samples": 20,
+      "loadgen_thread_cores_sum": 3.25,
+      "shard_thread_cores": [
+        [
+          0.203,
+          0.203,
+          0.201,
+          0.2
+        ],
+        [
+          0.207,
+          0.203,
+          0.203,
+          0.202
+        ],
+        [
+          0.203,
+          0.202,
+          0.202,
+          0.201
+        ]
+      ],
+      "shard_threads": [
+        19,
+        19,
+        19
+      ],
+      "spotlight": {
+        "cores": 0.009,
+        "processes": 7
+      },
+      "foreign": {
+        "cores": 0.116,
+        "by_category": {
+          "browser": 0.007,
+          "claude": 0.009,
+          "other": 0.05,
+          "python": 0.04,
+          "spotlight": 0.009,
+          "windowserver": 0.0
+        },
+        "max_process_cores": 0.04,
+        "max_process_category": "python",
+        "interval_max_total_cores": 0.2,
+        "interval_max_process_cores": 0.066,
+        "samples": 21,
+        "seconds": 21.063
+      },
+      "public_servers": {
+        "8790": {
+          "pids": [
+            18345
+          ],
+          "cores": 0.0
+        },
+        "8000": {
+          "pids": [
+            97871
+          ],
+          "cores": 0.0
+        }
+      },
+      "cool_down": {
+        "waited_s": 1.5,
+        "cpubusy": 0.3,
+        "limit": 0.5,
+        "cap_s": 600.0,
+        "quiet_gate_met": true
+      },
+      "machine_before": {
+        "time": "2026-12-27T07:19:13Z",
+        "cpubusy": 0.5,
+        "load_1m": 12.26,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "4.8 103024 python",
+          "1.5 42256 other",
+          "1.5 261200 browser",
+          "0.9 442912 browser",
+          "0.5 464096 browser",
+          "0.4 19456 other",
+          "0.4 13200 other",
+          "0.4 304016 claude",
+          "0.3 22944 spotlight",
+          "0.3 15744 spotlight"
+        ],
+        "memory_free_pct": 66,
+        "swap": "total = 5120.00M  used = 3646.94M  free = 1473.06M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "machine_after": {
+        "time": "2026-12-27T07:19:36Z",
+        "cpubusy": 0.3,
+        "load_1m": 12.35,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "20.2 168592 other",
+          "19.2 168688 other",
+          "19.1 168688 other",
+          "5.9 101040 python",
+          "2.9 42352 other",
+          "1.0 247984 python",
+          "0.9 976 other",
+          "0.7 976 other",
+          "0.6 464176 browser",
+          "0.4 442464 browser"
+        ],
+        "memory_free_pct": 66,
+        "swap": "total = 5120.00M  used = 3646.94M  free = 1473.06M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "logs_replay_identical": [
+        true,
+        true,
+        true
+      ],
+      "client": "cb1sleep",
+      "block": 1
+    },
+    {
+      "arm": "echo",
+      "run": 1,
+      "wall_s": 21.026,
+      "loadgen": {
+        "mode": "stream",
+        "wait": "sleep",
+        "binary_client": "none",
+        "binary_tick_us": 0.0,
+        "binary_sends": 0,
+        "pace": "symbol",
+        "stream_client": "callback",
+        "stream_pacers": 3,
+        "stream_channels": "per-target",
+        "targets": 3,
+        "workers": 24,
+        "messages": 3000000,
+        "warmup": 30000,
+        "offered_rate": 150000.0,
+        "achieved_rate": 149424.482885,
+        "seconds": 20.077031,
+        "start_unix_ns": 1798355982159836792,
+        "end_unix_ns": 1798356002236867959,
+        "start_steady_ns": 2034072429674333,
+        "errors": 0,
+        "status_frames": 0,
+        "streams_failed": 0,
+        "binary_stalled_connections": 0,
+        "binary_send_stalled_connections": 0,
+        "events": 0,
+        "trades": 0,
+        "rejects": 0,
+        "max_behind_schedule_ns": 11242708,
+        "connect_ns": 0,
+        "loops": 1,
+        "accepted": 0,
+        "rtt": {
+          "p50_ns": 188416,
+          "p90_ns": 311296,
+          "p99_ns": 524288,
+          "p999_ns": 950272,
+          "max_ns": 3464459,
+          "mean_ns": 208215.9,
+          "count": 2970000
+        },
+        "response_time": {
+          "p50_ns": 262144,
+          "p90_ns": 409600,
+          "p99_ns": 655360,
+          "p999_ns": 1114112,
+          "max_ns": 3705042,
+          "mean_ns": 291286.5,
+          "count": 2970000
+        }
+      },
+      "shard_cpu_s": [
+        35.26,
+        35.31,
+        35.49
+      ],
+      "shard_cores": [
+        1.677,
+        1.679,
+        1.688
+      ],
+      "loadgen_thread_cores": [
+        0.282,
+        0.281,
+        0.28,
+        0.274
+      ],
+      "loadgen_threads": 17,
+      "loadgen_cores": 3.278,
+      "loadgen_cpu_samples": 20,
+      "loadgen_thread_cores_sum": 3.345,
+      "shard_thread_cores": [
+        [
+          0.193,
+          0.192,
+          0.192,
+          0.191
+        ],
+        [
+          0.192,
+          0.191,
+          0.191,
+          0.191
+        ],
+        [
+          0.195,
+          0.194,
+          0.192,
+          0.192
+        ]
+      ],
+      "shard_threads": [
+        19,
+        19,
+        19
+      ],
+      "spotlight": {
+        "cores": 0.002,
+        "processes": 3
+      },
+      "foreign": {
+        "cores": 0.106,
+        "by_category": {
+          "browser": 0.008,
+          "claude": 0.005,
+          "other": 0.055,
+          "python": 0.035,
+          "spotlight": 0.002,
+          "windowserver": 0.002
+        },
+        "max_process_cores": 0.034,
+        "max_process_category": "python",
+        "interval_max_total_cores": 0.171,
+        "interval_max_process_cores": 0.057,
+        "samples": 21,
+        "seconds": 21.025
+      },
+      "public_servers": {
+        "8790": {
+          "pids": [
+            18345
+          ],
+          "cores": 0.0
+        },
+        "8000": {
+          "pids": [
+            97871
+          ],
+          "cores": 0.0
+        }
+      },
+      "cool_down": {
+        "waited_s": 1.5,
+        "cpubusy": 0.3,
+        "limit": 0.5,
+        "cap_s": 600.0,
+        "quiet_gate_met": true
+      },
+      "machine_before": {
+        "time": "2026-12-27T07:19:40Z",
+        "cpubusy": 0.3,
+        "load_1m": 12.35,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "6.1 101040 python",
+          "1.8 3728 other",
+          "1.3 42352 other",
+          "0.7 217344 claude",
+          "0.7 6864 other",
+          "0.7 90016 claude",
+          "0.2 103392 browser",
+          "0.1 40304 browser",
+          "0.1 142464 other",
+          "0.1 48992 other"
+        ],
+        "memory_free_pct": 66,
+        "swap": "total = 5120.00M  used = 3646.94M  free = 1473.06M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "machine_after": {
+        "time": "2026-12-27T07:20:02Z",
+        "cpubusy": 0.3,
+        "load_1m": 14.53,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "18.1 143616 other",
+          "16.9 143456 other",
+          "16.9 143712 other",
+          "4.3 101040 python",
+          "3.9 192528 python",
+          "1.1 42304 other",
+          "0.6 442576 browser",
+          "0.4 14608 other",
+          "0.3 2240 other",
+          "0.3 976 other"
+        ],
+        "memory_free_pct": 66,
+        "swap": "total = 5120.00M  used = 3646.94M  free = 1473.06M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "client": "cb1sleep",
+      "block": 1
+    },
+    {
+      "arm": "echo",
+      "run": 1,
+      "wall_s": 21.151,
+      "loadgen": {
+        "mode": "stream",
+        "wait": "spin",
+        "binary_client": "none",
+        "binary_tick_us": 0.0,
+        "binary_sends": 0,
+        "pace": "symbol",
+        "stream_client": "callback",
+        "stream_pacers": 3,
+        "stream_channels": "per-target",
+        "targets": 3,
+        "workers": 24,
+        "messages": 3000000,
+        "warmup": 30000,
+        "offered_rate": 150000.0,
+        "achieved_rate": 149424.60507,
+        "seconds": 20.077015,
+        "start_unix_ns": 1798356008176339833,
+        "end_unix_ns": 1798356028253354583,
+        "start_steady_ns": 2034098446209583,
+        "errors": 0,
+        "status_frames": 0,
+        "streams_failed": 0,
+        "binary_stalled_connections": 0,
+        "binary_send_stalled_connections": 0,
+        "events": 0,
+        "trades": 0,
+        "rejects": 0,
+        "max_behind_schedule_ns": 15936875,
+        "connect_ns": 0,
+        "loops": 1,
+        "accepted": 0,
+        "rtt": {
+          "p50_ns": 212992,
+          "p90_ns": 393216,
+          "p99_ns": 655360,
+          "p999_ns": 1245184,
+          "max_ns": 6299709,
+          "mean_ns": 247134.2,
+          "count": 2970000
+        },
+        "response_time": {
+          "p50_ns": 253952,
+          "p90_ns": 507904,
+          "p99_ns": 917504,
+          "p999_ns": 1835008,
+          "max_ns": 7002583,
+          "mean_ns": 307145.2,
+          "count": 2970000
+        }
+      },
+      "shard_cpu_s": [
+        30.11,
+        30.09,
+        30.19
+      ],
+      "shard_cores": [
+        1.424,
+        1.423,
+        1.427
+      ],
+      "loadgen_thread_cores": [
+        0.811,
+        0.746,
+        0.736,
+        0.239
+      ],
+      "loadgen_threads": 17,
+      "loadgen_cores": 4.339,
+      "loadgen_cpu_samples": 20,
+      "loadgen_thread_cores_sum": 4.425,
+      "shard_thread_cores": [
+        [
+          0.165,
+          0.165,
+          0.165,
+          0.165
+        ],
+        [
+          0.165,
+          0.164,
+          0.163,
+          0.163
+        ],
+        [
+          0.165,
+          0.165,
+          0.165,
+          0.164
+        ]
+      ],
+      "shard_threads": [
+        19,
+        19,
+        19
+      ],
+      "spotlight": {
+        "cores": 0.004,
+        "processes": 4
+      },
+      "foreign": {
+        "cores": 0.097,
+        "by_category": {
+          "browser": 0.007,
+          "claude": 0.005,
+          "other": 0.046,
+          "python": 0.035,
+          "spotlight": 0.004
+        },
+        "max_process_cores": 0.035,
+        "max_process_category": "python",
+        "interval_max_total_cores": 0.212,
+        "interval_max_process_cores": 0.048,
+        "samples": 21,
+        "seconds": 21.15
+      },
+      "public_servers": {
+        "8790": {
+          "pids": [
+            18345
+          ],
+          "cores": 0.0
+        },
+        "8000": {
+          "pids": [
+            97871
+          ],
+          "cores": 0.0
+        }
+      },
+      "cool_down": {
+        "waited_s": 1.5,
+        "cpubusy": 0.3,
+        "limit": 0.5,
+        "cap_s": 600.0,
+        "quiet_gate_met": true
+      },
+      "machine_before": {
+        "time": "2026-12-27T07:20:06Z",
+        "cpubusy": 0.3,
+        "load_1m": 13.45,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "4.9 101040 python",
+          "2.0 42304 other",
+          "1.2 21760 other",
+          "1.0 217424 claude",
+          "0.3 49040 other",
+          "0.3 115104 other",
+          "0.2 4048 other",
+          "0.1 442576 browser",
+          "0.1 6256 other",
+          "0.1 2016 other"
+        ],
+        "memory_free_pct": 66,
+        "swap": "total = 5120.00M  used = 3646.94M  free = 1473.06M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "machine_after": {
+        "time": "2026-12-27T07:20:28Z",
+        "cpubusy": 0.3,
+        "load_1m": 14.38,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "13.6 143568 other",
+          "13.5 143632 other",
+          "13.4 143616 other",
+          "6.5 102320 python",
+          "2.4 42304 other",
+          "0.7 976 other",
+          "0.5 976 other",
+          "0.3 1872 other",
+          "0.3 1968 other",
+          "0.1 49040 other"
+        ],
+        "memory_free_pct": 66,
+        "swap": "total = 5120.00M  used = 3646.94M  free = 1473.06M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "client": "cb1conn",
+      "block": 1
+    },
+    {
+      "arm": "engine",
+      "run": 1,
+      "wall_s": 21.269,
+      "loadgen": {
+        "mode": "stream",
+        "wait": "spin",
+        "binary_client": "none",
+        "binary_tick_us": 0.0,
+        "binary_sends": 0,
+        "pace": "symbol",
+        "stream_client": "callback",
+        "stream_pacers": 3,
+        "stream_channels": "per-target",
+        "targets": 3,
+        "workers": 24,
+        "messages": 3000000,
+        "warmup": 30000,
+        "offered_rate": 150000.0,
+        "achieved_rate": 149424.627085,
+        "seconds": 20.077012,
+        "start_unix_ns": 1798356034295063791,
+        "end_unix_ns": 1798356054372075583,
+        "start_steady_ns": 2034124564965416,
+        "errors": 0,
+        "status_frames": 0,
+        "streams_failed": 0,
+        "binary_stalled_connections": 0,
+        "binary_send_stalled_connections": 0,
+        "events": 3527360,
+        "trades": 453018,
+        "rejects": 0,
+        "max_behind_schedule_ns": 13918917,
+        "connect_ns": 0,
+        "loops": 1,
+        "accepted": 2190669,
+        "rtt": {
+          "p50_ns": 245760,
+          "p90_ns": 524288,
+          "p99_ns": 1048576,
+          "p999_ns": 2228224,
+          "max_ns": 5912959,
+          "mean_ns": 310650.9,
+          "count": 2970000
+        },
+        "response_time": {
+          "p50_ns": 327680,
+          "p90_ns": 753664,
+          "p99_ns": 1835008,
+          "p999_ns": 3801088,
+          "max_ns": 7877625,
+          "mean_ns": 431692.5,
+          "count": 2970000
+        }
+      },
+      "shard_cpu_s": [
+        30.68,
+        30.66,
+        30.75
+      ],
+      "shard_cores": [
+        1.443,
+        1.442,
+        1.446
+      ],
+      "loadgen_thread_cores": [
+        0.75,
+        0.658,
+        0.654,
+        0.23
+      ],
+      "loadgen_threads": 17,
+      "loadgen_cores": 4.047,
+      "loadgen_cpu_samples": 20,
+      "loadgen_thread_cores_sum": 4.124,
+      "shard_thread_cores": [
+        [
+          0.167,
+          0.166,
+          0.166,
+          0.166
+        ],
+        [
+          0.168,
+          0.168,
+          0.166,
+          0.166
+        ],
+        [
+          0.168,
+          0.168,
+          0.167,
+          0.167
+        ]
+      ],
+      "shard_threads": [
+        19,
+        19,
+        19
+      ],
+      "spotlight": {
+        "cores": 0.337,
+        "processes": 4
+      },
+      "foreign": {
+        "cores": 0.456,
+        "by_category": {
+          "browser": 0.013,
+          "claude": 0.004,
+          "other": 0.051,
+          "python": 0.052,
+          "spotlight": 0.337,
+          "windowserver": 0.0
+        },
+        "max_process_cores": 0.335,
+        "max_process_category": "spotlight",
+        "interval_max_total_cores": 1.628,
+        "interval_max_process_cores": 1.544,
+        "samples": 21,
+        "seconds": 21.268
+      },
+      "public_servers": {
+        "8790": {
+          "pids": [
+            18345
+          ],
+          "cores": 0.0
+        },
+        "8000": {
+          "pids": [
+            97871
+          ],
+          "cores": 0.0
+        }
+      },
+      "cool_down": {
+        "waited_s": 1.5,
+        "cpubusy": 0.3,
+        "limit": 0.5,
+        "cap_s": 600.0,
+        "quiet_gate_met": true
+      },
+      "machine_before": {
+        "time": "2026-12-27T07:20:32Z",
+        "cpubusy": 0.5,
+        "load_1m": 13.47,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "11.5 102320 python",
+          "2.7 42304 other",
+          "1.9 21856 other",
+          "0.2 976 other",
+          "0.1 49040 other",
+          "0.1 1968 other",
+          "0.1 40320 browser",
+          "0.1 30320 other",
+          "0.1 118544 claude",
+          "0.1 2016 other"
+        ],
+        "memory_free_pct": 66,
+        "swap": "total = 5120.00M  used = 3646.94M  free = 1473.06M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "machine_after": {
+        "time": "2026-12-27T07:20:55Z",
+        "cpubusy": 0.4,
+        "load_1m": 16.32,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "6.5 168752 other",
+          "6.5 168848 other",
+          "6.2 168832 other",
+          "5.6 104944 python",
+          "3.5 25648 python",
+          "1.2 42304 other",
+          "0.7 976 other",
+          "0.6 217440 claude",
+          "0.5 976 other",
+          "0.4 91152 claude"
+        ],
+        "memory_free_pct": 66,
+        "swap": "total = 5120.00M  used = 3646.94M  free = 1473.06M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "logs_replay_identical": [
+        true,
+        true,
+        true
+      ],
+      "client": "cb1conn",
+      "block": 1
+    },
+    {
+      "arm": "engine",
+      "run": 2,
+      "wall_s": 21.164,
+      "loadgen": {
+        "mode": "stream",
+        "wait": "spin",
+        "binary_client": "none",
+        "binary_tick_us": 0.0,
+        "binary_sends": 0,
+        "pace": "symbol",
+        "stream_client": "callback",
+        "stream_pacers": 3,
+        "stream_channels": "per-target",
+        "targets": 3,
+        "workers": 24,
+        "messages": 3000000,
+        "warmup": 30000,
+        "offered_rate": 150000.0,
+        "achieved_rate": 149424.804784,
+        "seconds": 20.076988,
+        "start_unix_ns": 1798356061111574750,
+        "end_unix_ns": 1798356081188562666,
+        "start_steady_ns": 2034151381508625,
+        "errors": 0,
+        "status_frames": 0,
+        "streams_failed": 0,
+        "binary_stalled_connections": 0,
+        "binary_send_stalled_connections": 0,
+        "events": 3527360,
+        "trades": 453018,
+        "rejects": 0,
+        "max_behind_schedule_ns": 18000750,
+        "connect_ns": 0,
+        "loops": 1,
+        "accepted": 2190669,
+        "rtt": {
+          "p50_ns": 237568,
+          "p90_ns": 507904,
+          "p99_ns": 983040,
+          "p999_ns": 1835008,
+          "max_ns": 7034250,
+          "mean_ns": 297949.6,
+          "count": 2970000
+        },
+        "response_time": {
+          "p50_ns": 311296,
+          "p90_ns": 720896,
+          "p99_ns": 1572864,
+          "p999_ns": 3538944,
+          "max_ns": 7788500,
+          "mean_ns": 406661.5,
+          "count": 2970000
+        }
+      },
+      "shard_cpu_s": [
+        31.55,
+        31.3,
+        31.51
+      ],
+      "shard_cores": [
+        1.491,
+        1.479,
+        1.489
+      ],
+      "loadgen_thread_cores": [
+        0.789,
+        0.68,
+        0.675,
+        0.223
+      ],
+      "loadgen_threads": 18,
+      "loadgen_cores": 4.25,
+      "loadgen_cpu_samples": 20,
+      "loadgen_thread_cores_sum": 4.367,
+      "shard_thread_cores": [
+        [
+          0.172,
+          0.172,
+          0.171,
+          0.171
+        ],
+        [
+          0.172,
+          0.171,
+          0.17,
+          0.17
+        ],
+        [
+          0.172,
+          0.171,
+          0.171,
+          0.171
+        ]
+      ],
+      "shard_threads": [
+        19,
+        19,
+        19
+      ],
+      "spotlight": {
+        "cores": 0.011,
+        "processes": 3
+      },
+      "foreign": {
+        "cores": 0.134,
+        "by_category": {
+          "browser": 0.006,
+          "claude": 0.004,
+          "other": 0.07,
+          "photos": 0.004,
+          "python": 0.038,
+          "spotlight": 0.011,
+          "windowserver": 0.001
+        },
+        "max_process_cores": 0.038,
+        "max_process_category": "python",
+        "interval_max_total_cores": 0.368,
+        "interval_max_process_cores": 0.152,
+        "samples": 21,
+        "seconds": 21.163
+      },
+      "public_servers": {
+        "8790": {
+          "pids": [
+            18345
+          ],
+          "cores": 0.0
+        },
+        "8000": {
+          "pids": [
+            97871
+          ],
+          "cores": 0.001
+        }
+      },
+      "cool_down": {
+        "waited_s": 1.5,
+        "cpubusy": 0.3,
+        "limit": 0.5,
+        "cap_s": 600.0,
+        "quiet_gate_met": true
+      },
+      "machine_before": {
+        "time": "2026-12-27T07:20:59Z",
+        "cpubusy": 0.3,
+        "load_1m": 15.09,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "7.1 104944 python",
+          "1.6 42304 other",
+          "0.9 94272 spotlight",
+          "0.3 976 other",
+          "0.3 976 other",
+          "0.2 1968 other",
+          "0.1 1872 other",
+          "0.1 48992 other",
+          "0.1 232496 other",
+          "0.1 2016 other"
+        ],
+        "memory_free_pct": 65,
+        "swap": "total = 5120.00M  used = 3646.94M  free = 1473.06M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "machine_after": {
+        "time": "2026-12-27T07:21:21Z",
+        "cpubusy": 0.4,
+        "load_1m": 15.02,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "12.0 168848 other",
+          "11.3 168800 other",
+          "11.1 168752 other",
+          "8.2 104944 python",
+          "1.7 42272 other",
+          "1.3 248336 python",
+          "0.5 102880 browser",
+          "0.3 5680 other",
+          "0.3 115024 other",
+          "0.2 212080 claude"
+        ],
+        "memory_free_pct": 65,
+        "swap": "total = 5120.00M  used = 3646.94M  free = 1473.06M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "logs_replay_identical": [
+        true,
+        true,
+        true
+      ],
+      "client": "cb1conn",
+      "block": 2
+    },
+    {
+      "arm": "echo",
+      "run": 2,
+      "wall_s": 21.191,
+      "loadgen": {
+        "mode": "stream",
+        "wait": "spin",
+        "binary_client": "none",
+        "binary_tick_us": 0.0,
+        "binary_sends": 0,
+        "pace": "symbol",
+        "stream_client": "callback",
+        "stream_pacers": 3,
+        "stream_channels": "per-target",
+        "targets": 3,
+        "workers": 24,
+        "messages": 3000000,
+        "warmup": 30000,
+        "offered_rate": 150000.0,
+        "achieved_rate": 149424.995181,
+        "seconds": 20.076962,
+        "start_unix_ns": 1798356087825035708,
+        "end_unix_ns": 1798356107901998042,
+        "start_steady_ns": 2034178095002666,
+        "errors": 0,
+        "status_frames": 0,
+        "streams_failed": 0,
+        "binary_stalled_connections": 0,
+        "binary_send_stalled_connections": 0,
+        "events": 0,
+        "trades": 0,
+        "rejects": 0,
+        "max_behind_schedule_ns": 15750625,
+        "connect_ns": 0,
+        "loops": 1,
+        "accepted": 0,
+        "rtt": {
+          "p50_ns": 221184,
+          "p90_ns": 409600,
+          "p99_ns": 720896,
+          "p999_ns": 1507328,
+          "max_ns": 6263084,
+          "mean_ns": 255710.1,
+          "count": 2970000
+        },
+        "response_time": {
+          "p50_ns": 262144,
+          "p90_ns": 524288,
+          "p99_ns": 983040,
+          "p999_ns": 2490368,
+          "max_ns": 13308542,
+          "mean_ns": 321954.0,
+          "count": 2970000
+        }
+      },
+      "shard_cpu_s": [
+        30.06,
+        30.39,
+        30.47
+      ],
+      "shard_cores": [
+        1.419,
+        1.434,
+        1.438
+      ],
+      "loadgen_thread_cores": [
+        0.808,
+        0.748,
+        0.733,
+        0.237
+      ],
+      "loadgen_threads": 17,
+      "loadgen_cores": 4.336,
+      "loadgen_cpu_samples": 20,
+      "loadgen_thread_cores_sum": 4.434,
+      "shard_thread_cores": [
+        [
+          0.164,
+          0.164,
+          0.163,
+          0.163
+        ],
+        [
+          0.166,
+          0.166,
+          0.166,
+          0.165
+        ],
+        [
+          0.166,
+          0.165,
+          0.165,
+          0.165
+        ]
+      ],
+      "shard_threads": [
+        19,
+        19,
+        19
+      ],
+      "spotlight": {
+        "cores": 0.001,
+        "processes": 2
+      },
+      "foreign": {
+        "cores": 0.09,
+        "by_category": {
+          "browser": 0.01,
+          "claude": 0.006,
+          "other": 0.042,
+          "python": 0.03,
+          "spotlight": 0.001,
+          "windowserver": 0.0
+        },
+        "max_process_cores": 0.03,
+        "max_process_category": "python",
+        "interval_max_total_cores": 0.186,
+        "interval_max_process_cores": 0.038,
+        "samples": 21,
+        "seconds": 21.19
+      },
+      "public_servers": {
+        "8790": {
+          "pids": [
+            18345
+          ],
+          "cores": 0.0
+        },
+        "8000": {
+          "pids": [
+            97871
+          ],
+          "cores": 0.0
+        }
+      },
+      "cool_down": {
+        "waited_s": 1.5,
+        "cpubusy": 0.4,
+        "limit": 0.5,
+        "cap_s": 600.0,
+        "quiet_gate_met": true
+      },
+      "machine_before": {
+        "time": "2026-12-27T07:21:25Z",
+        "cpubusy": 0.3,
+        "load_1m": 15.02,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "11.4 104944 python",
+          "2.2 42304 other",
+          "1.2 114400 other",
+          "0.7 102880 browser",
+          "0.6 4240 other",
+          "0.5 497568 claude",
+          "0.4 441152 browser",
+          "0.4 22768 spotlight",
+          "0.3 15120 spotlight",
+          "0.3 93632 spotlight"
+        ],
+        "memory_free_pct": 66,
+        "swap": "total = 5120.00M  used = 3646.94M  free = 1473.06M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "machine_after": {
+        "time": "2026-12-27T07:21:48Z",
+        "cpubusy": 0.5,
+        "load_1m": 14.97,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "13.4 143680 other",
+          "12.1 143632 other",
+          "11.9 143632 other",
+          "4.9 104944 python",
+          "1.3 42304 other",
+          "0.9 497296 claude",
+          "0.5 441184 browser",
+          "0.4 1728 other",
+          "0.4 306448 claude",
+          "0.3 2240 other"
+        ],
+        "memory_free_pct": 66,
+        "swap": "total = 5120.00M  used = 3646.94M  free = 1473.06M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "client": "cb1conn",
+      "block": 2
+    },
+    {
+      "arm": "echo",
+      "run": 2,
+      "wall_s": 21.035,
+      "loadgen": {
+        "mode": "stream",
+        "wait": "sleep",
+        "binary_client": "none",
+        "binary_tick_us": 0.0,
+        "binary_sends": 0,
+        "pace": "symbol",
+        "stream_client": "callback",
+        "stream_pacers": 3,
+        "stream_channels": "per-target",
+        "targets": 3,
+        "workers": 24,
+        "messages": 3000000,
+        "warmup": 30000,
+        "offered_rate": 150000.0,
+        "achieved_rate": 149424.607861,
+        "seconds": 20.077014,
+        "start_unix_ns": 1798356114005315833,
+        "end_unix_ns": 1798356134082330208,
+        "start_steady_ns": 2034204275314333,
+        "errors": 0,
+        "status_frames": 0,
+        "streams_failed": 0,
+        "binary_stalled_connections": 0,
+        "binary_send_stalled_connections": 0,
+        "events": 0,
+        "trades": 0,
+        "rejects": 0,
+        "max_behind_schedule_ns": 20850167,
+        "connect_ns": 0,
+        "loops": 1,
+        "accepted": 0,
+        "rtt": {
+          "p50_ns": 188416,
+          "p90_ns": 327680,
+          "p99_ns": 557056,
+          "p999_ns": 1015808,
+          "max_ns": 3716917,
+          "mean_ns": 212976.4,
+          "count": 2970000
+        },
+        "response_time": {
+          "p50_ns": 262144,
+          "p90_ns": 442368,
+          "p99_ns": 720896,
+          "p999_ns": 1376256,
+          "max_ns": 3829625,
+          "mean_ns": 301196.6,
+          "count": 2970000
+        }
+      },
+      "shard_cpu_s": [
+        34.95,
+        35.25,
+        35.12
+      ],
+      "shard_cores": [
+        1.662,
+        1.676,
+        1.67
+      ],
+      "loadgen_thread_cores": [
+        0.276,
+        0.274,
+        0.273,
+        0.272
+      ],
+      "loadgen_threads": 17,
+      "loadgen_cores": 3.225,
+      "loadgen_cpu_samples": 20,
+      "loadgen_thread_cores_sum": 3.287,
+      "shard_thread_cores": [
+        [
+          0.19,
+          0.19,
+          0.19,
+          0.19
+        ],
+        [
+          0.192,
+          0.192,
+          0.192,
+          0.191
+        ],
+        [
+          0.192,
+          0.191,
+          0.191,
+          0.191
+        ]
+      ],
+      "shard_threads": [
+        19,
+        19,
+        19
+      ],
+      "spotlight": {
+        "cores": 0.006,
+        "processes": 5
+      },
+      "foreign": {
+        "cores": 0.242,
+        "by_category": {
+          "browser": 0.021,
+          "claude": 0.006,
+          "other": 0.048,
+          "python": 0.16,
+          "spotlight": 0.006,
+          "windowserver": 0.001
+        },
+        "max_process_cores": 0.071,
+        "max_process_category": "python",
+        "interval_max_total_cores": 1.201,
+        "interval_max_process_cores": 0.992,
+        "samples": 21,
+        "seconds": 21.034
+      },
+      "public_servers": {
+        "8790": {
+          "pids": [
+            18345
+          ],
+          "cores": 0.0
+        },
+        "8000": {
+          "pids": [
+            97871
+          ],
+          "cores": 0.0
+        }
+      },
+      "cool_down": {
+        "waited_s": 1.5,
+        "cpubusy": 0.3,
+        "limit": 0.5,
+        "cap_s": 600.0,
+        "quiet_gate_met": true
+      },
+      "machine_before": {
+        "time": "2026-12-27T07:21:52Z",
+        "cpubusy": 0.4,
+        "load_1m": 13.93,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "6.3 104944 python",
+          "2.3 42304 other",
+          "1.8 27216 other",
+          "0.6 976 other",
+          "0.4 6256 other",
+          "0.4 2016 other",
+          "0.4 976 other",
+          "0.2 306448 claude",
+          "0.2 115824 other",
+          "0.2 1968 other"
+        ],
+        "memory_free_pct": 66,
+        "swap": "total = 5120.00M  used = 3646.94M  free = 1473.06M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "machine_after": {
+        "time": "2026-12-27T07:22:14Z",
+        "cpubusy": 0.4,
+        "load_1m": 15.71,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "24.5 143600 other",
+          "23.8 143584 other",
+          "23.8 143520 other",
+          "8.1 104944 python",
+          "5.4 17728 other",
+          "1.8 42304 other",
+          "1.7 27184 other",
+          "0.6 464608 browser",
+          "0.4 306592 claude",
+          "0.1 48448 other"
+        ],
+        "memory_free_pct": 66,
+        "swap": "total = 5120.00M  used = 3646.94M  free = 1473.06M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "client": "cb1sleep",
+      "block": 2
+    },
+    {
+      "arm": "engine",
+      "run": 2,
+      "wall_s": 21.189,
+      "loadgen": {
+        "mode": "stream",
+        "wait": "sleep",
+        "binary_client": "none",
+        "binary_tick_us": 0.0,
+        "binary_sends": 0,
+        "pace": "symbol",
+        "stream_client": "callback",
+        "stream_pacers": 3,
+        "stream_channels": "per-target",
+        "targets": 3,
+        "workers": 24,
+        "messages": 3000000,
+        "warmup": 30000,
+        "offered_rate": 150000.0,
+        "achieved_rate": 149424.487537,
+        "seconds": 20.077031,
+        "start_unix_ns": 1798356139994708833,
+        "end_unix_ns": 1798356160071739375,
+        "start_steady_ns": 2034230264739333,
+        "errors": 0,
+        "status_frames": 0,
+        "streams_failed": 0,
+        "binary_stalled_connections": 0,
+        "binary_send_stalled_connections": 0,
+        "events": 3527360,
+        "trades": 453018,
+        "rejects": 0,
+        "max_behind_schedule_ns": 10590958,
+        "connect_ns": 0,
+        "loops": 1,
+        "accepted": 2190669,
+        "rtt": {
+          "p50_ns": 204800,
+          "p90_ns": 360448,
+          "p99_ns": 655360,
+          "p999_ns": 1245184,
+          "max_ns": 3741458,
+          "mean_ns": 233087.4,
+          "count": 2970000
+        },
+        "response_time": {
+          "p50_ns": 278528,
+          "p90_ns": 475136,
+          "p99_ns": 819200,
+          "p999_ns": 1441792,
+          "max_ns": 3776250,
+          "mean_ns": 325200.5,
+          "count": 2970000
+        }
+      },
+      "shard_cpu_s": [
+        37.4,
+        37.34,
+        37.01
+      ],
+      "shard_cores": [
+        1.765,
+        1.762,
+        1.747
+      ],
+      "loadgen_thread_cores": [
+        0.271,
+        0.268,
+        0.267,
+        0.267
+      ],
+      "loadgen_threads": 17,
+      "loadgen_cores": 3.202,
+      "loadgen_cpu_samples": 20,
+      "loadgen_thread_cores_sum": 3.256,
+      "shard_thread_cores": [
+        [
+          0.205,
+          0.204,
+          0.204,
+          0.203
+        ],
+        [
+          0.203,
+          0.203,
+          0.203,
+          0.202
+        ],
+        [
+          0.202,
+          0.201,
+          0.2,
+          0.199
+        ]
+      ],
+      "shard_threads": [
+        19,
+        19,
+        19
+      ],
+      "spotlight": {
+        "cores": 0.002,
+        "processes": 3
+      },
+      "foreign": {
+        "cores": 0.127,
+        "by_category": {
+          "browser": 0.014,
+          "claude": 0.008,
+          "other": 0.052,
+          "python": 0.051,
+          "spotlight": 0.002
+        },
+        "max_process_cores": 0.05,
+        "max_process_category": "python",
+        "interval_max_total_cores": 0.241,
+        "interval_max_process_cores": 0.102,
+        "samples": 21,
+        "seconds": 21.188
+      },
+      "public_servers": {
+        "8790": {
+          "pids": [
+            18345
+          ],
+          "cores": 0.0
+        },
+        "8000": {
+          "pids": [
+            97871
+          ],
+          "cores": 0.0
+        }
+      },
+      "cool_down": {
+        "waited_s": 1.5,
+        "cpubusy": 0.4,
+        "limit": 0.5,
+        "cap_s": 600.0,
+        "quiet_gate_met": true
+      },
+      "machine_before": {
+        "time": "2026-12-27T07:22:17Z",
+        "cpubusy": 0.3,
+        "load_1m": 14.61,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "9.2 104944 python",
+          "2.3 29584 other",
+          "2.3 42304 other",
+          "0.7 25808 python",
+          "0.3 976 other",
+          "0.3 976 other",
+          "0.2 102912 browser",
+          "0.2 115184 other",
+          "0.2 1968 other",
+          "0.1 464832 browser"
+        ],
+        "memory_free_pct": 66,
+        "swap": "total = 5120.00M  used = 3646.94M  free = 1473.06M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "machine_after": {
+        "time": "2026-12-27T07:22:40Z",
+        "cpubusy": 0.4,
+        "load_1m": 15.38,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "12.8 168784 other",
+          "12.2 168608 other",
+          "11.9 168640 other",
+          "10.2 104944 python",
+          "1.8 42304 other",
+          "1.4 25808 python",
+          "0.5 441760 browser",
+          "0.3 498768 claude",
+          "0.3 307136 claude",
+          "0.2 230528 other"
+        ],
+        "memory_free_pct": 66,
+        "swap": "total = 5120.00M  used = 3646.94M  free = 1473.06M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "logs_replay_identical": [
+        true,
+        true,
+        true
+      ],
+      "client": "cb1sleep",
+      "block": 2
+    }
+  ],
+  "input_detail": {
+    "file": "flow_3m_24sym.bin",
+    "bytes": 144000000,
+    "sha256": "a9961146dbf05c7d581b8640bcec2594f956b6cff6de7779edd65512a27382ab",
+    "messages_per_symbol": [
+      124621,
+      125314,
+      125481,
+      125232,
+      124772,
+      125264,
+      125429,
+      124653,
+      125257,
+      125059,
+      125301,
+      124945,
+      124823,
+      124990,
+      124959,
+      124822,
+      125446,
+      124546,
+      124859,
+      124179,
+      125125,
+      124966,
+      124960,
+      124997
+    ]
+  },
+  "scored": {
+    "prediction": "bench/predictions/2026-12-24-m4-grpc-sleep-pacing.md",
+    "claims": {
+      "1_sound": true,
+      "2_quiet": false,
+      "3_fair": false,
+      "4_cb1sleep_engine_response_p99_under_1ms_every_run": false,
+      "4b_cb1sleep_engine_rtt_p99_under_1ms_every_run": false,
+      "5_cb1sleep_echo_response_p99_under_1ms_every_run": false,
+      "6_cb1sleep_fewer_loadgen_cores_every_block_and_arm": false
+    },
+    "status": {
+      "1_sound": "met",
+      "2_quiet": "not met",
+      "3_fair": "not scored (needs 2)",
+      "4_cb1sleep_engine_response_p99_under_1ms_every_run": "not scored (needs 2)",
+      "4b_cb1sleep_engine_rtt_p99_under_1ms_every_run": "not scored (needs 2)",
+      "5_cb1sleep_echo_response_p99_under_1ms_every_run": "not scored (needs 2)",
+      "6_cb1sleep_fewer_loadgen_cores_every_block_and_arm": "not scored (needs 2)"
+    },
+    "fair_parts": {
+      "rate_kept": true,
+      "response_at_most_reference": true
+    },
+    "settings_mismatch": [],
+    "failed_runs": [],
+    "missing": [],
+    "input_sha256": "a9961146dbf05c7d581b8640bcec2594f956b6cff6de7779edd65512a27382ab",
+    "unsound_runs": [],
+    "unquiet_runs": [
+      [
+        1,
+        "cb1conn",
+        "engine"
+      ]
+    ],
+    "primary_engine_response_readings": [
+      "under",
+      "under",
+      "under"
+    ],
+    "primary_engine_rtt_readings": [
+      "under",
+      "under",
+      "under"
+    ],
+    "median_ns": {
+      "cb1conn": {
+        "engine": {
+          "rtt_p99_ns": 1048576,
+          "response_p99_ns": 1703936
+        },
+        "echo": {
+          "rtt_p99_ns": 720896,
+          "response_p99_ns": 983040
+        }
+      },
+      "cb1sleep": {
+        "engine": {
+          "rtt_p99_ns": 688128,
+          "response_p99_ns": 819200
+        },
+        "echo": {
+          "rtt_p99_ns": 524288,
+          "response_p99_ns": 655360
+        }
+      }
+    },
+    "cb1sleep_over_cb1conn": {
+      "engine": {
+        "rtt_p99_ns": [
+          0.6562,
+          0.6562,
+          0.6667
+        ],
+        "response_p99_ns": [
+          0.4808,
+          0.4643,
+          0.5208
+        ],
+        "loadgen_cores": [
+          0.762,
+          0.7887,
+          0.7534
+        ]
+      },
+      "echo": {
+        "rtt_p99_ns": [
+          0.6957,
+          0.8,
+          0.7727
+        ],
+        "response_p99_ns": [
+          0.5556,
+          0.7143,
+          0.7333
+        ],
+        "loadgen_cores": [
+          0.7591,
+          0.7555,
+          0.7438
+        ]
+      }
+    },
+    "max_behind_schedule_ms": {
+      "cb1conn": {
+        "engine": [
+          17.22,
+          13.92,
+          18.0
+        ],
+        "echo": [
+          15.29,
+          15.94,
+          15.75
+        ]
+      },
+      "cb1sleep": {
+        "engine": [
+          12.51,
+          19.44,
+          10.59
+        ],
+        "echo": [
+          11.29,
+          11.24,
+          20.85
+        ]
+      }
+    },
+    "unvoided_reading": {
+      "label": "the addendum's reading without claims 1 to 3; not the verdict",
+      "held": {
+        "1_sound": true,
+        "2_quiet": false,
+        "3_fair": false
+      },
+      "plain_reading": "drawn",
+      "4_engine_response_p99_under_1ms_every_run": true,
+      "4b_engine_rtt_p99_under_1ms_every_run": true,
+      "5_echo_response_p99_under_1ms_every_run": true,
+      "6_fewer_loadgen_cores_every_block_and_arm": true,
+      "readings": {
+        "4_engine_response_p99": [
+          [
+            0,
+            819200,
+            "under"
+          ],
+          [
+            1,
+            851968,
+            "under"
+          ],
+          [
+            2,
+            819200,
+            "under"
+          ]
+        ],
+        "4b_engine_rtt_p99": [
+          [
+            0,
+            688128,
+            "under"
+          ],
+          [
+            1,
+            688128,
+            "under"
+          ],
+          [
+            2,
+            655360,
+            "under"
+          ]
+        ],
+        "5_echo_response_p99": [
+          [
+            0,
+            655360,
+            "under"
+          ],
+          [
+            1,
+            655360,
+            "under"
+          ],
+          [
+            2,
+            720896,
+            "under"
+          ]
+        ]
+      }
+    },
+    "tails": [
+      {
+        "client": "cb1conn",
+        "block": 0,
+        "arm": "engine",
+        "rtt_p99_ns": 1048576,
+        "rtt_p999_ns": 2752512,
+        "rtt_max_ns": 9599000,
+        "response_time_p99_ns": 1703936,
+        "response_time_p999_ns": 5767168,
+        "response_time_max_ns": 18915458
+      },
+      {
+        "client": "cb1conn",
+        "block": 0,
+        "arm": "echo",
+        "rtt_p99_ns": 753664,
+        "rtt_p999_ns": 1507328,
+        "rtt_max_ns": 4113833,
+        "response_time_p99_ns": 1179648,
+        "response_time_p999_ns": 2621440,
+        "response_time_max_ns": 6274625
+      },
+      {
+        "client": "cb1sleep",
+        "block": 0,
+        "arm": "echo",
+        "rtt_p99_ns": 524288,
+        "rtt_p999_ns": 917504,
+        "rtt_max_ns": 3452334,
+        "response_time_p99_ns": 655360,
+        "response_time_p999_ns": 1114112,
+        "response_time_max_ns": 3538625
+      },
+      {
+        "client": "cb1sleep",
+        "block": 0,
+        "arm": "engine",
+        "rtt_p99_ns": 688128,
+        "rtt_p999_ns": 2097152,
+        "rtt_max_ns": 9633875,
+        "response_time_p99_ns": 819200,
+        "response_time_p999_ns": 2621440,
+        "response_time_max_ns": 12099167
+      },
+      {
+        "client": "cb1sleep",
+        "block": 1,
+        "arm": "engine",
+        "rtt_p99_ns": 688128,
+        "rtt_p999_ns": 1638400,
+        "rtt_max_ns": 8953292,
+        "response_time_p99_ns": 851968,
+        "response_time_p999_ns": 2097152,
+        "response_time_max_ns": 9004333
+      },
+      {
+        "client": "cb1sleep",
+        "block": 1,
+        "arm": "echo",
+        "rtt_p99_ns": 524288,
+        "rtt_p999_ns": 950272,
+        "rtt_max_ns": 3464459,
+        "response_time_p99_ns": 655360,
+        "response_time_p999_ns": 1114112,
+        "response_time_max_ns": 3705042
+      },
+      {
+        "client": "cb1conn",
+        "block": 1,
+        "arm": "echo",
+        "rtt_p99_ns": 655360,
+        "rtt_p999_ns": 1245184,
+        "rtt_max_ns": 6299709,
+        "response_time_p99_ns": 917504,
+        "response_time_p999_ns": 1835008,
+        "response_time_max_ns": 7002583
+      },
+      {
+        "client": "cb1conn",
+        "block": 1,
+        "arm": "engine",
+        "rtt_p99_ns": 1048576,
+        "rtt_p999_ns": 2228224,
+        "rtt_max_ns": 5912959,
+        "response_time_p99_ns": 1835008,
+        "response_time_p999_ns": 3801088,
+        "response_time_max_ns": 7877625
+      },
+      {
+        "client": "cb1conn",
+        "block": 2,
+        "arm": "engine",
+        "rtt_p99_ns": 983040,
+        "rtt_p999_ns": 1835008,
+        "rtt_max_ns": 7034250,
+        "response_time_p99_ns": 1572864,
+        "response_time_p999_ns": 3538944,
+        "response_time_max_ns": 7788500
+      },
+      {
+        "client": "cb1conn",
+        "block": 2,
+        "arm": "echo",
+        "rtt_p99_ns": 720896,
+        "rtt_p999_ns": 1507328,
+        "rtt_max_ns": 6263084,
+        "response_time_p99_ns": 983040,
+        "response_time_p999_ns": 2490368,
+        "response_time_max_ns": 13308542
+      },
+      {
+        "client": "cb1sleep",
+        "block": 2,
+        "arm": "echo",
+        "rtt_p99_ns": 557056,
+        "rtt_p999_ns": 1015808,
+        "rtt_max_ns": 3716917,
+        "response_time_p99_ns": 720896,
+        "response_time_p999_ns": 1376256,
+        "response_time_max_ns": 3829625
+      },
+      {
+        "client": "cb1sleep",
+        "block": 2,
+        "arm": "engine",
+        "rtt_p99_ns": 655360,
+        "rtt_p999_ns": 1245184,
+        "rtt_max_ns": 3741458,
+        "response_time_p99_ns": 819200,
+        "response_time_p999_ns": 1441792,
+        "response_time_max_ns": 3776250
+      }
+    ],
+    "runs": [
+      {
+        "client": "cb1conn",
+        "block": 0,
+        "arm": "engine",
+        "run": 0,
+        "sound": true,
+        "quiet": true,
+        "error": null,
+        "achieved_share": 0.9962,
+        "rtt_p50_ns": 237568,
+        "rtt_p99_ns": 1048576,
+        "rtt_p99_reading": "over",
+        "rtt_p999_ns": 2752512,
+        "response_p99_ns": 1703936,
+        "max_behind_schedule_ms": 17.22,
+        "loadgen_cores": 4.16,
+        "shard_cores": [
+          1.495,
+          1.487,
+          1.479
+        ],
+        "busy_cores_ours": 8.621,
+        "shard_cpu_us_per_message": 31.557,
+        "foreign_cores": 0.16,
+        "foreign_max_process_cores": 0.046,
+        "foreign_max_process_category": "python",
+        "spotlight_cores": 0.019,
+        "cool_down_met": true,
+        "ac_power": true
+      },
+      {
+        "client": "cb1conn",
+        "block": 0,
+        "arm": "echo",
+        "run": 0,
+        "sound": true,
+        "quiet": true,
+        "error": null,
+        "achieved_share": 0.9962,
+        "rtt_p50_ns": 212992,
+        "rtt_p99_ns": 753664,
+        "rtt_p99_reading": "under",
+        "rtt_p999_ns": 1507328,
+        "response_p99_ns": 1179648,
+        "max_behind_schedule_ms": 15.29,
+        "loadgen_cores": 4.304,
+        "shard_cores": [
+          1.394,
+          1.409,
+          1.418
+        ],
+        "busy_cores_ours": 8.525,
+        "shard_cpu_us_per_message": 29.757,
+        "foreign_cores": 0.196,
+        "foreign_max_process_cores": 0.07,
+        "foreign_max_process_category": "python",
+        "spotlight_cores": 0.02,
+        "cool_down_met": true,
+        "ac_power": true
+      },
+      {
+        "client": "cb1sleep",
+        "block": 0,
+        "arm": "echo",
+        "run": 0,
+        "sound": true,
+        "quiet": true,
+        "error": null,
+        "achieved_share": 0.9962,
+        "rtt_p50_ns": 188416,
+        "rtt_p99_ns": 524288,
+        "rtt_p99_reading": "under",
+        "rtt_p999_ns": 917504,
+        "response_p99_ns": 655360,
+        "max_behind_schedule_ms": 11.29,
+        "loadgen_cores": 3.267,
+        "shard_cores": [
+          1.67,
+          1.675,
+          1.67
+        ],
+        "busy_cores_ours": 8.282,
+        "shard_cpu_us_per_message": 35.277,
+        "foreign_cores": 0.143,
+        "foreign_max_process_cores": 0.059,
+        "foreign_max_process_category": "python",
+        "spotlight_cores": 0.008,
+        "cool_down_met": true,
+        "ac_power": true
+      },
+      {
+        "client": "cb1sleep",
+        "block": 0,
+        "arm": "engine",
+        "run": 0,
+        "sound": true,
+        "quiet": true,
+        "error": null,
+        "achieved_share": 0.9962,
+        "rtt_p50_ns": 196608,
+        "rtt_p99_ns": 688128,
+        "rtt_p99_reading": "under",
+        "rtt_p999_ns": 2097152,
+        "response_p99_ns": 819200,
+        "max_behind_schedule_ms": 12.51,
+        "loadgen_cores": 3.17,
+        "shard_cores": [
+          1.773,
+          1.776,
+          1.773
+        ],
+        "busy_cores_ours": 8.492,
+        "shard_cpu_us_per_message": 37.333,
+        "foreign_cores": 0.108,
+        "foreign_max_process_cores": 0.038,
+        "foreign_max_process_category": "python",
+        "spotlight_cores": 0.004,
+        "cool_down_met": true,
+        "ac_power": true
+      },
+      {
+        "client": "cb1sleep",
+        "block": 1,
+        "arm": "engine",
+        "run": 1,
+        "sound": true,
+        "quiet": true,
+        "error": null,
+        "achieved_share": 0.9962,
+        "rtt_p50_ns": 204800,
+        "rtt_p99_ns": 688128,
+        "rtt_p99_reading": "under",
+        "rtt_p999_ns": 1638400,
+        "response_p99_ns": 851968,
+        "max_behind_schedule_ms": 19.44,
+        "loadgen_cores": 3.192,
+        "shard_cores": [
+          1.765,
+          1.78,
+          1.774
+        ],
+        "busy_cores_ours": 8.511,
+        "shard_cpu_us_per_message": 37.343,
+        "foreign_cores": 0.116,
+        "foreign_max_process_cores": 0.04,
+        "foreign_max_process_category": "python",
+        "spotlight_cores": 0.009,
+        "cool_down_met": true,
+        "ac_power": true
+      },
+      {
+        "client": "cb1sleep",
+        "block": 1,
+        "arm": "echo",
+        "run": 1,
+        "sound": true,
+        "quiet": true,
+        "error": null,
+        "achieved_share": 0.9962,
+        "rtt_p50_ns": 188416,
+        "rtt_p99_ns": 524288,
+        "rtt_p99_reading": "under",
+        "rtt_p999_ns": 950272,
+        "response_p99_ns": 655360,
+        "max_behind_schedule_ms": 11.24,
+        "loadgen_cores": 3.278,
+        "shard_cores": [
+          1.677,
+          1.679,
+          1.688
+        ],
+        "busy_cores_ours": 8.322,
+        "shard_cpu_us_per_message": 35.353,
+        "foreign_cores": 0.106,
+        "foreign_max_process_cores": 0.034,
+        "foreign_max_process_category": "python",
+        "spotlight_cores": 0.002,
+        "cool_down_met": true,
+        "ac_power": true
+      },
+      {
+        "client": "cb1conn",
+        "block": 1,
+        "arm": "echo",
+        "run": 1,
+        "sound": true,
+        "quiet": true,
+        "error": null,
+        "achieved_share": 0.9962,
+        "rtt_p50_ns": 212992,
+        "rtt_p99_ns": 655360,
+        "rtt_p99_reading": "under",
+        "rtt_p999_ns": 1245184,
+        "response_p99_ns": 917504,
+        "max_behind_schedule_ms": 15.94,
+        "loadgen_cores": 4.339,
+        "shard_cores": [
+          1.424,
+          1.423,
+          1.427
+        ],
+        "busy_cores_ours": 8.613,
+        "shard_cpu_us_per_message": 30.13,
+        "foreign_cores": 0.097,
+        "foreign_max_process_cores": 0.035,
+        "foreign_max_process_category": "python",
+        "spotlight_cores": 0.004,
+        "cool_down_met": true,
+        "ac_power": true
+      },
+      {
+        "client": "cb1conn",
+        "block": 1,
+        "arm": "engine",
+        "run": 1,
+        "sound": true,
+        "quiet": false,
+        "error": null,
+        "achieved_share": 0.9962,
+        "rtt_p50_ns": 245760,
+        "rtt_p99_ns": 1048576,
+        "rtt_p99_reading": "over",
+        "rtt_p999_ns": 2228224,
+        "response_p99_ns": 1835008,
+        "max_behind_schedule_ms": 13.92,
+        "loadgen_cores": 4.047,
+        "shard_cores": [
+          1.443,
+          1.442,
+          1.446
+        ],
+        "busy_cores_ours": 8.378,
+        "shard_cpu_us_per_message": 30.697,
+        "foreign_cores": 0.456,
+        "foreign_max_process_cores": 0.335,
+        "foreign_max_process_category": "spotlight",
+        "spotlight_cores": 0.337,
+        "cool_down_met": true,
+        "ac_power": true
+      },
+      {
+        "client": "cb1conn",
+        "block": 2,
+        "arm": "engine",
+        "run": 2,
+        "sound": true,
+        "quiet": true,
+        "error": null,
+        "achieved_share": 0.9962,
+        "rtt_p50_ns": 237568,
+        "rtt_p99_ns": 983040,
+        "rtt_p99_reading": "undecided",
+        "rtt_p999_ns": 1835008,
+        "response_p99_ns": 1572864,
+        "max_behind_schedule_ms": 18.0,
+        "loadgen_cores": 4.25,
+        "shard_cores": [
+          1.491,
+          1.479,
+          1.489
+        ],
+        "busy_cores_ours": 8.709,
+        "shard_cpu_us_per_message": 31.453,
+        "foreign_cores": 0.134,
+        "foreign_max_process_cores": 0.038,
+        "foreign_max_process_category": "python",
+        "spotlight_cores": 0.011,
+        "cool_down_met": true,
+        "ac_power": true
+      },
+      {
+        "client": "cb1conn",
+        "block": 2,
+        "arm": "echo",
+        "run": 2,
+        "sound": true,
+        "quiet": true,
+        "error": null,
+        "achieved_share": 0.9962,
+        "rtt_p50_ns": 221184,
+        "rtt_p99_ns": 720896,
+        "rtt_p99_reading": "under",
+        "rtt_p999_ns": 1507328,
+        "response_p99_ns": 983040,
+        "max_behind_schedule_ms": 15.75,
+        "loadgen_cores": 4.336,
+        "shard_cores": [
+          1.419,
+          1.434,
+          1.438
+        ],
+        "busy_cores_ours": 8.627,
+        "shard_cpu_us_per_message": 30.307,
+        "foreign_cores": 0.09,
+        "foreign_max_process_cores": 0.03,
+        "foreign_max_process_category": "python",
+        "spotlight_cores": 0.001,
+        "cool_down_met": true,
+        "ac_power": true
+      },
+      {
+        "client": "cb1sleep",
+        "block": 2,
+        "arm": "echo",
+        "run": 2,
+        "sound": true,
+        "quiet": true,
+        "error": null,
+        "achieved_share": 0.9962,
+        "rtt_p50_ns": 188416,
+        "rtt_p99_ns": 557056,
+        "rtt_p99_reading": "under",
+        "rtt_p999_ns": 1015808,
+        "response_p99_ns": 720896,
+        "max_behind_schedule_ms": 20.85,
+        "loadgen_cores": 3.225,
+        "shard_cores": [
+          1.662,
+          1.676,
+          1.67
+        ],
+        "busy_cores_ours": 8.233,
+        "shard_cpu_us_per_message": 35.107,
+        "foreign_cores": 0.242,
+        "foreign_max_process_cores": 0.071,
+        "foreign_max_process_category": "python",
+        "spotlight_cores": 0.006,
+        "cool_down_met": true,
+        "ac_power": true
+      },
+      {
+        "client": "cb1sleep",
+        "block": 2,
+        "arm": "engine",
+        "run": 2,
+        "sound": true,
+        "quiet": true,
+        "error": null,
+        "achieved_share": 0.9962,
+        "rtt_p50_ns": 204800,
+        "rtt_p99_ns": 655360,
+        "rtt_p99_reading": "under",
+        "rtt_p999_ns": 1245184,
+        "response_p99_ns": 819200,
+        "max_behind_schedule_ms": 10.59,
+        "loadgen_cores": 3.202,
+        "shard_cores": [
+          1.765,
+          1.762,
+          1.747
+        ],
+        "busy_cores_ours": 8.476,
+        "shard_cpu_us_per_message": 37.25,
+        "foreign_cores": 0.127,
+        "foreign_max_process_cores": 0.05,
+        "foreign_max_process_category": "python",
+        "spotlight_cores": 0.002,
+        "cool_down_met": true,
+        "ac_power": true
+      }
+    ]
+  }
+}
