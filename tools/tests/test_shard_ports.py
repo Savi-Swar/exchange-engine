@@ -130,6 +130,36 @@ def test_a_held_port_in_an_explicit_block_stops_e2e_and_soak_before_any_shard(
         assert seen == [[p - 1, p, p + 1]], (name, seen)
 
 
+FAKE_SERVER = """\
+import signal, socket, sys, time
+argv = sys.argv[1:]
+port, log_dir = int(argv[argv.index("--port") + 1]), argv[argv.index("--log-dir") + 1]
+s = socket.socket()
+s.bind(("127.0.0.1", port))
+s.listen()
+open(log_dir + "/port", "w").write(str(port))
+signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+time.sleep(30)  # ends by itself if a failed start never stops it
+"""
+
+
+def test_start_shards_puts_shard_i_on_ports_i(tmp_path):
+    """A real process per shard: each is told its own port from the list (not ports[0] + i)
+    and start_shards waits for each on that port."""
+    server = tmp_path / "fake_server"
+    server.write_text(f"#!{sys.executable}\n" + FAKE_SERVER)
+    server.chmod(0o755)
+    ports = [sdk_ports.free_port() for _ in range(3)]
+    while ports[1] == ports[0] + 1 or ports[2] == ports[0] + 2:
+        ports = [sdk_ports.free_port() for _ in range(3)]
+    procs = e2e.start_shards(server, 3, 6, ports, tmp_path / "logs", "fast", False)
+    try:
+        got = [int((tmp_path / "logs" / f"shard{i}" / "port").read_text()) for i in range(3)]
+        assert got == ports
+    finally:
+        e2e.stop_shards(procs)
+
+
 def load(name: str):
     spec = importlib.util.spec_from_file_location(name, REPO / "scripts" / f"{name}.py")
     mod = importlib.util.module_from_spec(spec)

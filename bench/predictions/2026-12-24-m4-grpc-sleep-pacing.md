@@ -288,3 +288,27 @@ Claim 3 scores as pushed. Committed before any run:
 ### Note 2026-12-24: the #3 record's citation
 
 - PR 187 is merged as 9a25dfc871cefbd86e9c19e455922e4142ac12ed. Section 4 above cites `bench/results/m4-3shard-grpc-quiet-20261224.json` at PR 187's head (fcad27760535d33b10a012b42c659a1b1da954b9). Read it now at main's commit 9a25dfc871cefbd86e9c19e455922e4142ac12ed. The file there is the one this addendum read.
+
+## Addendum, 2026-12-27: harness change before the scored run
+
+- **What changed.** PR 232 changed `free_port()` in `scripts/m4_3shard.py`, the harness this
+  prediction runs. The shards' gRPC and binary ports now come from
+  `exchange_sdk.ports.free_port()`, through `scripts/auction_ceiling.py`'s loader: a port
+  below the kernel's ephemeral range, checked free by binding it, never handed out twice in
+  a process. Before, it bound port 0 on 127.0.0.1, read the port and closed the socket. That
+  gave a port from the ephemeral range, which anything could take before the shard bound it
+  (issue 225). Nothing else in the harness changed: the command, clients, blocks, gate,
+  quiet record and scorer are as before.
+- **No result records a port.** None of the 50 result files under `bench/results` whose
+  names begin `m4`, `trace`, `e2e` or `soak` contains a `127.0.0.1:<port>` address or a
+  port-number field (their `targets` fields are counts). The public servers' ports, 8790
+  and 8000, are below `free_port()`'s floor of 10000, so neither is ever picked; the harness
+  still only reads their state.
+- **The scored run uses the changed script.** No pin tag exists for this prediction (the
+  repo's five tags are other runs'). The Run section says the run is "at a commit a verifier
+  clears", so it will run `scripts/m4_3shard.py` as of main after PR 232, with this
+  `free_port()`.
+- **No predicted effect.** No band, claim or threshold changes, and neither
+  `scripts/m4_grpc_sleep_score.py` nor the sha256-pinned `scripts/m4_grpc_quiet_score.py`
+  is touched. The port choice is not expected to change response time or any other timed
+  measure. That is an expectation, not a measurement.
