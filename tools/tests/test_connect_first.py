@@ -86,8 +86,6 @@ def stop(p: subprocess.Popen) -> None:
         raise AssertionError("shard ignored SIGTERM") from None
 
 
-@needs_build
-@pytest.mark.timing
 def read_through_line(p: subprocess.Popen, pattern: bytes, timeout: float) -> bytes:
     """p's stderr up to and including its first line matching pattern (re.match); fails if
     p exits or the line does not come within timeout."""
@@ -104,6 +102,8 @@ def read_through_line(p: subprocess.Popen, pattern: bytes, timeout: float) -> by
     raise AssertionError(f"no {pattern!r} line (rc {p.poll()}): {got.decode()[-2000:]}")
 
 
+@needs_build
+@pytest.mark.timing
 def test_a_slow_connect_is_not_a_backlog(tmp_path):
     """The shard starts listening 1 s after loadgen begins connecting: loadgen's first
     connect is refused and retried every 100 ms (connect_tcp), as 24 connects in a row are
