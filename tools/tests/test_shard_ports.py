@@ -108,9 +108,8 @@ def test_shard_ports_checks_every_port_of_a_base_block():
     check of the base alone would let the third shard fail to bind after two started."""
     p = sdk_ports.free_port()
     base = p - 2
-    with held(p):
-        with pytest.raises(SystemExit, match=rf"\[{p}\]"):
-            e2e.shard_ports(3, base)
+    with held(p), pytest.raises(SystemExit, match=rf"\[{p}\]"):
+        e2e.shard_ports(3, base)
     assert e2e.shard_ports(3, base) == [base, base + 1, p]  # free again: the block itself
 
 

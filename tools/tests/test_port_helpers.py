@@ -17,10 +17,11 @@ to an ephemeral port, still makes their bind fail. So a collision is not harmles
 there is no UDP exemption.
 
 The rule, per function (any name, def or async def) in tools/tests (recursively, conftest.py
-included), tools/exchange_tools (recursively) and scripts/*.py: a socket is bound to a port-0 address (bind or socket.create_server; a tuple or a
-list, IPv4 or IPv6, the port or the whole address as a literal or a name assigned one in the
-same function), the port is read with getsockname() (into a name, a tuple unpack such as
-`_, port = s.getsockname()`, or an annotated `port: int = ...`), and either
+included), tools/exchange_tools (recursively) and scripts/*.py: a socket is bound to a port-0
+address (bind or socket.create_server; a tuple or a list, IPv4 or IPv6, the port or the whole
+address as a literal or a name assigned one in the same function), the port is read with
+getsockname() (into a name, a tuple unpack such as `_, port = s.getsockname()`, or an
+annotated `port: int = ...`), and either
   - a return gives back the port (getsockname() or a name assigned from it) and not the
     socket, or
   - the socket is the target of a `with` block and the port is used after that block, in
