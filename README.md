@@ -424,7 +424,7 @@ hash and the machine, and results from 2026-12-04 on also record the load
 average, swap in use and any other heavy process at the start of the run. The
 run below was taken in a quiet-machine slot (one benchmark at a time across
 every session on the machine, nothing building). It still started with 3,040 MB
-of swap in use and two Chrome renderer processes over 1 GB resident, which its
+of swap in use and two browser processes over 1 GB resident, which its
 JSON records.
 
 That slot also exposed a regression the earlier, noisier runs had hidden. The
