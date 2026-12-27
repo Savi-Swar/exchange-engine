@@ -312,3 +312,18 @@ Claim 3 scores as pushed. Committed before any run:
   `scripts/m4_grpc_sleep_score.py` nor the sha256-pinned `scripts/m4_grpc_quiet_score.py`
   is touched. The port choice is not expected to change response time or any other timed
   measure. That is an expectation, not a measurement.
+
+### Correction 2026-12-27, to the addendum above
+
+- **The count.** The selection named above is 50 result JSON files. With the one Markdown
+  file it also matches (`soak24-memory-attribution-20261207.md`, which holds no port
+  either), it is 51 files.
+- **The `targets` fields** in those files are counts or null, not only counts. Six e2e
+  files have `"targets": null`.
+- **"Never picked" has a condition.** It holds where `free_port()`'s floor applies:
+  `exchange_sdk/ports.py` searches below the ephemeral range only `if lo > LOWEST + 1000`,
+  with `LOWEST = 10000`. Where the ephemeral range starts at or below 11000, `free_port()`
+  falls back to a port-0 bind (`os_assigned_port()`). It also falls back if no free port
+  turns up below the range. A port-0 bind cannot return a port a running server holds.
+  Neither the Mac (the range starts at 49152) nor the Linux runners (32768) take the
+  fallback.
