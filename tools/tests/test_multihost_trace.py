@@ -17,6 +17,7 @@ import time
 from pathlib import Path
 
 import pytest
+from exchange_sdk.ports import free_port
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -242,12 +243,6 @@ def test_trace_summary_refuses_a_bad_file(tmp_path):
     write_trace(p, [(0, 0, 0, 1, 2)], warm=0, n=2)
     with pytest.raises(RuntimeError):
         cell.trace_summary(p, 2.0)
-
-
-def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
 
 
 def test_the_probe_on_loopback_gets_every_message_back():

@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 
 import pytest
+from exchange_sdk.ports import free_port
 
 from exchange_tools import procstop
 
@@ -24,10 +25,20 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-def free_port(kind: int = socket.SOCK_STREAM) -> int:
-    with socket.socket(socket.AF_INET, kind) as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+def free_udp_port() -> int:
+    """The feed's UDP port: an exchange_sdk.ports.free_port() port (below the kernel's
+    ephemeral range, which outbound UDP sockets draw from too) that no UDP socket holds now
+    either. The receivers bind it with SO_REUSEADDR and SO_REUSEPORT, which shares it only
+    with sockets that set them too, so a plain holder would make their bind fail."""
+    for _ in range(100):
+        port = free_port()
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            try:
+                s.bind(("0.0.0.0", port))
+            except OSError:
+                continue
+        return port
+    raise RuntimeError("no port free for both TCP and UDP below the ephemeral range")
 
 
 def wait_port(port: int) -> None:
@@ -42,7 +53,7 @@ def wait_port(port: int) -> None:
 
 @pytest.mark.parametrize("threads", [1, 3])
 def test_every_udp_subscriber_gets_every_update(tmp_path, threads):
-    port, feed = free_port(), f"239.255.17.{threads}:{free_port(socket.SOCK_DGRAM)}"
+    port, feed = free_port(), f"239.255.17.{threads}:{free_udp_port()}"
     (tmp_path / "s0").mkdir()
     srv = subprocess.Popen(
         [str(SERVER), "--port", str(port), "--shards", "1", "--symbols", "4"]
@@ -81,7 +92,7 @@ def test_a_gap_on_the_feed_drops_the_subscriber(tmp_path):
     import struct
     import threading
 
-    port, udp_port = free_port(), free_port(socket.SOCK_DGRAM)
+    port, udp_port = free_port(), free_udp_port()
     group = "239.255.17.7"
     (tmp_path / "s0").mkdir()
     srv = subprocess.Popen(
@@ -145,7 +156,7 @@ def test_the_udp_traces_join_into_a_cost_report(tmp_path):
     )
     ucr = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(ucr)
-    port, feed = free_port(), f"239.255.17.9:{free_port(socket.SOCK_DGRAM)}"
+    port, feed = free_port(), f"239.255.17.9:{free_udp_port()}"
     (tmp_path / "s0").mkdir()
     srv = subprocess.Popen(
         [str(SERVER), "--port", str(port), "--shards", "1", "--symbols", "4"]
@@ -199,7 +210,7 @@ def test_a_slow_sendto_holds_submits_only_inline(tmp_path, publisher):
     )
     ucr = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(ucr)
-    port, feed = free_port(), f"239.255.17.9:{free_port(socket.SOCK_DGRAM)}"
+    port, feed = free_port(), f"239.255.17.9:{free_udp_port()}"
     (tmp_path / "s0").mkdir()
     srv = subprocess.Popen(
         [str(SERVER), "--port", str(port), "--shards", "1", "--symbols", "4"]

@@ -20,6 +20,7 @@ import time
 from pathlib import Path
 
 import pytest
+from exchange_sdk.ports import free_port
 
 REPO = Path(__file__).resolve().parents[2]
 BUILD = Path(os.environ.get("EXCHANGE_BUILD", REPO / "build"))
@@ -38,12 +39,6 @@ def load(name: str):
 
 sts = load("serve_trace_summary")
 ps = load("path_sampler")
-
-
-def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
 
 
 # --- loadgen: connect, then stamp the start --------------------------------------------

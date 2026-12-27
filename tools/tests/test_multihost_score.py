@@ -5,11 +5,11 @@ from __future__ import annotations
 
 import importlib.util
 import json
-import socket
 import sys
 from pathlib import Path
 
 import pytest
+from exchange_sdk.ports import free_port
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -188,12 +188,6 @@ def test_order_rotates_four_cells_per_block():
         assert sorted(cells) == sorted(RTT)
     firsts = [o[4 * k][1:] for k in range(3)]
     assert len(set(firsts)) == 3
-
-
-def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
 
 
 def test_echo_server_and_pingpong_over_loopback():
