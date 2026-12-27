@@ -287,3 +287,24 @@ Reported, not scored: the large-tick group has 23 of the 50 stocks (n = 23); its
 14,696,912 KB at the start to a lowest 14,524,848 KB. Every other figure is in the record
 and in the README section "Backtest fill estimators against one Nasdaq main-exchange
 day's true queue". No further day was taken; another needs Savi's OK (D30).
+
+## Correction, 2026-12-27 (after the outcome addendum above; Verifier 2's read of PR 230, before merge)
+
+- **Dispatch 1's status.** The outcome addendum above calls dispatch 1 (52025178772) void,
+  "cancelled before replay: time limit too short". The record lists it as `no_result`,
+  and this file's rules separate a void dispatch (a void reason or a failed check) from one
+  with no result. The correct statement: no result; lane B cancelled it during the
+  download, before any figure, because the 30-minute limit was judged too short. The limit
+  itself did not fire. It counts toward the three either way.
+- **The time limit is a change from the Job line.** The Job line above gives
+  `offload -L -t 30`; the scored dispatch (52025778494) ran with `-t 90`. The limit was
+  raised after dispatch 1, under the rule that a time limit is at least twice a
+  pessimistic estimate, before any figure existed. No claim reads the limit.
+- **Two items the outcome addendum left out.** As "Reported, not scored" above asks, the
+  large-tick group's QV at 60 s (−0.0072, 95% interval [−0.0290, 0.0165]) is set beside
+  Moallemi and Yuan's Table 3 range (gap 0.05 to 0.17 ticks, nine large-tick Nasdaq
+  stocks, 2013) as a comparison, not a claim. And for claim 5's "headline metrics ... with
+  (c) off": besides the c_off QV given above, `on_touch`'s P&L error at 60 s with rule (c)
+  off is −0.055, 95% interval [−0.094, −0.022].
+
+Nothing above this correction changes.

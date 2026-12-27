@@ -15394,21 +15394,21 @@
    "path": "outcome.report.handler.anomalies"
   },
   {
-   "context": "**Claim 1 (primary): NOT HELD.** QV at 60 s was −0.0587 ticks, 95% CI [−0.0995, −0.0242], wholly below 0. The claim predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. The frozen rule scores it undefined, which counts as not held, because no multiple of QV is formed when QV's interval does not lie above 0. The \"is QV clearly positive?\" line is missed: the interval lies below 0.",
+   "context": "**Claim 1 (primary): NOT HELD.** QV at 60 s was −0.0587 ticks, 95% CI [−0.0995, −0.0242], wholly below 0. The claim predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. On this day on_touch understated P&L (error −0.058, 95% interval [−0.099, −0.024]). The frozen rule scores it undefined, which counts as not held, because no multiple of QV is formed when QV's interval does not lie above 0. The \"is QV clearly positive?\" line is missed: the interval lies below 0.",
    "number": "0.0587",
    "file": "bench/results/fill-grade-nasdaq-20261226.json",
    "path": "outcome.claims.c1_on_touch_half_qv.qv.value",
    "scale": -1.0
   },
   {
-   "context": "**Claim 1 (primary): NOT HELD.** QV at 60 s was −0.0587 ticks, 95% CI [−0.0995, −0.0242], wholly below 0. The claim predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. The frozen rule scores it undefined, which counts as not held, because no multiple of QV is formed when QV's interval does not lie above 0. The \"is QV clearly positive?\" line is missed: the interval lies below 0.",
+   "context": "**Claim 1 (primary): NOT HELD.** QV at 60 s was −0.0587 ticks, 95% CI [−0.0995, −0.0242], wholly below 0. The claim predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. On this day on_touch understated P&L (error −0.058, 95% interval [−0.099, −0.024]). The frozen rule scores it undefined, which counts as not held, because no multiple of QV is formed when QV's interval does not lie above 0. The \"is QV clearly positive?\" line is missed: the interval lies below 0.",
    "number": "0.0995",
    "file": "bench/results/fill-grade-nasdaq-20261226.json",
    "path": "outcome.claims.c1_on_touch_half_qv.qv.ci95.0",
    "scale": -1.0
   },
   {
-   "context": "**Claim 1 (primary): NOT HELD.** QV at 60 s was −0.0587 ticks, 95% CI [−0.0995, −0.0242], wholly below 0. The claim predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. The frozen rule scores it undefined, which counts as not held, because no multiple of QV is formed when QV's interval does not lie above 0. The \"is QV clearly positive?\" line is missed: the interval lies below 0.",
+   "context": "**Claim 1 (primary): NOT HELD.** QV at 60 s was −0.0587 ticks, 95% CI [−0.0995, −0.0242], wholly below 0. The claim predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. On this day on_touch understated P&L (error −0.058, 95% interval [−0.099, −0.024]). The frozen rule scores it undefined, which counts as not held, because no multiple of QV is formed when QV's interval does not lie above 0. The \"is QV clearly positive?\" line is missed: the interval lies below 0.",
    "number": "0.0242",
    "file": "bench/results/fill-grade-nasdaq-20261226.json",
    "path": "outcome.claims.c1_on_touch_half_qv.qv.ci95.1",
@@ -15684,40 +15684,40 @@
    "path": "outcome.claims.c4_l3_fifo_close.recall"
   },
   {
-   "context": "- Claim 5 missed: 36 regular orders were filled first by a hidden trade while a displayed order was still at their price. With rule (c) off, as the frozen text then requires, QV at 60 s is −0.0557 (95% interval [−0.0948, −0.0228]).",
+   "context": "- Claim 5 missed: 36 regular orders were filled first by a hidden trade while a displayed order was still at their price. With rule (c) off, as the frozen text then requires for the headline metrics, QV at 60 s is −0.0557 (95% interval [−0.0948, −0.0228]) and on_touch's P&L error at 60 s is −0.055 (95% interval [−0.094, −0.022]).",
    "number": "36",
    "file": "bench/results/fill-grade-nasdaq-20261226.json",
    "path": "outcome.claims.c5_no_hidden_trade_before_display.count"
   },
   {
-   "context": "- Claim 5 missed: 36 regular orders were filled first by a hidden trade while a displayed order was still at their price. With rule (c) off, as the frozen text then requires, QV at 60 s is −0.0557 (95% interval [−0.0948, −0.0228]).",
+   "context": "- Claim 5 missed: 36 regular orders were filled first by a hidden trade while a displayed order was still at their price. With rule (c) off, as the frozen text then requires for the headline metrics, QV at 60 s is −0.0557 (95% interval [−0.0948, −0.0228]) and on_touch's P&L error at 60 s is −0.055 (95% interval [−0.094, −0.022]).",
    "number": "0.0557",
    "file": "bench/results/fill-grade-nasdaq-20261226.json",
    "path": "artifacts.fillgrade.json.c_off.all.qv.h60.value",
    "scale": -1.0
   },
   {
-   "context": "- Claim 5 missed: 36 regular orders were filled first by a hidden trade while a displayed order was still at their price. With rule (c) off, as the frozen text then requires, QV at 60 s is −0.0557 (95% interval [−0.0948, −0.0228]).",
+   "context": "- Claim 5 missed: 36 regular orders were filled first by a hidden trade while a displayed order was still at their price. With rule (c) off, as the frozen text then requires for the headline metrics, QV at 60 s is −0.0557 (95% interval [−0.0948, −0.0228]) and on_touch's P&L error at 60 s is −0.055 (95% interval [−0.094, −0.022]).",
    "number": "0.0948",
    "file": "bench/results/fill-grade-nasdaq-20261226.json",
    "path": "artifacts.fillgrade.json.c_off.all.qv.h60.ci95.0",
    "scale": -1.0
   },
   {
-   "context": "- Claim 5 missed: 36 regular orders were filled first by a hidden trade while a displayed order was still at their price. With rule (c) off, as the frozen text then requires, QV at 60 s is −0.0557 (95% interval [−0.0948, −0.0228]).",
+   "context": "- Claim 5 missed: 36 regular orders were filled first by a hidden trade while a displayed order was still at their price. With rule (c) off, as the frozen text then requires for the headline metrics, QV at 60 s is −0.0557 (95% interval [−0.0948, −0.0228]) and on_touch's P&L error at 60 s is −0.055 (95% interval [−0.094, −0.022]).",
    "number": "0.0228",
    "file": "bench/results/fill-grade-nasdaq-20261226.json",
    "path": "artifacts.fillgrade.json.c_off.all.qv.h60.ci95.1",
    "scale": -1.0
   },
   {
-   "context": "**Dispatches.** Two, both from the pinned commit (tag ), at most three allowed. The first (52025178772) is void, \"cancelled before replay: time limit too short\". It was cancelled during the download, before the tool read the file: the download had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic estimate of the job then came to more than its 30-minute limit. Its log holds the commit, the OS line and the server's head line for the file, nothing more, and the scorer lists it as no result. The second (52025778494) is the result. It took 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256, which the record holds, and passed the size and gzip CRC checks. No further day was taken; another needs Savi's OK.",
+   "context": "**Dispatches.** Two, both from the pinned commit (tag ), at most three allowed. The first (52025178772) has no result: lane B cancelled it during the download, before any figure, because its 30-minute limit was judged too short. The download had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic estimate of the job came to more than 30 minutes. Its log holds the commit, the OS line and the server's head line for the file, nothing more; the record lists it as , and it counts toward the three. The second (52025778494) is the result. It ran with a 90-minute limit, a change from the 30 in the frozen job line made after the first dispatch under the rule that a limit is at least twice a pessimistic estimate, before any figure existed. It took 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256, which the record holds, and passed the size and gzip CRC checks. No further day was taken; another needs Savi's OK.",
    "number": "52025178772",
    "file": "bench/results/fill-grade-nasdaq-20261226.json",
    "path": "attempts.0.run"
   },
   {
-   "context": "**Dispatches.** Two, both from the pinned commit (tag ), at most three allowed. The first (52025178772) is void, \"cancelled before replay: time limit too short\". It was cancelled during the download, before the tool read the file: the download had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic estimate of the job then came to more than its 30-minute limit. Its log holds the commit, the OS line and the server's head line for the file, nothing more, and the scorer lists it as no result. The second (52025778494) is the result. It took 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256, which the record holds, and passed the size and gzip CRC checks. No further day was taken; another needs Savi's OK.",
+   "context": "**Dispatches.** Two, both from the pinned commit (tag ), at most three allowed. The first (52025178772) has no result: lane B cancelled it during the download, before any figure, because its 30-minute limit was judged too short. The download had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic estimate of the job came to more than 30 minutes. Its log holds the commit, the OS line and the server's head line for the file, nothing more; the record lists it as , and it counts toward the three. The second (52025778494) is the result. It ran with a 90-minute limit, a change from the 30 in the frozen job line made after the first dispatch under the rule that a limit is at least twice a pessimistic estimate, before any figure existed. It took 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256, which the record holds, and passed the size and gzip CRC checks. No further day was taken; another needs Savi's OK.",
    "number": "52025778494",
    "file": "bench/results/fill-grade-nasdaq-20261226.json",
    "path": "outcome.run"
@@ -15763,27 +15763,27 @@
    "scale": -1.0
   },
   {
-   "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s | −0.0072 [−0.0290, 0.0165], spans 0 |",
+   "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0290, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013 |",
    "number": "23",
    "file": "bench/results/fill-grade-nasdaq-20261226.json",
    "path": "outcome.report.large_tick.stocks"
   },
   {
-   "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s | −0.0072 [−0.0290, 0.0165], spans 0 |",
+   "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0290, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013 |",
    "number": "0.0072",
    "file": "bench/results/fill-grade-nasdaq-20261226.json",
    "path": "outcome.report.large_tick.qv.h60.value",
    "scale": -1.0
   },
   {
-   "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s | −0.0072 [−0.0290, 0.0165], spans 0 |",
+   "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0290, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013 |",
    "number": "0.0290",
    "file": "bench/results/fill-grade-nasdaq-20261226.json",
    "path": "outcome.report.large_tick.qv.h60.ci95.0",
    "scale": -1.0
   },
   {
-   "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s | −0.0072 [−0.0290, 0.0165], spans 0 |",
+   "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0290, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013 |",
    "number": "0.0165",
    "file": "bench/results/fill-grade-nasdaq-20261226.json",
    "path": "outcome.report.large_tick.qv.h60.ci95.1"
@@ -15978,6 +15978,48 @@
    "number": "376,888",
    "file": "bench/results/fill-grade-nasdaq-20261226.json",
    "path": "artifacts.fillgrade-host.json.tool_peak_rss_kb"
+  },
+  {
+   "context": "**Claim 1 (primary): NOT HELD.** QV at 60 s was −0.0587 ticks, 95% CI [−0.0995, −0.0242], wholly below 0. The claim predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. On this day on_touch understated P&L (error −0.058, 95% interval [−0.099, −0.024]). The frozen rule scores it undefined, which counts as not held, because no multiple of QV is formed when QV's interval does not lie above 0. The \"is QV clearly positive?\" line is missed: the interval lies below 0.",
+   "number": "0.058",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.estimators.on_touch.pnl_error_h60.value",
+   "scale": -1.0
+  },
+  {
+   "context": "**Claim 1 (primary): NOT HELD.** QV at 60 s was −0.0587 ticks, 95% CI [−0.0995, −0.0242], wholly below 0. The claim predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. On this day on_touch understated P&L (error −0.058, 95% interval [−0.099, −0.024]). The frozen rule scores it undefined, which counts as not held, because no multiple of QV is formed when QV's interval does not lie above 0. The \"is QV clearly positive?\" line is missed: the interval lies below 0.",
+   "number": "0.099",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.estimators.on_touch.pnl_error_h60.ci95.0",
+   "scale": -1.0
+  },
+  {
+   "context": "**Claim 1 (primary): NOT HELD.** QV at 60 s was −0.0587 ticks, 95% CI [−0.0995, −0.0242], wholly below 0. The claim predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. On this day on_touch understated P&L (error −0.058, 95% interval [−0.099, −0.024]). The frozen rule scores it undefined, which counts as not held, because no multiple of QV is formed when QV's interval does not lie above 0. The \"is QV clearly positive?\" line is missed: the interval lies below 0.",
+   "number": "0.024",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.estimators.on_touch.pnl_error_h60.ci95.1",
+   "scale": -1.0
+  },
+  {
+   "context": "- Claim 5 missed: 36 regular orders were filled first by a hidden trade while a displayed order was still at their price. With rule (c) off, as the frozen text then requires for the headline metrics, QV at 60 s is −0.0557 (95% interval [−0.0948, −0.0228]) and on_touch's P&L error at 60 s is −0.055 (95% interval [−0.094, −0.022]).",
+   "number": "0.055",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "artifacts.fillgrade.json.c_off.all.estimators.on_touch.h60.pnl_error.value",
+   "scale": -1.0
+  },
+  {
+   "context": "- Claim 5 missed: 36 regular orders were filled first by a hidden trade while a displayed order was still at their price. With rule (c) off, as the frozen text then requires for the headline metrics, QV at 60 s is −0.0557 (95% interval [−0.0948, −0.0228]) and on_touch's P&L error at 60 s is −0.055 (95% interval [−0.094, −0.022]).",
+   "number": "0.094",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "artifacts.fillgrade.json.c_off.all.estimators.on_touch.h60.pnl_error.ci95.0",
+   "scale": -1.0
+  },
+  {
+   "context": "- Claim 5 missed: 36 regular orders were filled first by a hidden trade while a displayed order was still at their price. With rule (c) off, as the frozen text then requires for the headline metrics, QV at 60 s is −0.0557 (95% interval [−0.0948, −0.0228]) and on_touch's P&L error at 60 s is −0.055 (95% interval [−0.094, −0.022]).",
+   "number": "0.022",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "artifacts.fillgrade.json.c_off.all.estimators.on_touch.h60.pnl_error.ci95.1",
+   "scale": -1.0
   }
  ],
  "literal": [
@@ -21125,27 +21167,27 @@
    "reason": "part of the CPU model's name (Intel Xeon 6975P-C)"
   },
   {
-   "context": "**Claim 1 (primary): NOT HELD.** QV at 60 s was −0.0587 ticks, 95% CI [−0.0995, −0.0242], wholly below 0. The claim predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. The frozen rule scores it undefined, which counts as not held, because no multiple of QV is formed when QV's interval does not lie above 0. The \"is QV clearly positive?\" line is missed: the interval lies below 0.",
+   "context": "**Claim 1 (primary): NOT HELD.** QV at 60 s was −0.0587 ticks, 95% CI [−0.0995, −0.0242], wholly below 0. The claim predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. On this day on_touch understated P&L (error −0.058, 95% interval [−0.099, −0.024]). The frozen rule scores it undefined, which counts as not held, because no multiple of QV is formed when QV's interval does not lie above 0. The \"is QV clearly positive?\" line is missed: the interval lies below 0.",
    "number": "1",
    "reason": "claim 1, a claim number in the prediction"
   },
   {
-   "context": "**Claim 1 (primary): NOT HELD.** QV at 60 s was −0.0587 ticks, 95% CI [−0.0995, −0.0242], wholly below 0. The claim predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. The frozen rule scores it undefined, which counts as not held, because no multiple of QV is formed when QV's interval does not lie above 0. The \"is QV clearly positive?\" line is missed: the interval lies below 0.",
+   "context": "**Claim 1 (primary): NOT HELD.** QV at 60 s was −0.0587 ticks, 95% CI [−0.0995, −0.0242], wholly below 0. The claim predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. On this day on_touch understated P&L (error −0.058, 95% interval [−0.099, −0.024]). The frozen rule scores it undefined, which counts as not held, because no multiple of QV is formed when QV's interval does not lie above 0. The \"is QV clearly positive?\" line is missed: the interval lies below 0.",
    "number": "60",
    "reason": "the 60 s markout, the primary horizon (D28)"
   },
   {
-   "context": "**Claim 1 (primary): NOT HELD.** QV at 60 s was −0.0587 ticks, 95% CI [−0.0995, −0.0242], wholly below 0. The claim predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. The frozen rule scores it undefined, which counts as not held, because no multiple of QV is formed when QV's interval does not lie above 0. The \"is QV clearly positive?\" line is missed: the interval lies below 0.",
+   "context": "**Claim 1 (primary): NOT HELD.** QV at 60 s was −0.0587 ticks, 95% CI [−0.0995, −0.0242], wholly below 0. The claim predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. On this day on_touch understated P&L (error −0.058, 95% interval [−0.099, −0.024]). The frozen rule scores it undefined, which counts as not held, because no multiple of QV is formed when QV's interval does not lie above 0. The \"is QV clearly positive?\" line is missed: the interval lies below 0.",
    "number": "95",
    "reason": "the 95% bootstrap interval, the prediction's interval level (D28)"
   },
   {
-   "context": "**Claim 1 (primary): NOT HELD.** QV at 60 s was −0.0587 ticks, 95% CI [−0.0995, −0.0242], wholly below 0. The claim predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. The frozen rule scores it undefined, which counts as not held, because no multiple of QV is formed when QV's interval does not lie above 0. The \"is QV clearly positive?\" line is missed: the interval lies below 0.",
+   "context": "**Claim 1 (primary): NOT HELD.** QV at 60 s was −0.0587 ticks, 95% CI [−0.0995, −0.0242], wholly below 0. The claim predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. On this day on_touch understated P&L (error −0.058, 95% interval [−0.099, −0.024]). The frozen rule scores it undefined, which counts as not held, because no multiple of QV is formed when QV's interval does not lie above 0. The \"is QV clearly positive?\" line is missed: the interval lies below 0.",
    "number": "0",
    "reason": "zero, the bound the frozen rule compares the interval with"
   },
   {
-   "context": "**Claim 1 (primary): NOT HELD.** QV at 60 s was −0.0587 ticks, 95% CI [−0.0995, −0.0242], wholly below 0. The claim predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. The frozen rule scores it undefined, which counts as not held, because no multiple of QV is formed when QV's interval does not lie above 0. The \"is QV clearly positive?\" line is missed: the interval lies below 0.",
+   "context": "**Claim 1 (primary): NOT HELD.** QV at 60 s was −0.0587 ticks, 95% CI [−0.0995, −0.0242], wholly below 0. The claim predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. On this day on_touch understated P&L (error −0.058, 95% interval [−0.099, −0.024]). The frozen rule scores it undefined, which counts as not held, because no multiple of QV is formed when QV's interval does not lie above 0. The \"is QV clearly positive?\" line is missed: the interval lies below 0.",
    "number": "0.5",
    "reason": "claim 1's band, a multiple of QV, frozen in the prediction"
   },
@@ -21205,47 +21247,47 @@
    "reason": "zero, the bound the frozen rule compares the interval with"
   },
   {
-   "context": "- Claim 5 missed: 36 regular orders were filled first by a hidden trade while a displayed order was still at their price. With rule (c) off, as the frozen text then requires, QV at 60 s is −0.0557 (95% interval [−0.0948, −0.0228]).",
+   "context": "- Claim 5 missed: 36 regular orders were filled first by a hidden trade while a displayed order was still at their price. With rule (c) off, as the frozen text then requires for the headline metrics, QV at 60 s is −0.0557 (95% interval [−0.0948, −0.0228]) and on_touch's P&L error at 60 s is −0.055 (95% interval [−0.094, −0.022]).",
    "number": "5",
    "reason": "claim 5, a claim number in the prediction"
   },
   {
-   "context": "- Claim 5 missed: 36 regular orders were filled first by a hidden trade while a displayed order was still at their price. With rule (c) off, as the frozen text then requires, QV at 60 s is −0.0557 (95% interval [−0.0948, −0.0228]).",
+   "context": "- Claim 5 missed: 36 regular orders were filled first by a hidden trade while a displayed order was still at their price. With rule (c) off, as the frozen text then requires for the headline metrics, QV at 60 s is −0.0557 (95% interval [−0.0948, −0.0228]) and on_touch's P&L error at 60 s is −0.055 (95% interval [−0.094, −0.022]).",
    "number": "60",
    "reason": "the 60 s markout, the primary horizon (D28)"
   },
   {
-   "context": "- Claim 5 missed: 36 regular orders were filled first by a hidden trade while a displayed order was still at their price. With rule (c) off, as the frozen text then requires, QV at 60 s is −0.0557 (95% interval [−0.0948, −0.0228]).",
+   "context": "- Claim 5 missed: 36 regular orders were filled first by a hidden trade while a displayed order was still at their price. With rule (c) off, as the frozen text then requires for the headline metrics, QV at 60 s is −0.0557 (95% interval [−0.0948, −0.0228]) and on_touch's P&L error at 60 s is −0.055 (95% interval [−0.094, −0.022]).",
    "number": "95",
    "reason": "the 95% bootstrap interval, the prediction's interval level (D28)"
   },
   {
-   "context": "**Dispatches.** Two, both from the pinned commit (tag ), at most three allowed. The first (52025178772) is void, \"cancelled before replay: time limit too short\". It was cancelled during the download, before the tool read the file: the download had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic estimate of the job then came to more than its 30-minute limit. Its log holds the commit, the OS line and the server's head line for the file, nothing more, and the scorer lists it as no result. The second (52025778494) is the result. It took 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256, which the record holds, and passed the size and gzip CRC checks. No further day was taken; another needs Savi's OK.",
+   "context": "**Dispatches.** Two, both from the pinned commit (tag ), at most three allowed. The first (52025178772) has no result: lane B cancelled it during the download, before any figure, because its 30-minute limit was judged too short. The download had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic estimate of the job came to more than 30 minutes. Its log holds the commit, the OS line and the server's head line for the file, nothing more; the record lists it as , and it counts toward the three. The second (52025778494) is the result. It ran with a 90-minute limit, a change from the 30 in the frozen job line made after the first dispatch under the rule that a limit is at least twice a pessimistic estimate, before any figure existed. It took 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256, which the record holds, and passed the size and gzip CRC checks. No further day was taken; another needs Savi's OK.",
    "number": "181",
    "reason": "seconds from the first dispatch's head line to its cancel, from GitHub's job log timestamps (23:31:01 to 23:34:02 UTC); that job log is not committed, the dispatch's own log is in the outcome addendum"
   },
   {
-   "context": "**Dispatches.** Two, both from the pinned commit (tag ), at most three allowed. The first (52025178772) is void, \"cancelled before replay: time limit too short\". It was cancelled during the download, before the tool read the file: the download had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic estimate of the job then came to more than its 30-minute limit. Its log holds the commit, the OS line and the server's head line for the file, nothing more, and the scorer lists it as no result. The second (52025778494) is the result. It took 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256, which the record holds, and passed the size and gzip CRC checks. No further day was taken; another needs Savi's OK.",
+   "context": "**Dispatches.** Two, both from the pinned commit (tag ), at most three allowed. The first (52025178772) has no result: lane B cancelled it during the download, before any figure, because its 30-minute limit was judged too short. The download had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic estimate of the job came to more than 30 minutes. Its log holds the commit, the OS line and the server's head line for the file, nothing more; the record lists it as , and it counts toward the three. The second (52025778494) is the result. It ran with a 90-minute limit, a change from the 30 in the frozen job line made after the first dispatch under the rule that a limit is at least twice a pessimistic estimate, before any figure existed. It took 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256, which the record holds, and passed the size and gzip CRC checks. No further day was taken; another needs Savi's OK.",
    "number": "19.5",
    "reason": "the bound on the first dispatch's download rate: 3,524,013,057 bytes not received in 181 s is under 19.47 MB/s"
   },
   {
-   "context": "**Dispatches.** Two, both from the pinned commit (tag ), at most three allowed. The first (52025178772) is void, \"cancelled before replay: time limit too short\". It was cancelled during the download, before the tool read the file: the download had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic estimate of the job then came to more than its 30-minute limit. Its log holds the commit, the OS line and the server's head line for the file, nothing more, and the scorer lists it as no result. The second (52025778494) is the result. It took 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256, which the record holds, and passed the size and gzip CRC checks. No further day was taken; another needs Savi's OK.",
+   "context": "**Dispatches.** Two, both from the pinned commit (tag ), at most three allowed. The first (52025178772) has no result: lane B cancelled it during the download, before any figure, because its 30-minute limit was judged too short. The download had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic estimate of the job came to more than 30 minutes. Its log holds the commit, the OS line and the server's head line for the file, nothing more; the record lists it as , and it counts toward the three. The second (52025778494) is the result. It ran with a 90-minute limit, a change from the 30 in the frozen job line made after the first dispatch under the rule that a limit is at least twice a pessimistic estimate, before any figure existed. It took 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256, which the record holds, and passed the size and gzip CRC checks. No further day was taken; another needs Savi's OK.",
    "number": "30",
    "reason": "the first dispatch's time limit in minutes (offload -t 30)"
   },
   {
-   "context": "**Dispatches.** Two, both from the pinned commit (tag ), at most three allowed. The first (52025178772) is void, \"cancelled before replay: time limit too short\". It was cancelled during the download, before the tool read the file: the download had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic estimate of the job then came to more than its 30-minute limit. Its log holds the commit, the OS line and the server's head line for the file, nothing more, and the scorer lists it as no result. The second (52025778494) is the result. It took 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256, which the record holds, and passed the size and gzip CRC checks. No further day was taken; another needs Savi's OK.",
+   "context": "**Dispatches.** Two, both from the pinned commit (tag ), at most three allowed. The first (52025178772) has no result: lane B cancelled it during the download, before any figure, because its 30-minute limit was judged too short. The download had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic estimate of the job came to more than 30 minutes. Its log holds the commit, the OS line and the server's head line for the file, nothing more; the record lists it as , and it counts toward the three. The second (52025778494) is the result. It ran with a 90-minute limit, a change from the 30 in the frozen job line made after the first dispatch under the rule that a limit is at least twice a pessimistic estimate, before any figure existed. It took 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256, which the record holds, and passed the size and gzip CRC checks. No further day was taken; another needs Savi's OK.",
    "number": "1,008",
    "reason": "the scored dispatch's '--- rc=0 seconds=1008' log line, quoted in the outcome addendum"
   },
   {
-   "context": "**Dispatches.** Two, both from the pinned commit (tag ), at most three allowed. The first (52025178772) is void, \"cancelled before replay: time limit too short\". It was cancelled during the download, before the tool read the file: the download had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic estimate of the job then came to more than its 30-minute limit. Its log holds the commit, the OS line and the server's head line for the file, nothing more, and the scorer lists it as no result. The second (52025778494) is the result. It took 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256, which the record holds, and passed the size and gzip CRC checks. No further day was taken; another needs Savi's OK.",
+   "context": "**Dispatches.** Two, both from the pinned commit (tag ), at most three allowed. The first (52025178772) has no result: lane B cancelled it during the download, before any figure, because its 30-minute limit was judged too short. The download had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic estimate of the job came to more than 30 minutes. Its log holds the commit, the OS line and the server's head line for the file, nothing more; the record lists it as , and it counts toward the three. The second (52025778494) is the result. It ran with a 90-minute limit, a change from the 30 in the frozen job line made after the first dispatch under the rule that a limit is at least twice a pessimistic estimate, before any figure existed. It took 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256, which the record holds, and passed the size and gzip CRC checks. No further day was taken; another needs Savi's OK.",
    "number": "888",
    "reason": "the scored dispatch's 'download and checksum in 888 s' log line, quoted in the outcome addendum"
   },
   {
-   "context": "**Dispatches.** Two, both from the pinned commit (tag ), at most three allowed. The first (52025178772) is void, \"cancelled before replay: time limit too short\". It was cancelled during the download, before the tool read the file: the download had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic estimate of the job then came to more than its 30-minute limit. Its log holds the commit, the OS line and the server's head line for the file, nothing more, and the scorer lists it as no result. The second (52025778494) is the result. It took 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256, which the record holds, and passed the size and gzip CRC checks. No further day was taken; another needs Savi's OK.",
+   "context": "**Dispatches.** Two, both from the pinned commit (tag ), at most three allowed. The first (52025178772) has no result: lane B cancelled it during the download, before any figure, because its 30-minute limit was judged too short. The download had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic estimate of the job came to more than 30 minutes. Its log holds the commit, the OS line and the server's head line for the file, nothing more; the record lists it as , and it counts toward the three. The second (52025778494) is the result. It ran with a 90-minute limit, a change from the 30 in the frozen job line made after the first dispatch under the rule that a limit is at least twice a pessimistic estimate, before any figure existed. It took 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256, which the record holds, and passed the size and gzip CRC checks. No further day was taken; another needs Savi's OK.",
    "number": "4",
    "reason": "3,524,013,057 bytes in 888 s is 3.97 MB/s, rounded"
   },
@@ -21275,12 +21317,12 @@
    "reason": "the 95% bootstrap interval, the prediction's interval level (D28)"
   },
   {
-   "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s | −0.0072 [−0.0290, 0.0165], spans 0 |",
+   "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0290, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013 |",
    "number": "60",
    "reason": "the 60 s markout, the primary horizon (D28)"
   },
   {
-   "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s | −0.0072 [−0.0290, 0.0165], spans 0 |",
+   "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0290, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013 |",
    "number": "0",
    "reason": "zero, the bound the frozen rule compares the interval with"
   },
@@ -21290,7 +21332,7 @@
    "reason": "the thin-stock threshold, under 10 truth fills, as in the BX section"
   },
   {
-   "context": "| runner (replay outcomes, not timings) | AMD EPYC 9V74 | Intel Xeon 6975P-C |",
+   "context": "| runner (outcomes do not depend on it; no timings compared) | AMD EPYC 9V74 | Intel Xeon 6975P-C |",
    "number": "6975",
    "reason": "part of the CPU model's name (Intel Xeon 6975P-C)"
   },
@@ -21358,6 +21400,31 @@
    "context": "- Fill estimators, Nasdaq follow-up: one day of one venue (Nasdaq's main exchange, 2019-12-30, a holiday-week Monday) and one scored run. QV's interval lies below 0: no estimator's error is stated in units of QV. Nasdaq's own mid, not the NBBO; a 60 s markout is noisy. No further day was taken; another needs Savi's OK.",
    "number": "60",
    "reason": "the 60 s markout, the primary horizon (D28)"
+  },
+  {
+   "context": "**Dispatches.** Two, both from the pinned commit (tag ), at most three allowed. The first (52025178772) has no result: lane B cancelled it during the download, before any figure, because its 30-minute limit was judged too short. The download had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic estimate of the job came to more than 30 minutes. Its log holds the commit, the OS line and the server's head line for the file, nothing more; the record lists it as , and it counts toward the three. The second (52025778494) is the result. It ran with a 90-minute limit, a change from the 30 in the frozen job line made after the first dispatch under the rule that a limit is at least twice a pessimistic estimate, before any figure existed. It took 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256, which the record holds, and passed the size and gzip CRC checks. No further day was taken; another needs Savi's OK.",
+   "number": "90",
+   "reason": "the scored dispatch's time limit in minutes (offload -t 90), stated as a change from the frozen job line"
+  },
+  {
+   "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0290, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013 |",
+   "number": "3",
+   "reason": "Moallemi and Yuan's Table 3, quoted from the frozen prediction's 'Reported, not scored'"
+  },
+  {
+   "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0290, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013 |",
+   "number": "0.05",
+   "reason": "Moallemi and Yuan's Table 3 range, low end (gap in ticks), quoted from the frozen prediction"
+  },
+  {
+   "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0290, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013 |",
+   "number": "0.17",
+   "reason": "Moallemi and Yuan's Table 3 range, high end (gap in ticks), quoted from the frozen prediction"
+  },
+  {
+   "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0290, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013 |",
+   "number": "2013",
+   "reason": "the year of Moallemi and Yuan's Table 3 sample, quoted from the frozen prediction"
   }
  ],
  "cross_machine": [
@@ -21779,7 +21846,7 @@
   ]
  },
   {
-   "label": "replay outcomes, not timings",
+   "label": "outcomes do not depend on it; no timings compared",
    "reason": "the BX and Nasdaq follow-up records ran on different runners (AMD EPYC 9V74, Intel Xeon 6975P-C); the side-by-side table compares replay outcomes of two files (counts, fill rates, markout values, verdicts), which do not depend on the CPU, and the peak RSS row is labelled by how the file was read; nothing in it is a timing",
    "models": [
     "AMD EPYC 9V74 80-Core Processor",

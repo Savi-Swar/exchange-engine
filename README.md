@@ -280,7 +280,8 @@ is that one day's, for those 50 stocks and 100,000 orders.
 
 **Claim 1 (primary): NOT HELD.** QV at 60 s was −0.0587 ticks, 95% CI [−0.0995, −0.0242],
 wholly below 0. The claim predicted that a fill-on-touch backtest overstates P&L by at
-least 0.5 of QV. The frozen rule scores it undefined, which counts as not held, because no
+least 0.5 of QV. On this day on_touch understated P&L (error −0.058, 95% interval
+[−0.099, −0.024]). The frozen rule scores it undefined, which counts as not held, because no
 multiple of QV is formed when QV's interval does not lie above 0. The "is QV clearly
 positive?" line is missed: the interval lies below 0.
 
@@ -314,17 +315,21 @@ The other claims, as scored:
 - Claim 4 not held (undefined, because QV's interval does not lie above 0). Observed:
   l3_fifo's precision against truth is 0.939 and its recall 0.944.
 - Claim 5 missed: 36 regular orders were filled first by a hidden trade while a displayed
-  order was still at their price. With rule (c) off, as the frozen text then requires, QV
-  at 60 s is −0.0557 (95% interval [−0.0948, −0.0228]).
+  order was still at their price. With rule (c) off, as the frozen text then requires for
+  the headline metrics, QV at 60 s is −0.0557 (95% interval [−0.0948, −0.0228]) and
+  on_touch's P&L error at 60 s is −0.055 (95% interval [−0.094, −0.022]).
 
 **Dispatches.** Two, both from the pinned commit (tag `fill-grade-nasdaq-pin`), at most
-three allowed. The first (52025178772) is void, "cancelled before replay: time limit too
-short". It was cancelled during the download, before the tool read the file: the download
+three allowed. The first (52025178772) has no result: lane B cancelled it during the
+download, before any figure, because its 30-minute limit was judged too short. The download
 had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic
-estimate of the job then came to more than its 30-minute limit. Its log holds the commit,
-the OS line and the server's head line for the file, nothing more, and the scorer lists it
-as no result. The second (52025778494) is the result. It took 1,008 s in all, so the first
-would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both
+estimate of the job came to more than 30 minutes. Its log holds the commit, the OS line and
+the server's head line for the file, nothing more; the record lists it as `no_result`, and
+it counts toward the three. The second (52025778494) is the result. It ran with a 90-minute
+limit, a change from the 30 in the frozen job line made after the first dispatch under the
+rule that a limit is at least twice a pessimistic estimate, before any figure existed. It took
+1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took
+888 s, about 4 MB/s. Both
 logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256,
 which the record holds, and passed the size and gzip CRC checks. No further day was taken;
 another needs Savi's OK.
@@ -335,7 +340,7 @@ Context, each figure reported, not scored:
 |---|---|
 | QV at 1 s (95% interval) | 0.0071 [−0.0195, 0.0384], spans 0 |
 | QV at 10 s (95% interval) | −0.0649 [−0.1051, −0.0302] |
-| large-tick stocks (reported, not scored, n = 23): QV at 60 s | −0.0072 [−0.0290, 0.0165], spans 0 |
+| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0290, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013 |
 | peak live orders in the book | 1,924,078 |
 | tool peak RSS / lowest MemAvailable, KB | 376,888 / 14,524,848 |
 
@@ -345,7 +350,7 @@ fills) does not apply to this day.
 
 | metric | BX (51936966759) | Nasdaq main exchange (52025778494) |
 |---|---|---|
-| runner (replay outcomes, not timings) | AMD EPYC 9V74 | Intel Xeon 6975P-C |
+| runner (outcomes do not depend on it; no timings compared) | AMD EPYC 9V74 | Intel Xeon 6975P-C |
 | messages read | 29,156,757 | 268,744,780 |
 | hypothetical orders | 99,904 | 100,000 |
 | QV at 60 s (95% interval) | 0.088 [−0.0058, 0.219] | −0.0587 [−0.0995, −0.0242] |
