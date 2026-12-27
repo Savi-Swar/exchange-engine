@@ -229,3 +229,61 @@ Nothing above this addendum changes.
 
 Nothing above this addendum changes except the comparison rule in its first item, which it
 names.
+
+## Outcome, 2026-12-27 (after the scored dispatch; written by script from the scorer's output)
+
+Two dispatches were made, both at the pinned commit
+d61199aeccd9ae445ef8282b00fb1af9ba8f62c5 (tag `fill-grade-nasdaq-pin`, tag object
+586cece7590f4966acae5857ed8eb4f022e6c0fa, made 2026-12-26 23:27:09 UTC, before PR 228
+merged as c7e627320cd0109774aee61f15f519ffc823bab3). Record:
+`bench/results/fill-grade-nasdaq-20261226.json`, built and checked by
+`scripts/fillgrade_nasdaq_score.py`.
+
+- **Dispatch 1, offload run 52025178772: void, "cancelled before replay: time limit too
+  short".** Dispatched 23:30:20 UTC with `-t 30`. Its log names the pinned commit
+  (23:30:41), then the OS line (Ubuntu 26.04.1 LTS) and the head line (23:31:01):
+  `head: content-length 3524013057 etag "64b3281599bfd51:0" last-modified Tue, 31 Dec
+  2019 05:13:48 GMT (D30)`. The download was still running when the run was cancelled
+  (requested 23:33:57, effective 23:34:02): no input line, no checked line, no tool
+  output and no figure. The cancel followed the rule that a time limit is at least twice
+  a pessimistic estimate: 3,524,013,057 bytes not received in 181 s puts the rate under
+  19.5 MB/s, and a pessimistic total of about 17 minutes (a 5 MB/s download, a tool pass
+  3 times slower per message than BX's), times 1.5, times 2, came to more than 30
+  minutes. The scorer lists it as no_result (no `--- rc=` line, no `fillgrade_job ok`);
+  its checks did not pass, so its head line is not compared. It counts toward the three.
+  The scored dispatch took 1,008 s in all, so this one would have fit in 30 minutes; the
+  scored dispatch's download and checksum ended at about 4 MB/s.
+- **Dispatch 2, offload run 52025778494: the result.** Dispatched 23:35:29 UTC with
+  `-t 90` from the same commit; Ubuntu 26.04.1 LTS, Intel Xeon 6975P-C, 4 vCPUs. Its log:
+  `--- rc=0 seconds=1008`, `--- reaped 0`, `--- alive after the group kill: 0`,
+  `fillgrade_job ok`; the head line identical to dispatch 1's;
+  `input: 12302019.NASDAQ_ITCH50.gz 3524013057 bytes sha256
+  ef03df46a27e6bda4dead017f84c2e3979df7211f02c7868b51d53fceb99c689 (D30)`;
+  `download and checksum in 888 s`; `input: size and gzip CRC checked (D30)`;
+  `itch_fillgrade done in 70 s; peak RSS 376888 KB`; `summarize done in 14 s`. No void
+  reason. Under the stopping rule no further dispatch is made.
+
+Verdicts at the 60 s markout, the "all" group: one day (2019-12-30, a holiday-week
+Monday), 50 stocks, 100,000 orders.
+
+- **Claim 1 (primary): NOT HELD.** QV at 60 s was −0.0587 ticks, 95% interval
+  [−0.0995, −0.0242], wholly below 0. The scorer gives undefined, which the text above
+  counts as not held: no multiple of QV is formed when QV's interval does not lie above
+  0. **"Is QV clearly positive on this venue?": missed;** the interval lies below 0.
+- **Claim 2: held.** `on_through`'s fill rate minus truth's is −0.182, 95% interval
+  [−0.219, −0.147]; its fill rate is 0.058 of truth's regular fill rate.
+- **Claim 3: missed.** `queue_all`'s P&L error interval is [−0.0069, 0.0124] ticks, which
+  does not lie above 0, and the largest absolute P&L error of the four queue models is
+  `queue_none`'s (0.0141), not `queue_all`'s (0.0028).
+- **Claim 4: not held (undefined),** because QV's interval does not lie above 0.
+  Observed: `l3_fifo`'s precision against truth is 0.939 and its recall 0.944.
+- **Claim 5: missed.** The count is 36. The `c_off` figures are therefore reported: with
+  rule (c) off, QV at 60 s is −0.0557, 95% interval [−0.0948, −0.0228].
+
+Reported, not scored: the large-tick group has 23 of the 50 stocks (n = 23); its QV at
+60 s is −0.0072, 95% interval [−0.0290, 0.0165], which spans 0. The handler read
+268,744,780 messages (8,251,407,909 bytes decompressed) with 0 anomalies and a peak of
+1,924,078 live orders. The tool's peak RSS was 376,888 KB, and MemAvailable went from
+14,696,912 KB at the start to a lowest 14,524,848 KB. Every other figure is in the record
+and in the README section "Backtest fill estimators against one Nasdaq main-exchange
+day's true queue". No further day was taken; another needs Savi's OK (D30).

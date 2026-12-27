@@ -15356,6 +15356,628 @@
    "number": "5",
    "file": "bench/results/fill-grade-bx-20261226.json",
    "path": "outcome.report.all.stocks_with_no_truth_fill"
+  },
+  {
+   "context": "The pre-registered follow-up to the BX run above asks claim 1's question again on one day of Nasdaq's own book: the same date, 2019-12-30 (a holiday-week Monday), 50 stocks and 100,000 hypothetical orders, with the BX run's placement protocol, markout, bootstrap and bands unchanged (D30). The design differs only in the venue; the tool reads the file streamed instead of whole. One offload run (52025778494) on an Intel Xeon 6975P-C GitHub-hosted VM (4 vCPUs, Ubuntu 26.04.1), at the pinned commit, scored under the frozen rules. It read 268,744,780 messages with 0 handler anomalies. Every figure in this section is that one day's, for those 50 stocks and 100,000 orders.",
+   "number": "50",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.stocks"
+  },
+  {
+   "context": "The pre-registered follow-up to the BX run above asks claim 1's question again on one day of Nasdaq's own book: the same date, 2019-12-30 (a holiday-week Monday), 50 stocks and 100,000 hypothetical orders, with the BX run's placement protocol, markout, bootstrap and bands unchanged (D30). The design differs only in the venue; the tool reads the file streamed instead of whole. One offload run (52025778494) on an Intel Xeon 6975P-C GitHub-hosted VM (4 vCPUs, Ubuntu 26.04.1), at the pinned commit, scored under the frozen rules. It read 268,744,780 messages with 0 handler anomalies. Every figure in this section is that one day's, for those 50 stocks and 100,000 orders.",
+   "number": "100,000",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.orders"
+  },
+  {
+   "context": "The pre-registered follow-up to the BX run above asks claim 1's question again on one day of Nasdaq's own book: the same date, 2019-12-30 (a holiday-week Monday), 50 stocks and 100,000 hypothetical orders, with the BX run's placement protocol, markout, bootstrap and bands unchanged (D30). The design differs only in the venue; the tool reads the file streamed instead of whole. One offload run (52025778494) on an Intel Xeon 6975P-C GitHub-hosted VM (4 vCPUs, Ubuntu 26.04.1), at the pinned commit, scored under the frozen rules. It read 268,744,780 messages with 0 handler anomalies. Every figure in this section is that one day's, for those 50 stocks and 100,000 orders.",
+   "number": "52025778494",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.run"
+  },
+  {
+   "context": "The pre-registered follow-up to the BX run above asks claim 1's question again on one day of Nasdaq's own book: the same date, 2019-12-30 (a holiday-week Monday), 50 stocks and 100,000 hypothetical orders, with the BX run's placement protocol, markout, bootstrap and bands unchanged (D30). The design differs only in the venue; the tool reads the file streamed instead of whole. One offload run (52025778494) on an Intel Xeon 6975P-C GitHub-hosted VM (4 vCPUs, Ubuntu 26.04.1), at the pinned commit, scored under the frozen rules. It read 268,744,780 messages with 0 handler anomalies. Every figure in this section is that one day's, for those 50 stocks and 100,000 orders.",
+   "number": "4",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "artifacts.fillgrade-host.json.nproc"
+  },
+  {
+   "context": "The pre-registered follow-up to the BX run above asks claim 1's question again on one day of Nasdaq's own book: the same date, 2019-12-30 (a holiday-week Monday), 50 stocks and 100,000 hypothetical orders, with the BX run's placement protocol, markout, bootstrap and bands unchanged (D30). The design differs only in the venue; the tool reads the file streamed instead of whole. One offload run (52025778494) on an Intel Xeon 6975P-C GitHub-hosted VM (4 vCPUs, Ubuntu 26.04.1), at the pinned commit, scored under the frozen rules. It read 268,744,780 messages with 0 handler anomalies. Every figure in this section is that one day's, for those 50 stocks and 100,000 orders.",
+   "number": "268,744,780",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.handler.messages"
+  },
+  {
+   "context": "The pre-registered follow-up to the BX run above asks claim 1's question again on one day of Nasdaq's own book: the same date, 2019-12-30 (a holiday-week Monday), 50 stocks and 100,000 hypothetical orders, with the BX run's placement protocol, markout, bootstrap and bands unchanged (D30). The design differs only in the venue; the tool reads the file streamed instead of whole. One offload run (52025778494) on an Intel Xeon 6975P-C GitHub-hosted VM (4 vCPUs, Ubuntu 26.04.1), at the pinned commit, scored under the frozen rules. It read 268,744,780 messages with 0 handler anomalies. Every figure in this section is that one day's, for those 50 stocks and 100,000 orders.",
+   "number": "0",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.handler.anomalies"
+  },
+  {
+   "context": "**Claim 1 (primary): NOT HELD.** QV at 60 s was −0.0587 ticks, 95% CI [−0.0995, −0.0242], wholly below 0. The claim predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. The frozen rule scores it undefined, which counts as not held, because no multiple of QV is formed when QV's interval does not lie above 0. The \"is QV clearly positive?\" line is missed: the interval lies below 0.",
+   "number": "0.0587",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.claims.c1_on_touch_half_qv.qv.value",
+   "scale": -1.0
+  },
+  {
+   "context": "**Claim 1 (primary): NOT HELD.** QV at 60 s was −0.0587 ticks, 95% CI [−0.0995, −0.0242], wholly below 0. The claim predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. The frozen rule scores it undefined, which counts as not held, because no multiple of QV is formed when QV's interval does not lie above 0. The \"is QV clearly positive?\" line is missed: the interval lies below 0.",
+   "number": "0.0995",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.claims.c1_on_touch_half_qv.qv.ci95.0",
+   "scale": -1.0
+  },
+  {
+   "context": "**Claim 1 (primary): NOT HELD.** QV at 60 s was −0.0587 ticks, 95% CI [−0.0995, −0.0242], wholly below 0. The claim predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. The frozen rule scores it undefined, which counts as not held, because no multiple of QV is formed when QV's interval does not lie above 0. The \"is QV clearly positive?\" line is missed: the interval lies below 0.",
+   "number": "0.0242",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.claims.c1_on_touch_half_qv.qv.ci95.1",
+   "scale": -1.0
+  },
+  {
+   "context": "**The sign is a result, not an error.** On this day, under this fill model, a queued order's mean value at 60 s was below zero (−0.0929 ticks per order at the back of the best level, −0.1516 at the front), and the front order's was below the back order's. Adverse selection at the front of the queue is a plausible reading; it is an untested hypothesis.",
+   "number": "0.0929",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.regular_value_h60",
+   "scale": -1.0
+  },
+  {
+   "context": "**The sign is a result, not an error.** On this day, under this fill model, a queued order's mean value at 60 s was below zero (−0.0929 ticks per order at the back of the best level, −0.1516 at the front), and the front order's was below the back order's. Adverse selection at the front of the queue is a plausible reading; it is an untested hypothesis.",
+   "number": "0.1516",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.front_value_h60",
+   "scale": -1.0
+  },
+  {
+   "context": "**P&L error, ticks per order at 60 s, on this day** (an estimator's mean value minus truth's, over every placement; a positive error overstates P&L), with the 95% interval from 10,000 bootstrap resamples over stocks. No error is stated as a multiple of QV, since QV's interval is not above 0. For scale, the mean half-spread is 2.40 ticks. on_touch's error is close to QV by construction, as on BX: its rule is close to the front order's.",
+   "number": "10,000",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "artifacts.fillgrade.json.bootstrap.resamples"
+  },
+  {
+   "context": "**P&L error, ticks per order at 60 s, on this day** (an estimator's mean value minus truth's, over every placement; a positive error overstates P&L), with the 95% interval from 10,000 bootstrap resamples over stocks. No error is stated as a multiple of QV, since QV's interval is not above 0. For scale, the mean half-spread is 2.40 ticks. on_touch's error is close to QV by construction, as on BX: its rule is close to the front order's.",
+   "number": "2.40",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.mean_half_spread_ticks"
+  },
+  {
+   "context": "| on_touch | −0.058 | [−0.099, −0.024] | 0.189 |",
+   "number": "0.058",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.estimators.on_touch.pnl_error_h60.value",
+   "scale": -1.0
+  },
+  {
+   "context": "| on_touch | −0.058 | [−0.099, −0.024] | 0.189 |",
+   "number": "0.099",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.estimators.on_touch.pnl_error_h60.ci95.0",
+   "scale": -1.0
+  },
+  {
+   "context": "| on_touch | −0.058 | [−0.099, −0.024] | 0.189 |",
+   "number": "0.024",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.estimators.on_touch.pnl_error_h60.ci95.1",
+   "scale": -1.0
+  },
+  {
+   "context": "| on_touch | −0.058 | [−0.099, −0.024] | 0.189 |",
+   "number": "0.189",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.estimators.on_touch.fill_rate_minus_truth"
+  },
+  {
+   "context": "| on_through | 0.078 | [0.056, 0.103] | −0.182 |",
+   "number": "0.078",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.estimators.on_through.pnl_error_h60.value"
+  },
+  {
+   "context": "| on_through | 0.078 | [0.056, 0.103] | −0.182 |",
+   "number": "0.056",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.estimators.on_through.pnl_error_h60.ci95.0"
+  },
+  {
+   "context": "| on_through | 0.078 | [0.056, 0.103] | −0.182 |",
+   "number": "0.103",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.estimators.on_through.pnl_error_h60.ci95.1"
+  },
+  {
+   "context": "| on_through | 0.078 | [0.056, 0.103] | −0.182 |",
+   "number": "0.182",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.estimators.on_through.fill_rate_minus_truth",
+   "scale": -1.0
+  },
+  {
+   "context": "| queue_none | 0.014 | [0.007, 0.021] | −0.040 |",
+   "number": "0.014",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.estimators.queue_none.pnl_error_h60.value"
+  },
+  {
+   "context": "| queue_none | 0.014 | [0.007, 0.021] | −0.040 |",
+   "number": "0.007",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.estimators.queue_none.pnl_error_h60.ci95.0"
+  },
+  {
+   "context": "| queue_none | 0.014 | [0.007, 0.021] | −0.040 |",
+   "number": "0.021",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.estimators.queue_none.pnl_error_h60.ci95.1"
+  },
+  {
+   "context": "| queue_none | 0.014 | [0.007, 0.021] | −0.040 |",
+   "number": "0.040",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.estimators.queue_none.fill_rate_minus_truth",
+   "scale": -1.0
+  },
+  {
+   "context": "| queue_power2 | −0.012 | [−0.020, −0.004] | 0.057 |",
+   "number": "0.012",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.estimators.queue_power2.pnl_error_h60.value",
+   "scale": -1.0
+  },
+  {
+   "context": "| queue_power2 | −0.012 | [−0.020, −0.004] | 0.057 |",
+   "number": "0.020",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.estimators.queue_power2.pnl_error_h60.ci95.0",
+   "scale": -1.0
+  },
+  {
+   "context": "| queue_power2 | −0.012 | [−0.020, −0.004] | 0.057 |",
+   "number": "0.004",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.estimators.queue_power2.pnl_error_h60.ci95.1",
+   "scale": -1.0
+  },
+  {
+   "context": "| queue_power2 | −0.012 | [−0.020, −0.004] | 0.057 |",
+   "number": "0.057",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.estimators.queue_power2.fill_rate_minus_truth"
+  },
+  {
+   "context": "| queue_prorata | −0.006 | [−0.014, 0.002] | 0.063 |",
+   "number": "0.006",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.estimators.queue_prorata.pnl_error_h60.value",
+   "scale": -1.0
+  },
+  {
+   "context": "| queue_prorata | −0.006 | [−0.014, 0.002] | 0.063 |",
+   "number": "0.014",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.estimators.queue_prorata.pnl_error_h60.ci95.0",
+   "scale": -1.0
+  },
+  {
+   "context": "| queue_prorata | −0.006 | [−0.014, 0.002] | 0.063 |",
+   "number": "0.002",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.estimators.queue_prorata.pnl_error_h60.ci95.1"
+  },
+  {
+   "context": "| queue_prorata | −0.006 | [−0.014, 0.002] | 0.063 |",
+   "number": "0.063",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.estimators.queue_prorata.fill_rate_minus_truth"
+  },
+  {
+   "context": "| queue_all | 0.003 | [−0.007, 0.012] | 0.070 |",
+   "number": "0.003",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.estimators.queue_all.pnl_error_h60.value"
+  },
+  {
+   "context": "| queue_all | 0.003 | [−0.007, 0.012] | 0.070 |",
+   "number": "0.007",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.estimators.queue_all.pnl_error_h60.ci95.0",
+   "scale": -1.0
+  },
+  {
+   "context": "| queue_all | 0.003 | [−0.007, 0.012] | 0.070 |",
+   "number": "0.012",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.estimators.queue_all.pnl_error_h60.ci95.1"
+  },
+  {
+   "context": "| queue_all | 0.003 | [−0.007, 0.012] | 0.070 |",
+   "number": "0.070",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.estimators.queue_all.fill_rate_minus_truth"
+  },
+  {
+   "context": "| l3_fifo | 0.011 | [0.001, 0.021] | 0.0009 |",
+   "number": "0.011",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.estimators.l3_fifo.pnl_error_h60.value"
+  },
+  {
+   "context": "| l3_fifo | 0.011 | [0.001, 0.021] | 0.0009 |",
+   "number": "0.001",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.estimators.l3_fifo.pnl_error_h60.ci95.0"
+  },
+  {
+   "context": "| l3_fifo | 0.011 | [0.001, 0.021] | 0.0009 |",
+   "number": "0.021",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.estimators.l3_fifo.pnl_error_h60.ci95.1"
+  },
+  {
+   "context": "| l3_fifo | 0.011 | [0.001, 0.021] | 0.0009 |",
+   "number": "0.0009",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.estimators.l3_fifo.fill_rate_minus_truth"
+  },
+  {
+   "context": "- Claim 2 held: on_through's fill rate minus truth's is −0.182 (95% interval [−0.219, −0.147]), and it fills at 0.058 of truth's rate.",
+   "number": "0.182",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.claims.c2_on_through_pessimistic.fill_rate_minus_truth.value",
+   "scale": -1.0
+  },
+  {
+   "context": "- Claim 2 held: on_through's fill rate minus truth's is −0.182 (95% interval [−0.219, −0.147]), and it fills at 0.058 of truth's rate.",
+   "number": "0.219",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.claims.c2_on_through_pessimistic.fill_rate_minus_truth.ci95.0",
+   "scale": -1.0
+  },
+  {
+   "context": "- Claim 2 held: on_through's fill rate minus truth's is −0.182 (95% interval [−0.219, −0.147]), and it fills at 0.058 of truth's rate.",
+   "number": "0.147",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.claims.c2_on_through_pessimistic.fill_rate_minus_truth.ci95.1",
+   "scale": -1.0
+  },
+  {
+   "context": "- Claim 2 held: on_through's fill rate minus truth's is −0.182 (95% interval [−0.219, −0.147]), and it fills at 0.058 of truth's rate.",
+   "number": "0.058",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.claims.c2_on_through_pessimistic.fill_share_of_truth"
+  },
+  {
+   "context": "- Claim 3 missed: queue_all's interval [−0.007, 0.012] includes 0; and the largest absolute P&L error of the four queue models is queue_none's (0.014), not queue_all's (0.003).",
+   "number": "0.007",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.claims.c3_queue_all_most_optimistic.queue_all_ci95.0",
+   "scale": -1.0
+  },
+  {
+   "context": "- Claim 3 missed: queue_all's interval [−0.007, 0.012] includes 0; and the largest absolute P&L error of the four queue models is queue_none's (0.014), not queue_all's (0.003).",
+   "number": "0.012",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.claims.c3_queue_all_most_optimistic.queue_all_ci95.1"
+  },
+  {
+   "context": "- Claim 3 missed: queue_all's interval [−0.007, 0.012] includes 0; and the largest absolute P&L error of the four queue models is queue_none's (0.014), not queue_all's (0.003).",
+   "number": "0.014",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.claims.c3_queue_all_most_optimistic.pnl_error_ticks.queue_none"
+  },
+  {
+   "context": "- Claim 3 missed: queue_all's interval [−0.007, 0.012] includes 0; and the largest absolute P&L error of the four queue models is queue_none's (0.014), not queue_all's (0.003).",
+   "number": "0.003",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.claims.c3_queue_all_most_optimistic.pnl_error_ticks.queue_all"
+  },
+  {
+   "context": "- Claim 4 not held (undefined, because QV's interval does not lie above 0). Observed: l3_fifo's precision against truth is 0.939 and its recall 0.944.",
+   "number": "0.939",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.claims.c4_l3_fifo_close.precision"
+  },
+  {
+   "context": "- Claim 4 not held (undefined, because QV's interval does not lie above 0). Observed: l3_fifo's precision against truth is 0.939 and its recall 0.944.",
+   "number": "0.944",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.claims.c4_l3_fifo_close.recall"
+  },
+  {
+   "context": "- Claim 5 missed: 36 regular orders were filled first by a hidden trade while a displayed order was still at their price. With rule (c) off, as the frozen text then requires, QV at 60 s is −0.0557 (95% interval [−0.0948, −0.0228]).",
+   "number": "36",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.claims.c5_no_hidden_trade_before_display.count"
+  },
+  {
+   "context": "- Claim 5 missed: 36 regular orders were filled first by a hidden trade while a displayed order was still at their price. With rule (c) off, as the frozen text then requires, QV at 60 s is −0.0557 (95% interval [−0.0948, −0.0228]).",
+   "number": "0.0557",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "artifacts.fillgrade.json.c_off.all.qv.h60.value",
+   "scale": -1.0
+  },
+  {
+   "context": "- Claim 5 missed: 36 regular orders were filled first by a hidden trade while a displayed order was still at their price. With rule (c) off, as the frozen text then requires, QV at 60 s is −0.0557 (95% interval [−0.0948, −0.0228]).",
+   "number": "0.0948",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "artifacts.fillgrade.json.c_off.all.qv.h60.ci95.0",
+   "scale": -1.0
+  },
+  {
+   "context": "- Claim 5 missed: 36 regular orders were filled first by a hidden trade while a displayed order was still at their price. With rule (c) off, as the frozen text then requires, QV at 60 s is −0.0557 (95% interval [−0.0948, −0.0228]).",
+   "number": "0.0228",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "artifacts.fillgrade.json.c_off.all.qv.h60.ci95.1",
+   "scale": -1.0
+  },
+  {
+   "context": "**Dispatches.** Two, both from the pinned commit (tag ), at most three allowed. The first (52025178772) is void, \"cancelled before replay: time limit too short\". It was cancelled during the download, before the tool read the file: the download had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic estimate of the job then came to more than its 30-minute limit. Its log holds the commit, the OS line and the server's head line for the file, nothing more, and the scorer lists it as no result. The second (52025778494) is the result. It took 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256, which the record holds, and passed the size and gzip CRC checks. No further day was taken; another needs Savi's OK.",
+   "number": "52025178772",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "attempts.0.run"
+  },
+  {
+   "context": "**Dispatches.** Two, both from the pinned commit (tag ), at most three allowed. The first (52025178772) is void, \"cancelled before replay: time limit too short\". It was cancelled during the download, before the tool read the file: the download had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic estimate of the job then came to more than its 30-minute limit. Its log holds the commit, the OS line and the server's head line for the file, nothing more, and the scorer lists it as no result. The second (52025778494) is the result. It took 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256, which the record holds, and passed the size and gzip CRC checks. No further day was taken; another needs Savi's OK.",
+   "number": "52025778494",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.run"
+  },
+  {
+   "context": "| QV at 1 s (95% interval) | 0.0071 [−0.0195, 0.0384], spans 0 |",
+   "number": "0.0071",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.qv.h1.value"
+  },
+  {
+   "context": "| QV at 1 s (95% interval) | 0.0071 [−0.0195, 0.0384], spans 0 |",
+   "number": "0.0195",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.qv.h1.ci95.0",
+   "scale": -1.0
+  },
+  {
+   "context": "| QV at 1 s (95% interval) | 0.0071 [−0.0195, 0.0384], spans 0 |",
+   "number": "0.0384",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.qv.h1.ci95.1"
+  },
+  {
+   "context": "| QV at 10 s (95% interval) | −0.0649 [−0.1051, −0.0302] |",
+   "number": "0.0649",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.qv.h10.value",
+   "scale": -1.0
+  },
+  {
+   "context": "| QV at 10 s (95% interval) | −0.0649 [−0.1051, −0.0302] |",
+   "number": "0.1051",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.qv.h10.ci95.0",
+   "scale": -1.0
+  },
+  {
+   "context": "| QV at 10 s (95% interval) | −0.0649 [−0.1051, −0.0302] |",
+   "number": "0.0302",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.qv.h10.ci95.1",
+   "scale": -1.0
+  },
+  {
+   "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s | −0.0072 [−0.0290, 0.0165], spans 0 |",
+   "number": "23",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.large_tick.stocks"
+  },
+  {
+   "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s | −0.0072 [−0.0290, 0.0165], spans 0 |",
+   "number": "0.0072",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.large_tick.qv.h60.value",
+   "scale": -1.0
+  },
+  {
+   "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s | −0.0072 [−0.0290, 0.0165], spans 0 |",
+   "number": "0.0290",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.large_tick.qv.h60.ci95.0",
+   "scale": -1.0
+  },
+  {
+   "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s | −0.0072 [−0.0290, 0.0165], spans 0 |",
+   "number": "0.0165",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.large_tick.qv.h60.ci95.1"
+  },
+  {
+   "context": "| peak live orders in the book | 1,924,078 |",
+   "number": "1,924,078",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.handler.peak_live"
+  },
+  {
+   "context": "| tool peak RSS / lowest MemAvailable, KB | 376,888 / 14,524,848 |",
+   "number": "376,888",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "artifacts.fillgrade-host.json.tool_peak_rss_kb"
+  },
+  {
+   "context": "| tool peak RSS / lowest MemAvailable, KB | 376,888 / 14,524,848 |",
+   "number": "14,524,848",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "artifacts.fillgrade-host.json.mem_available_kb_min"
+  },
+  {
+   "context": "| metric | BX (51936966759) | Nasdaq main exchange (52025778494) |",
+   "number": "51936966759",
+   "file": "bench/results/fill-grade-bx-20261226.json",
+   "path": "outcome.run"
+  },
+  {
+   "context": "| metric | BX (51936966759) | Nasdaq main exchange (52025778494) |",
+   "number": "52025778494",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.run"
+  },
+  {
+   "context": "| messages read | 29,156,757 | 268,744,780 |",
+   "number": "29,156,757",
+   "file": "bench/results/fill-grade-bx-20261226.json",
+   "path": "artifacts.fillgrade-meta.json.handler.messages"
+  },
+  {
+   "context": "| messages read | 29,156,757 | 268,744,780 |",
+   "number": "268,744,780",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.handler.messages"
+  },
+  {
+   "context": "| hypothetical orders | 99,904 | 100,000 |",
+   "number": "99,904",
+   "file": "bench/results/fill-grade-bx-20261226.json",
+   "path": "outcome.report.all.orders"
+  },
+  {
+   "context": "| hypothetical orders | 99,904 | 100,000 |",
+   "number": "100,000",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.orders"
+  },
+  {
+   "context": "| QV at 60 s (95% interval) | 0.088 [−0.0058, 0.219] | −0.0587 [−0.0995, −0.0242] |",
+   "number": "0.088",
+   "file": "bench/results/fill-grade-bx-20261226.json",
+   "path": "outcome.report.all.qv.h60.value"
+  },
+  {
+   "context": "| QV at 60 s (95% interval) | 0.088 [−0.0058, 0.219] | −0.0587 [−0.0995, −0.0242] |",
+   "number": "0.0058",
+   "file": "bench/results/fill-grade-bx-20261226.json",
+   "path": "outcome.report.all.qv.h60.ci95.0",
+   "scale": -1.0
+  },
+  {
+   "context": "| QV at 60 s (95% interval) | 0.088 [−0.0058, 0.219] | −0.0587 [−0.0995, −0.0242] |",
+   "number": "0.219",
+   "file": "bench/results/fill-grade-bx-20261226.json",
+   "path": "outcome.report.all.qv.h60.ci95.1"
+  },
+  {
+   "context": "| QV at 60 s (95% interval) | 0.088 [−0.0058, 0.219] | −0.0587 [−0.0995, −0.0242] |",
+   "number": "0.0587",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.qv.h60.value",
+   "scale": -1.0
+  },
+  {
+   "context": "| QV at 60 s (95% interval) | 0.088 [−0.0058, 0.219] | −0.0587 [−0.0995, −0.0242] |",
+   "number": "0.0995",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.qv.h60.ci95.0",
+   "scale": -1.0
+  },
+  {
+   "context": "| QV at 60 s (95% interval) | 0.088 [−0.0058, 0.219] | −0.0587 [−0.0995, −0.0242] |",
+   "number": "0.0242",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.qv.h60.ci95.1",
+   "scale": -1.0
+  },
+  {
+   "context": "| on_touch P&L error at 60 s | 0.088 | −0.058 |",
+   "number": "0.088",
+   "file": "bench/results/fill-grade-bx-20261226.json",
+   "path": "outcome.report.all.estimators.on_touch.pnl_error_h60.value"
+  },
+  {
+   "context": "| on_touch P&L error at 60 s | 0.088 | −0.058 |",
+   "number": "0.058",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.estimators.on_touch.pnl_error_h60.value",
+   "scale": -1.0
+  },
+  {
+   "context": "| regular / front fill rate | 0.085 / 0.208 | 0.193 / 0.382 |",
+   "number": "0.085",
+   "file": "bench/results/fill-grade-bx-20261226.json",
+   "path": "outcome.report.all.regular_fill_rate"
+  },
+  {
+   "context": "| regular / front fill rate | 0.085 / 0.208 | 0.193 / 0.382 |",
+   "number": "0.208",
+   "file": "bench/results/fill-grade-bx-20261226.json",
+   "path": "outcome.report.all.front_fill_rate"
+  },
+  {
+   "context": "| regular / front fill rate | 0.085 / 0.208 | 0.193 / 0.382 |",
+   "number": "0.193",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.regular_fill_rate"
+  },
+  {
+   "context": "| regular / front fill rate | 0.085 / 0.208 | 0.193 / 0.382 |",
+   "number": "0.382",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.front_fill_rate"
+  },
+  {
+   "context": "| mean half-spread, ticks | 7.31 | 2.40 |",
+   "number": "7.31",
+   "file": "bench/results/fill-grade-bx-20261226.json",
+   "path": "outcome.report.all.mean_half_spread_ticks"
+  },
+  {
+   "context": "| mean half-spread, ticks | 7.31 | 2.40 |",
+   "number": "2.40",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.mean_half_spread_ticks"
+  },
+  {
+   "context": "| stocks with under 10 truth fills | 15 | 0 |",
+   "number": "15",
+   "file": "bench/results/fill-grade-bx-20261226.json",
+   "path": "outcome.report.all.stocks_under_10_truth_fills"
+  },
+  {
+   "context": "| stocks with under 10 truth fills | 15 | 0 |",
+   "number": "0",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.report.all.stocks_under_10_truth_fills"
+  },
+  {
+   "context": "| l3_fifo precision / recall | 0.993 / 0.988 | 0.939 / 0.944 |",
+   "number": "0.993",
+   "file": "bench/results/fill-grade-bx-20261226.json",
+   "path": "outcome.claims.c4_l3_fifo_close.precision"
+  },
+  {
+   "context": "| l3_fifo precision / recall | 0.993 / 0.988 | 0.939 / 0.944 |",
+   "number": "0.988",
+   "file": "bench/results/fill-grade-bx-20261226.json",
+   "path": "outcome.claims.c4_l3_fifo_close.recall"
+  },
+  {
+   "context": "| l3_fifo precision / recall | 0.993 / 0.988 | 0.939 / 0.944 |",
+   "number": "0.939",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.claims.c4_l3_fifo_close.precision"
+  },
+  {
+   "context": "| l3_fifo precision / recall | 0.993 / 0.988 | 0.939 / 0.944 |",
+   "number": "0.944",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "outcome.claims.c4_l3_fifo_close.recall"
+  },
+  {
+   "context": "| tool peak RSS, KB | 1,531,256 (file read whole) | 376,888 (file streamed) |",
+   "number": "1,531,256",
+   "file": "bench/results/fill-grade-bx-20261226.json",
+   "path": "artifacts.fillgrade-host.json.tool_peak_rss_kb"
+  },
+  {
+   "context": "| tool peak RSS, KB | 1,531,256 (file read whole) | 376,888 (file streamed) |",
+   "number": "376,888",
+   "file": "bench/results/fill-grade-nasdaq-20261226.json",
+   "path": "artifacts.fillgrade-host.json.tool_peak_rss_kb"
   }
  ],
  "literal": [
@@ -20481,6 +21103,261 @@
    "context": "Fill estimators: one day of one venue (Nasdaq BX, 2019-12-30) and one run. 15 of the 50 stocks have under 10 truth fills and 5 have none. QV's interval reaches 0: no estimator's error is stated in units of QV. BX's mid, not the NBBO; a 60 s markout is noisy.",
    "number": "60",
    "reason": "the 60 s markout horizon (DECISIONS.md D28)"
+  },
+  {
+   "context": "### Backtest fill estimators against one Nasdaq main-exchange day's true queue (2026-12-26)",
+   "number": "2026",
+   "reason": "date of the follow-up's prediction, run and result file (2026-12-26)"
+  },
+  {
+   "context": "The pre-registered follow-up to the BX run above asks claim 1's question again on one day of Nasdaq's own book: the same date, 2019-12-30 (a holiday-week Monday), 50 stocks and 100,000 hypothetical orders, with the BX run's placement protocol, markout, bootstrap and bands unchanged (D30). The design differs only in the venue; the tool reads the file streamed instead of whole. One offload run (52025778494) on an Intel Xeon 6975P-C GitHub-hosted VM (4 vCPUs, Ubuntu 26.04.1), at the pinned commit, scored under the frozen rules. It read 268,744,780 messages with 0 handler anomalies. Every figure in this section is that one day's, for those 50 stocks and 100,000 orders.",
+   "number": "1",
+   "reason": "claim 1, a claim number in the prediction"
+  },
+  {
+   "context": "The pre-registered follow-up to the BX run above asks claim 1's question again on one day of Nasdaq's own book: the same date, 2019-12-30 (a holiday-week Monday), 50 stocks and 100,000 hypothetical orders, with the BX run's placement protocol, markout, bootstrap and bands unchanged (D30). The design differs only in the venue; the tool reads the file streamed instead of whole. One offload run (52025778494) on an Intel Xeon 6975P-C GitHub-hosted VM (4 vCPUs, Ubuntu 26.04.1), at the pinned commit, scored under the frozen rules. It read 268,744,780 messages with 0 handler anomalies. Every figure in this section is that one day's, for those 50 stocks and 100,000 orders.",
+   "number": "2019",
+   "reason": "the date of Nasdaq's ITCH file (12302019.NASDAQ_ITCH50.gz)"
+  },
+  {
+   "context": "The pre-registered follow-up to the BX run above asks claim 1's question again on one day of Nasdaq's own book: the same date, 2019-12-30 (a holiday-week Monday), 50 stocks and 100,000 hypothetical orders, with the BX run's placement protocol, markout, bootstrap and bands unchanged (D30). The design differs only in the venue; the tool reads the file streamed instead of whole. One offload run (52025778494) on an Intel Xeon 6975P-C GitHub-hosted VM (4 vCPUs, Ubuntu 26.04.1), at the pinned commit, scored under the frozen rules. It read 268,744,780 messages with 0 handler anomalies. Every figure in this section is that one day's, for those 50 stocks and 100,000 orders.",
+   "number": "6975",
+   "reason": "part of the CPU model's name (Intel Xeon 6975P-C)"
+  },
+  {
+   "context": "**Claim 1 (primary): NOT HELD.** QV at 60 s was −0.0587 ticks, 95% CI [−0.0995, −0.0242], wholly below 0. The claim predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. The frozen rule scores it undefined, which counts as not held, because no multiple of QV is formed when QV's interval does not lie above 0. The \"is QV clearly positive?\" line is missed: the interval lies below 0.",
+   "number": "1",
+   "reason": "claim 1, a claim number in the prediction"
+  },
+  {
+   "context": "**Claim 1 (primary): NOT HELD.** QV at 60 s was −0.0587 ticks, 95% CI [−0.0995, −0.0242], wholly below 0. The claim predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. The frozen rule scores it undefined, which counts as not held, because no multiple of QV is formed when QV's interval does not lie above 0. The \"is QV clearly positive?\" line is missed: the interval lies below 0.",
+   "number": "60",
+   "reason": "the 60 s markout, the primary horizon (D28)"
+  },
+  {
+   "context": "**Claim 1 (primary): NOT HELD.** QV at 60 s was −0.0587 ticks, 95% CI [−0.0995, −0.0242], wholly below 0. The claim predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. The frozen rule scores it undefined, which counts as not held, because no multiple of QV is formed when QV's interval does not lie above 0. The \"is QV clearly positive?\" line is missed: the interval lies below 0.",
+   "number": "95",
+   "reason": "the 95% bootstrap interval, the prediction's interval level (D28)"
+  },
+  {
+   "context": "**Claim 1 (primary): NOT HELD.** QV at 60 s was −0.0587 ticks, 95% CI [−0.0995, −0.0242], wholly below 0. The claim predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. The frozen rule scores it undefined, which counts as not held, because no multiple of QV is formed when QV's interval does not lie above 0. The \"is QV clearly positive?\" line is missed: the interval lies below 0.",
+   "number": "0",
+   "reason": "zero, the bound the frozen rule compares the interval with"
+  },
+  {
+   "context": "**Claim 1 (primary): NOT HELD.** QV at 60 s was −0.0587 ticks, 95% CI [−0.0995, −0.0242], wholly below 0. The claim predicted that a fill-on-touch backtest overstates P&L by at least 0.5 of QV. The frozen rule scores it undefined, which counts as not held, because no multiple of QV is formed when QV's interval does not lie above 0. The \"is QV clearly positive?\" line is missed: the interval lies below 0.",
+   "number": "0.5",
+   "reason": "claim 1's band, a multiple of QV, frozen in the prediction"
+  },
+  {
+   "context": "**The sign is a result, not an error.** On this day, under this fill model, a queued order's mean value at 60 s was below zero (−0.0929 ticks per order at the back of the best level, −0.1516 at the front), and the front order's was below the back order's. Adverse selection at the front of the queue is a plausible reading; it is an untested hypothesis.",
+   "number": "60",
+   "reason": "the 60 s markout, the primary horizon (D28)"
+  },
+  {
+   "context": "**P&L error, ticks per order at 60 s, on this day** (an estimator's mean value minus truth's, over every placement; a positive error overstates P&L), with the 95% interval from 10,000 bootstrap resamples over stocks. No error is stated as a multiple of QV, since QV's interval is not above 0. For scale, the mean half-spread is 2.40 ticks. on_touch's error is close to QV by construction, as on BX: its rule is close to the front order's.",
+   "number": "60",
+   "reason": "the 60 s markout, the primary horizon (D28)"
+  },
+  {
+   "context": "**P&L error, ticks per order at 60 s, on this day** (an estimator's mean value minus truth's, over every placement; a positive error overstates P&L), with the 95% interval from 10,000 bootstrap resamples over stocks. No error is stated as a multiple of QV, since QV's interval is not above 0. For scale, the mean half-spread is 2.40 ticks. on_touch's error is close to QV by construction, as on BX: its rule is close to the front order's.",
+   "number": "95",
+   "reason": "the 95% bootstrap interval, the prediction's interval level (D28)"
+  },
+  {
+   "context": "**P&L error, ticks per order at 60 s, on this day** (an estimator's mean value minus truth's, over every placement; a positive error overstates P&L), with the 95% interval from 10,000 bootstrap resamples over stocks. No error is stated as a multiple of QV, since QV's interval is not above 0. For scale, the mean half-spread is 2.40 ticks. on_touch's error is close to QV by construction, as on BX: its rule is close to the front order's.",
+   "number": "0",
+   "reason": "zero, the bound the frozen rule compares the interval with"
+  },
+  {
+   "context": "| estimator | P&L error | 95% interval | fill rate minus truth's |",
+   "number": "95",
+   "reason": "the 95% bootstrap interval, the prediction's interval level (D28)"
+  },
+  {
+   "context": "- Claim 2 held: on_through's fill rate minus truth's is −0.182 (95% interval [−0.219, −0.147]), and it fills at 0.058 of truth's rate.",
+   "number": "2",
+   "reason": "claim 2, a claim number in the prediction"
+  },
+  {
+   "context": "- Claim 2 held: on_through's fill rate minus truth's is −0.182 (95% interval [−0.219, −0.147]), and it fills at 0.058 of truth's rate.",
+   "number": "95",
+   "reason": "the 95% bootstrap interval, the prediction's interval level (D28)"
+  },
+  {
+   "context": "- Claim 3 missed: queue_all's interval [−0.007, 0.012] includes 0; and the largest absolute P&L error of the four queue models is queue_none's (0.014), not queue_all's (0.003).",
+   "number": "3",
+   "reason": "claim 3, a claim number in the prediction"
+  },
+  {
+   "context": "- Claim 3 missed: queue_all's interval [−0.007, 0.012] includes 0; and the largest absolute P&L error of the four queue models is queue_none's (0.014), not queue_all's (0.003).",
+   "number": "0",
+   "reason": "zero, the bound the frozen rule compares the interval with"
+  },
+  {
+   "context": "- Claim 4 not held (undefined, because QV's interval does not lie above 0). Observed: l3_fifo's precision against truth is 0.939 and its recall 0.944.",
+   "number": "4",
+   "reason": "claim 4, a claim number in the prediction"
+  },
+  {
+   "context": "- Claim 4 not held (undefined, because QV's interval does not lie above 0). Observed: l3_fifo's precision against truth is 0.939 and its recall 0.944.",
+   "number": "0",
+   "reason": "zero, the bound the frozen rule compares the interval with"
+  },
+  {
+   "context": "- Claim 5 missed: 36 regular orders were filled first by a hidden trade while a displayed order was still at their price. With rule (c) off, as the frozen text then requires, QV at 60 s is −0.0557 (95% interval [−0.0948, −0.0228]).",
+   "number": "5",
+   "reason": "claim 5, a claim number in the prediction"
+  },
+  {
+   "context": "- Claim 5 missed: 36 regular orders were filled first by a hidden trade while a displayed order was still at their price. With rule (c) off, as the frozen text then requires, QV at 60 s is −0.0557 (95% interval [−0.0948, −0.0228]).",
+   "number": "60",
+   "reason": "the 60 s markout, the primary horizon (D28)"
+  },
+  {
+   "context": "- Claim 5 missed: 36 regular orders were filled first by a hidden trade while a displayed order was still at their price. With rule (c) off, as the frozen text then requires, QV at 60 s is −0.0557 (95% interval [−0.0948, −0.0228]).",
+   "number": "95",
+   "reason": "the 95% bootstrap interval, the prediction's interval level (D28)"
+  },
+  {
+   "context": "**Dispatches.** Two, both from the pinned commit (tag ), at most three allowed. The first (52025178772) is void, \"cancelled before replay: time limit too short\". It was cancelled during the download, before the tool read the file: the download had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic estimate of the job then came to more than its 30-minute limit. Its log holds the commit, the OS line and the server's head line for the file, nothing more, and the scorer lists it as no result. The second (52025778494) is the result. It took 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256, which the record holds, and passed the size and gzip CRC checks. No further day was taken; another needs Savi's OK.",
+   "number": "181",
+   "reason": "seconds from the first dispatch's head line to its cancel, from GitHub's job log timestamps (23:31:01 to 23:34:02 UTC); that job log is not committed, the dispatch's own log is in the outcome addendum"
+  },
+  {
+   "context": "**Dispatches.** Two, both from the pinned commit (tag ), at most three allowed. The first (52025178772) is void, \"cancelled before replay: time limit too short\". It was cancelled during the download, before the tool read the file: the download had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic estimate of the job then came to more than its 30-minute limit. Its log holds the commit, the OS line and the server's head line for the file, nothing more, and the scorer lists it as no result. The second (52025778494) is the result. It took 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256, which the record holds, and passed the size and gzip CRC checks. No further day was taken; another needs Savi's OK.",
+   "number": "19.5",
+   "reason": "the bound on the first dispatch's download rate: 3,524,013,057 bytes not received in 181 s is under 19.47 MB/s"
+  },
+  {
+   "context": "**Dispatches.** Two, both from the pinned commit (tag ), at most three allowed. The first (52025178772) is void, \"cancelled before replay: time limit too short\". It was cancelled during the download, before the tool read the file: the download had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic estimate of the job then came to more than its 30-minute limit. Its log holds the commit, the OS line and the server's head line for the file, nothing more, and the scorer lists it as no result. The second (52025778494) is the result. It took 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256, which the record holds, and passed the size and gzip CRC checks. No further day was taken; another needs Savi's OK.",
+   "number": "30",
+   "reason": "the first dispatch's time limit in minutes (offload -t 30)"
+  },
+  {
+   "context": "**Dispatches.** Two, both from the pinned commit (tag ), at most three allowed. The first (52025178772) is void, \"cancelled before replay: time limit too short\". It was cancelled during the download, before the tool read the file: the download had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic estimate of the job then came to more than its 30-minute limit. Its log holds the commit, the OS line and the server's head line for the file, nothing more, and the scorer lists it as no result. The second (52025778494) is the result. It took 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256, which the record holds, and passed the size and gzip CRC checks. No further day was taken; another needs Savi's OK.",
+   "number": "1,008",
+   "reason": "the scored dispatch's '--- rc=0 seconds=1008' log line, quoted in the outcome addendum"
+  },
+  {
+   "context": "**Dispatches.** Two, both from the pinned commit (tag ), at most three allowed. The first (52025178772) is void, \"cancelled before replay: time limit too short\". It was cancelled during the download, before the tool read the file: the download had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic estimate of the job then came to more than its 30-minute limit. Its log holds the commit, the OS line and the server's head line for the file, nothing more, and the scorer lists it as no result. The second (52025778494) is the result. It took 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256, which the record holds, and passed the size and gzip CRC checks. No further day was taken; another needs Savi's OK.",
+   "number": "888",
+   "reason": "the scored dispatch's 'download and checksum in 888 s' log line, quoted in the outcome addendum"
+  },
+  {
+   "context": "**Dispatches.** Two, both from the pinned commit (tag ), at most three allowed. The first (52025178772) is void, \"cancelled before replay: time limit too short\". It was cancelled during the download, before the tool read the file: the download had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic estimate of the job then came to more than its 30-minute limit. Its log holds the commit, the OS line and the server's head line for the file, nothing more, and the scorer lists it as no result. The second (52025778494) is the result. It took 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256, which the record holds, and passed the size and gzip CRC checks. No further day was taken; another needs Savi's OK.",
+   "number": "4",
+   "reason": "3,524,013,057 bytes in 888 s is 3.97 MB/s, rounded"
+  },
+  {
+   "context": "| QV at 1 s (95% interval) | 0.0071 [−0.0195, 0.0384], spans 0 |",
+   "number": "1",
+   "reason": "the 1 s markout (D28)"
+  },
+  {
+   "context": "| QV at 1 s (95% interval) | 0.0071 [−0.0195, 0.0384], spans 0 |",
+   "number": "95",
+   "reason": "the 95% bootstrap interval, the prediction's interval level (D28)"
+  },
+  {
+   "context": "| QV at 1 s (95% interval) | 0.0071 [−0.0195, 0.0384], spans 0 |",
+   "number": "0",
+   "reason": "zero, the bound the frozen rule compares the interval with"
+  },
+  {
+   "context": "| QV at 10 s (95% interval) | −0.0649 [−0.1051, −0.0302] |",
+   "number": "10",
+   "reason": "the 10 s markout (D28)"
+  },
+  {
+   "context": "| QV at 10 s (95% interval) | −0.0649 [−0.1051, −0.0302] |",
+   "number": "95",
+   "reason": "the 95% bootstrap interval, the prediction's interval level (D28)"
+  },
+  {
+   "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s | −0.0072 [−0.0290, 0.0165], spans 0 |",
+   "number": "60",
+   "reason": "the 60 s markout, the primary horizon (D28)"
+  },
+  {
+   "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s | −0.0072 [−0.0290, 0.0165], spans 0 |",
+   "number": "0",
+   "reason": "zero, the bound the frozen rule compares the interval with"
+  },
+  {
+   "context": "**The two days side by side**, one run each on the same date, the same metric names. The design is the same except the venue, and BX's thin-stock limit (stocks with under 10 truth fills) does not apply to this day.",
+   "number": "10",
+   "reason": "the thin-stock threshold, under 10 truth fills, as in the BX section"
+  },
+  {
+   "context": "| runner (replay outcomes, not timings) | AMD EPYC 9V74 | Intel Xeon 6975P-C |",
+   "number": "6975",
+   "reason": "part of the CPU model's name (Intel Xeon 6975P-C)"
+  },
+  {
+   "context": "| QV at 60 s (95% interval) | 0.088 [−0.0058, 0.219] | −0.0587 [−0.0995, −0.0242] |",
+   "number": "60",
+   "reason": "the 60 s markout, the primary horizon (D28)"
+  },
+  {
+   "context": "| QV at 60 s (95% interval) | 0.088 [−0.0058, 0.219] | −0.0587 [−0.0995, −0.0242] |",
+   "number": "95",
+   "reason": "the 95% bootstrap interval, the prediction's interval level (D28)"
+  },
+  {
+   "context": "| on_touch P&L error at 60 s | 0.088 | −0.058 |",
+   "number": "60",
+   "reason": "the 60 s markout, the primary horizon (D28)"
+  },
+  {
+   "context": "| stocks with under 10 truth fills | 15 | 0 |",
+   "number": "10",
+   "reason": "the thin-stock threshold, under 10 truth fills, as in the BX section"
+  },
+  {
+   "context": "| claims 1 / 2 / 3 / 4 / 5 | not held (undefined) / held / missed / not held (undefined) / held | not held (undefined) / held / missed / not held (undefined) / missed |",
+   "number": "1",
+   "reason": "claim 1, a claim number in the prediction"
+  },
+  {
+   "context": "| claims 1 / 2 / 3 / 4 / 5 | not held (undefined) / held / missed / not held (undefined) / held | not held (undefined) / held / missed / not held (undefined) / missed |",
+   "number": "2",
+   "reason": "claim 2, a claim number in the prediction"
+  },
+  {
+   "context": "| claims 1 / 2 / 3 / 4 / 5 | not held (undefined) / held / missed / not held (undefined) / held | not held (undefined) / held / missed / not held (undefined) / missed |",
+   "number": "3",
+   "reason": "claim 3, a claim number in the prediction"
+  },
+  {
+   "context": "| claims 1 / 2 / 3 / 4 / 5 | not held (undefined) / held / missed / not held (undefined) / held | not held (undefined) / held / missed / not held (undefined) / missed |",
+   "number": "4",
+   "reason": "claim 4, a claim number in the prediction"
+  },
+  {
+   "context": "| claims 1 / 2 / 3 / 4 / 5 | not held (undefined) / held / missed / not held (undefined) / held | not held (undefined) / held / missed / not held (undefined) / missed |",
+   "number": "5",
+   "reason": "claim 5, a claim number in the prediction"
+  },
+  {
+   "context": "- One run on one machine over one day of one venue (2019-12-30, a holiday-week Monday). Nasdaq's own mid stands in for the NBBO, and no fees or rebates are modelled.",
+   "number": "2019",
+   "reason": "the date of Nasdaq's ITCH file (12302019.NASDAQ_ITCH50.gz)"
+  },
+  {
+   "context": "- Fill estimators, Nasdaq follow-up: one day of one venue (Nasdaq's main exchange, 2019-12-30, a holiday-week Monday) and one scored run. QV's interval lies below 0: no estimator's error is stated in units of QV. Nasdaq's own mid, not the NBBO; a 60 s markout is noisy. No further day was taken; another needs Savi's OK.",
+   "number": "2019",
+   "reason": "the date of Nasdaq's ITCH file (12302019.NASDAQ_ITCH50.gz)"
+  },
+  {
+   "context": "- Fill estimators, Nasdaq follow-up: one day of one venue (Nasdaq's main exchange, 2019-12-30, a holiday-week Monday) and one scored run. QV's interval lies below 0: no estimator's error is stated in units of QV. Nasdaq's own mid, not the NBBO; a 60 s markout is noisy. No further day was taken; another needs Savi's OK.",
+   "number": "0",
+   "reason": "zero, the bound the frozen rule compares the interval with"
+  },
+  {
+   "context": "- Fill estimators, Nasdaq follow-up: one day of one venue (Nasdaq's main exchange, 2019-12-30, a holiday-week Monday) and one scored run. QV's interval lies below 0: no estimator's error is stated in units of QV. Nasdaq's own mid, not the NBBO; a 60 s markout is noisy. No further day was taken; another needs Savi's OK.",
+   "number": "60",
+   "reason": "the 60 s markout, the primary horizon (D28)"
   }
  ],
  "cross_machine": [
@@ -20900,7 +21777,15 @@
    "Intel(R) Xeon(R) 6973P-C",
    "Intel(R) Xeon(R) 6975P-C"
   ]
- }
+ },
+  {
+   "label": "replay outcomes, not timings",
+   "reason": "the BX and Nasdaq follow-up records ran on different runners (AMD EPYC 9V74, Intel Xeon 6975P-C); the side-by-side table compares replay outcomes of two files (counts, fill rates, markout values, verdicts), which do not depend on the CPU, and the peak RSS row is labelled by how the file was read; nothing in it is a timing",
+   "models": [
+    "AMD EPYC 9V74 80-Core Processor",
+    "Intel(R) Xeon(R) 6975P-C"
+   ]
+  }
  ],
  "site_literal": [
   {
