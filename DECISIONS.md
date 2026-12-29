@@ -879,7 +879,9 @@ question on a venue whose queues should be worth more: is QV clearly positive th
 - **Default:** a fresh prediction, `bench/predictions/2026-12-29-itch-t2t-3.md`, scored by
   `scripts/itch_t2t_score_3.py`, new dispatches only. `itch_t2t --ring-arm ring_send`: the
   strategy thread decides and encodes, then hands the order's bytes through a second
-  SpscRing to a send thread on the strategy core's SMT sibling (stamp 5b at its pop). The
+  SpscRing to a send thread on the strategy core's SMT sibling (stamp 5b at its pop),
+  which spins while orders come and parks on a futex after 50 µs with none (the strategy
+  wakes it only when parked; `ParkGate` in src/itch/t2t.h). The
   inline arm is unchanged, and `--ring-arm ring` stays the default, so predictions 1 and 2
   reproduce. New per-order fields in both arms: send_queue (5b - 5) and feed_wait (stamp 1
   minus the sender's stamp before it sent the packet); per-thread switch counts. The
@@ -901,4 +903,6 @@ question on a venue whose queues should be worth more: is QV clearly positive th
 - Savi:
 - *2026-12-29:* rulings by the coordinator (relaying Savi's OK via Control): the send-thread
   arm, not batching; claim 7 in as secondary; the queue model before the freeze; the
-  primary is claims 5 and 6, not claim 3.
+  primary is claims 5 and 6, not claim 3. Then spin-then-park for the send thread, with
+  one more blind dry run, after dry run 1's counters showed every thread preempted with
+  all four vCPUs spinning (pure spin would very likely have voided).
