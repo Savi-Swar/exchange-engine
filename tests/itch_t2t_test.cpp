@@ -4,8 +4,10 @@
 // synthetic_feed() or are built by hand; no market data.
 #include <gtest/gtest.h>
 
+#include <chrono>
 #include <cstdint>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "itch/handler.h"
@@ -392,6 +394,11 @@ TEST(ItchT2t, QueueModelRingWaitIsTheStrategysBacklog) {
   // to 210; order 2 (packet 1 starts at 40, ready 60) waits 150.
   c.send = 100;
   EXPECT_EQ(model_ring_wait(f, c), (std::vector<uint64_t>{0, 80, 150}));
+  // The receive cost counts once the handler is behind: order 0 ready 17, busy to 117;
+  // order 1 (ready 37) waits 80, busy to 217; packet 1 starts at max(20, 47) + 7 = 54,
+  // order 2 ready 74 waits 143. (A shift common to every order cannot change a wait.)
+  c.recv = 7;
+  EXPECT_EQ(model_ring_wait(f, c), (std::vector<uint64_t>{0, 80, 143}));
 }
 
 TEST(ItchT2t, QueueModelInlineFeedWaitIsThePacketsTimeInTheSocket) {
@@ -411,4 +418,81 @@ TEST(ItchT2t, QueueModelInlineFeedWaitIsThePacketsTimeInTheSocket) {
   c.send = 0;
   c.decide = 0;
   EXPECT_EQ(model_inline_feed_wait(f, c), (std::vector<uint64_t>{0, 0, 0}));
+}
+
+// ring_send's send thread: spin, then park. A producer that pauses between bursts makes
+// the consumer park; every item still arrives, in order, and the counts balance.
+TEST(ItchT2t, ParkedSendThreadWakesAndTakesEveryItem) {
+  exchange::SpscRing<uint64_t> ring(8);  // small, so the producer also waits on full
+  ParkGate gate;
+  constexpr uint64_t kItems = 400;
+  std::thread producer([&] {
+    for (uint64_t i = 1; i <= kItems; ++i) {
+      while (!ring.try_push(i)) exchange::cpu_relax();
+      gate.after_push();
+      if (i % 40 == 0) std::this_thread::sleep_for(std::chrono::milliseconds(3));
+    }
+    while (!ring.try_push(0)) exchange::cpu_relax();  // the end marker
+    gate.after_push();
+  });
+  std::vector<uint64_t> got;
+  const auto now = [] {
+    return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                     std::chrono::steady_clock::now().time_since_epoch())
+                                     .count());
+  };
+  consume_spin_park(
+      ring, gate, 50'000, now, [](uint64_t v) { return v == 0; },
+      [&](uint64_t v) { got.push_back(v); });
+  producer.join();
+  ASSERT_EQ(got.size(), kItems);
+  for (uint64_t i = 0; i < kItems; ++i) {
+    EXPECT_EQ(got[i], i + 1);
+  }
+  // Ten 3 ms pauses against a 50 us threshold: the consumer parked and was woken.
+  EXPECT_GE(gate.waits, 1u);
+  EXPECT_LE(gate.waits, gate.wakes);
+  EXPECT_EQ(gate.attempts, gate.cancels + gate.wakes);
+  EXPECT_EQ(gate.parked.load(), 0u);
+}
+
+// A consumer that looks once more after announcing the park takes the item there and
+// cancels its own park: no wait, no wake.
+TEST(ItchT2t, ParkFindsAnItemAndCancels) {
+  exchange::SpscRing<uint64_t> ring(4);
+  ParkGate gate;
+  ASSERT_TRUE(ring.try_push(7));
+  uint64_t v = 0;
+  EXPECT_TRUE(gate.park([&] { return ring.try_pop(v); }));
+  EXPECT_EQ(v, 7u);
+  EXPECT_EQ(gate.attempts, 1u);
+  EXPECT_EQ(gate.cancels, 1u);
+  EXPECT_EQ(gate.waits, 0u);
+  EXPECT_EQ(gate.parked.load(), 0u);
+  gate.after_push();  // nobody parked: no wake
+  EXPECT_EQ(gate.wakes, 0u);
+}
+
+// Under the threshold the send thread only spins: a producer that never pauses near the
+// threshold (10 s here) never sees it park.
+TEST(ItchT2t, SendThreadDoesNotParkUnderTheThreshold) {
+  exchange::SpscRing<uint64_t> ring(8);
+  ParkGate gate;
+  std::thread producer([&] {
+    for (uint64_t i = 1; i <= 1000; ++i) {
+      while (!ring.try_push(i)) exchange::cpu_relax();
+      gate.after_push();
+    }
+    while (!ring.try_push(0)) exchange::cpu_relax();
+    gate.after_push();
+  });
+  uint64_t n = 0;
+  uint64_t clock = 0;
+  consume_spin_park(
+      ring, gate, 10'000'000'000, [&] { return clock += 1000; }, [](uint64_t v) { return v == 0; },
+      [&](uint64_t) { ++n; });
+  producer.join();
+  EXPECT_EQ(n, 1000u);
+  EXPECT_EQ(gate.attempts, 0u);
+  EXPECT_EQ(gate.wakes, 0u);
 }

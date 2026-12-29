@@ -85,6 +85,7 @@ def passes():
             "late_under": 90,
             "send_ring_full_spins": 0,
             **{f"{t}_{k}": 0 for t in ts.THREADS for k in ("nvcsw", "nivcsw")},
+            **dict(zip(ts.PARK, (9, 2, 6, 7) if a == "ring_send" else (0, 0, 0, 0), strict=True)),
         }
         for a, r in out
     ]
@@ -229,6 +230,11 @@ VOIDS = {
     "a ring_send pass in the A/A": (every_pass("arm", "ring_send", 1), SHA, SIZE),
     "no strategy switches": (lambda r: r["passes"][7].pop("strategy_nivcsw"), SHA, SIZE),
     "no send switches": (lambda r: r["passes"][2].pop("send_nvcsw"), SHA, SIZE),
+    "no park counts": (lambda r: r["passes"][4].pop("send_parks"), SHA, SIZE),
+    "no wakes": (lambda r: r["passes"][1].pop("send_wakes"), SHA, SIZE),
+    "attempts over": (every_pass("send_park_attempts", 10, 5), SHA, SIZE),
+    "attempts under": (every_pass("send_park_attempts", 8, 5), SHA, SIZE),
+    "waits over wakes": (every_pass("send_parks", 8, 4), SHA, SIZE),
     "sender off sibling": (edit(["placement", "sender"], 3), SHA, SIZE),
     "sender is handler": (edit(["placement", "sender"], 0), SHA, SIZE),
     "a gap": (every_pass("gaps", 1, 7), SHA, SIZE),
@@ -1000,3 +1006,19 @@ def test_a_missing_new_interval_is_void_not_a_crash(arm_, key):
     del r["pooled"]["ring_first"][arm_][key]
     s = ts.score(r, SHA, SIZE)
     assert s == {"status": "void", "why": [f"ring_first {arm_} {key}: not 1,267,326 samples"]}
+
+
+def test_park_counts_balance_at_their_edges():
+    """attempts == cancels + wakes exactly, and waits may equal wakes: neither voids."""
+    r = good()
+    p = r["passes"][4]
+    p.update(send_park_attempts=7, send_park_cancels=0, send_parks=7, send_wakes=7)
+    assert ts.score(r, SHA, SIZE)["status"] == "scored"
+    p.update(send_parks=8)
+    assert ts.score(r, SHA, SIZE)["why"] == ["ring_send round 0: park counts do not balance"]
+
+
+def test_the_threads_block_totals_the_park_counts():
+    t = ts.score(good(), SHA, SIZE)["threads"]
+    assert t["ring_send"]["send_parks"] == 6 * 12 and t["ring_send"]["send_wakes"] == 7 * 12
+    assert t["inline"]["send_park_attempts"] == 0

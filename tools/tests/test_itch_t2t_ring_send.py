@@ -5,7 +5,8 @@ ring to a send thread (stamp 5b at its pop). Pins: every order still goes out an
 back; the ring_send arm's pooled figures carry send_queue (5b - 5) and feed_wait for
 every order; the inline arm's send_queue is 0 by construction; the old `ring` arm is the
 default and its JSON keeps the key `ring`; per-thread switch counts are present; the
-queue model mode prints aggregates only. Synthetic feed only; no market data. Needs
+queue model mode prints aggregates only; the send thread spins, then parks (its park
+counts balance). Synthetic feed only; no market data. Needs
 build/src/itch/itch_t2t, or EXCHANGE_ITCH_T2T.
 """
 
@@ -32,6 +33,7 @@ THREAD_FIELDS = (
     "order_rx_nvcsw",
     "order_rx_nivcsw",
 )
+PARK_FIELDS = ("send_park_attempts", "send_park_cancels", "send_parks", "send_wakes")
 
 
 @pytest.fixture(scope="module")
@@ -77,6 +79,16 @@ def test_the_ring_send_arm_sends_every_order_and_records_its_stamps(ring_send: d
         assert o["feed_wait"]["count"] == p["orders"]
         if p["arm"] == "inline":
             assert o["send_queue"]["max"] == 0  # 5b is 5 outside ring_send
+        park = [p[k] for k in PARK_FIELDS]
+        assert all(isinstance(v, int) and v >= 0 for v in park), p
+        attempts, cancels, parks, wakes = park
+        if p["arm"] == "inline":
+            assert park == [0, 0, 0, 0]  # no send thread
+        else:
+            # spin, then park: the send thread parked between order clusters and was woken;
+            # each park attempt is cleared once, by the send thread or by the strategy
+            assert parks > 0, p
+            assert parks <= wakes and attempts == cancels + wakes, p
     for grp in ("inline_first", "ring_first"):
         g = d["pooled"][grp]
         assert set(g) == {"inline", "ring_send", "per_message_inline"}
@@ -85,6 +97,8 @@ def test_the_ring_send_arm_sends_every_order_and_records_its_stamps(ring_send: d
         assert g["ring_send"]["send_queue"]["count"] == n
         assert g["ring_send"]["feed_wait"]["count"] == n
         assert g["inline"]["send_queue"]["max"] == 0
+        # the handoff takes time: stamp 5b is the send thread's own stamp, after 5
+        assert g["ring_send"]["send_queue"]["max"] > 0
 
 
 def test_the_ring_arm_stays_the_default(t2t_bin: Path, tmp_path: Path) -> None:

@@ -88,6 +88,10 @@ FEED_SHARE_MIN = 0.6
 # 3's band on the changed arm) holds largely by construction and is never the primary.
 PRIMARY = ("5_send_backlog_moved", "6_end_to_end_no_worse")
 THREADS = ("receiver", "strategy", "send", "sender", "order_rx")
+# The send thread's spin-then-park counts (ParkGate in src/itch/t2t.h): every park attempt
+# is cleared once, by the send thread (cancels) or the strategy (wakes), and it waits at
+# most once per wake. A pass whose counts do not balance is void (a broken handshake).
+PARK = ("send_park_attempts", "send_park_cancels", "send_parks", "send_wakes")
 
 GROUPS = ("inline_first", "ring_first")
 
@@ -178,6 +182,12 @@ def void_reasons(res: dict, sha256: str | None, size: int | None) -> list[str]:
         if any(f"{t}_{k}" not in p for t in THREADS for k in ("nvcsw", "nivcsw")):
             why.append(f"{tag}: no per-thread switch counts")
             continue
+        if any(k not in p for k in PARK):
+            why.append(f"{tag}: no park counts")
+            continue
+        attempts, cancels, parks, wakes = (p[k] for k in PARK)
+        if attempts != cancels + wakes or parks > wakes:
+            why.append(f"{tag}: park counts do not balance")
         if p["arm"] not in (ARMS if p["round"] >= 0 else ("inline",)):
             why.append(f"{tag}: not an arm of this prediction")
         warm = p["round"] == -2
@@ -305,6 +315,8 @@ def threads(res: dict) -> dict:
         out[arm] = {
             f"{t}_{k}": sum(p[f"{t}_{k}"] for p in ps) for t in THREADS for k in ("nvcsw", "nivcsw")
         }
+        for k in PARK:
+            out[arm][k] = sum(p[k] for p in ps)
         out[arm]["passes"] = len(ps)
     return out
 

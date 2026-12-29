@@ -407,6 +407,9 @@ struct PassResult {
   uint64_t late_under = 0;       // late, but not past the threshold: sent back to back
   uint64_t orders = 0, orders_back = 0, ring_full_spins = 0;
   uint64_t send_ring_full_spins = 0;  // ring_send: the strategy waited on a full second ring
+  // ring_send's park counts (ParkGate): the send thread's attempts, cancels and waits, the
+  // strategy's wakes.
+  uint64_t send_park_attempts = 0, send_park_cancels = 0, send_parks = 0, send_wakes = 0;
   std::atomic<bool> receiver_done{false};
   int pins_failed = 0;         // threads whose affinity call failed (Linux); unpinned elsewhere
   uint32_t growths = 0;        // pool or reference-table growths inside the pass
@@ -483,6 +486,9 @@ std::unique_ptr<PassResult> run_pass(const Feed& f, const Pass& pass, const Plac
     Sample s;
   };
   exchange::SpscRing<Outgoing> ring2(1 << 16);  // ring_send: strategy -> send thread
+  ParkGate gate;  // ring_send: the send thread parks after kSendParkUs with nothing to send
+  const uint64_t park_ticks =
+      static_cast<uint64_t>(static_cast<double>(kSendParkUs) * 1000.0 * rate.ticks_per_ns);
 
   // Strategy: decide, encode, send; the stamps after each.
   Strategy strat;
@@ -512,6 +518,7 @@ std::unique_ptr<PassResult> run_pass(const Feed& f, const Pass& pass, const Plac
       ++res.send_ring_full_spins;
       exchange::cpu_relax();
     }
+    gate.after_push();  // wakes the send thread only if it is parked
   };
 
   std::thread order_rx_thread([&] {
@@ -540,20 +547,17 @@ std::unique_ptr<PassResult> run_pass(const Feed& f, const Pass& pass, const Plac
       pin(pl.send);
       const ThreadUsage u0 = thread_usage();
       send_ready.store(true);
-      Outgoing o;
-      for (;;) {
-        if (!ring2.try_pop(o)) {
-          exchange::cpu_relax();
-          continue;
-        }
-        if (o.s.msg_seq == ~uint64_t{0}) break;
-        o.s.t5b = stamp();
-        sendto(order_tx, o.buf, sizeof o.buf, 0, reinterpret_cast<const sockaddr*>(&order_to),
-               sizeof order_to);
-        o.s.t6 = stamp();
-        samples.push_back(o.s);
-        orders_sent.fetch_add(1, std::memory_order_relaxed);
-      }
+      consume_spin_park(
+          ring2, gate, park_ticks, [] { return stamp(); },
+          [](const Outgoing& o) { return o.s.msg_seq == ~uint64_t{0}; },
+          [&](Outgoing& o) {
+            o.s.t5b = stamp();
+            sendto(order_tx, o.buf, sizeof o.buf, 0, reinterpret_cast<const sockaddr*>(&order_to),
+                   sizeof order_to);
+            o.s.t6 = stamp();
+            samples.push_back(o.s);
+            orders_sent.fetch_add(1, std::memory_order_relaxed);
+          });
       const ThreadUsage u1 = thread_usage();
       res.send_usage = {u1.minflt - u0.minflt, u1.majflt - u0.majflt, u1.nvcsw - u0.nvcsw,
                         u1.nivcsw - u0.nivcsw};
@@ -580,6 +584,7 @@ std::unique_ptr<PassResult> run_pass(const Feed& f, const Pass& pass, const Plac
         Outgoing end;
         end.s.msg_seq = ~uint64_t{0};
         while (!ring2.try_push(end)) exchange::cpu_relax();
+        gate.after_push();
       }
       const ThreadUsage u1 = thread_usage();
       res.strategy_usage = {u1.minflt - u0.minflt, u1.majflt - u0.majflt, u1.nvcsw - u0.nvcsw,
@@ -709,6 +714,10 @@ std::unique_ptr<PassResult> run_pass(const Feed& f, const Pass& pass, const Plac
   receiver.join();
   if (strategy_thread.joinable()) strategy_thread.join();
   if (send_thread.joinable()) send_thread.join();
+  res.send_park_attempts = gate.attempts;
+  res.send_park_cancels = gate.cancels;
+  res.send_parks = gate.waits;
+  res.send_wakes = gate.wakes;
   stop_orders.store(true);
   order_rx_thread.join();
   res.wall_s = static_cast<double>(steady_ns() - w0) / 1e9;
@@ -958,7 +967,9 @@ int main(int argc, char** argv) {
           ", \"strategy_nivcsw\": %" PRIu64 ", \"send_nvcsw\": %" PRIu64
           ", \"send_nivcsw\": %" PRIu64 ", \"sender_nvcsw\": %" PRIu64
           ", \"sender_nivcsw\": %" PRIu64 ", \"order_rx_nvcsw\": %" PRIu64
-          ", \"order_rx_nivcsw\": %" PRIu64 ", \"gap_list\": [%s]",
+          ", \"order_rx_nivcsw\": %" PRIu64 ", \"send_park_attempts\": %" PRIu64
+          ", \"send_park_cancels\": %" PRIu64 ", \"send_parks\": %" PRIu64
+          ", \"send_wakes\": %" PRIu64 ", \"gap_list\": [%s]",
           arm_name(r.pass.arm), r.pass.round, r.pass.inline_first ? "true" : "false", r.wall_s,
           r.packets_sent, r.packets_received, r.messages, r.gaps, r.late_packets, r.orders,
           r.orders_back, r.ring_full_spins, r.pins_failed, r.growths, r.unknown_refs, r.rcvbuf,
@@ -967,7 +978,8 @@ int main(int argc, char** argv) {
           r.reanchor_ns, r.reanchor_max_ns, r.reanchor_held, r.late_under, r.send_ring_full_spins,
           r.strategy_usage.nvcsw, r.strategy_usage.nivcsw, r.send_usage.nvcsw, r.send_usage.nivcsw,
           r.sender_usage.nvcsw, r.sender_usage.nivcsw, r.order_rx_usage.nvcsw,
-          r.order_rx_usage.nivcsw, r.gap_list.c_str());
+          r.order_rx_usage.nivcsw, r.send_park_attempts, r.send_park_cancels, r.send_parks,
+          r.send_wakes, r.gap_list.c_str());
       out += b;
       if (!a.blind) out += r.summary;
       out += i + 1 < done.size() ? "},\n" : "}\n";

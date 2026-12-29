@@ -18,12 +18,14 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <cstring>
 #include <random>
 #include <string>
 #include <vector>
 
+#include "exchange/handoff.h"
 #include "itch/handler.h"
 #include "itch/itch.h"
 #include "itch/mold.h"
@@ -290,6 +292,84 @@ struct Pacer {
 
 // A stall longer than this many packet gaps re-anchors the schedule (50 x 20 us = 1 ms).
 constexpr uint64_t kReanchorGaps = 50;
+
+// ---------------------------------------------------------------- ring_send: spin, then park
+
+// The ring_send arm's send thread busy-polls its ring while orders come, and parks on a
+// futex (C++20 atomic wait) once the ring has been empty this long, so its CPU is free
+// between clusters (DECISIONS.md D31; fixed before prediction 3's second dry run).
+constexpr uint64_t kSendParkUs = 50;
+
+// The park handshake. The consumer stores parked = 1, then looks at the ring once more,
+// and waits only if it is still empty; the producer, after each push, looks at parked
+// and wakes the consumer only if it is 1 (one compare-exchange and one notify, the only
+// syscall on its side, at the start of a burst). The seq_cst fences on both sides make
+// sure at least one of them sees the other's store, so no push is missed.
+// Each park attempt's 1 is cleared exactly once, by the consumer (cancels) or the
+// producer (wakes): at quiescence attempts == cancels + wakes, and waits <= wakes.
+struct ParkGate {
+  std::atomic<uint32_t> parked{0};
+  uint64_t attempts = 0, cancels = 0, waits = 0;  // the consumer's counts
+  uint64_t wakes = 0;                             // the producer's count
+
+  // Producer, after every successful push.
+  void after_push() {
+    std::atomic_thread_fence(std::memory_order_seq_cst);
+    if (parked.load(std::memory_order_relaxed) == 0) return;
+    uint32_t one = 1;
+    if (parked.compare_exchange_strong(one, 0, std::memory_order_seq_cst)) {
+      ++wakes;
+      parked.notify_one();
+    }
+  }
+
+  // Consumer, once its ring has been empty for the threshold. `try_again` pops into the
+  // consumer's slot; returns true when it found an item (no wait), false after a wake.
+  template <class F>
+  bool park(F&& try_again) {
+    ++attempts;
+    parked.store(1, std::memory_order_seq_cst);
+    std::atomic_thread_fence(std::memory_order_seq_cst);
+    if (try_again()) {
+      uint32_t one = 1;
+      if (parked.compare_exchange_strong(one, 0, std::memory_order_seq_cst)) ++cancels;
+      return true;
+    }
+    ++waits;
+    parked.wait(1, std::memory_order_seq_cst);  // until the producer stores 0
+    return false;
+  }
+};
+
+// The send thread's loop: pop, hand each item to `handle`, stop after the item `is_end`
+// accepts; spin on an empty ring until `now()` has moved `park_after` past the first empty
+// look, then park on `gate`. `now` and `park_after` share a unit (TSC ticks in the harness).
+template <class T, class Now, class End, class Handle>
+void consume_spin_park(exchange::SpscRing<T>& ring, ParkGate& gate, uint64_t park_after, Now&& now,
+                       End&& is_end, Handle&& handle) {
+  T item;
+  uint64_t idle_from = 0;
+  bool idle = false;
+  for (;;) {
+    if (!ring.try_pop(item)) {
+      const uint64_t t = now();
+      if (!idle) {
+        idle = true;
+        idle_from = t;
+        continue;
+      }
+      if (t - idle_from < park_after) {
+        exchange::cpu_relax();
+        continue;
+      }
+      idle = false;
+      if (!gate.park([&] { return ring.try_pop(item); })) continue;
+    }
+    idle = false;
+    if (is_end(item)) return;
+    handle(item);
+  }
+}
 
 // ---------------------------------------------------------------- queue model (no timing)
 
