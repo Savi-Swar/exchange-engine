@@ -900,7 +900,8 @@ question on a venue whose queues should be worth more: is QV clearly positive th
   gives tails of the recorded size (`bench/results/itch-t2t-queue-model-20261229.json`).
   Moving the send off the strategy thread tests that: the wait should reappear in the
   second ring (claim 5) while the order's end-to-end time stays no worse than inline's
-  (claim 6). Both arms now use all 4 vCPUs on the 2 x 2 runners; any other topology voids.
+  (claim 6). The ring_send arm uses all 4 vCPUs on the 2 x 2 runners while the send thread runs
+  (the inline arm uses 2: handler and sender); any other topology voids.
 - Savi:
 - *2026-12-29:* rulings by the coordinator (relaying Savi's OK via Control): the send-thread
   arm, not batching; claim 7 in as secondary; the queue model before the freeze; the
