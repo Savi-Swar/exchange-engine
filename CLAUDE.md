@@ -43,6 +43,12 @@ python3 scripts/m4_grpc_clients_score.py build|check bench/results/m4-3shard-grp
 # the same cell on a quiet M4 (bench/predictions/2026-12-24-m4-grpc-quiet.md; HARD lock, AC power): cb1conn primary,
 #   cb1sleep recorded only, --gate 0.5 --gate-cap-s 600; rows carry `foreign` (other processes' CPU by category)
 python3 scripts/m4_grpc_quiet_score.py build RESULT.json bench/flow_3m_24sym.bin   # then: check RESULT.json
+# the sleep-paced client under a frozen void-and-replace rule (bench/predictions/2026-12-29-m4-grpc-submsec.md; HARD
+#   lock, AC power): m4_3shard's run_once with --indexing-detail (rows add `indexing`: the indexing category by part
+#   and per interval, and `sampler`: the harness's own CPU), then up to 3 replacements for void (sound, not quiet)
+#   runs in void order; the void decision sees only CPU, power and soundness fields and goes to --void-log first
+python3 scripts/m4_grpc_submsec.py --build build --input bench/flow_3m_24sym.bin --out OUT/RESULT.json --void-log OUT/void.jsonl --replace-max 3 --mode stream --repeat 3 --gate 0.5 --gate-cap-s 600 --client 'cb1conn=--stream-client callback --stream-channels per-target' --client 'cb1sleep=--stream-client callback --stream-channels per-target --wait sleep'
+python3 scripts/m4_grpc_submsec_score.py build OUT/RESULT.json bench/flow_3m_24sym.bin   # then: check; claims = the sleep scorer on the scored set
 # binary order entry (EBO1, DESIGN.md 17) beside gRPC on an unreplicated shard; loadgen --mode binary targets that port
 ./build/src/server/exchange_server --port 50051 --shard 0 --shards 1 --symbols 8 --log-dir /tmp/s0 --binary-port 50061 [--binary-threads K]
 ./build/src/server/loadgen --targets 127.0.0.1:50061 --input bench/flow_600k_8sym.bin --rate 50000 --warmup 30000 --mode binary
