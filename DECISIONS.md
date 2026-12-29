@@ -885,7 +885,8 @@ question on a venue whose queues should be worth more: is QV clearly positive th
   inline arm is unchanged, and `--ring-arm ring` stays the default, so predictions 1 and 2
   reproduce. New per-order fields in both arms: send_queue (5b - 5) and feed_wait (stamp 1
   minus the sender's stamp before it sent the packet); per-thread switch counts. The
-  primary verdict is claims 5 (the send backlog moved: send_queue p99 20 µs to 5 ms) and 6
+  primary verdict is claims 5 (the send backlog moved: send_queue p99 20 µs to 300 µs, narrowed from 5 ms by the
+  prediction's addendum before the pin) and 6
   (ring_send loopback p99 at most inline's, same run) together; claim 3's band on the
   changed arm is kept, labelled as holding largely by construction, and never the primary.
   Prediction 2's claim 3 stays missed as written.

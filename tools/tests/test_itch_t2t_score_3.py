@@ -832,7 +832,7 @@ def test_the_first_predictions_record_is_not_this_scorers_input():
 def test_the_ring_arm_is_ring_send_and_the_claims_are_seven():
     assert ts.RING == "ring_send"
     assert ts.ARMS == ("inline", "ring_send")
-    assert ts.SEND_QUEUE_P99_BAND == (20_000, 5_000_000)
+    assert ts.SEND_QUEUE_P99_BAND == (20_000, 300_000)  # the addendum's band
     assert ts.FEED_SHARE_MIN == 0.6
     assert ts.PRIMARY == ("5_send_backlog_moved", "6_end_to_end_no_worse")
     assert ts.CPUS == 4
@@ -887,7 +887,9 @@ def set_p99(r, g, arm_, key, v):
 # (arm, key, value that fails, claim); the default good() holds every claim
 NEW_FAILS = [
     ("ring_send", "send_queue", 19_999, "5_send_backlog_moved"),
-    ("ring_send", "send_queue", 5_000_001, "5_send_backlog_moved"),
+    ("ring_send", "send_queue", 300_001, "5_send_backlog_moved"),
+    ("ring_send", "send_queue", 1_000_000, "5_send_backlog_moved"),  # a 1 ms backlog
+    ("ring_send", "send_queue", 5_000_000, "5_send_backlog_moved"),  # the old edge
     ("ring_send", "send_queue", 0, "5_send_backlog_moved"),
     ("ring_send", "wire", 60_001, "6_end_to_end_no_worse"),
     ("inline", "feed_wait", 35_999, "7_inline_tail_in_the_feed"),
@@ -910,7 +912,7 @@ def test_each_new_claim_fails_alone_in_either_group(g, arm_, key, v, claim):
 def test_the_new_claims_inclusive_edges_hold():
     r = good()
     set_p99(r, "inline_first", "ring_send", "send_queue", 20_000)
-    set_p99(r, "ring_first", "ring_send", "send_queue", 5_000_000)
+    set_p99(r, "ring_first", "ring_send", "send_queue", 300_000)
     for g in ts.GROUPS:
         set_p99(r, g, "ring_send", "wire", 60_000)  # equal to inline's p99
         set_p99(r, g, "inline", "feed_wait", 36_000)  # exactly 0.6 x 60,000

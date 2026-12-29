@@ -81,7 +81,9 @@ RING = "ring_send"  # the changed ring arm
 ARMS = ("inline", RING)
 CPUS = 4  # 2 physical cores x 2 SMT threads
 # Claim 5: the ring_send arm's send-queue wait p99 (ns), the backlog moved, not removed.
-SEND_QUEUE_P99_BAND = (20_000, 5_000_000)
+# 20 us to 300 us since the prediction's 2026-12-29 addendum (was 5 ms; narrowed before the
+# pin on Control's ruling). The recorder's p99 is an exact nearest rank in whole ns.
+SEND_QUEUE_P99_BAND = (20_000, 300_000)
 # Claim 7: the inline feed wait's p99 is at least this share of the inline loopback p99.
 FEED_SHARE_MIN = 0.6
 # The primary verdict: claims 5 and 6 together, each in each order group. Claim 3 (claim
