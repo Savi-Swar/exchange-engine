@@ -475,6 +475,76 @@
       "p999": 7478642,
       "max": 7995838
      }
+    },
+    {
+     "variant": "strategy alone, push 100",
+     "input": "20191230.BX_ITCH_50.gz",
+     "messages": 29156757,
+     "packets": 623271,
+     "orders": 211221,
+     "packets_with_orders": 119168,
+     "most_orders_in_a_packet": 29,
+     "costs_ns": {
+      "gap": 20000,
+      "handler": 150,
+      "decide": 80,
+      "ring_send": 100,
+      "inline_send": 8416,
+      "recv": 0
+     },
+     "ring_wait": {
+      "count": 211221,
+      "mean": 2.5,
+      "p50": 0,
+      "p90": 0,
+      "p99": 60,
+      "p999": 120,
+      "max": 450
+     },
+     "inline_feed_wait": {
+      "count": 211221,
+      "mean": 102575.9,
+      "p50": 0,
+      "p90": 33872,
+      "p99": 5559760,
+      "p999": 7478642,
+      "max": 7995838
+     }
+    },
+    {
+     "variant": "strategy alone, push 300",
+     "input": "20191230.BX_ITCH_50.gz",
+     "messages": 29156757,
+     "packets": 623271,
+     "orders": 211221,
+     "packets_with_orders": 119168,
+     "most_orders_in_a_packet": 29,
+     "costs_ns": {
+      "gap": 20000,
+      "handler": 150,
+      "decide": 80,
+      "ring_send": 300,
+      "inline_send": 8416,
+      "recv": 0
+     },
+     "ring_wait": {
+      "count": 211221,
+      "mean": 31.6,
+      "p50": 0,
+      "p90": 80,
+      "p99": 460,
+      "p999": 1560,
+      "max": 4340
+     },
+     "inline_feed_wait": {
+      "count": 211221,
+      "mean": 102575.9,
+      "p50": 0,
+      "p90": 33872,
+      "p99": 5559760,
+      "p999": 7478642,
+      "max": 7995838
+     }
     }
    ],
    "recorded_for_comparison": {

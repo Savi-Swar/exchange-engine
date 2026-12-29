@@ -163,7 +163,7 @@ cd tools && uv run python ../scripts/itch_bench.py --handler ../build/src/itch/i
 #   third thread behind a second ring, stamp 5b at its pop); --blind for dry runs; per order feed_wait and send_queue
 ./build/src/itch/itch_t2t --synthetic 2000000 --rounds 2 --ring-arm ring_send --json /tmp/t.json
 #   the queue model (no sockets, no timing; costs from the committed record): aggregates only
-python3 -I scripts/itch_t2t_queue_model.py build/src/itch/itch_t2t data/20191230.BX_ITCH_50.gz bench/results/itch-t2t-bx-2-20261224.json /tmp/qm.json
+python3 -I scripts/itch_t2t_queue_model.py build/src/itch/itch_t2t data/20191230.BX_ITCH_50.gz /tmp/qm.json bench/results/itch-t2t-bx-2-20261224.json@0 bench/results/itch-t2t-bx-20261224.json@2
 python3 scripts/itch_t2t_score_3.py build OUT.json COMMIT LOG... | check OUT.json
 # Project B, fill estimators vs ITCH truth (DECISIONS.md D23-D29, bench/predictions/2026-12-26-fill-grade.md):
 #   one pass of the src/itch/fillgrade.h observer; per-order rows stay local, the summary is aggregates only

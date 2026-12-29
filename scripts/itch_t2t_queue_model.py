@@ -15,7 +15,8 @@ field, for each RECORD@i given (attempt i of that record, 0-based):
 - per-packet receive: not recorded; 0 in the base case, 1,000 and 2,000 ns as variants.
 
 Variants also take the p90 of each send and of the handler cost, and a sweep of the ring
-send cost (the send thread's cost in the ring_send arm is not recorded anywhere). Each
+send cost (the send thread's cost in the ring_send arm is not recorded anywhere) and the
+ring_send strategy thread alone (decide plus a push of 100 or 300 ns in place of the send). Each
 variant row carries the record's figures it is compared with (ring book-to-decision and
 inline loopback). Output: aggregates only (order and packet counts, percentiles of the
 model's waits); no stock, order or packet is named. Usage:
@@ -31,6 +32,8 @@ import sys
 from pathlib import Path
 
 RING_SEND_SWEEP = (4_000, 5_000, 6_000, 7_000, 8_000, 9_000, 10_000, 12_000)
+# The ring_send arm's strategy thread alone: busy decide + push per order (push cost in ns).
+PUSH_SWEEP = (100, 300)
 
 
 def costs_from_attempt(a: dict) -> dict:
@@ -71,6 +74,8 @@ def variants(c: dict, sweep: bool) -> list[tuple[str, dict]]:
     if sweep:
         for s in RING_SEND_SWEEP:
             out.append((f"ring send {s}", {**base, "ring_send": s}))
+        for s in PUSH_SWEEP:
+            out.append((f"strategy alone, push {s}", {**base, "ring_send": s}))
     return out
 
 
