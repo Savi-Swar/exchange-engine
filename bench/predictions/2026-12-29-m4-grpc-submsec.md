@@ -283,3 +283,68 @@ unchanged. Each item corrects a sentence of the diagnosis or of "What changes".
    `run_once` prints the tail of loadgen's output, as it always has, and that tail can hold
    figures. Such a run is unsound, is never replaced, and its void decision is the same
    whatever the tail says, so the void decision is unaffected.
+
+## Outcome 2026-12-29: the scored window
+
+Written after the run and scored by `scripts/m4_grpc_submsec_score.py` at the pin. The text
+above stays as pushed. Record: `bench/results/m4-3shard-grpc-submsec-20261229.json` (the
+harness's output plus the scorer's `scored` and `input_detail`; `check` matches) and the
+void log beside it, `bench/results/m4-3shard-grpc-submsec-void-20261229.jsonl` (the file
+the record names `void.jsonl`, byte for byte).
+
+**Verdict (frozen branch: claims 1 to 3 and 4b hold, 4 fails).** Not met with the
+sleep-paced client on runs the frozen quiet rule kept: RTT p99 688.1 to 917.5 µs is under
+1 ms, but response p99 from the intended send is 0.85 to 1.11 ms. 1 run voided as unquiet
+and replaced under the frozen rule, a rule new to this attempt: the spinning client's
+engine run in block 1, response p99 2,228,224 ns and RTT p99 1,245,184 ns, both over the
+bound.
+
+- **Claim 4 (primary): not met.** cb1sleep's engine response p99 per block: 851,968 ns
+  (under), 983,040 ns (undecided: the bucket straddles 1 ms, not met) and 1,114,112 ns
+  (over).
+- **Claim 4b: met.** Its engine RTT p99: 688,128, 786,432 and 917,504 ns, all under.
+- **Claim 5: met.** Its echo response p99: 688,128, 688,128 and 950,272 ns, all under
+  (950,272 is the bound itself, a lower bucket edge, and counts as under).
+- **Claim 6: met.** cb1sleep used 0.73 to 0.78 times cb1conn's loadgen cores in every
+  block and arm.
+- **Claim 3: met.** cb1sleep's response p99 was at most cb1conn's in 6 of 6 block-arms
+  (ratios 0.26 to 0.81), and both kept the rate.
+- **Claim 2: met** on the scored set: 12 of 12 kept runs quiet (cool-down met; foreign
+  total 0.156 to 0.397 core; no foreign process over 0.073 core; indexing category at most
+  0.038 core).
+- **Claim 1: met.** All 13 runs had 0 errors and reached 99.62% of 150,000/s; every engine
+  run's shard logs replayed to the same events.
+- **The reference client against the same bound, scored set:** cb1conn's engine response
+  p99 3,276,800, 1,966,080 (the replacement) and 1,769,472 ns, RTT p99 1,507,328,
+  1,245,184 and 1,114,112 ns, all over; its echo response p99 1,572,864, 1,114,112 and
+  1,179,648 ns, all over, RTT p99 917,504, 753,664 and 786,432 ns, all under.
+- **The void run** (seq 7, block 1, cb1conn, engine) read response p99 2,228,224 ns and
+  RTT p99 1,245,184 ns, both over the bound. Its decision, fsynced to the void log before
+  its row was written: sound, not quiet, indexing category 0.347 core against the 0.25
+  limit (app-content part 0.345, file-indexing part 0.002). Its replacement ran as seq 12,
+  after the 12. The bound did not run out (1 of 3 used).
+
+**What the new recording shows (facts, not a cause).** For the third window in a row the
+only unquiet run was block 1's cb1conn engine run, index 7. The per-interval series puts the
+burst 13.8 s into that run's load and 202.6 s after the first run's load began: 5 intervals
+of about 1.07 s at 1.12 to 1.62 cores, 7.41 core-seconds for the category in that run,
+7.36 of them in the app-content part. Every other run's indexing category stayed at or
+under 0.038 core. Why it fell on run 7 again is unexplained by any recorded field. The
+earlier hypothesis (a background task some 3 to 5 minutes after the cell's load starts)
+remains untested.
+
+**The window.** Fresh check at 19:01:25Z, by category: AC power, lid open, 0.19 busy cores
+by ps (1-min load 3.08, falling), no 1 GB+ resident process, no photo-analysis CPU, no
+other lock, both public servers safe (launchd, and run with the server flag). HEAD = the
+pin commit, a clean tree apart from the no-index marker the wrapper writes, and the input's
+sha256 were checked in the command that wrote the lock. HARD lock 19:01:37Z to 19:07:47Z
+(the take and release lines in `~/Projects/.bench-lock.log`, each from the `date -u` of the
+command that wrote or removed the lock; estimate 12 min, expiry 24). The 13 runs' load ran
+19:01:45.930Z to 19:07:30.909Z (loadgen start and end stamps), inside the lock. The
+harness, the 3 shards and loadgen ran at nice 0 (pri 31), sampled in the first seconds;
+the harness was started directly, not through the bench guard. The public servers' CPU was
+at most 0.001 core in every run. Build: Release with gRPC, a fresh detached worktree at
+the pin tag `m4-grpc-submsec-pin` (fda54ec94cb5d15894dc70e060577caeb2bdead3). The head
+the verifier cleared, 3752f97506d2674646d7be49993efd213bbc2c6c, differs from it only by
+the other PR merged in between (a decisions file and one test file); the code delta is
+identical. One window; no second window under this prediction.

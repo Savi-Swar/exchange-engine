@@ -713,3 +713,94 @@ def test_the_void_log_is_fsynced_before_the_row_is_written(monkeypatch, tmp_path
     out, logged, *_ = run_wrapper(monkeypatch, tmp_path, {7: "u"})
     assert len(out["rows"]) == len(logged) == 13
     assert synced == list(range(1, 14))  # one fsync per decision, after its line
+
+
+# -- The scored window, 2026-12-29: the record, the void log, the outcome and the README --
+
+
+RECORD_1229 = REPO / "bench" / "results" / "m4-3shard-grpc-submsec-20261229.json"
+VOID_LOG_1229 = REPO / "bench" / "results" / "m4-3shard-grpc-submsec-void-20261229.jsonl"
+VERDICT = (
+    "Not met with the sleep-paced client on runs the frozen quiet rule kept: RTT p99 688.1 to "
+    "917.5 µs is under 1 ms, but response p99 from the intended send is 0.85 to 1.11 ms"
+)
+VOIDED = (
+    "1 run voided as unquiet and replaced under the frozen rule, a rule new to this attempt: "
+    "the spinning client's engine run in block 1, response p99 2,228,224 ns and RTT p99 "
+    "1,245,184 ns, both over the bound"
+)
+
+
+def test_the_scored_window_is_not_met_on_the_primary_and_quotes_its_figures():
+    d = json.loads(RECORD_1229.read_text())
+    s = sub.score(d)
+    assert s == d["scored"]  # check: the committed verdict is the scorer's
+    assert d["commit"] == "fda54ec94cb5d15894dc70e060577caeb2bdead3" and not d["source_dirty"]
+    assert s["status"] == {
+        "1_sound": "met", "2_quiet": "met", "3_fair": "met",
+        "4_cb1sleep_engine_response_p99_under_1ms_every_run": "not met",
+        "4b_cb1sleep_engine_rtt_p99_under_1ms_every_run": "met",
+        "5_cb1sleep_echo_response_p99_under_1ms_every_run": "met",
+        "6_cb1sleep_fewer_loadgen_cores_every_block_and_arm": "met",
+    }  # fmt: skip
+    assert s["replacement"]["pairs"] == [[7, 12]] and not s["replacement"]["bound_ran_out"]
+    assert s["scored_seq"] == [0, 1, 2, 3, 4, 5, 6, 12, 8, 9, 10, 11]
+
+    def p99s(client, arm):
+        rs = [r for r in s["runs"] if r["client"] == client and r["arm"] == arm]
+        assert [r["block"] for r in rs] == [0, 1, 2]
+        return [r["response_p99_ns"] for r in rs], [r["rtt_p99_ns"] for r in rs]
+
+    resp, rtt = p99s("cb1sleep", "engine")
+    assert resp == [851_968, 983_040, 1_114_112]
+    assert [q.reading(x) for x in resp] == ["under", "undecided", "over"]
+    assert rtt == [688_128, 786_432, 917_504]
+    assert [q.reading(x) for x in rtt] == ["under"] * 3
+    resp, rtt = p99s("cb1sleep", "echo")
+    assert resp == [688_128, 688_128, 950_272] and rtt == [557_056, 557_056, 720_896]
+    assert [q.reading(x) for x in resp] == ["under"] * 3
+    # the reference client against the same bound, scored set (block 1 is the replacement)
+    resp, rtt = p99s("cb1conn", "engine")
+    assert resp == [3_276_800, 1_966_080, 1_769_472] and rtt == [1_507_328, 1_245_184, 1_114_112]
+    assert {q.reading(x) for x in resp + rtt} == {"over"}
+    resp, rtt = p99s("cb1conn", "echo")
+    assert resp == [1_572_864, 1_114_112, 1_179_648] and rtt == [917_504, 753_664, 786_432]
+    assert {q.reading(x) for x in resp} == {"over"} and {q.reading(x) for x in rtt} == {"under"}
+    # the void run, published beside the scored set
+    (v,) = s["voided_runs"]
+    assert (v["seq"], v["block"], v["client"], v["arm"]) == (7, 1, "cb1conn", "engine")
+    assert (v["response_p99_ns"], v["rtt_p99_ns"]) == (2_228_224, 1_245_184)
+    assert s["voided_over_bound"] == [[7, "cb1conn", "engine", "response_p99"],
+                                      [7, "cb1conn", "engine", "rtt_p99"]]  # fmt: skip
+    assert v["decision"]["fields"]["indexing_cores"] == 0.347
+    ratios = s["cb1sleep_over_cb1conn"]
+    cores = [x for arm in ("engine", "echo") for x in ratios[arm]["loadgen_cores"]]
+    assert (min(cores), max(cores)) == (0.7292, 0.7763)  # README: 0.73 to 0.78
+
+
+def test_the_void_log_holds_every_decision_the_record_does():
+    d = json.loads(RECORD_1229.read_text())
+    lines = [json.loads(x) for x in VOID_LOG_1229.read_text().splitlines()]
+    assert len(lines) == len(d["rows"]) == 13
+    for line, row in zip(lines, d["rows"], strict=True):
+        assert line["seq"] == row["seq"] and line["replaces"] == row["replaces"]
+        assert {k: line[k] for k in ("sound", "quiet", "void", "fields")} == row["decision"]
+    assert [x["seq"] for x in lines if x["void"]] == [7]
+    assert lines[12]["replaces"] == 7 and lines[7]["replacement_queued"]
+
+
+def test_the_outcome_and_the_readme_use_the_frozen_wording():
+    pred = " ".join((REPO / sub.PREDICTION).read_text().split())
+    assert pred.count(VERDICT) == 1 and pred.count(VOIDED) == 1
+    text = " ".join((REPO / "README.md").read_text().split())
+    assert text.count(VERDICT) == 2  # the row and the bullet
+    assert text.count("1 run voided as unquiet and replaced under the frozen rule") == 2
+    void_figures = (
+        "engine run in block 1, response p99 2.23 ms and RTT p99 1.25 ms, both over the bound"
+    )
+    assert text.count(void_figures) == 2
+    reference = (
+        "kept engine runs read response p99 1.77 to 3.28 ms and RTT p99 1.11 to 1.51 ms, all over"
+    )
+    assert text.count(reference) == 2
+    assert "983.0 µs (undecided: 983,040 ns straddles 1 ms) and 1.11 ms (over)" in text
