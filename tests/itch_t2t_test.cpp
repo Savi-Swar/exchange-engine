@@ -4,8 +4,10 @@
 // synthetic_feed() or are built by hand; no market data.
 #include <gtest/gtest.h>
 
+#include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <thread>
 #include <vector>
@@ -495,4 +497,41 @@ TEST(ItchT2t, SendThreadDoesNotParkUnderTheThreshold) {
   EXPECT_EQ(n, 1000u);
   EXPECT_EQ(gate.attempts, 0u);
   EXPECT_EQ(gate.wakes, 0u);
+}
+
+// A missed wake must fail, not hang: the consumer is left parked, then one push must
+// wake it. The state is shared and the thread detached, so a consumer that is never
+// woken fails the test after 5 s instead of blocking it.
+TEST(ItchT2t, APushWakesAParkedSendThread) {
+  struct State {
+    exchange::SpscRing<uint64_t> ring{8};
+    ParkGate gate;
+    std::atomic<uint64_t> got{0};
+    std::atomic<bool> done{false};
+  };
+  auto s = std::make_shared<State>();
+  std::thread([s] {
+    uint64_t t = 0;
+    consume_spin_park(
+        s->ring, s->gate, 0, [&] { return ++t; }, [](uint64_t v) { return v == 0; },
+        [&](uint64_t v) { s->got.fetch_add(v); });
+    s->done.store(true);
+  }).detach();
+  const auto until = [](const auto& ok) {
+    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    while (!ok() && std::chrono::steady_clock::now() < end)
+      std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    return ok();
+  };
+  ASSERT_TRUE(until([&] { return s->gate.parked.load() == 1u; })) << "never parked";
+  std::this_thread::sleep_for(std::chrono::milliseconds(20));  // let it reach the wait
+  ASSERT_TRUE(s->ring.try_push(5));
+  s->gate.after_push();
+  ASSERT_TRUE(until([&] { return s->got.load() == 5u; })) << "a push did not wake it";
+  ASSERT_TRUE(s->ring.try_push(0));
+  s->gate.after_push();
+  ASSERT_TRUE(until([&] { return s->done.load(); })) << "the end marker did not wake it";
+  EXPECT_GE(s->gate.waits, 1u);
+  EXPECT_LE(s->gate.waits, s->gate.wakes);
+  EXPECT_EQ(s->gate.attempts, s->gate.cancels + s->gate.wakes);
 }
