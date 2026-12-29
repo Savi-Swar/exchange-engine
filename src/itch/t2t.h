@@ -300,11 +300,14 @@ constexpr uint64_t kReanchorGaps = 50;
 // between clusters (DECISIONS.md D31; fixed before prediction 3's second dry run).
 constexpr uint64_t kSendParkUs = 50;
 
-// The park handshake. The consumer stores parked = 1, then looks at the ring once more,
-// and waits only if it is still empty; the producer, after each push, looks at parked
-// and wakes the consumer only if it is 1 (one compare-exchange and one notify, the only
-// syscall on its side, at the start of a burst). The seq_cst fences on both sides make
-// sure at least one of them sees the other's store, so no push is missed.
+// The park handshake. The consumer swaps parked to 1, then looks at the ring once more,
+// and waits only if it is still empty; the producer, after each push, swaps parked to 0
+// and wakes the consumer only if it was 1 (one exchange per push, and one notify, the only
+// syscall on its side, at the start of a burst). Both sides write parked with a seq_cst
+// read-modify-write, so the two are ordered on it: if the producer's comes later it reads
+// the 1 and wakes; if earlier, the consumer's exchange reads from it (synchronizes with
+// it) and its second look sees the push. No push is missed, and no standalone fence is
+// needed (GCC's TSan build refuses those).
 // Each park attempt's 1 is cleared exactly once, by the consumer (cancels) or the
 // producer (wakes): at quiescence attempts == cancels + wakes, and waits <= wakes.
 struct ParkGate {
@@ -314,10 +317,7 @@ struct ParkGate {
 
   // Producer, after every successful push.
   void after_push() {
-    std::atomic_thread_fence(std::memory_order_seq_cst);
-    if (parked.load(std::memory_order_relaxed) == 0) return;
-    uint32_t one = 1;
-    if (parked.compare_exchange_strong(one, 0, std::memory_order_seq_cst)) {
+    if (parked.exchange(0, std::memory_order_seq_cst) == 1) {
       ++wakes;
       parked.notify_one();
     }
@@ -328,15 +328,13 @@ struct ParkGate {
   template <class F>
   bool park(F&& try_again) {
     ++attempts;
-    parked.store(1, std::memory_order_seq_cst);
-    std::atomic_thread_fence(std::memory_order_seq_cst);
+    parked.exchange(1, std::memory_order_seq_cst);
     if (try_again()) {
-      uint32_t one = 1;
-      if (parked.compare_exchange_strong(one, 0, std::memory_order_seq_cst)) ++cancels;
+      if (parked.exchange(0, std::memory_order_seq_cst) == 1) ++cancels;
       return true;
     }
     ++waits;
-    parked.wait(1, std::memory_order_seq_cst);  // until the producer stores 0
+    parked.wait(1, std::memory_order_seq_cst);  // until the producer swaps in 0
     return false;
   }
 };
