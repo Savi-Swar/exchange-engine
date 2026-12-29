@@ -208,6 +208,10 @@ def test_two_voids_replaced_in_void_order():
     out = sub.score(build(unquiet_seq={2, 7}, reps=(2, 7)))
     assert out["replacement"]["pairs"] == [[2, 12], [7, 13]]
     assert out["scored_seq"][2] == 12 and out["scored_seq"][7] == 13
+    # seq 2 (block 0 cb1sleep echo) read under on both; only seq 7's figures are over
+    v2 = out["voided_runs"][0]
+    assert (v2["seq"], v2["response_p99_reading"], v2["rtt_p99_reading"]) == (2, "under", "under")
+    assert [x[0] for x in out["voided_over_bound"]] == [7, 7]
 
 
 def test_a_void_replacement_queues_another_and_the_bound_can_run_out():
@@ -602,13 +606,20 @@ def fake_harness(monkeypatch, tmp_path, detail):
     monkeypatch.setattr(runner, "wait_port", lambda port, proc: None)
     monkeypatch.setattr(runner, "listening", lambda port: PUBLIC[port])
     monkeypatch.setattr(runner, "machine", lambda ours: {"power": "Now drawing from 'AC Power'"})
-    monkeypatch.setattr(runner, "proc_cpu", lambda pids: {p: 0.25 * clock.t for p in pids})
+    asked = []
+
+    def proc_cpu(pids):
+        asked.append(list(pids))
+        return {p: 0.25 * clock.t for p in pids}
+
+    monkeypatch.setattr(runner, "proc_cpu", proc_cpu)
     monkeypatch.setattr(runner, "thread_cpu", lambda pid: [])
     monkeypatch.setattr(runner, "all_cpu", all_cpu)
     a = type("A", (), {"build": tmp_path, "input": tmp_path / "in.bin", "symbols": 24,
                        "cool_down": False, "gate": 0.5, "gate_cap_s": 600.0, "mode": "stream",
                        "rate": 150000.0, "warmup": 30000, "loadgen_args": [],
                        "indexing_detail": detail, "t_start": -10.0})()  # fmt: skip
+    a.asked = asked
     return a
 
 
@@ -622,6 +633,8 @@ def test_old_fields_are_byte_equal_with_and_without_the_detail(monkeypatch, tmp_
         work.mkdir()
         a = fake_harness(monkeypatch, work, detail)
         rows[detail] = runner.run_once(a, "echo", 0, work, "cb1conn", ())
+        # without the detail, the harness asks ps for exactly what it asked before
+        assert (ME in sum(a.asked, [])) is detail
     off, on = rows[False], rows[True]
     assert not set(NEW) & set(off) and set(NEW) <= set(on)
     old = {k: v for k, v in on.items() if k not in NEW}
