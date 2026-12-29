@@ -679,3 +679,37 @@ def test_all_cpu_marks_parts_and_still_compares_as_before(monkeypatch):
                    213: (1, "spotlight", 1.0)}  # fmt: skip
     assert got.parts == {212: "file_indexing", 213: "app_content"}
     assert runner.SAMPLER[1] == calls + 1
+
+
+# -- Verifier 4, round 1: the undecided reading is over the bound; the void log is fsynced --
+
+
+def test_a_void_run_at_exactly_983040_ns_is_listed_over_the_bound():
+    """983,040 ns straddles 1 ms (undecided, not met), so the frozen wording rule counts it
+    as over the bound. Seq 9 (block 2 cb1conn echo) read response p99 983,040 ns and RTT
+    p99 720,896 ns on 12-27."""
+    out = sub.score(build(unquiet_seq={9}, reps=(9,)))
+    (v,) = out["voided_runs"]
+    assert (v["seq"], v["response_p99_ns"], v["response_p99_reading"]) == (9, 983_040, "undecided")
+    assert (v["rtt_p99_ns"], v["rtt_p99_reading"]) == (720_896, "under")
+    assert out["voided_over_bound"] == [[9, "cb1conn", "echo", "response_p99"]]
+
+
+def test_the_void_log_is_fsynced_before_the_row_is_written(monkeypatch, tmp_path):
+    d = tmp_path / "w"
+    log, res = d / "out" / "void.jsonl", d / "out" / "RESULT.json"
+    synced = []
+    real_fsync = wrapper.os.fsync
+
+    def fsync(fd):
+        st = os.fstat(fd)
+        assert (st.st_dev, st.st_ino) == (log.stat().st_dev, log.stat().st_ino)
+        rows = json.loads(res.read_text())["rows"] if res.exists() else []
+        assert len(rows) == len(synced)  # the row of this decision is not written yet
+        real_fsync(fd)
+        synced.append(len(log.read_text().splitlines()))
+
+    monkeypatch.setattr(wrapper.os, "fsync", fsync)
+    out, logged, *_ = run_wrapper(monkeypatch, tmp_path, {7: "u"})
+    assert len(out["rows"]) == len(logged) == 13
+    assert synced == list(range(1, 14))  # one fsync per decision, after its line
