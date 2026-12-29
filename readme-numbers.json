@@ -16143,6 +16143,147 @@
    "number": "983,040",
    "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
    "path": "scored.runs.8.rtt_p99_ns"
+  },
+  {
+   "context": "RTT p99 688.1 to 917.5 µs is under 1 ms, but response p99 from the intended send is 0.85 to 1.11 ms",
+   "number": "688.1",
+   "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
+   "path": "scored.runs.3.rtt_p99_ns",
+   "scale": 0.001
+  },
+  {
+   "context": "RTT p99 688.1 to 917.5 µs is under 1 ms, but response p99 from the intended send is 0.85 to 1.11 ms",
+   "number": "917.5",
+   "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
+   "path": "scored.runs.11.rtt_p99_ns",
+   "scale": 0.001
+  },
+  {
+   "context": "RTT p99 688.1 to 917.5 µs is under 1 ms, but response p99 from the intended send is 0.85 to 1.11 ms",
+   "number": "0.85",
+   "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
+   "path": "scored.runs.3.response_p99_ns",
+   "scale": 0.000001
+  },
+  {
+   "context": "RTT p99 688.1 to 917.5 µs is under 1 ms, but response p99 from the intended send is 0.85 to 1.11 ms",
+   "number": "1.11",
+   "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
+   "path": "scored.runs.11.response_p99_ns",
+   "scale": 0.000001
+  },
+  {
+   "context": "engine run in block 1, response p99 2.23 ms and RTT p99 1.25 ms, both over the bound",
+   "number": "2.23",
+   "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
+   "path": "scored.voided_runs.0.response_p99_ns",
+   "scale": 0.000001
+  },
+  {
+   "context": "engine run in block 1, response p99 2.23 ms and RTT p99 1.25 ms, both over the bound",
+   "number": "1.25",
+   "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
+   "path": "scored.voided_runs.0.rtt_p99_ns",
+   "scale": 0.000001
+  },
+  {
+   "context": "kept engine runs read response p99 1.77 to 3.28 ms and RTT p99 1.11 to 1.51 ms, all over",
+   "number": "1.77",
+   "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
+   "path": "scored.runs.8.response_p99_ns",
+   "scale": 0.000001
+  },
+  {
+   "context": "kept engine runs read response p99 1.77 to 3.28 ms and RTT p99 1.11 to 1.51 ms, all over",
+   "number": "3.28",
+   "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
+   "path": "scored.runs.0.response_p99_ns",
+   "scale": 0.000001
+  },
+  {
+   "context": "kept engine runs read response p99 1.77 to 3.28 ms and RTT p99 1.11 to 1.51 ms, all over",
+   "number": "1.11",
+   "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
+   "path": "scored.runs.8.rtt_p99_ns",
+   "scale": 0.000001
+  },
+  {
+   "context": "kept engine runs read response p99 1.77 to 3.28 ms and RTT p99 1.11 to 1.51 ms, all over",
+   "number": "1.51",
+   "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
+   "path": "scored.runs.0.rtt_p99_ns",
+   "scale": 0.000001
+  },
+  {
+   "context": "1 run voided as unquiet and replaced under the frozen rule",
+   "number": "1",
+   "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
+   "path": "scored.replacement.voided"
+  },
+  {
+   "context": "(under, undecided and over the 950,272 ns bound in its 3 runs; 983,040 ns straddles 1 ms)",
+   "number": "983,040",
+   "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
+   "path": "scored.runs.4.response_p99_ns"
+  },
+  {
+   "context": "read 852.0 µs (under the 950,272 ns bound), 983.0 µs (undecided: 983,040 ns straddles 1 ms) and 1.11 ms (over)",
+   "number": "852.0",
+   "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
+   "path": "scored.runs.3.response_p99_ns",
+   "scale": 0.001
+  },
+  {
+   "context": "read 852.0 µs (under the 950,272 ns bound), 983.0 µs (undecided: 983,040 ns straddles 1 ms) and 1.11 ms (over)",
+   "number": "983.0",
+   "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
+   "path": "scored.runs.4.response_p99_ns",
+   "scale": 0.001
+  },
+  {
+   "context": "read 852.0 µs (under the 950,272 ns bound), 983.0 µs (undecided: 983,040 ns straddles 1 ms) and 1.11 ms (over)",
+   "number": "983,040",
+   "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
+   "path": "scored.runs.4.response_p99_ns"
+  },
+  {
+   "context": "read 852.0 µs (under the 950,272 ns bound), 983.0 µs (undecided: 983,040 ns straddles 1 ms) and 1.11 ms (over)",
+   "number": "1.11",
+   "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
+   "path": "scored.runs.11.response_p99_ns",
+   "scale": 0.000001
+  },
+  {
+   "context": "with the echo server, 688.1, 688.1 and 950.3 µs, all under",
+   "number": "688.1",
+   "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
+   "path": "scored.runs.2.response_p99_ns",
+   "scale": 0.001
+  },
+  {
+   "context": "with the echo server, 688.1, 688.1 and 950.3 µs, all under",
+   "number": "950.3",
+   "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
+   "path": "scored.runs.10.response_p99_ns",
+   "scale": 0.001
+  },
+  {
+   "context": "process used 0.35 cores, over the 0.25 limit",
+   "number": "0.35",
+   "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
+   "path": "rows.7.spotlight.cores"
+  },
+  {
+   "context": "it used 0.73 to 0.78 times the spinning client's loadgen cores",
+   "number": "0.73",
+   "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
+   "path": "scored.cb1sleep_over_cb1conn.echo.loadgen_cores.2"
+  },
+  {
+   "context": "it used 0.73 to 0.78 times the spinning client's loadgen cores",
+   "number": "0.78",
+   "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
+   "path": "scored.cb1sleep_over_cb1conn.engine.loadgen_cores.2"
   }
  ],
  "literal": [
@@ -19685,9 +19826,9 @@
   "reason": "the ITCH protocol version"
  },
  {
-  "context": "4 rows say **not met**",
-  "number": "4",
-  "reason": "count of headline-table rows containing the words \"not met\" (failover, unreplicated binary single host, gRPC streams single host, across two hosts)"
+  "context": "5 rows say **not met**",
+  "number": "5",
+  "reason": "count of headline-table rows containing the words \"not met\" (failover, unreplicated binary single host, gRPC streams single host, across two hosts, sleep-paced client single host 2026-12-29)"
  },
  {
   "context": "RTT p99 against a predicted 2 ms. The rows",
@@ -21613,6 +21754,76 @@
    "context": "over the bound in 3 of 3 (1.70, 1.84 and 1.57 ms) and RTT p99 over, over and undecided (1.05, 1.05 and 0.98 ms; 983,040 ns straddles 1 ms)",
    "number": "1",
    "reason": "the roadmap's 1 ms target; the prediction's reading rule says 983,040 ns straddles it"
+  },
+  {
+   "context": "RTT p99 688.1 to 917.5 µs is under 1 ms, but response p99 from the intended send is 0.85 to 1.11 ms",
+   "number": "1",
+   "reason": "the roadmap's 1 ms target"
+  },
+  {
+   "context": "engine run in block 1, response p99 2.23 ms and RTT p99 1.25 ms, both over the bound",
+   "number": "1,",
+   "reason": "block index in the harness's rotated ABBA order"
+  },
+  {
+   "context": "single host, 2026-12-29: a new pre-registered attempt",
+   "number": "2026",
+   "reason": "year of the run's date"
+  },
+  {
+   "context": "(under, undecided and over the 950,272 ns bound in its 3 runs; 983,040 ns straddles 1 ms)",
+   "number": "950,272",
+   "reason": "the prediction's bound (bench/predictions/2026-12-29-m4-grpc-submsec.md), a lower bucket edge of the latency histogram"
+  },
+  {
+   "context": "(under, undecided and over the 950,272 ns bound in its 3 runs; 983,040 ns straddles 1 ms)",
+   "number": "3",
+   "reason": "the prediction's 3 engine runs per client (ABBA over 3 blocks)"
+  },
+  {
+   "context": "(under, undecided and over the 950,272 ns bound in its 3 runs; 983,040 ns straddles 1 ms)",
+   "number": "1",
+   "reason": "the roadmap's 1 ms target; the reading rule says 983,040 ns straddles it"
+  },
+  {
+   "context": "quiet rule, 2026-12-29: not met.",
+   "number": "2026",
+   "reason": "year of the run's date"
+  },
+  {
+   "context": "once more after the first 12, at most 3 times in the window",
+   "number": "12,",
+   "reason": "the prediction's 12 planned runs (bench/predictions/2026-12-29-m4-grpc-submsec.md)"
+  },
+  {
+   "context": "once more after the first 12, at most 3 times in the window",
+   "number": "3",
+   "reason": "the prediction's replacement bound (at most 3)"
+  },
+  {
+   "context": "read 852.0 µs (under the 950,272 ns bound), 983.0 µs (undecided: 983,040 ns straddles 1 ms) and 1.11 ms (over)",
+   "number": "950,272",
+   "reason": "the prediction's bound, a lower bucket edge of the latency histogram"
+  },
+  {
+   "context": "read 852.0 µs (under the 950,272 ns bound), 983.0 µs (undecided: 983,040 ns straddles 1 ms) and 1.11 ms (over)",
+   "number": "1",
+   "reason": "the roadmap's 1 ms target; the reading rule says 983,040 ns straddles it"
+  },
+  {
+   "context": "process used 0.35 cores, over the 0.25 limit",
+   "number": "0.25",
+   "reason": "the frozen quiet rule's limit for the indexing category"
+  },
+  {
+   "context": "All 13 runs were sound and the 12 kept runs were quiet",
+   "number": "13",
+   "reason": "the record's run count: 12 planned plus 1 replacement (scored.replacement.replaced = 1)"
+  },
+  {
+   "context": "All 13 runs were sound and the 12 kept runs were quiet",
+   "number": "12",
+   "reason": "the scored set: one kept run per cell (scored.scored_seq has 12 entries)"
   }
  ],
  "cross_machine": [

@@ -1,0 +1,5977 @@
+{
+  "cpu_model": "Apple M4",
+  "cores": {
+    "performance": 4,
+    "efficiency": 6
+  },
+  "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+  "commit": "fda54ec94cb5d15894dc70e060577caeb2bdead3",
+  "source_dirty": false,
+  "input": "flow_3m_24sym.bin",
+  "symbols": 24,
+  "shards": 3,
+  "rate": 150000,
+  "warmup": 30000,
+  "gate": {
+    "busy_cores": 0.5,
+    "cap_s": 600.0
+  },
+  "mode": "stream",
+  "loadgen_args": [],
+  "clients": {
+    "cb1conn": [
+      "--stream-client",
+      "callback",
+      "--stream-channels",
+      "per-target"
+    ],
+    "cb1sleep": [
+      "--stream-client",
+      "callback",
+      "--stream-channels",
+      "per-target",
+      "--wait",
+      "sleep"
+    ]
+  },
+  "order": [
+    [
+      0,
+      "cb1conn",
+      "engine"
+    ],
+    [
+      0,
+      "cb1conn",
+      "echo"
+    ],
+    [
+      0,
+      "cb1sleep",
+      "echo"
+    ],
+    [
+      0,
+      "cb1sleep",
+      "engine"
+    ],
+    [
+      1,
+      "cb1sleep",
+      "engine"
+    ],
+    [
+      1,
+      "cb1sleep",
+      "echo"
+    ],
+    [
+      1,
+      "cb1conn",
+      "echo"
+    ],
+    [
+      1,
+      "cb1conn",
+      "engine"
+    ],
+    [
+      2,
+      "cb1conn",
+      "engine"
+    ],
+    [
+      2,
+      "cb1conn",
+      "echo"
+    ],
+    [
+      2,
+      "cb1sleep",
+      "echo"
+    ],
+    [
+      2,
+      "cb1sleep",
+      "engine"
+    ]
+  ],
+  "rows": [
+    {
+      "arm": "engine",
+      "run": 0,
+      "wall_s": 21.253,
+      "loadgen": {
+        "mode": "stream",
+        "wait": "spin",
+        "binary_client": "none",
+        "binary_tick_us": 0.0,
+        "binary_sends": 0,
+        "pace": "symbol",
+        "stream_client": "callback",
+        "stream_pacers": 3,
+        "stream_channels": "per-target",
+        "targets": 3,
+        "workers": 24,
+        "messages": 3000000,
+        "warmup": 30000,
+        "offered_rate": 150000.0,
+        "achieved_rate": 149424.289074,
+        "seconds": 20.077057,
+        "start_unix_ns": 1798570905930545625,
+        "end_unix_ns": 1798570926007602833,
+        "start_steady_ns": 2248996449990125,
+        "errors": 0,
+        "status_frames": 0,
+        "streams_failed": 0,
+        "binary_stalled_connections": 0,
+        "binary_send_stalled_connections": 0,
+        "events": 3527360,
+        "trades": 453018,
+        "rejects": 0,
+        "max_behind_schedule_ns": 23846250,
+        "connect_ns": 0,
+        "loops": 1,
+        "accepted": 2190669,
+        "rtt": {
+          "p50_ns": 253952,
+          "p90_ns": 557056,
+          "p99_ns": 1507328,
+          "p999_ns": 4456448,
+          "max_ns": 12131208,
+          "mean_ns": 336431.2,
+          "count": 2970000
+        },
+        "response_time": {
+          "p50_ns": 311296,
+          "p90_ns": 786432,
+          "p99_ns": 3276800,
+          "p999_ns": 13107200,
+          "max_ns": 25064291,
+          "mean_ns": 497651.8,
+          "count": 2970000
+        }
+      },
+      "shard_cpu_s": [
+        31.15,
+        30.89,
+        30.72
+      ],
+      "shard_cores": [
+        1.466,
+        1.453,
+        1.445
+      ],
+      "loadgen_thread_cores": [
+        0.779,
+        0.688,
+        0.664,
+        0.232
+      ],
+      "loadgen_threads": 17,
+      "loadgen_cores": 4.117,
+      "loadgen_cpu_samples": 20,
+      "loadgen_thread_cores_sum": 4.199,
+      "shard_thread_cores": [
+        [
+          0.169,
+          0.169,
+          0.169,
+          0.169
+        ],
+        [
+          0.17,
+          0.169,
+          0.168,
+          0.168
+        ],
+        [
+          0.169,
+          0.167,
+          0.167,
+          0.167
+        ]
+      ],
+      "shard_threads": [
+        19,
+        19,
+        19
+      ],
+      "spotlight": {
+        "cores": 0.038,
+        "processes": 7
+      },
+      "foreign": {
+        "cores": 0.327,
+        "by_category": {
+          "browser": 0.007,
+          "claude": 0.074,
+          "other": 0.089,
+          "python": 0.118,
+          "spotlight": 0.038,
+          "windowserver": 0.002
+        },
+        "max_process_cores": 0.054,
+        "max_process_category": "python",
+        "interval_max_total_cores": 1.076,
+        "interval_max_process_cores": 0.878,
+        "samples": 21,
+        "seconds": 21.251
+      },
+      "public_servers": {
+        "8790": {
+          "pids": [
+            18345
+          ],
+          "cores": 0.0
+        },
+        "8000": {
+          "pids": [
+            75393
+          ],
+          "cores": 0.0
+        }
+      },
+      "cool_down": {
+        "waited_s": 1.7,
+        "cpubusy": 0.4,
+        "limit": 0.5,
+        "cap_s": 600.0,
+        "quiet_gate_met": true
+      },
+      "machine_before": {
+        "time": "2026-12-29T19:01:43Z",
+        "cpubusy": 1.2,
+        "load_1m": 2.77,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "6.6 98800 python",
+          "1.8 42160 other",
+          "0.7 976 other",
+          "0.7 21840 spotlight",
+          "0.6 227824 claude",
+          "0.6 244640 claude",
+          "0.5 22592 spotlight",
+          "0.4 138192 spotlight",
+          "0.3 1808 other",
+          "0.2 430080 claude"
+        ],
+        "memory_free_pct": 60,
+        "swap": "total = 5120.00M  used = 4465.62M  free = 654.38M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "machine_after": {
+        "time": "2026-12-29T19:02:06Z",
+        "cpubusy": 1.0,
+        "load_1m": 8.08,
+        "over_half_core": [
+          {
+            "pid": 29921,
+            "pcpu": 63.1,
+            "category": "python"
+          }
+        ],
+        "resident_1gb": [],
+        "top10": [
+          "63.1 69360 python",
+          "9.4 98896 python",
+          "9.3 168688 other",
+          "8.9 168656 other",
+          "8.8 168640 other",
+          "4.1 186144 spotlight",
+          "2.5 19376 other",
+          "1.9 521648 claude",
+          "1.9 42160 other",
+          "1.1 247968 claude"
+        ],
+        "memory_free_pct": 61,
+        "swap": "total = 5120.00M  used = 4465.62M  free = 654.38M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "indexing": {
+        "parts_cores": {
+          "file_indexing": 0.032,
+          "app_content": 0.006
+        },
+        "series_fields": [
+          "t_s",
+          "interval_s",
+          "indexing_cores",
+          "file_indexing_cores",
+          "app_content_cores",
+          "foreign_cores"
+        ],
+        "series": [
+          [
+            4.774,
+            1.044,
+            0.0,
+            0.0,
+            0.0,
+            0.278
+          ],
+          [
+            5.838,
+            1.064,
+            0.028,
+            0.0,
+            0.028,
+            0.179
+          ],
+          [
+            6.888,
+            1.05,
+            0.086,
+            0.086,
+            0.0,
+            0.467
+          ],
+          [
+            7.954,
+            1.066,
+            0.038,
+            0.009,
+            0.028,
+            0.281
+          ],
+          [
+            9.004,
+            1.05,
+            0.0,
+            0.0,
+            0.0,
+            0.105
+          ],
+          [
+            10.06,
+            1.056,
+            0.057,
+            0.057,
+            0.0,
+            0.407
+          ],
+          [
+            11.112,
+            1.052,
+            0.0,
+            0.0,
+            0.0,
+            0.257
+          ],
+          [
+            12.195,
+            1.083,
+            0.129,
+            0.129,
+            0.0,
+            0.24
+          ],
+          [
+            13.245,
+            1.049,
+            0.067,
+            0.067,
+            0.0,
+            0.315
+          ],
+          [
+            14.313,
+            1.069,
+            0.0,
+            0.0,
+            0.0,
+            0.168
+          ],
+          [
+            15.388,
+            1.075,
+            0.047,
+            0.047,
+            0.0,
+            0.251
+          ],
+          [
+            16.445,
+            1.057,
+            0.047,
+            0.047,
+            0.0,
+            0.151
+          ],
+          [
+            17.495,
+            1.05,
+            0.067,
+            0.067,
+            0.0,
+            0.2
+          ],
+          [
+            18.579,
+            1.084,
+            0.0,
+            0.0,
+            0.0,
+            0.249
+          ],
+          [
+            19.646,
+            1.067,
+            0.009,
+            0.009,
+            0.0,
+            0.309
+          ],
+          [
+            20.715,
+            1.069,
+            0.047,
+            0.019,
+            0.028,
+            0.234
+          ],
+          [
+            21.792,
+            1.077,
+            0.037,
+            0.037,
+            0.0,
+            0.13
+          ],
+          [
+            22.861,
+            1.069,
+            0.0,
+            0.0,
+            0.0,
+            0.617
+          ],
+          [
+            23.92,
+            1.059,
+            0.057,
+            0.057,
+            0.0,
+            1.076
+          ],
+          [
+            24.981,
+            1.061,
+            0.038,
+            0.0,
+            0.038,
+            0.622
+          ]
+        ],
+        "loadgen_start_s": 3.728
+      },
+      "sampler": {
+        "harness_cores": 0.009,
+        "ps_children_cores": 0.0435,
+        "ps_calls": 121
+      },
+      "logs_replay_identical": [
+        true,
+        true,
+        true
+      ],
+      "client": "cb1conn",
+      "block": 0,
+      "seq": 0,
+      "replaces": null,
+      "void": false,
+      "decision": {
+        "sound": true,
+        "quiet": true,
+        "void": false,
+        "fields": {
+          "cool_down_cpubusy": 0.4,
+          "quiet_gate_met": true,
+          "foreign_cores": 0.327,
+          "foreign_max_process_cores": 0.054,
+          "indexing_cores": 0.038,
+          "ac_power": true
+        }
+      }
+    },
+    {
+      "arm": "echo",
+      "run": 0,
+      "wall_s": 21.236,
+      "loadgen": {
+        "mode": "stream",
+        "wait": "spin",
+        "binary_client": "none",
+        "binary_tick_us": 0.0,
+        "binary_sends": 0,
+        "pace": "symbol",
+        "stream_client": "callback",
+        "stream_pacers": 3,
+        "stream_channels": "per-target",
+        "targets": 3,
+        "workers": 24,
+        "messages": 3000000,
+        "warmup": 30000,
+        "offered_rate": 150000.0,
+        "achieved_rate": 149424.611895,
+        "seconds": 20.077014,
+        "start_unix_ns": 1798570933268499958,
+        "end_unix_ns": 1798570953345513791,
+        "start_steady_ns": 2249023787789708,
+        "errors": 0,
+        "status_frames": 0,
+        "streams_failed": 0,
+        "binary_stalled_connections": 0,
+        "binary_send_stalled_connections": 0,
+        "events": 0,
+        "trades": 0,
+        "rejects": 0,
+        "max_behind_schedule_ns": 8866500,
+        "connect_ns": 0,
+        "loops": 1,
+        "accepted": 0,
+        "rtt": {
+          "p50_ns": 221184,
+          "p90_ns": 442368,
+          "p99_ns": 917504,
+          "p999_ns": 2097152,
+          "max_ns": 6581292,
+          "mean_ns": 275467.8,
+          "count": 2970000
+        },
+        "response_time": {
+          "p50_ns": 262144,
+          "p90_ns": 589824,
+          "p99_ns": 1572864,
+          "p999_ns": 5242880,
+          "max_ns": 13415875,
+          "mean_ns": 364524.9,
+          "count": 2970000
+        }
+      },
+      "shard_cpu_s": [
+        29.58,
+        29.64,
+        29.69
+      ],
+      "shard_cores": [
+        1.393,
+        1.396,
+        1.398
+      ],
+      "loadgen_thread_cores": [
+        0.805,
+        0.727,
+        0.723,
+        0.23
+      ],
+      "loadgen_threads": 17,
+      "loadgen_cores": 4.25,
+      "loadgen_cpu_samples": 20,
+      "loadgen_thread_cores_sum": 4.333,
+      "shard_thread_cores": [
+        [
+          0.162,
+          0.162,
+          0.161,
+          0.161
+        ],
+        [
+          0.162,
+          0.161,
+          0.161,
+          0.161
+        ],
+        [
+          0.162,
+          0.162,
+          0.161,
+          0.161
+        ]
+      ],
+      "shard_threads": [
+        19,
+        19,
+        19
+      ],
+      "spotlight": {
+        "cores": 0.009,
+        "processes": 2
+      },
+      "foreign": {
+        "cores": 0.245,
+        "by_category": {
+          "browser": 0.011,
+          "claude": 0.019,
+          "other": 0.121,
+          "python": 0.086,
+          "spotlight": 0.009
+        },
+        "max_process_cores": 0.046,
+        "max_process_category": "python",
+        "interval_max_total_cores": 1.205,
+        "interval_max_process_cores": 0.757,
+        "samples": 21,
+        "seconds": 21.234
+      },
+      "public_servers": {
+        "8790": {
+          "pids": [
+            18345
+          ],
+          "cores": 0.0
+        },
+        "8000": {
+          "pids": [
+            75393
+          ],
+          "cores": 0.0
+        }
+      },
+      "cool_down": {
+        "waited_s": 1.7,
+        "cpubusy": 0.5,
+        "limit": 0.5,
+        "cap_s": 600.0,
+        "quiet_gate_met": true
+      },
+      "machine_before": {
+        "time": "2026-12-29T19:02:11Z",
+        "cpubusy": 0.8,
+        "load_1m": 7.67,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "10.2 98896 python",
+          "3.5 42176 other",
+          "0.9 976 other",
+          "0.9 521312 claude",
+          "0.5 239536 claude",
+          "0.5 1808 other",
+          "0.5 104880 claude",
+          "0.4 16624 other",
+          "0.4 242784 claude",
+          "0.4 88928 other"
+        ],
+        "memory_free_pct": 61,
+        "swap": "total = 5120.00M  used = 4465.62M  free = 654.38M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "machine_after": {
+        "time": "2026-12-29T19:02:34Z",
+        "cpubusy": 0.4,
+        "load_1m": 11.69,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "11.5 143488 other",
+          "10.9 143488 other",
+          "10.5 143472 other",
+          "8.8 98896 python",
+          "2.1 42160 other",
+          "0.1 33472 other",
+          "0.1 516160 claude",
+          "0.1 1984 other",
+          "0.1 338768 browser",
+          "0.1 239840 claude"
+        ],
+        "memory_free_pct": 61,
+        "swap": "total = 5120.00M  used = 4465.62M  free = 654.38M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "indexing": {
+        "parts_cores": {
+          "file_indexing": 0.009,
+          "app_content": 0.0
+        },
+        "series_fields": [
+          "t_s",
+          "interval_s",
+          "indexing_cores",
+          "file_indexing_cores",
+          "app_content_cores",
+          "foreign_cores"
+        ],
+        "series": [
+          [
+            32.102,
+            1.049,
+            0.01,
+            0.01,
+            0.0,
+            0.286
+          ],
+          [
+            33.166,
+            1.063,
+            0.0,
+            0.0,
+            0.0,
+            0.188
+          ],
+          [
+            34.226,
+            1.06,
+            0.0,
+            0.0,
+            0.0,
+            0.094
+          ],
+          [
+            35.287,
+            1.06,
+            0.0,
+            0.0,
+            0.0,
+            0.123
+          ],
+          [
+            36.349,
+            1.062,
+            0.0,
+            0.0,
+            0.0,
+            0.113
+          ],
+          [
+            37.411,
+            1.063,
+            0.0,
+            0.0,
+            0.0,
+            0.141
+          ],
+          [
+            38.464,
+            1.053,
+            0.0,
+            0.0,
+            0.0,
+            0.123
+          ],
+          [
+            39.517,
+            1.052,
+            0.0,
+            0.0,
+            0.0,
+            0.114
+          ],
+          [
+            40.576,
+            1.059,
+            0.009,
+            0.009,
+            0.0,
+            0.217
+          ],
+          [
+            41.644,
+            1.068,
+            0.0,
+            0.0,
+            0.0,
+            0.187
+          ],
+          [
+            42.705,
+            1.061,
+            0.0,
+            0.0,
+            0.0,
+            0.254
+          ],
+          [
+            43.765,
+            1.059,
+            0.0,
+            0.0,
+            0.0,
+            0.208
+          ],
+          [
+            44.847,
+            1.082,
+            0.0,
+            0.0,
+            0.0,
+            0.157
+          ],
+          [
+            45.917,
+            1.071,
+            0.112,
+            0.112,
+            0.0,
+            1.205
+          ],
+          [
+            46.984,
+            1.067,
+            0.047,
+            0.047,
+            0.0,
+            0.656
+          ],
+          [
+            48.061,
+            1.076,
+            0.0,
+            0.0,
+            0.0,
+            0.4
+          ],
+          [
+            49.122,
+            1.062,
+            0.0,
+            0.0,
+            0.0,
+            0.16
+          ],
+          [
+            50.175,
+            1.053,
+            0.0,
+            0.0,
+            0.0,
+            0.057
+          ],
+          [
+            51.228,
+            1.053,
+            0.0,
+            0.0,
+            0.0,
+            0.076
+          ],
+          [
+            52.288,
+            1.06,
+            0.0,
+            0.0,
+            0.0,
+            0.132
+          ]
+        ],
+        "loadgen_start_s": 31.052
+      },
+      "sampler": {
+        "harness_cores": 0.009,
+        "ps_children_cores": 0.0414,
+        "ps_calls": 121
+      },
+      "client": "cb1conn",
+      "block": 0,
+      "seq": 1,
+      "replaces": null,
+      "void": false,
+      "decision": {
+        "sound": true,
+        "quiet": true,
+        "void": false,
+        "fields": {
+          "cool_down_cpubusy": 0.5,
+          "quiet_gate_met": true,
+          "foreign_cores": 0.245,
+          "foreign_max_process_cores": 0.046,
+          "indexing_cores": 0.009,
+          "ac_power": true
+        }
+      }
+    },
+    {
+      "arm": "echo",
+      "run": 0,
+      "wall_s": 21.082,
+      "loadgen": {
+        "mode": "stream",
+        "wait": "sleep",
+        "binary_client": "none",
+        "binary_tick_us": 0.0,
+        "binary_sends": 0,
+        "pace": "symbol",
+        "stream_client": "callback",
+        "stream_pacers": 3,
+        "stream_channels": "per-target",
+        "targets": 3,
+        "workers": 24,
+        "messages": 3000000,
+        "warmup": 30000,
+        "offered_rate": 150000.0,
+        "achieved_rate": 149424.414979,
+        "seconds": 20.07704,
+        "start_unix_ns": 1798570960081641959,
+        "end_unix_ns": 1798570980158682250,
+        "start_steady_ns": 2249050600780500,
+        "errors": 0,
+        "status_frames": 0,
+        "streams_failed": 0,
+        "binary_stalled_connections": 0,
+        "binary_send_stalled_connections": 0,
+        "events": 0,
+        "trades": 0,
+        "rejects": 0,
+        "max_behind_schedule_ns": 13166000,
+        "connect_ns": 0,
+        "loops": 1,
+        "accepted": 0,
+        "rtt": {
+          "p50_ns": 188416,
+          "p90_ns": 311296,
+          "p99_ns": 557056,
+          "p999_ns": 1179648,
+          "max_ns": 22398542,
+          "mean_ns": 218702.7,
+          "count": 2970000
+        },
+        "response_time": {
+          "p50_ns": 262144,
+          "p90_ns": 425984,
+          "p99_ns": 688128,
+          "p999_ns": 1376256,
+          "max_ns": 22529208,
+          "mean_ns": 303900.0,
+          "count": 2970000
+        }
+      },
+      "shard_cpu_s": [
+        35.25,
+        35.18,
+        35.23
+      ],
+      "shard_cores": [
+        1.672,
+        1.669,
+        1.671
+      ],
+      "loadgen_thread_cores": [
+        0.279,
+        0.276,
+        0.274,
+        0.273
+      ],
+      "loadgen_threads": 17,
+      "loadgen_cores": 3.273,
+      "loadgen_cpu_samples": 20,
+      "loadgen_thread_cores_sum": 3.334,
+      "shard_thread_cores": [
+        [
+          0.193,
+          0.192,
+          0.191,
+          0.191
+        ],
+        [
+          0.193,
+          0.193,
+          0.192,
+          0.192
+        ],
+        [
+          0.192,
+          0.192,
+          0.192,
+          0.191
+        ]
+      ],
+      "shard_threads": [
+        19,
+        19,
+        19
+      ],
+      "spotlight": {
+        "cores": 0.001,
+        "processes": 3
+      },
+      "foreign": {
+        "cores": 0.194,
+        "by_category": {
+          "browser": 0.006,
+          "claude": 0.013,
+          "other": 0.112,
+          "python": 0.061,
+          "spotlight": 0.001,
+          "windowserver": 0.001
+        },
+        "max_process_cores": 0.06,
+        "max_process_category": "python",
+        "interval_max_total_cores": 0.887,
+        "interval_max_process_cores": 0.802,
+        "samples": 21,
+        "seconds": 21.081
+      },
+      "public_servers": {
+        "8790": {
+          "pids": [
+            18345
+          ],
+          "cores": 0.0
+        },
+        "8000": {
+          "pids": [
+            75393
+          ],
+          "cores": 0.0
+        }
+      },
+      "cool_down": {
+        "waited_s": 1.7,
+        "cpubusy": 0.4,
+        "limit": 0.5,
+        "cap_s": 600.0,
+        "quiet_gate_met": true
+      },
+      "machine_before": {
+        "time": "2026-12-29T19:02:37Z",
+        "cpubusy": 0.4,
+        "load_1m": 11.69,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "6.7 98896 python",
+          "1.9 42160 other",
+          "1.0 28192 other",
+          "0.6 143840 python",
+          "0.5 338784 browser",
+          "0.4 248352 claude",
+          "0.3 17200 other",
+          "0.2 14368 other",
+          "0.2 85600 browser",
+          "0.2 213280 claude"
+        ],
+        "memory_free_pct": 61,
+        "swap": "total = 5120.00M  used = 4465.62M  free = 654.38M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "machine_after": {
+        "time": "2026-12-29T19:03:00Z",
+        "cpubusy": 0.5,
+        "load_1m": 12.32,
+        "over_half_core": [
+          {
+            "pid": 30820,
+            "pcpu": 79.2,
+            "category": "other"
+          }
+        ],
+        "resident_1gb": [],
+        "top10": [
+          "79.2 4432 other",
+          "24.5 143712 other",
+          "23.4 143664 other",
+          "22.8 143600 other",
+          "6.3 42528 other",
+          "3.2 102096 python",
+          "2.1 19184 other",
+          "2.0 42128 other",
+          "1.9 17264 other",
+          "1.7 22416 windowserver"
+        ],
+        "memory_free_pct": 60,
+        "swap": "total = 5120.00M  used = 4465.62M  free = 654.38M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "indexing": {
+        "parts_cores": {
+          "file_indexing": 0.001,
+          "app_content": 0.0
+        },
+        "series_fields": [
+          "t_s",
+          "interval_s",
+          "indexing_cores",
+          "file_indexing_cores",
+          "app_content_cores",
+          "foreign_cores"
+        ],
+        "series": [
+          [
+            58.921,
+            1.04,
+            0.01,
+            0.01,
+            0.0,
+            0.163
+          ],
+          [
+            59.988,
+            1.067,
+            0.0,
+            0.0,
+            0.0,
+            0.094
+          ],
+          [
+            61.039,
+            1.051,
+            0.0,
+            0.0,
+            0.0,
+            0.105
+          ],
+          [
+            62.106,
+            1.067,
+            0.0,
+            0.0,
+            0.0,
+            0.094
+          ],
+          [
+            63.166,
+            1.059,
+            0.0,
+            0.0,
+            0.0,
+            0.887
+          ],
+          [
+            64.219,
+            1.053,
+            0.0,
+            0.0,
+            0.0,
+            0.142
+          ],
+          [
+            65.272,
+            1.053,
+            0.0,
+            0.0,
+            0.0,
+            0.085
+          ],
+          [
+            66.322,
+            1.05,
+            0.0,
+            0.0,
+            0.0,
+            0.124
+          ],
+          [
+            67.376,
+            1.055,
+            0.0,
+            0.0,
+            0.0,
+            0.085
+          ],
+          [
+            68.428,
+            1.051,
+            0.0,
+            0.0,
+            0.0,
+            0.067
+          ],
+          [
+            69.479,
+            1.051,
+            0.0,
+            0.0,
+            0.0,
+            0.133
+          ],
+          [
+            70.531,
+            1.052,
+            0.0,
+            0.0,
+            0.0,
+            0.171
+          ],
+          [
+            71.58,
+            1.049,
+            0.0,
+            0.0,
+            0.0,
+            0.124
+          ],
+          [
+            72.63,
+            1.051,
+            0.0,
+            0.0,
+            0.0,
+            0.124
+          ],
+          [
+            73.68,
+            1.05,
+            0.019,
+            0.019,
+            0.0,
+            0.143
+          ],
+          [
+            74.728,
+            1.048,
+            0.0,
+            0.0,
+            0.0,
+            0.219
+          ],
+          [
+            75.781,
+            1.053,
+            0.0,
+            0.0,
+            0.0,
+            0.228
+          ],
+          [
+            76.834,
+            1.053,
+            0.0,
+            0.0,
+            0.0,
+            0.152
+          ],
+          [
+            77.903,
+            1.068,
+            0.0,
+            0.0,
+            0.0,
+            0.094
+          ],
+          [
+            78.962,
+            1.059,
+            0.0,
+            0.0,
+            0.0,
+            0.642
+          ]
+        ],
+        "loadgen_start_s": 57.88
+      },
+      "sampler": {
+        "harness_cores": 0.009,
+        "ps_children_cores": 0.0373,
+        "ps_calls": 121
+      },
+      "client": "cb1sleep",
+      "block": 0,
+      "seq": 2,
+      "replaces": null,
+      "void": false,
+      "decision": {
+        "sound": true,
+        "quiet": true,
+        "void": false,
+        "fields": {
+          "cool_down_cpubusy": 0.4,
+          "quiet_gate_met": true,
+          "foreign_cores": 0.194,
+          "foreign_max_process_cores": 0.06,
+          "indexing_cores": 0.001,
+          "ac_power": true
+        }
+      }
+    },
+    {
+      "arm": "engine",
+      "run": 0,
+      "wall_s": 21.103,
+      "loadgen": {
+        "mode": "stream",
+        "wait": "sleep",
+        "binary_client": "none",
+        "binary_tick_us": 0.0,
+        "binary_sends": 0,
+        "pace": "symbol",
+        "stream_client": "callback",
+        "stream_pacers": 3,
+        "stream_channels": "per-target",
+        "targets": 3,
+        "workers": 24,
+        "messages": 3000000,
+        "warmup": 30000,
+        "offered_rate": 150000.0,
+        "achieved_rate": 149424.530019,
+        "seconds": 20.077025,
+        "start_unix_ns": 1798570986730798791,
+        "end_unix_ns": 1798571006807823625,
+        "start_steady_ns": 2249077249787291,
+        "errors": 0,
+        "status_frames": 0,
+        "streams_failed": 0,
+        "binary_stalled_connections": 0,
+        "binary_send_stalled_connections": 0,
+        "events": 3527360,
+        "trades": 453018,
+        "rejects": 0,
+        "max_behind_schedule_ns": 20007417,
+        "connect_ns": 0,
+        "loops": 1,
+        "accepted": 2190669,
+        "rtt": {
+          "p50_ns": 204800,
+          "p90_ns": 376832,
+          "p99_ns": 688128,
+          "p999_ns": 1310720,
+          "max_ns": 7627500,
+          "mean_ns": 238281.3,
+          "count": 2970000
+        },
+        "response_time": {
+          "p50_ns": 278528,
+          "p90_ns": 491520,
+          "p99_ns": 851968,
+          "p999_ns": 1638400,
+          "max_ns": 7681042,
+          "mean_ns": 331583.1,
+          "count": 2970000
+        }
+      },
+      "shard_cpu_s": [
+        37.1,
+        37.11,
+        37.09
+      ],
+      "shard_cores": [
+        1.758,
+        1.759,
+        1.758
+      ],
+      "loadgen_thread_cores": [
+        0.271,
+        0.268,
+        0.267,
+        0.267
+      ],
+      "loadgen_threads": 17,
+      "loadgen_cores": 3.179,
+      "loadgen_cpu_samples": 20,
+      "loadgen_thread_cores_sum": 3.238,
+      "shard_thread_cores": [
+        [
+          0.203,
+          0.203,
+          0.201,
+          0.201
+        ],
+        [
+          0.203,
+          0.203,
+          0.202,
+          0.202
+        ],
+        [
+          0.203,
+          0.201,
+          0.201,
+          0.195
+        ]
+      ],
+      "shard_threads": [
+        19,
+        19,
+        19
+      ],
+      "spotlight": {
+        "cores": 0.0,
+        "processes": 0
+      },
+      "foreign": {
+        "cores": 0.156,
+        "by_category": {
+          "browser": 0.008,
+          "claude": 0.014,
+          "other": 0.091,
+          "python": 0.043
+        },
+        "max_process_cores": 0.042,
+        "max_process_category": "python",
+        "interval_max_total_cores": 0.751,
+        "interval_max_process_cores": 0.676,
+        "samples": 21,
+        "seconds": 21.102
+      },
+      "public_servers": {
+        "8790": {
+          "pids": [
+            18345
+          ],
+          "cores": 0.0
+        },
+        "8000": {
+          "pids": [
+            75393
+          ],
+          "cores": 0.0
+        }
+      },
+      "cool_down": {
+        "waited_s": 1.7,
+        "cpubusy": 0.4,
+        "limit": 0.5,
+        "cap_s": 600.0,
+        "quiet_gate_met": true
+      },
+      "machine_before": {
+        "time": "2026-12-29T19:03:04Z",
+        "cpubusy": 0.4,
+        "load_1m": 11.33,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "11.4 102096 python",
+          "2.4 42128 other",
+          "1.6 213296 claude",
+          "0.4 516768 claude",
+          "0.3 248432 claude",
+          "0.2 7024 other",
+          "0.1 65504 browser",
+          "0.1 17296 other",
+          "0.1 1984 other",
+          "0.1 244352 claude"
+        ],
+        "memory_free_pct": 61,
+        "swap": "total = 5120.00M  used = 4465.62M  free = 654.38M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "machine_after": {
+        "time": "2026-12-29T19:03:27Z",
+        "cpubusy": 0.5,
+        "load_1m": 13.17,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "17.5 102096 python",
+          "14.2 168816 other",
+          "13.7 168832 other",
+          "13.4 168752 other",
+          "3.9 32704 python",
+          "2.9 42208 other",
+          "0.5 338832 browser",
+          "0.3 213296 claude",
+          "0.1 241120 claude",
+          "0.1 33424 other"
+        ],
+        "memory_free_pct": 61,
+        "swap": "total = 5120.00M  used = 4465.62M  free = 654.38M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "indexing": {
+        "parts_cores": {
+          "file_indexing": 0.0,
+          "app_content": 0.0
+        },
+        "series_fields": [
+          "t_s",
+          "interval_s",
+          "indexing_cores",
+          "file_indexing_cores",
+          "app_content_cores",
+          "foreign_cores"
+        ],
+        "series": [
+          [
+            85.569,
+            1.04,
+            0.0,
+            0.0,
+            0.0,
+            0.154
+          ],
+          [
+            86.627,
+            1.058,
+            0.0,
+            0.0,
+            0.0,
+            0.104
+          ],
+          [
+            87.676,
+            1.05,
+            0.0,
+            0.0,
+            0.0,
+            0.133
+          ],
+          [
+            88.725,
+            1.049,
+            0.0,
+            0.0,
+            0.0,
+            0.133
+          ],
+          [
+            89.779,
+            1.053,
+            0.0,
+            0.0,
+            0.0,
+            0.095
+          ],
+          [
+            90.835,
+            1.056,
+            0.0,
+            0.0,
+            0.0,
+            0.142
+          ],
+          [
+            91.888,
+            1.054,
+            0.0,
+            0.0,
+            0.0,
+            0.123
+          ],
+          [
+            92.943,
+            1.055,
+            0.0,
+            0.0,
+            0.0,
+            0.085
+          ],
+          [
+            93.999,
+            1.055,
+            0.0,
+            0.0,
+            0.0,
+            0.104
+          ],
+          [
+            95.064,
+            1.065,
+            0.0,
+            0.0,
+            0.0,
+            0.751
+          ],
+          [
+            96.121,
+            1.057,
+            0.0,
+            0.0,
+            0.0,
+            0.255
+          ],
+          [
+            97.172,
+            1.051,
+            0.0,
+            0.0,
+            0.0,
+            0.086
+          ],
+          [
+            98.227,
+            1.055,
+            0.0,
+            0.0,
+            0.0,
+            0.066
+          ],
+          [
+            99.284,
+            1.057,
+            0.0,
+            0.0,
+            0.0,
+            0.066
+          ],
+          [
+            100.357,
+            1.072,
+            0.0,
+            0.0,
+            0.0,
+            0.149
+          ],
+          [
+            101.405,
+            1.049,
+            0.0,
+            0.0,
+            0.0,
+            0.134
+          ],
+          [
+            102.457,
+            1.052,
+            0.0,
+            0.0,
+            0.0,
+            0.143
+          ],
+          [
+            103.518,
+            1.061,
+            0.0,
+            0.0,
+            0.0,
+            0.094
+          ],
+          [
+            104.569,
+            1.051,
+            0.0,
+            0.0,
+            0.0,
+            0.133
+          ],
+          [
+            105.63,
+            1.062,
+            0.0,
+            0.0,
+            0.0,
+            0.16
+          ]
+        ],
+        "loadgen_start_s": 84.528
+      },
+      "sampler": {
+        "harness_cores": 0.009,
+        "ps_children_cores": 0.0392,
+        "ps_calls": 121
+      },
+      "logs_replay_identical": [
+        true,
+        true,
+        true
+      ],
+      "client": "cb1sleep",
+      "block": 0,
+      "seq": 3,
+      "replaces": null,
+      "void": false,
+      "decision": {
+        "sound": true,
+        "quiet": true,
+        "void": false,
+        "fields": {
+          "cool_down_cpubusy": 0.4,
+          "quiet_gate_met": true,
+          "foreign_cores": 0.156,
+          "foreign_max_process_cores": 0.042,
+          "indexing_cores": 0.0,
+          "ac_power": true
+        }
+      }
+    },
+    {
+      "arm": "engine",
+      "run": 1,
+      "wall_s": 21.107,
+      "loadgen": {
+        "mode": "stream",
+        "wait": "sleep",
+        "binary_client": "none",
+        "binary_tick_us": 0.0,
+        "binary_sends": 0,
+        "pace": "symbol",
+        "stream_client": "callback",
+        "stream_pacers": 3,
+        "stream_channels": "per-target",
+        "targets": 3,
+        "workers": 24,
+        "messages": 3000000,
+        "warmup": 30000,
+        "offered_rate": 150000.0,
+        "achieved_rate": 149424.825251,
+        "seconds": 20.076985,
+        "start_unix_ns": 1798571014029349792,
+        "end_unix_ns": 1798571034106334958,
+        "start_steady_ns": 2249104548183250,
+        "errors": 0,
+        "status_frames": 0,
+        "streams_failed": 0,
+        "binary_stalled_connections": 0,
+        "binary_send_stalled_connections": 0,
+        "events": 3527360,
+        "trades": 453018,
+        "rejects": 0,
+        "max_behind_schedule_ns": 19050416,
+        "connect_ns": 0,
+        "loops": 1,
+        "accepted": 2190669,
+        "rtt": {
+          "p50_ns": 204800,
+          "p90_ns": 376832,
+          "p99_ns": 786432,
+          "p999_ns": 6029312,
+          "max_ns": 34514791,
+          "mean_ns": 258928.2,
+          "count": 2970000
+        },
+        "response_time": {
+          "p50_ns": 294912,
+          "p90_ns": 507904,
+          "p99_ns": 983040,
+          "p999_ns": 6815744,
+          "max_ns": 34562791,
+          "mean_ns": 360424.9,
+          "count": 2970000
+        }
+      },
+      "shard_cpu_s": [
+        36.62,
+        38.22,
+        37.09
+      ],
+      "shard_cores": [
+        1.735,
+        1.811,
+        1.757
+      ],
+      "loadgen_thread_cores": [
+        0.265,
+        0.264,
+        0.263,
+        0.262
+      ],
+      "loadgen_threads": 17,
+      "loadgen_cores": 3.105,
+      "loadgen_cpu_samples": 20,
+      "loadgen_thread_cores_sum": 3.166,
+      "shard_thread_cores": [
+        [
+          0.201,
+          0.199,
+          0.199,
+          0.198
+        ],
+        [
+          0.195,
+          0.195,
+          0.194,
+          0.194
+        ],
+        [
+          0.202,
+          0.202,
+          0.201,
+          0.2
+        ]
+      ],
+      "shard_threads": [
+        19,
+        20,
+        19
+      ],
+      "spotlight": {
+        "cores": 0.004,
+        "processes": 3
+      },
+      "foreign": {
+        "cores": 0.23,
+        "by_category": {
+          "browser": 0.007,
+          "claude": 0.012,
+          "other": 0.093,
+          "python": 0.114,
+          "spotlight": 0.004,
+          "windowserver": 0.0
+        },
+        "max_process_cores": 0.07,
+        "max_process_category": "python",
+        "interval_max_total_cores": 0.94,
+        "interval_max_process_cores": 0.883,
+        "samples": 21,
+        "seconds": 21.106
+      },
+      "public_servers": {
+        "8790": {
+          "pids": [
+            18345
+          ],
+          "cores": 0.0
+        },
+        "8000": {
+          "pids": [
+            75393
+          ],
+          "cores": 0.0
+        }
+      },
+      "cool_down": {
+        "waited_s": 1.7,
+        "cpubusy": 0.3,
+        "limit": 0.5,
+        "cap_s": 600.0,
+        "quiet_gate_met": true
+      },
+      "machine_before": {
+        "time": "2026-12-29T19:03:31Z",
+        "cpubusy": 0.5,
+        "load_1m": 12.28,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "4.6 102096 python",
+          "1.9 89424 other",
+          "1.4 42144 other",
+          "0.9 248512 claude",
+          "0.4 17216 other",
+          "0.3 241504 claude",
+          "0.2 19168 other",
+          "0.2 516368 claude",
+          "0.1 241120 claude",
+          "0.1 58592 browser"
+        ],
+        "memory_free_pct": 61,
+        "swap": "total = 5120.00M  used = 4465.62M  free = 654.38M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "machine_after": {
+        "time": "2026-12-29T19:03:54Z",
+        "cpubusy": 0.3,
+        "load_1m": 12.45,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "14.9 168880 other",
+          "14.5 168928 other",
+          "13.8 168816 other",
+          "3.8 102096 python",
+          "3.4 255456 python",
+          "1.2 42160 other",
+          "1.2 191440 python",
+          "1.0 976 other",
+          "1.0 2240 other",
+          "0.5 248592 claude"
+        ],
+        "memory_free_pct": 61,
+        "swap": "total = 5120.00M  used = 4465.62M  free = 654.38M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "indexing": {
+        "parts_cores": {
+          "file_indexing": 0.004,
+          "app_content": 0.0
+        },
+        "series_fields": [
+          "t_s",
+          "interval_s",
+          "indexing_cores",
+          "file_indexing_cores",
+          "app_content_cores",
+          "foreign_cores"
+        ],
+        "series": [
+          [
+            112.861,
+            1.042,
+            0.0,
+            0.0,
+            0.0,
+            0.106
+          ],
+          [
+            113.915,
+            1.053,
+            0.0,
+            0.0,
+            0.0,
+            0.123
+          ],
+          [
+            114.965,
+            1.05,
+            0.0,
+            0.0,
+            0.0,
+            0.086
+          ],
+          [
+            116.018,
+            1.053,
+            0.0,
+            0.0,
+            0.0,
+            0.114
+          ],
+          [
+            117.07,
+            1.052,
+            0.0,
+            0.0,
+            0.0,
+            0.095
+          ],
+          [
+            118.121,
+            1.051,
+            0.0,
+            0.0,
+            0.0,
+            0.095
+          ],
+          [
+            119.178,
+            1.056,
+            0.0,
+            0.0,
+            0.0,
+            0.085
+          ],
+          [
+            120.23,
+            1.052,
+            0.0,
+            0.0,
+            0.0,
+            0.124
+          ],
+          [
+            121.281,
+            1.051,
+            0.0,
+            0.0,
+            0.0,
+            0.114
+          ],
+          [
+            122.329,
+            1.048,
+            0.0,
+            0.0,
+            0.0,
+            0.143
+          ],
+          [
+            123.388,
+            1.059,
+            0.0,
+            0.0,
+            0.0,
+            0.312
+          ],
+          [
+            124.445,
+            1.056,
+            0.0,
+            0.0,
+            0.0,
+            0.066
+          ],
+          [
+            125.495,
+            1.051,
+            0.0,
+            0.0,
+            0.0,
+            0.105
+          ],
+          [
+            126.548,
+            1.053,
+            0.085,
+            0.085,
+            0.0,
+            0.408
+          ],
+          [
+            127.608,
+            1.06,
+            0.0,
+            0.0,
+            0.0,
+            0.651
+          ],
+          [
+            128.675,
+            1.068,
+            0.0,
+            0.0,
+            0.0,
+            0.29
+          ],
+          [
+            129.729,
+            1.054,
+            0.0,
+            0.0,
+            0.0,
+            0.94
+          ],
+          [
+            130.809,
+            1.08,
+            0.0,
+            0.0,
+            0.0,
+            0.389
+          ],
+          [
+            131.864,
+            1.055,
+            0.0,
+            0.0,
+            0.0,
+            0.152
+          ],
+          [
+            132.925,
+            1.061,
+            0.0,
+            0.0,
+            0.0,
+            0.189
+          ]
+        ],
+        "loadgen_start_s": 111.818
+      },
+      "sampler": {
+        "harness_cores": 0.009,
+        "ps_children_cores": 0.038,
+        "ps_calls": 121
+      },
+      "logs_replay_identical": [
+        true,
+        true,
+        true
+      ],
+      "client": "cb1sleep",
+      "block": 1,
+      "seq": 4,
+      "replaces": null,
+      "void": false,
+      "decision": {
+        "sound": true,
+        "quiet": true,
+        "void": false,
+        "fields": {
+          "cool_down_cpubusy": 0.3,
+          "quiet_gate_met": true,
+          "foreign_cores": 0.23,
+          "foreign_max_process_cores": 0.07,
+          "indexing_cores": 0.004,
+          "ac_power": true
+        }
+      }
+    },
+    {
+      "arm": "echo",
+      "run": 1,
+      "wall_s": 21.127,
+      "loadgen": {
+        "mode": "stream",
+        "wait": "sleep",
+        "binary_client": "none",
+        "binary_tick_us": 0.0,
+        "binary_sends": 0,
+        "pace": "symbol",
+        "stream_client": "callback",
+        "stream_pacers": 3,
+        "stream_channels": "per-target",
+        "targets": 3,
+        "workers": 24,
+        "messages": 3000000,
+        "warmup": 30000,
+        "offered_rate": 150000.0,
+        "achieved_rate": 149424.559179,
+        "seconds": 20.077021,
+        "start_unix_ns": 1798571041268044500,
+        "end_unix_ns": 1798571061345065416,
+        "start_steady_ns": 2249131786724625,
+        "errors": 0,
+        "status_frames": 0,
+        "streams_failed": 0,
+        "binary_stalled_connections": 0,
+        "binary_send_stalled_connections": 0,
+        "events": 0,
+        "trades": 0,
+        "rejects": 0,
+        "max_behind_schedule_ns": 16272083,
+        "connect_ns": 0,
+        "loops": 1,
+        "accepted": 0,
+        "rtt": {
+          "p50_ns": 180224,
+          "p90_ns": 311296,
+          "p99_ns": 557056,
+          "p999_ns": 1015808,
+          "max_ns": 2951792,
+          "mean_ns": 208575.1,
+          "count": 2970000
+        },
+        "response_time": {
+          "p50_ns": 262144,
+          "p90_ns": 425984,
+          "p99_ns": 688128,
+          "p999_ns": 1245184,
+          "max_ns": 3983458,
+          "mean_ns": 293569.9,
+          "count": 2970000
+        }
+      },
+      "shard_cpu_s": [
+        34.73,
+        35.07,
+        34.96
+      ],
+      "shard_cores": [
+        1.644,
+        1.66,
+        1.655
+      ],
+      "loadgen_thread_cores": [
+        0.277,
+        0.274,
+        0.274,
+        0.273
+      ],
+      "loadgen_threads": 17,
+      "loadgen_cores": 3.257,
+      "loadgen_cpu_samples": 20,
+      "loadgen_thread_cores_sum": 3.316,
+      "shard_thread_cores": [
+        [
+          0.189,
+          0.189,
+          0.189,
+          0.189
+        ],
+        [
+          0.192,
+          0.191,
+          0.191,
+          0.191
+        ],
+        [
+          0.191,
+          0.191,
+          0.19,
+          0.189
+        ]
+      ],
+      "shard_threads": [
+        19,
+        19,
+        19
+      ],
+      "spotlight": {
+        "cores": 0.002,
+        "processes": 4
+      },
+      "foreign": {
+        "cores": 0.211,
+        "by_category": {
+          "browser": 0.006,
+          "claude": 0.016,
+          "other": 0.139,
+          "python": 0.047,
+          "spotlight": 0.002,
+          "windowserver": 0.001
+        },
+        "max_process_cores": 0.046,
+        "max_process_category": "python",
+        "interval_max_total_cores": 0.726,
+        "interval_max_process_cores": 0.613,
+        "samples": 21,
+        "seconds": 21.126
+      },
+      "public_servers": {
+        "8790": {
+          "pids": [
+            18345
+          ],
+          "cores": 0.0
+        },
+        "8000": {
+          "pids": [
+            75393
+          ],
+          "cores": 0.0
+        }
+      },
+      "cool_down": {
+        "waited_s": 1.7,
+        "cpubusy": 0.3,
+        "limit": 0.5,
+        "cap_s": 600.0,
+        "quiet_gate_met": true
+      },
+      "machine_before": {
+        "time": "2026-12-29T19:03:59Z",
+        "cpubusy": 0.8,
+        "load_1m": 11.69,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "7.8 102096 python",
+          "2.3 42160 other",
+          "1.4 156512 other",
+          "0.6 90912 other",
+          "0.4 338848 browser",
+          "0.3 2320 other",
+          "0.3 515600 claude",
+          "0.3 976 other",
+          "0.3 248608 claude",
+          "0.2 7808 other"
+        ],
+        "memory_free_pct": 60,
+        "swap": "total = 5120.00M  used = 4465.62M  free = 654.38M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "machine_after": {
+        "time": "2026-12-29T19:04:22Z",
+        "cpubusy": 0.4,
+        "load_1m": 12.45,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "16.9 143648 other",
+          "16.2 143632 other",
+          "16.1 143632 other",
+          "7.2 91200 other",
+          "6.6 102096 python",
+          "4.6 5248 other",
+          "2.3 66160 browser",
+          "1.7 42160 other",
+          "1.4 248976 claude",
+          "0.8 27136 other"
+        ],
+        "memory_free_pct": 61,
+        "swap": "total = 5120.00M  used = 4465.62M  free = 654.38M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "indexing": {
+        "parts_cores": {
+          "file_indexing": 0.002,
+          "app_content": 0.0
+        },
+        "series_fields": [
+          "t_s",
+          "interval_s",
+          "indexing_cores",
+          "file_indexing_cores",
+          "app_content_cores",
+          "foreign_cores"
+        ],
+        "series": [
+          [
+            140.105,
+            1.039,
+            0.0,
+            0.0,
+            0.0,
+            0.289
+          ],
+          [
+            141.161,
+            1.057,
+            0.0,
+            0.0,
+            0.0,
+            0.132
+          ],
+          [
+            142.209,
+            1.047,
+            0.0,
+            0.0,
+            0.0,
+            0.315
+          ],
+          [
+            143.258,
+            1.049,
+            0.0,
+            0.0,
+            0.0,
+            0.667
+          ],
+          [
+            144.315,
+            1.057,
+            0.0,
+            0.0,
+            0.0,
+            0.085
+          ],
+          [
+            145.374,
+            1.059,
+            0.009,
+            0.009,
+            0.0,
+            0.076
+          ],
+          [
+            146.424,
+            1.051,
+            0.0,
+            0.0,
+            0.0,
+            0.124
+          ],
+          [
+            147.472,
+            1.048,
+            0.0,
+            0.0,
+            0.0,
+            0.134
+          ],
+          [
+            148.524,
+            1.052,
+            0.0,
+            0.0,
+            0.0,
+            0.095
+          ],
+          [
+            149.581,
+            1.057,
+            0.0,
+            0.0,
+            0.0,
+            0.114
+          ],
+          [
+            150.635,
+            1.053,
+            0.0,
+            0.0,
+            0.0,
+            0.133
+          ],
+          [
+            151.703,
+            1.069,
+            0.019,
+            0.019,
+            0.0,
+            0.187
+          ],
+          [
+            152.753,
+            1.049,
+            0.0,
+            0.0,
+            0.0,
+            0.143
+          ],
+          [
+            153.804,
+            1.052,
+            0.0,
+            0.0,
+            0.0,
+            0.095
+          ],
+          [
+            154.868,
+            1.064,
+            0.0,
+            0.0,
+            0.0,
+            0.141
+          ],
+          [
+            155.919,
+            1.051,
+            0.0,
+            0.0,
+            0.0,
+            0.124
+          ],
+          [
+            157.002,
+            1.083,
+            0.0,
+            0.0,
+            0.0,
+            0.138
+          ],
+          [
+            158.06,
+            1.058,
+            0.0,
+            0.0,
+            0.0,
+            0.085
+          ],
+          [
+            159.12,
+            1.06,
+            0.0,
+            0.0,
+            0.0,
+            0.726
+          ],
+          [
+            160.192,
+            1.072,
+            0.009,
+            0.009,
+            0.0,
+            0.411
+          ]
+        ],
+        "loadgen_start_s": 139.065
+      },
+      "sampler": {
+        "harness_cores": 0.009,
+        "ps_children_cores": 0.0391,
+        "ps_calls": 121
+      },
+      "client": "cb1sleep",
+      "block": 1,
+      "seq": 5,
+      "replaces": null,
+      "void": false,
+      "decision": {
+        "sound": true,
+        "quiet": true,
+        "void": false,
+        "fields": {
+          "cool_down_cpubusy": 0.3,
+          "quiet_gate_met": true,
+          "foreign_cores": 0.211,
+          "foreign_max_process_cores": 0.046,
+          "indexing_cores": 0.002,
+          "ac_power": true
+        }
+      }
+    },
+    {
+      "arm": "echo",
+      "run": 1,
+      "wall_s": 21.245,
+      "loadgen": {
+        "mode": "stream",
+        "wait": "spin",
+        "binary_client": "none",
+        "binary_tick_us": 0.0,
+        "binary_sends": 0,
+        "pace": "symbol",
+        "stream_client": "callback",
+        "stream_pacers": 3,
+        "stream_channels": "per-target",
+        "targets": 3,
+        "workers": 24,
+        "messages": 3000000,
+        "warmup": 30000,
+        "offered_rate": 150000.0,
+        "achieved_rate": 149425.212877,
+        "seconds": 20.076933,
+        "start_unix_ns": 1798571067919432958,
+        "end_unix_ns": 1798571087996366042,
+        "start_steady_ns": 2249158437962041,
+        "errors": 0,
+        "status_frames": 0,
+        "streams_failed": 0,
+        "binary_stalled_connections": 0,
+        "binary_send_stalled_connections": 0,
+        "events": 0,
+        "trades": 0,
+        "rejects": 0,
+        "max_behind_schedule_ns": 4696292,
+        "connect_ns": 0,
+        "loops": 1,
+        "accepted": 0,
+        "rtt": {
+          "p50_ns": 221184,
+          "p90_ns": 425984,
+          "p99_ns": 753664,
+          "p999_ns": 1376256,
+          "max_ns": 3986333,
+          "mean_ns": 258363.3,
+          "count": 2970000
+        },
+        "response_time": {
+          "p50_ns": 262144,
+          "p90_ns": 557056,
+          "p99_ns": 1114112,
+          "p999_ns": 2228224,
+          "max_ns": 5449917,
+          "mean_ns": 330492.1,
+          "count": 2970000
+        }
+      },
+      "shard_cpu_s": [
+        29.61,
+        29.8,
+        29.75
+      ],
+      "shard_cores": [
+        1.394,
+        1.403,
+        1.4
+      ],
+      "loadgen_thread_cores": [
+        0.802,
+        0.723,
+        0.709,
+        0.221
+      ],
+      "loadgen_threads": 18,
+      "loadgen_cores": 4.335,
+      "loadgen_cpu_samples": 20,
+      "loadgen_thread_cores_sum": 4.431,
+      "shard_thread_cores": [
+        [
+          0.162,
+          0.161,
+          0.161,
+          0.16
+        ],
+        [
+          0.162,
+          0.162,
+          0.162,
+          0.161
+        ],
+        [
+          0.162,
+          0.162,
+          0.161,
+          0.161
+        ]
+      ],
+      "shard_threads": [
+        19,
+        19,
+        19
+      ],
+      "spotlight": {
+        "cores": 0.005,
+        "processes": 4
+      },
+      "foreign": {
+        "cores": 0.214,
+        "by_category": {
+          "browser": 0.008,
+          "claude": 0.016,
+          "other": 0.102,
+          "python": 0.083,
+          "spotlight": 0.005,
+          "windowserver": 0.0
+        },
+        "max_process_cores": 0.061,
+        "max_process_category": "python",
+        "interval_max_total_cores": 0.733,
+        "interval_max_process_cores": 0.619,
+        "samples": 21,
+        "seconds": 21.244
+      },
+      "public_servers": {
+        "8790": {
+          "pids": [
+            18345
+          ],
+          "cores": 0.0
+        },
+        "8000": {
+          "pids": [
+            75393
+          ],
+          "cores": 0.0
+        }
+      },
+      "cool_down": {
+        "waited_s": 1.7,
+        "cpubusy": 0.4,
+        "limit": 0.5,
+        "cap_s": 600.0,
+        "quiet_gate_met": true
+      },
+      "machine_before": {
+        "time": "2026-12-29T19:04:25Z",
+        "cpubusy": 0.4,
+        "load_1m": 11.53,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "11.8 102096 python",
+          "2.4 42128 other",
+          "1.0 14448 other",
+          "0.9 16992 other",
+          "0.4 33872 other",
+          "0.4 241520 claude",
+          "0.4 204352 claude",
+          "0.3 32912 python",
+          "0.3 516000 claude",
+          "0.3 976 other"
+        ],
+        "memory_free_pct": 61,
+        "swap": "total = 5120.00M  used = 4465.62M  free = 654.38M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "machine_after": {
+        "time": "2026-12-29T19:04:48Z",
+        "cpubusy": 0.4,
+        "load_1m": 12.26,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "8.8 143376 other",
+          "8.8 143408 other",
+          "8.4 143408 other",
+          "7.3 104032 python",
+          "3.6 157920 other",
+          "2.6 42144 other",
+          "2.0 28944 other",
+          "1.3 32912 python",
+          "0.9 33984 other",
+          "0.7 21856 other"
+        ],
+        "memory_free_pct": 61,
+        "swap": "total = 5120.00M  used = 4465.62M  free = 654.38M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "indexing": {
+        "parts_cores": {
+          "file_indexing": 0.005,
+          "app_content": 0.0
+        },
+        "series_fields": [
+          "t_s",
+          "interval_s",
+          "indexing_cores",
+          "file_indexing_cores",
+          "app_content_cores",
+          "foreign_cores"
+        ],
+        "series": [
+          [
+            166.76,
+            1.04,
+            0.01,
+            0.0,
+            0.01,
+            0.682
+          ],
+          [
+            167.824,
+            1.064,
+            0.0,
+            0.0,
+            0.0,
+            0.188
+          ],
+          [
+            168.879,
+            1.055,
+            0.076,
+            0.076,
+            0.0,
+            0.218
+          ],
+          [
+            169.957,
+            1.078,
+            0.0,
+            0.0,
+            0.0,
+            0.065
+          ],
+          [
+            171.041,
+            1.084,
+            0.0,
+            0.0,
+            0.0,
+            0.102
+          ],
+          [
+            172.117,
+            1.076,
+            0.0,
+            0.0,
+            0.0,
+            0.111
+          ],
+          [
+            173.173,
+            1.056,
+            0.0,
+            0.0,
+            0.0,
+            0.066
+          ],
+          [
+            174.239,
+            1.066,
+            0.0,
+            0.0,
+            0.0,
+            0.291
+          ],
+          [
+            175.29,
+            1.051,
+            0.0,
+            0.0,
+            0.0,
+            0.733
+          ],
+          [
+            176.37,
+            1.08,
+            0.0,
+            0.0,
+            0.0,
+            0.12
+          ],
+          [
+            177.423,
+            1.053,
+            0.0,
+            0.0,
+            0.0,
+            0.142
+          ],
+          [
+            178.489,
+            1.066,
+            0.0,
+            0.0,
+            0.0,
+            0.084
+          ],
+          [
+            179.545,
+            1.057,
+            0.0,
+            0.0,
+            0.0,
+            0.161
+          ],
+          [
+            180.616,
+            1.071,
+            0.009,
+            0.009,
+            0.0,
+            0.317
+          ],
+          [
+            181.671,
+            1.054,
+            0.0,
+            0.0,
+            0.0,
+            0.275
+          ],
+          [
+            182.725,
+            1.054,
+            0.0,
+            0.0,
+            0.0,
+            0.133
+          ],
+          [
+            183.791,
+            1.066,
+            0.0,
+            0.0,
+            0.0,
+            0.169
+          ],
+          [
+            184.845,
+            1.054,
+            0.0,
+            0.0,
+            0.0,
+            0.142
+          ],
+          [
+            185.901,
+            1.056,
+            0.0,
+            0.0,
+            0.0,
+            0.104
+          ],
+          [
+            186.964,
+            1.063,
+            0.009,
+            0.009,
+            0.0,
+            0.198
+          ]
+        ],
+        "loadgen_start_s": 165.718
+      },
+      "sampler": {
+        "harness_cores": 0.009,
+        "ps_children_cores": 0.0437,
+        "ps_calls": 121
+      },
+      "client": "cb1conn",
+      "block": 1,
+      "seq": 6,
+      "replaces": null,
+      "void": false,
+      "decision": {
+        "sound": true,
+        "quiet": true,
+        "void": false,
+        "fields": {
+          "cool_down_cpubusy": 0.4,
+          "quiet_gate_met": true,
+          "foreign_cores": 0.214,
+          "foreign_max_process_cores": 0.061,
+          "indexing_cores": 0.005,
+          "ac_power": true
+        }
+      }
+    },
+    {
+      "arm": "engine",
+      "run": 1,
+      "wall_s": 21.331,
+      "loadgen": {
+        "mode": "stream",
+        "wait": "spin",
+        "binary_client": "none",
+        "binary_tick_us": 0.0,
+        "binary_sends": 0,
+        "pace": "symbol",
+        "stream_client": "callback",
+        "stream_pacers": 3,
+        "stream_channels": "per-target",
+        "targets": 3,
+        "workers": 24,
+        "messages": 3000000,
+        "warmup": 30000,
+        "offered_rate": 150000.0,
+        "achieved_rate": 149424.572821,
+        "seconds": 20.077019,
+        "start_unix_ns": 1798571094755081709,
+        "end_unix_ns": 1798571114832100792,
+        "start_steady_ns": 2249185273578500,
+        "errors": 0,
+        "status_frames": 0,
+        "streams_failed": 0,
+        "binary_stalled_connections": 0,
+        "binary_send_stalled_connections": 0,
+        "events": 3527360,
+        "trades": 453018,
+        "rejects": 0,
+        "max_behind_schedule_ns": 12771750,
+        "connect_ns": 0,
+        "loops": 1,
+        "accepted": 2190669,
+        "rtt": {
+          "p50_ns": 253952,
+          "p90_ns": 557056,
+          "p99_ns": 1245184,
+          "p999_ns": 2752512,
+          "max_ns": 7729458,
+          "mean_ns": 325880.7,
+          "count": 2970000
+        },
+        "response_time": {
+          "p50_ns": 344064,
+          "p90_ns": 819200,
+          "p99_ns": 2228224,
+          "p999_ns": 4980736,
+          "max_ns": 9630000,
+          "mean_ns": 464627.2,
+          "count": 2970000
+        }
+      },
+      "shard_cpu_s": [
+        30.24,
+        30.72,
+        30.47
+      ],
+      "shard_cores": [
+        1.418,
+        1.44,
+        1.428
+      ],
+      "loadgen_thread_cores": [
+        0.743,
+        0.655,
+        0.637,
+        0.229
+      ],
+      "loadgen_threads": 17,
+      "loadgen_cores": 4.026,
+      "loadgen_cpu_samples": 20,
+      "loadgen_thread_cores_sum": 4.094,
+      "shard_thread_cores": [
+        [
+          0.165,
+          0.165,
+          0.164,
+          0.164
+        ],
+        [
+          0.168,
+          0.167,
+          0.167,
+          0.167
+        ],
+        [
+          0.167,
+          0.166,
+          0.165,
+          0.165
+        ]
+      ],
+      "shard_threads": [
+        19,
+        19,
+        19
+      ],
+      "spotlight": {
+        "cores": 0.347,
+        "processes": 5
+      },
+      "foreign": {
+        "cores": 0.521,
+        "by_category": {
+          "browser": 0.006,
+          "claude": 0.01,
+          "other": 0.106,
+          "python": 0.05,
+          "spotlight": 0.347,
+          "windowserver": 0.001
+        },
+        "max_process_cores": 0.345,
+        "max_process_category": "spotlight",
+        "interval_max_total_cores": 1.88,
+        "interval_max_process_cores": 1.621,
+        "samples": 21,
+        "seconds": 21.33
+      },
+      "public_servers": {
+        "8790": {
+          "pids": [
+            18345
+          ],
+          "cores": 0.0
+        },
+        "8000": {
+          "pids": [
+            75393
+          ],
+          "cores": 0.0
+        }
+      },
+      "cool_down": {
+        "waited_s": 1.7,
+        "cpubusy": 0.5,
+        "limit": 0.5,
+        "cap_s": 600.0,
+        "quiet_gate_met": true
+      },
+      "machine_before": {
+        "time": "2026-12-29T19:04:52Z",
+        "cpubusy": 0.5,
+        "load_1m": 12.26,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "62.8 4064 other",
+          "4.4 104032 python",
+          "1.5 42176 other",
+          "0.8 9776 other",
+          "0.4 2464 other",
+          "0.4 65584 browser",
+          "0.3 8448 other",
+          "0.3 244896 claude",
+          "0.3 32928 python",
+          "0.2 2640 other"
+        ],
+        "memory_free_pct": 61,
+        "swap": "total = 5120.00M  used = 4465.62M  free = 654.38M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "machine_after": {
+        "time": "2026-12-29T19:05:15Z",
+        "cpubusy": 0.4,
+        "load_1m": 12.82,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "16.8 104032 python",
+          "6.3 168784 other",
+          "6.2 168896 other",
+          "6.2 168816 other",
+          "2.6 42160 other",
+          "1.3 32944 python",
+          "0.4 205264 claude",
+          "0.3 93088 other",
+          "0.2 213376 claude",
+          "0.2 241344 claude"
+        ],
+        "memory_free_pct": 61,
+        "swap": "total = 5120.00M  used = 4465.62M  free = 654.38M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "indexing": {
+        "parts_cores": {
+          "file_indexing": 0.002,
+          "app_content": 0.345
+        },
+        "series_fields": [
+          "t_s",
+          "interval_s",
+          "indexing_cores",
+          "file_indexing_cores",
+          "app_content_cores",
+          "foreign_cores"
+        ],
+        "series": [
+          [
+            193.598,
+            1.041,
+            0.0,
+            0.0,
+            0.0,
+            0.077
+          ],
+          [
+            194.677,
+            1.08,
+            0.0,
+            0.0,
+            0.0,
+            0.065
+          ],
+          [
+            195.747,
+            1.07,
+            0.0,
+            0.0,
+            0.0,
+            0.093
+          ],
+          [
+            196.808,
+            1.061,
+            0.0,
+            0.0,
+            0.0,
+            0.151
+          ],
+          [
+            197.884,
+            1.076,
+            0.019,
+            0.019,
+            0.0,
+            0.149
+          ],
+          [
+            198.941,
+            1.057,
+            0.0,
+            0.0,
+            0.0,
+            0.237
+          ],
+          [
+            199.997,
+            1.056,
+            0.0,
+            0.0,
+            0.0,
+            0.18
+          ],
+          [
+            201.073,
+            1.076,
+            0.0,
+            0.0,
+            0.0,
+            0.149
+          ],
+          [
+            202.125,
+            1.052,
+            0.0,
+            0.0,
+            0.0,
+            0.114
+          ],
+          [
+            203.177,
+            1.052,
+            0.019,
+            0.019,
+            0.0,
+            0.114
+          ],
+          [
+            204.24,
+            1.064,
+            0.009,
+            0.009,
+            0.0,
+            0.113
+          ],
+          [
+            205.288,
+            1.048,
+            0.0,
+            0.0,
+            0.0,
+            0.086
+          ],
+          [
+            206.347,
+            1.059,
+            0.057,
+            0.0,
+            0.057,
+            0.604
+          ],
+          [
+            207.416,
+            1.069,
+            1.122,
+            0.0,
+            1.122,
+            1.88
+          ],
+          [
+            208.481,
+            1.065,
+            1.24,
+            0.0,
+            1.24,
+            1.38
+          ],
+          [
+            209.565,
+            1.084,
+            1.153,
+            0.0,
+            1.153,
+            1.273
+          ],
+          [
+            210.664,
+            1.099,
+            1.392,
+            0.0,
+            1.392,
+            1.501
+          ],
+          [
+            211.743,
+            1.079,
+            1.621,
+            0.0,
+            1.621,
+            1.705
+          ],
+          [
+            212.814,
+            1.071,
+            0.233,
+            0.0,
+            0.233,
+            0.327
+          ],
+          [
+            213.887,
+            1.072,
+            0.0,
+            0.0,
+            0.0,
+            0.14
+          ]
+        ],
+        "loadgen_start_s": 192.556
+      },
+      "sampler": {
+        "harness_cores": 0.009,
+        "ps_children_cores": 0.0431,
+        "ps_calls": 121
+      },
+      "logs_replay_identical": [
+        true,
+        true,
+        true
+      ],
+      "client": "cb1conn",
+      "block": 1,
+      "seq": 7,
+      "replaces": null,
+      "void": true,
+      "decision": {
+        "sound": true,
+        "quiet": false,
+        "void": true,
+        "fields": {
+          "cool_down_cpubusy": 0.5,
+          "quiet_gate_met": true,
+          "foreign_cores": 0.521,
+          "foreign_max_process_cores": 0.345,
+          "indexing_cores": 0.347,
+          "ac_power": true
+        }
+      }
+    },
+    {
+      "arm": "engine",
+      "run": 2,
+      "wall_s": 21.248,
+      "loadgen": {
+        "mode": "stream",
+        "wait": "spin",
+        "binary_client": "none",
+        "binary_tick_us": 0.0,
+        "binary_sends": 0,
+        "pace": "symbol",
+        "stream_client": "callback",
+        "stream_pacers": 3,
+        "stream_channels": "per-target",
+        "targets": 3,
+        "workers": 24,
+        "messages": 3000000,
+        "warmup": 30000,
+        "offered_rate": 150000.0,
+        "achieved_rate": 149424.587699,
+        "seconds": 20.077017,
+        "start_unix_ns": 1798571122200497791,
+        "end_unix_ns": 1798571142277514875,
+        "start_steady_ns": 2249212718909541,
+        "errors": 0,
+        "status_frames": 0,
+        "streams_failed": 0,
+        "binary_stalled_connections": 0,
+        "binary_send_stalled_connections": 0,
+        "events": 3527360,
+        "trades": 453018,
+        "rejects": 0,
+        "max_behind_schedule_ns": 13427959,
+        "connect_ns": 0,
+        "loops": 1,
+        "accepted": 2190669,
+        "rtt": {
+          "p50_ns": 253952,
+          "p90_ns": 524288,
+          "p99_ns": 1114112,
+          "p999_ns": 2490368,
+          "max_ns": 7844042,
+          "mean_ns": 321013.2,
+          "count": 2970000
+        },
+        "response_time": {
+          "p50_ns": 327680,
+          "p90_ns": 753664,
+          "p99_ns": 1769472,
+          "p999_ns": 3801088,
+          "max_ns": 9943542,
+          "mean_ns": 432457.3,
+          "count": 2970000
+        }
+      },
+      "shard_cpu_s": [
+        31.19,
+        31.24,
+        31.05
+      ],
+      "shard_cores": [
+        1.468,
+        1.47,
+        1.461
+      ],
+      "loadgen_thread_cores": [
+        0.776,
+        0.681,
+        0.679,
+        0.23
+      ],
+      "loadgen_threads": 17,
+      "loadgen_cores": 4.104,
+      "loadgen_cpu_samples": 20,
+      "loadgen_thread_cores_sum": 4.181,
+      "shard_thread_cores": [
+        [
+          0.17,
+          0.17,
+          0.17,
+          0.169
+        ],
+        [
+          0.171,
+          0.17,
+          0.17,
+          0.17
+        ],
+        [
+          0.17,
+          0.168,
+          0.168,
+          0.168
+        ]
+      ],
+      "shard_threads": [
+        19,
+        19,
+        19
+      ],
+      "spotlight": {
+        "cores": 0.001,
+        "processes": 2
+      },
+      "foreign": {
+        "cores": 0.289,
+        "by_category": {
+          "browser": 0.026,
+          "claude": 0.012,
+          "ollama": 0.0,
+          "other": 0.133,
+          "python": 0.116,
+          "spotlight": 0.001
+        },
+        "max_process_cores": 0.072,
+        "max_process_category": "python",
+        "interval_max_total_cores": 1.086,
+        "interval_max_process_cores": 0.801,
+        "samples": 21,
+        "seconds": 21.247
+      },
+      "public_servers": {
+        "8790": {
+          "pids": [
+            18345
+          ],
+          "cores": 0.0
+        },
+        "8000": {
+          "pids": [
+            75393
+          ],
+          "cores": 0.0
+        }
+      },
+      "cool_down": {
+        "waited_s": 1.7,
+        "cpubusy": 0.5,
+        "limit": 0.5,
+        "cap_s": 600.0,
+        "quiet_gate_met": true
+      },
+      "machine_before": {
+        "time": "2026-12-29T19:05:19Z",
+        "cpubusy": 0.4,
+        "load_1m": 11.87,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "11.1 104032 python",
+          "2.7 42160 other",
+          "1.6 16992 other",
+          "1.3 517360 claude",
+          "0.9 58896 browser",
+          "0.7 213392 claude",
+          "0.6 242512 claude",
+          "0.6 27184 other",
+          "0.5 249456 claude",
+          "0.3 157440 other"
+        ],
+        "memory_free_pct": 61,
+        "swap": "total = 5120.00M  used = 4465.62M  free = 654.38M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "machine_after": {
+        "time": "2026-12-29T19:05:43Z",
+        "cpubusy": 0.3,
+        "load_1m": 14.21,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "14.2 201152 browser",
+          "10.9 168752 other",
+          "10.6 168656 other",
+          "10.4 168736 other",
+          "7.5 104032 python",
+          "2.1 42160 other",
+          "1.8 249376 claude",
+          "0.5 29072 other",
+          "0.5 342960 browser",
+          "0.4 157376 other"
+        ],
+        "memory_free_pct": 61,
+        "swap": "total = 5120.00M  used = 4465.62M  free = 654.38M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "indexing": {
+        "parts_cores": {
+          "file_indexing": 0.001,
+          "app_content": 0.0
+        },
+        "series_fields": [
+          "t_s",
+          "interval_s",
+          "indexing_cores",
+          "file_indexing_cores",
+          "app_content_cores",
+          "foreign_cores"
+        ],
+        "series": [
+          [
+            221.032,
+            1.041,
+            0.01,
+            0.01,
+            0.0,
+            0.154
+          ],
+          [
+            222.09,
+            1.059,
+            0.0,
+            0.0,
+            0.0,
+            0.094
+          ],
+          [
+            223.149,
+            1.059,
+            0.0,
+            0.0,
+            0.0,
+            1.086
+          ],
+          [
+            224.212,
+            1.063,
+            0.0,
+            0.0,
+            0.0,
+            0.207
+          ],
+          [
+            225.262,
+            1.05,
+            0.01,
+            0.01,
+            0.0,
+            0.076
+          ],
+          [
+            226.344,
+            1.082,
+            0.0,
+            0.0,
+            0.0,
+            0.092
+          ],
+          [
+            227.421,
+            1.077,
+            0.0,
+            0.0,
+            0.0,
+            0.121
+          ],
+          [
+            228.472,
+            1.051,
+            0.0,
+            0.0,
+            0.0,
+            0.133
+          ],
+          [
+            229.553,
+            1.081,
+            0.0,
+            0.0,
+            0.0,
+            0.102
+          ],
+          [
+            230.605,
+            1.051,
+            0.0,
+            0.0,
+            0.0,
+            0.143
+          ],
+          [
+            231.674,
+            1.07,
+            0.0,
+            0.0,
+            0.0,
+            0.065
+          ],
+          [
+            232.733,
+            1.058,
+            0.0,
+            0.0,
+            0.0,
+            0.709
+          ],
+          [
+            233.794,
+            1.061,
+            0.0,
+            0.0,
+            0.0,
+            0.895
+          ],
+          [
+            234.858,
+            1.064,
+            0.0,
+            0.0,
+            0.0,
+            0.141
+          ],
+          [
+            235.913,
+            1.055,
+            0.0,
+            0.0,
+            0.0,
+            0.085
+          ],
+          [
+            236.972,
+            1.059,
+            0.0,
+            0.0,
+            0.0,
+            0.113
+          ],
+          [
+            238.033,
+            1.061,
+            0.0,
+            0.0,
+            0.0,
+            0.132
+          ],
+          [
+            239.084,
+            1.051,
+            0.0,
+            0.0,
+            0.0,
+            0.485
+          ],
+          [
+            240.153,
+            1.068,
+            0.0,
+            0.0,
+            0.0,
+            0.543
+          ],
+          [
+            241.238,
+            1.086,
+            0.0,
+            0.0,
+            0.0,
+            0.396
+          ]
+        ],
+        "loadgen_start_s": 219.99
+      },
+      "sampler": {
+        "harness_cores": 0.009,
+        "ps_children_cores": 0.044,
+        "ps_calls": 121
+      },
+      "logs_replay_identical": [
+        true,
+        true,
+        true
+      ],
+      "client": "cb1conn",
+      "block": 2,
+      "seq": 8,
+      "replaces": null,
+      "void": false,
+      "decision": {
+        "sound": true,
+        "quiet": true,
+        "void": false,
+        "fields": {
+          "cool_down_cpubusy": 0.5,
+          "quiet_gate_met": true,
+          "foreign_cores": 0.289,
+          "foreign_max_process_cores": 0.072,
+          "indexing_cores": 0.001,
+          "ac_power": true
+        }
+      }
+    },
+    {
+      "arm": "echo",
+      "run": 2,
+      "wall_s": 21.272,
+      "loadgen": {
+        "mode": "stream",
+        "wait": "spin",
+        "binary_client": "none",
+        "binary_tick_us": 0.0,
+        "binary_sends": 0,
+        "pace": "symbol",
+        "stream_client": "callback",
+        "stream_pacers": 3,
+        "stream_channels": "per-target",
+        "targets": 3,
+        "workers": 24,
+        "messages": 3000000,
+        "warmup": 30000,
+        "offered_rate": 150000.0,
+        "achieved_rate": 149424.089986,
+        "seconds": 20.077084,
+        "start_unix_ns": 1798571149539596708,
+        "end_unix_ns": 1798571169616680666,
+        "start_steady_ns": 2249240057867333,
+        "errors": 0,
+        "status_frames": 0,
+        "streams_failed": 0,
+        "binary_stalled_connections": 0,
+        "binary_send_stalled_connections": 0,
+        "events": 0,
+        "trades": 0,
+        "rejects": 0,
+        "max_behind_schedule_ns": 11562458,
+        "connect_ns": 0,
+        "loops": 1,
+        "accepted": 0,
+        "rtt": {
+          "p50_ns": 221184,
+          "p90_ns": 425984,
+          "p99_ns": 786432,
+          "p999_ns": 1507328,
+          "max_ns": 7509750,
+          "mean_ns": 259501.4,
+          "count": 2970000
+        },
+        "response_time": {
+          "p50_ns": 262144,
+          "p90_ns": 557056,
+          "p99_ns": 1179648,
+          "p999_ns": 2490368,
+          "max_ns": 11872208,
+          "mean_ns": 334092.4,
+          "count": 2970000
+        }
+      },
+      "shard_cpu_s": [
+        29.52,
+        29.8,
+        29.79
+      ],
+      "shard_cores": [
+        1.388,
+        1.401,
+        1.4
+      ],
+      "loadgen_thread_cores": [
+        0.808,
+        0.73,
+        0.725,
+        0.238
+      ],
+      "loadgen_threads": 17,
+      "loadgen_cores": 4.309,
+      "loadgen_cpu_samples": 20,
+      "loadgen_thread_cores_sum": 4.395,
+      "shard_thread_cores": [
+        [
+          0.16,
+          0.16,
+          0.16,
+          0.159
+        ],
+        [
+          0.163,
+          0.162,
+          0.162,
+          0.162
+        ],
+        [
+          0.163,
+          0.163,
+          0.163,
+          0.162
+        ]
+      ],
+      "shard_threads": [
+        19,
+        19,
+        19
+      ],
+      "spotlight": {
+        "cores": 0.008,
+        "processes": 5
+      },
+      "foreign": {
+        "cores": 0.2,
+        "by_category": {
+          "browser": 0.008,
+          "claude": 0.02,
+          "other": 0.121,
+          "photos": 0.0,
+          "python": 0.041,
+          "spotlight": 0.008,
+          "windowserver": 0.002
+        },
+        "max_process_cores": 0.041,
+        "max_process_category": "python",
+        "interval_max_total_cores": 0.552,
+        "interval_max_process_cores": 0.495,
+        "samples": 21,
+        "seconds": 21.271
+      },
+      "public_servers": {
+        "8790": {
+          "pids": [
+            18345
+          ],
+          "cores": 0.0
+        },
+        "8000": {
+          "pids": [
+            75393
+          ],
+          "cores": 0.0
+        }
+      },
+      "cool_down": {
+        "waited_s": 1.7,
+        "cpubusy": 0.5,
+        "limit": 0.5,
+        "cap_s": 600.0,
+        "quiet_gate_met": true
+      },
+      "machine_before": {
+        "time": "2026-12-29T19:05:47Z",
+        "cpubusy": 0.5,
+        "load_1m": 13.47,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "5.5 104032 python",
+          "1.5 42176 other",
+          "1.2 17040 other",
+          "1.2 55360 other",
+          "1.0 241344 claude",
+          "0.7 515888 claude",
+          "0.6 209840 claude",
+          "0.4 14768 other",
+          "0.4 93232 other",
+          "0.4 99376 claude"
+        ],
+        "memory_free_pct": 61,
+        "swap": "total = 5120.00M  used = 4465.62M  free = 654.38M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "machine_after": {
+        "time": "2026-12-29T19:06:10Z",
+        "cpubusy": 0.4,
+        "load_1m": 14.7,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "6.9 143568 other",
+          "6.5 143568 other",
+          "6.5 143600 other",
+          "5.7 104032 python",
+          "2.4 200032 python",
+          "1.7 41872 other",
+          "0.6 2240 other",
+          "0.5 241168 claude",
+          "0.4 242512 claude",
+          "0.4 976 other"
+        ],
+        "memory_free_pct": 61,
+        "swap": "total = 5120.00M  used = 4465.62M  free = 654.38M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "indexing": {
+        "parts_cores": {
+          "file_indexing": 0.005,
+          "app_content": 0.003
+        },
+        "series_fields": [
+          "t_s",
+          "interval_s",
+          "indexing_cores",
+          "file_indexing_cores",
+          "app_content_cores",
+          "foreign_cores"
+        ],
+        "series": [
+          [
+            248.358,
+            1.039,
+            0.0,
+            0.0,
+            0.0,
+            0.164
+          ],
+          [
+            249.435,
+            1.077,
+            0.065,
+            0.0,
+            0.065,
+            0.204
+          ],
+          [
+            250.496,
+            1.062,
+            0.0,
+            0.0,
+            0.0,
+            0.273
+          ],
+          [
+            251.563,
+            1.067,
+            0.009,
+            0.009,
+            0.0,
+            0.103
+          ],
+          [
+            252.615,
+            1.051,
+            0.0,
+            0.0,
+            0.0,
+            0.219
+          ],
+          [
+            253.674,
+            1.059,
+            0.0,
+            0.0,
+            0.0,
+            0.283
+          ],
+          [
+            254.742,
+            1.068,
+            0.009,
+            0.009,
+            0.0,
+            0.487
+          ],
+          [
+            255.792,
+            1.05,
+            0.0,
+            0.0,
+            0.0,
+            0.552
+          ],
+          [
+            256.855,
+            1.063,
+            0.0,
+            0.0,
+            0.0,
+            0.103
+          ],
+          [
+            257.92,
+            1.065,
+            0.0,
+            0.0,
+            0.0,
+            0.178
+          ],
+          [
+            258.97,
+            1.05,
+            0.048,
+            0.048,
+            0.0,
+            0.305
+          ],
+          [
+            260.042,
+            1.072,
+            0.0,
+            0.0,
+            0.0,
+            0.121
+          ],
+          [
+            261.123,
+            1.08,
+            0.0,
+            0.0,
+            0.0,
+            0.102
+          ],
+          [
+            262.182,
+            1.059,
+            0.0,
+            0.0,
+            0.0,
+            0.085
+          ],
+          [
+            263.26,
+            1.079,
+            0.0,
+            0.0,
+            0.0,
+            0.13
+          ],
+          [
+            264.312,
+            1.051,
+            0.0,
+            0.0,
+            0.0,
+            0.124
+          ],
+          [
+            265.389,
+            1.078,
+            0.0,
+            0.0,
+            0.0,
+            0.093
+          ],
+          [
+            266.465,
+            1.076,
+            0.009,
+            0.009,
+            0.0,
+            0.112
+          ],
+          [
+            267.524,
+            1.059,
+            0.019,
+            0.019,
+            0.0,
+            0.123
+          ],
+          [
+            268.59,
+            1.066,
+            0.0,
+            0.0,
+            0.0,
+            0.253
+          ]
+        ],
+        "loadgen_start_s": 247.318
+      },
+      "sampler": {
+        "harness_cores": 0.01,
+        "ps_children_cores": 0.0432,
+        "ps_calls": 121
+      },
+      "client": "cb1conn",
+      "block": 2,
+      "seq": 9,
+      "replaces": null,
+      "void": false,
+      "decision": {
+        "sound": true,
+        "quiet": true,
+        "void": false,
+        "fields": {
+          "cool_down_cpubusy": 0.5,
+          "quiet_gate_met": true,
+          "foreign_cores": 0.2,
+          "foreign_max_process_cores": 0.041,
+          "indexing_cores": 0.008,
+          "ac_power": true
+        }
+      }
+    },
+    {
+      "arm": "echo",
+      "run": 2,
+      "wall_s": 21.206,
+      "loadgen": {
+        "mode": "stream",
+        "wait": "sleep",
+        "binary_client": "none",
+        "binary_tick_us": 0.0,
+        "binary_sends": 0,
+        "pace": "symbol",
+        "stream_client": "callback",
+        "stream_pacers": 3,
+        "stream_channels": "per-target",
+        "targets": 3,
+        "workers": 24,
+        "messages": 3000000,
+        "warmup": 30000,
+        "offered_rate": 150000.0,
+        "achieved_rate": 149424.531262,
+        "seconds": 20.077025,
+        "start_unix_ns": 1798571176610631750,
+        "end_unix_ns": 1798571196687656417,
+        "start_steady_ns": 2249267128753166,
+        "errors": 0,
+        "status_frames": 0,
+        "streams_failed": 0,
+        "binary_stalled_connections": 0,
+        "binary_send_stalled_connections": 0,
+        "events": 0,
+        "trades": 0,
+        "rejects": 0,
+        "max_behind_schedule_ns": 23525834,
+        "connect_ns": 0,
+        "loops": 1,
+        "accepted": 0,
+        "rtt": {
+          "p50_ns": 196608,
+          "p90_ns": 344064,
+          "p99_ns": 720896,
+          "p999_ns": 2621440,
+          "max_ns": 9843292,
+          "mean_ns": 229378.0,
+          "count": 2970000
+        },
+        "response_time": {
+          "p50_ns": 278528,
+          "p90_ns": 458752,
+          "p99_ns": 950272,
+          "p999_ns": 2883584,
+          "max_ns": 10316792,
+          "mean_ns": 320355.5,
+          "count": 2970000
+        }
+      },
+      "shard_cpu_s": [
+        34.16,
+        34.48,
+        34.62
+      ],
+      "shard_cores": [
+        1.611,
+        1.626,
+        1.633
+      ],
+      "loadgen_thread_cores": [
+        0.266,
+        0.266,
+        0.266,
+        0.265
+      ],
+      "loadgen_threads": 17,
+      "loadgen_cores": 3.142,
+      "loadgen_cpu_samples": 20,
+      "loadgen_thread_cores_sum": 3.197,
+      "shard_thread_cores": [
+        [
+          0.187,
+          0.186,
+          0.186,
+          0.185
+        ],
+        [
+          0.189,
+          0.188,
+          0.187,
+          0.187
+        ],
+        [
+          0.189,
+          0.188,
+          0.188,
+          0.187
+        ]
+      ],
+      "shard_threads": [
+        19,
+        19,
+        19
+      ],
+      "spotlight": {
+        "cores": 0.037,
+        "processes": 7
+      },
+      "foreign": {
+        "cores": 0.397,
+        "by_category": {
+          "browser": 0.012,
+          "claude": 0.035,
+          "other": 0.246,
+          "photos": 0.004,
+          "python": 0.063,
+          "spotlight": 0.037
+        },
+        "max_process_cores": 0.063,
+        "max_process_category": "python",
+        "interval_max_total_cores": 1.378,
+        "interval_max_process_cores": 0.55,
+        "samples": 21,
+        "seconds": 21.205
+      },
+      "public_servers": {
+        "8790": {
+          "pids": [
+            18345
+          ],
+          "cores": 0.0
+        },
+        "8000": {
+          "pids": [
+            75393
+          ],
+          "cores": 0.0
+        }
+      },
+      "cool_down": {
+        "waited_s": 1.9,
+        "cpubusy": 0.5,
+        "limit": 0.5,
+        "cap_s": 600.0,
+        "quiet_gate_met": true
+      },
+      "machine_before": {
+        "time": "2026-12-29T19:06:14Z",
+        "cpubusy": 0.5,
+        "load_1m": 13.68,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "8.8 104032 python",
+          "2.3 41872 other",
+          "1.7 16720 other",
+          "1.0 2320 other",
+          "0.6 976 other",
+          "0.3 242960 claude",
+          "0.2 14224 other",
+          "0.1 239840 claude",
+          "0.1 16736 other",
+          "0.1 976 other"
+        ],
+        "memory_free_pct": 61,
+        "swap": "total = 5120.00M  used = 4465.62M  free = 654.38M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "machine_after": {
+        "time": "2026-12-29T19:06:37Z",
+        "cpubusy": 0.3,
+        "load_1m": 15.38,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "8.9 143472 other",
+          "8.6 143600 other",
+          "8.2 143520 other",
+          "5.5 104048 python",
+          "4.2 200064 python",
+          "1.4 41824 other",
+          "0.6 516000 claude",
+          "0.3 22928 spotlight",
+          "0.3 227504 claude",
+          "0.3 241248 claude"
+        ],
+        "memory_free_pct": 61,
+        "swap": "total = 5120.00M  used = 4465.62M  free = 654.38M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "indexing": {
+        "parts_cores": {
+          "file_indexing": 0.035,
+          "app_content": 0.001
+        },
+        "series_fields": [
+          "t_s",
+          "interval_s",
+          "indexing_cores",
+          "file_indexing_cores",
+          "app_content_cores",
+          "foreign_cores"
+        ],
+        "series": [
+          [
+            275.446,
+            1.039,
+            0.0,
+            0.0,
+            0.0,
+            0.125
+          ],
+          [
+            276.5,
+            1.054,
+            0.066,
+            0.066,
+            0.0,
+            0.664
+          ],
+          [
+            277.564,
+            1.064,
+            0.132,
+            0.132,
+            0.0,
+            0.451
+          ],
+          [
+            278.615,
+            1.051,
+            0.0,
+            0.0,
+            0.0,
+            0.152
+          ],
+          [
+            279.695,
+            1.08,
+            0.0,
+            0.0,
+            0.0,
+            0.296
+          ],
+          [
+            280.744,
+            1.049,
+            0.029,
+            0.0,
+            0.029,
+            0.276
+          ],
+          [
+            281.805,
+            1.061,
+            0.066,
+            0.066,
+            0.0,
+            0.245
+          ],
+          [
+            282.872,
+            1.067,
+            0.066,
+            0.066,
+            0.0,
+            1.378
+          ],
+          [
+            283.955,
+            1.084,
+            0.046,
+            0.046,
+            0.0,
+            0.655
+          ],
+          [
+            285.008,
+            1.052,
+            0.114,
+            0.114,
+            0.0,
+            0.665
+          ],
+          [
+            286.069,
+            1.061,
+            0.009,
+            0.009,
+            0.0,
+            0.217
+          ],
+          [
+            287.123,
+            1.055,
+            0.0,
+            0.0,
+            0.0,
+            0.692
+          ],
+          [
+            288.189,
+            1.066,
+            0.094,
+            0.094,
+            0.0,
+            0.45
+          ],
+          [
+            289.248,
+            1.059,
+            0.0,
+            0.0,
+            0.0,
+            0.349
+          ],
+          [
+            290.306,
+            1.058,
+            0.0,
+            0.0,
+            0.0,
+            0.454
+          ],
+          [
+            291.356,
+            1.051,
+            0.0,
+            0.0,
+            0.0,
+            0.152
+          ],
+          [
+            292.423,
+            1.067,
+            0.094,
+            0.094,
+            0.0,
+            0.225
+          ],
+          [
+            293.499,
+            1.075,
+            0.0,
+            0.0,
+            0.0,
+            0.205
+          ],
+          [
+            294.553,
+            1.054,
+            0.009,
+            0.009,
+            0.0,
+            0.123
+          ],
+          [
+            295.612,
+            1.059,
+            0.009,
+            0.009,
+            0.0,
+            0.142
+          ]
+        ],
+        "loadgen_start_s": 274.406
+      },
+      "sampler": {
+        "harness_cores": 0.009,
+        "ps_children_cores": 0.0429,
+        "ps_calls": 121
+      },
+      "client": "cb1sleep",
+      "block": 2,
+      "seq": 10,
+      "replaces": null,
+      "void": false,
+      "decision": {
+        "sound": true,
+        "quiet": true,
+        "void": false,
+        "fields": {
+          "cool_down_cpubusy": 0.5,
+          "quiet_gate_met": true,
+          "foreign_cores": 0.397,
+          "foreign_max_process_cores": 0.063,
+          "indexing_cores": 0.037,
+          "ac_power": true
+        }
+      }
+    },
+    {
+      "arm": "engine",
+      "run": 2,
+      "wall_s": 21.196,
+      "loadgen": {
+        "mode": "stream",
+        "wait": "sleep",
+        "binary_client": "none",
+        "binary_tick_us": 0.0,
+        "binary_sends": 0,
+        "pace": "symbol",
+        "stream_client": "callback",
+        "stream_pacers": 3,
+        "stream_channels": "per-target",
+        "targets": 3,
+        "workers": 24,
+        "messages": 3000000,
+        "warmup": 30000,
+        "offered_rate": 150000.0,
+        "achieved_rate": 149423.96749,
+        "seconds": 20.0771,
+        "start_unix_ns": 1798571203473249916,
+        "end_unix_ns": 1798571223550350333,
+        "start_steady_ns": 2249293991222416,
+        "errors": 0,
+        "status_frames": 0,
+        "streams_failed": 0,
+        "binary_stalled_connections": 0,
+        "binary_send_stalled_connections": 0,
+        "events": 3527360,
+        "trades": 453018,
+        "rejects": 0,
+        "max_behind_schedule_ns": 11241917,
+        "connect_ns": 0,
+        "loops": 1,
+        "accepted": 2190669,
+        "rtt": {
+          "p50_ns": 212992,
+          "p90_ns": 409600,
+          "p99_ns": 917504,
+          "p999_ns": 3932160,
+          "max_ns": 11573208,
+          "mean_ns": 263852.6,
+          "count": 2970000
+        },
+        "response_time": {
+          "p50_ns": 294912,
+          "p90_ns": 557056,
+          "p99_ns": 1114112,
+          "p999_ns": 6029312,
+          "max_ns": 15522834,
+          "mean_ns": 374999.6,
+          "count": 2970000
+        }
+      },
+      "shard_cpu_s": [
+        36.47,
+        36.77,
+        36.7
+      ],
+      "shard_cores": [
+        1.721,
+        1.735,
+        1.731
+      ],
+      "loadgen_thread_cores": [
+        0.267,
+        0.264,
+        0.26,
+        0.258
+      ],
+      "loadgen_threads": 18,
+      "loadgen_cores": 3.186,
+      "loadgen_cpu_samples": 20,
+      "loadgen_thread_cores_sum": 3.339,
+      "shard_thread_cores": [
+        [
+          0.2,
+          0.199,
+          0.198,
+          0.197
+        ],
+        [
+          0.202,
+          0.201,
+          0.201,
+          0.2
+        ],
+        [
+          0.199,
+          0.199,
+          0.198,
+          0.194
+        ]
+      ],
+      "shard_threads": [
+        19,
+        19,
+        19
+      ],
+      "spotlight": {
+        "cores": 0.005,
+        "processes": 4
+      },
+      "foreign": {
+        "cores": 0.252,
+        "by_category": {
+          "browser": 0.007,
+          "claude": 0.02,
+          "other": 0.174,
+          "python": 0.046,
+          "spotlight": 0.005,
+          "windowserver": 0.001
+        },
+        "max_process_cores": 0.046,
+        "max_process_category": "python",
+        "interval_max_total_cores": 0.826,
+        "interval_max_process_cores": 0.625,
+        "samples": 21,
+        "seconds": 21.195
+      },
+      "public_servers": {
+        "8790": {
+          "pids": [
+            18345
+          ],
+          "cores": 0.0
+        },
+        "8000": {
+          "pids": [
+            75393
+          ],
+          "cores": 0.001
+        }
+      },
+      "cool_down": {
+        "waited_s": 1.7,
+        "cpubusy": 0.4,
+        "limit": 0.5,
+        "cap_s": 600.0,
+        "quiet_gate_met": true
+      },
+      "machine_before": {
+        "time": "2026-12-29T19:06:41Z",
+        "cpubusy": 0.4,
+        "load_1m": 14.23,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "4.9 104048 python",
+          "1.6 41824 other",
+          "0.7 144432 python",
+          "0.7 516000 claude",
+          "0.5 243936 claude",
+          "0.4 976 other",
+          "0.4 92992 other",
+          "0.4 227504 claude",
+          "0.3 243520 claude",
+          "0.3 104768 claude"
+        ],
+        "memory_free_pct": 61,
+        "swap": "total = 5120.00M  used = 4465.62M  free = 654.38M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "machine_after": {
+        "time": "2026-12-29T19:07:04Z",
+        "cpubusy": 0.3,
+        "load_1m": 13.86,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "17.0 104048 python",
+          "10.8 168608 other",
+          "10.8 168768 other",
+          "10.7 168752 other",
+          "3.8 41872 other",
+          "1.3 32688 other",
+          "1.3 144496 python",
+          "0.9 228720 claude",
+          "0.7 239936 claude",
+          "0.6 21712 spotlight"
+        ],
+        "memory_free_pct": 61,
+        "swap": "total = 5120.00M  used = 4465.62M  free = 654.38M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "indexing": {
+        "parts_cores": {
+          "file_indexing": 0.005,
+          "app_content": 0.0
+        },
+        "series_fields": [
+          "t_s",
+          "interval_s",
+          "indexing_cores",
+          "file_indexing_cores",
+          "app_content_cores",
+          "foreign_cores"
+        ],
+        "series": [
+          [
+            302.31,
+            1.04,
+            0.048,
+            0.048,
+            0.0,
+            0.221
+          ],
+          [
+            303.371,
+            1.06,
+            0.0,
+            0.0,
+            0.0,
+            0.717
+          ],
+          [
+            304.441,
+            1.071,
+            0.0,
+            0.0,
+            0.0,
+            0.243
+          ],
+          [
+            305.495,
+            1.054,
+            0.019,
+            0.019,
+            0.0,
+            0.351
+          ],
+          [
+            306.57,
+            1.075,
+            0.0,
+            0.0,
+            0.0,
+            0.27
+          ],
+          [
+            307.642,
+            1.072,
+            0.0,
+            0.0,
+            0.0,
+            0.718
+          ],
+          [
+            308.698,
+            1.056,
+            0.0,
+            0.0,
+            0.0,
+            0.114
+          ],
+          [
+            309.748,
+            1.05,
+            0.0,
+            0.0,
+            0.0,
+            0.095
+          ],
+          [
+            310.813,
+            1.065,
+            0.0,
+            0.0,
+            0.0,
+            0.131
+          ],
+          [
+            311.868,
+            1.055,
+            0.009,
+            0.009,
+            0.0,
+            0.095
+          ],
+          [
+            312.924,
+            1.056,
+            0.0,
+            0.0,
+            0.0,
+            0.114
+          ],
+          [
+            314.009,
+            1.084,
+            0.0,
+            0.0,
+            0.0,
+            0.092
+          ],
+          [
+            315.067,
+            1.058,
+            0.0,
+            0.0,
+            0.0,
+            0.085
+          ],
+          [
+            316.125,
+            1.058,
+            0.0,
+            0.0,
+            0.0,
+            0.094
+          ],
+          [
+            317.176,
+            1.051,
+            0.0,
+            0.0,
+            0.0,
+            0.095
+          ],
+          [
+            318.229,
+            1.053,
+            0.0,
+            0.0,
+            0.0,
+            0.095
+          ],
+          [
+            319.295,
+            1.066,
+            0.0,
+            0.0,
+            0.0,
+            0.826
+          ],
+          [
+            320.352,
+            1.057,
+            0.0,
+            0.0,
+            0.0,
+            0.359
+          ],
+          [
+            321.405,
+            1.053,
+            0.009,
+            0.009,
+            0.0,
+            0.133
+          ],
+          [
+            322.465,
+            1.06,
+            0.009,
+            0.009,
+            0.0,
+            0.179
+          ]
+        ],
+        "loadgen_start_s": 301.269
+      },
+      "sampler": {
+        "harness_cores": 0.01,
+        "ps_children_cores": 0.0419,
+        "ps_calls": 121
+      },
+      "logs_replay_identical": [
+        true,
+        true,
+        true
+      ],
+      "client": "cb1sleep",
+      "block": 2,
+      "seq": 11,
+      "replaces": null,
+      "void": false,
+      "decision": {
+        "sound": true,
+        "quiet": true,
+        "void": false,
+        "fields": {
+          "cool_down_cpubusy": 0.4,
+          "quiet_gate_met": true,
+          "foreign_cores": 0.252,
+          "foreign_max_process_cores": 0.046,
+          "indexing_cores": 0.005,
+          "ac_power": true
+        }
+      }
+    },
+    {
+      "arm": "engine",
+      "run": 3,
+      "wall_s": 21.309,
+      "loadgen": {
+        "mode": "stream",
+        "wait": "spin",
+        "binary_client": "none",
+        "binary_tick_us": 0.0,
+        "binary_sends": 0,
+        "pace": "symbol",
+        "stream_client": "callback",
+        "stream_pacers": 3,
+        "stream_channels": "per-target",
+        "targets": 3,
+        "workers": 24,
+        "messages": 3000000,
+        "warmup": 30000,
+        "offered_rate": 150000.0,
+        "achieved_rate": 149424.441333,
+        "seconds": 20.077037,
+        "start_unix_ns": 1798571230832101875,
+        "end_unix_ns": 1798571250909138625,
+        "start_steady_ns": 2249321349922458,
+        "errors": 0,
+        "status_frames": 0,
+        "streams_failed": 0,
+        "binary_stalled_connections": 0,
+        "binary_send_stalled_connections": 0,
+        "events": 3527360,
+        "trades": 453018,
+        "rejects": 0,
+        "max_behind_schedule_ns": 15755750,
+        "connect_ns": 0,
+        "loops": 1,
+        "accepted": 2190669,
+        "rtt": {
+          "p50_ns": 253952,
+          "p90_ns": 557056,
+          "p99_ns": 1245184,
+          "p999_ns": 3145728,
+          "max_ns": 15259792,
+          "mean_ns": 329254.2,
+          "count": 2970000
+        },
+        "response_time": {
+          "p50_ns": 327680,
+          "p90_ns": 786432,
+          "p99_ns": 1966080,
+          "p999_ns": 4718592,
+          "max_ns": 17470417,
+          "mean_ns": 448907.4,
+          "count": 2970000
+        }
+      },
+      "shard_cpu_s": [
+        31.02,
+        31.24,
+        30.95
+      ],
+      "shard_cores": [
+        1.456,
+        1.466,
+        1.452
+      ],
+      "loadgen_thread_cores": [
+        0.785,
+        0.671,
+        0.671,
+        0.229
+      ],
+      "loadgen_threads": 17,
+      "loadgen_cores": 4.107,
+      "loadgen_cpu_samples": 20,
+      "loadgen_thread_cores_sum": 4.188,
+      "shard_thread_cores": [
+        [
+          0.169,
+          0.169,
+          0.168,
+          0.167
+        ],
+        [
+          0.17,
+          0.17,
+          0.17,
+          0.169
+        ],
+        [
+          0.168,
+          0.167,
+          0.167,
+          0.167
+        ]
+      ],
+      "shard_threads": [
+        19,
+        19,
+        19
+      ],
+      "spotlight": {
+        "cores": 0.001,
+        "processes": 3
+      },
+      "foreign": {
+        "cores": 0.299,
+        "by_category": {
+          "browser": 0.009,
+          "claude": 0.025,
+          "other": 0.145,
+          "python": 0.118,
+          "spotlight": 0.001
+        },
+        "max_process_cores": 0.073,
+        "max_process_category": "python",
+        "interval_max_total_cores": 1.055,
+        "interval_max_process_cores": 0.909,
+        "samples": 21,
+        "seconds": 21.308
+      },
+      "public_servers": {
+        "8790": {
+          "pids": [
+            18345
+          ],
+          "cores": 0.0
+        },
+        "8000": {
+          "pids": [
+            75393
+          ],
+          "cores": 0.0
+        }
+      },
+      "cool_down": {
+        "waited_s": 1.7,
+        "cpubusy": 0.3,
+        "limit": 0.5,
+        "cap_s": 600.0,
+        "quiet_gate_met": true
+      },
+      "machine_before": {
+        "time": "2026-12-29T19:07:08Z",
+        "cpubusy": 0.3,
+        "load_1m": 13.86,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "5.7 104048 python",
+          "1.6 41872 other",
+          "0.6 976 other",
+          "0.3 1808 other",
+          "0.2 42112 claude",
+          "0.1 142320 claude",
+          "0.1 1984 other",
+          "0.1 239968 claude",
+          "0.1 241584 claude",
+          "0.1 66640 browser"
+        ],
+        "memory_free_pct": 61,
+        "swap": "total = 5120.00M  used = 4465.62M  free = 654.38M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "machine_after": {
+        "time": "2026-12-29T19:07:31Z",
+        "cpubusy": 0.8,
+        "load_1m": 15.25,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "11.3 101776 python",
+          "7.2 168880 other",
+          "6.7 168784 other",
+          "6.5 168912 other",
+          "2.7 92464 other",
+          "2.0 41824 other",
+          "1.1 255792 python",
+          "0.9 976 other",
+          "0.8 509040 claude",
+          "0.6 242656 claude"
+        ],
+        "memory_free_pct": 61,
+        "swap": "total = 5120.00M  used = 4465.62M  free = 654.38M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "indexing": {
+        "parts_cores": {
+          "file_indexing": 0.001,
+          "app_content": 0.0
+        },
+        "series_fields": [
+          "t_s",
+          "interval_s",
+          "indexing_cores",
+          "file_indexing_cores",
+          "app_content_cores",
+          "foreign_cores"
+        ],
+        "series": [
+          [
+            329.657,
+            1.042,
+            0.01,
+            0.01,
+            0.0,
+            0.134
+          ],
+          [
+            330.718,
+            1.061,
+            0.009,
+            0.009,
+            0.0,
+            0.132
+          ],
+          [
+            331.783,
+            1.065,
+            0.009,
+            0.009,
+            0.0,
+            0.084
+          ],
+          [
+            332.844,
+            1.061,
+            0.0,
+            0.0,
+            0.0,
+            0.094
+          ],
+          [
+            333.898,
+            1.054,
+            0.0,
+            0.0,
+            0.0,
+            0.057
+          ],
+          [
+            334.955,
+            1.057,
+            0.0,
+            0.0,
+            0.0,
+            0.397
+          ],
+          [
+            336.023,
+            1.067,
+            0.0,
+            0.0,
+            0.0,
+            0.684
+          ],
+          [
+            337.08,
+            1.057,
+            0.0,
+            0.0,
+            0.0,
+            0.501
+          ],
+          [
+            338.147,
+            1.067,
+            0.0,
+            0.0,
+            0.0,
+            1.041
+          ],
+          [
+            339.237,
+            1.09,
+            0.0,
+            0.0,
+            0.0,
+            1.055
+          ],
+          [
+            340.292,
+            1.056,
+            0.0,
+            0.0,
+            0.0,
+            0.332
+          ],
+          [
+            341.375,
+            1.083,
+            0.0,
+            0.0,
+            0.0,
+            0.12
+          ],
+          [
+            342.43,
+            1.056,
+            0.0,
+            0.0,
+            0.0,
+            0.227
+          ],
+          [
+            343.49,
+            1.059,
+            0.0,
+            0.0,
+            0.0,
+            0.17
+          ],
+          [
+            344.582,
+            1.093,
+            0.0,
+            0.0,
+            0.0,
+            0.137
+          ],
+          [
+            345.638,
+            1.056,
+            0.0,
+            0.0,
+            0.0,
+            0.142
+          ],
+          [
+            346.705,
+            1.067,
+            0.0,
+            0.0,
+            0.0,
+            0.112
+          ],
+          [
+            347.784,
+            1.079,
+            0.0,
+            0.0,
+            0.0,
+            0.12
+          ],
+          [
+            348.863,
+            1.079,
+            0.0,
+            0.0,
+            0.0,
+            0.204
+          ],
+          [
+            349.923,
+            1.061,
+            0.0,
+            0.0,
+            0.0,
+            0.217
+          ]
+        ],
+        "loadgen_start_s": 328.614
+      },
+      "sampler": {
+        "harness_cores": 0.01,
+        "ps_children_cores": 0.046,
+        "ps_calls": 121
+      },
+      "logs_replay_identical": [
+        true,
+        true,
+        true
+      ],
+      "client": "cb1conn",
+      "block": 1,
+      "seq": 12,
+      "replaces": 7,
+      "void": false,
+      "decision": {
+        "sound": true,
+        "quiet": true,
+        "void": false,
+        "fields": {
+          "cool_down_cpubusy": 0.3,
+          "quiet_gate_met": true,
+          "foreign_cores": 0.299,
+          "foreign_max_process_cores": 0.073,
+          "indexing_cores": 0.001,
+          "ac_power": true
+        }
+      }
+    }
+  ],
+  "harness": "scripts/m4_grpc_submsec.py",
+  "indexing_detail": true,
+  "replace_max": 3,
+  "void_rule": "a sound run that is not quiet (the quiet scorer's per_run on CPU, power and soundness fields only) is void; its cell gets one replacement after the 12, in the order the voids happened, at most replace_max in all; unsound runs are never replaced",
+  "replacements": [
+    [
+      7,
+      12
+    ]
+  ],
+  "void_log": "void.jsonl",
+  "no_index_markers": {
+    "build": true,
+    "out": true,
+    "input": true
+  },
+  "input_detail": {
+    "file": "flow_3m_24sym.bin",
+    "bytes": 144000000,
+    "sha256": "a9961146dbf05c7d581b8640bcec2594f956b6cff6de7779edd65512a27382ab",
+    "messages_per_symbol": [
+      124621,
+      125314,
+      125481,
+      125232,
+      124772,
+      125264,
+      125429,
+      124653,
+      125257,
+      125059,
+      125301,
+      124945,
+      124823,
+      124990,
+      124959,
+      124822,
+      125446,
+      124546,
+      124859,
+      124179,
+      125125,
+      124966,
+      124960,
+      124997
+    ]
+  },
+  "scored": {
+    "prediction": "bench/predictions/2026-12-29-m4-grpc-submsec.md",
+    "claims": {
+      "1_sound": true,
+      "2_quiet": true,
+      "3_fair": true,
+      "4_cb1sleep_engine_response_p99_under_1ms_every_run": false,
+      "4b_cb1sleep_engine_rtt_p99_under_1ms_every_run": true,
+      "5_cb1sleep_echo_response_p99_under_1ms_every_run": true,
+      "6_cb1sleep_fewer_loadgen_cores_every_block_and_arm": true
+    },
+    "status": {
+      "1_sound": "met",
+      "2_quiet": "met",
+      "3_fair": "met",
+      "4_cb1sleep_engine_response_p99_under_1ms_every_run": "not met",
+      "4b_cb1sleep_engine_rtt_p99_under_1ms_every_run": "met",
+      "5_cb1sleep_echo_response_p99_under_1ms_every_run": "met",
+      "6_cb1sleep_fewer_loadgen_cores_every_block_and_arm": "met"
+    },
+    "fair_parts": {
+      "rate_kept": true,
+      "response_at_most_reference": true
+    },
+    "settings_mismatch": [],
+    "failed_runs": [],
+    "missing": [],
+    "input_sha256": "a9961146dbf05c7d581b8640bcec2594f956b6cff6de7779edd65512a27382ab",
+    "unsound_runs": [],
+    "unquiet_runs": [],
+    "primary_engine_response_readings": [
+      "under",
+      "undecided",
+      "over"
+    ],
+    "primary_engine_rtt_readings": [
+      "under",
+      "under",
+      "under"
+    ],
+    "median_ns": {
+      "cb1conn": {
+        "engine": {
+          "rtt_p99_ns": 1245184,
+          "response_p99_ns": 1966080
+        },
+        "echo": {
+          "rtt_p99_ns": 786432,
+          "response_p99_ns": 1179648
+        }
+      },
+      "cb1sleep": {
+        "engine": {
+          "rtt_p99_ns": 786432,
+          "response_p99_ns": 983040
+        },
+        "echo": {
+          "rtt_p99_ns": 557056,
+          "response_p99_ns": 688128
+        }
+      }
+    },
+    "cb1sleep_over_cb1conn": {
+      "engine": {
+        "rtt_p99_ns": [
+          0.4565,
+          0.6316,
+          0.8235
+        ],
+        "response_p99_ns": [
+          0.26,
+          0.5,
+          0.6296
+        ],
+        "loadgen_cores": [
+          0.7722,
+          0.756,
+          0.7763
+        ]
+      },
+      "echo": {
+        "rtt_p99_ns": [
+          0.6071,
+          0.7391,
+          0.9167
+        ],
+        "response_p99_ns": [
+          0.4375,
+          0.6176,
+          0.8056
+        ],
+        "loadgen_cores": [
+          0.7701,
+          0.7513,
+          0.7292
+        ]
+      }
+    },
+    "max_behind_schedule_ms": {
+      "cb1conn": {
+        "engine": [
+          23.85,
+          15.76,
+          13.43
+        ],
+        "echo": [
+          8.87,
+          4.7,
+          11.56
+        ]
+      },
+      "cb1sleep": {
+        "engine": [
+          20.01,
+          19.05,
+          11.24
+        ],
+        "echo": [
+          13.17,
+          16.27,
+          23.53
+        ]
+      }
+    },
+    "unvoided_reading": {
+      "label": "the addendum's reading without claims 1 to 3; not the verdict",
+      "held": {
+        "1_sound": true,
+        "2_quiet": true,
+        "3_fair": true
+      },
+      "plain_reading": "drawn",
+      "4_engine_response_p99_under_1ms_every_run": false,
+      "4b_engine_rtt_p99_under_1ms_every_run": true,
+      "5_echo_response_p99_under_1ms_every_run": true,
+      "6_fewer_loadgen_cores_every_block_and_arm": true,
+      "readings": {
+        "4_engine_response_p99": [
+          [
+            0,
+            851968,
+            "under"
+          ],
+          [
+            1,
+            983040,
+            "undecided"
+          ],
+          [
+            2,
+            1114112,
+            "over"
+          ]
+        ],
+        "4b_engine_rtt_p99": [
+          [
+            0,
+            688128,
+            "under"
+          ],
+          [
+            1,
+            786432,
+            "under"
+          ],
+          [
+            2,
+            917504,
+            "under"
+          ]
+        ],
+        "5_echo_response_p99": [
+          [
+            0,
+            688128,
+            "under"
+          ],
+          [
+            1,
+            688128,
+            "under"
+          ],
+          [
+            2,
+            950272,
+            "under"
+          ]
+        ]
+      }
+    },
+    "tails": [
+      {
+        "client": "cb1conn",
+        "block": 0,
+        "arm": "engine",
+        "rtt_p99_ns": 1507328,
+        "rtt_p999_ns": 4456448,
+        "rtt_max_ns": 12131208,
+        "response_time_p99_ns": 3276800,
+        "response_time_p999_ns": 13107200,
+        "response_time_max_ns": 25064291
+      },
+      {
+        "client": "cb1conn",
+        "block": 0,
+        "arm": "echo",
+        "rtt_p99_ns": 917504,
+        "rtt_p999_ns": 2097152,
+        "rtt_max_ns": 6581292,
+        "response_time_p99_ns": 1572864,
+        "response_time_p999_ns": 5242880,
+        "response_time_max_ns": 13415875
+      },
+      {
+        "client": "cb1sleep",
+        "block": 0,
+        "arm": "echo",
+        "rtt_p99_ns": 557056,
+        "rtt_p999_ns": 1179648,
+        "rtt_max_ns": 22398542,
+        "response_time_p99_ns": 688128,
+        "response_time_p999_ns": 1376256,
+        "response_time_max_ns": 22529208
+      },
+      {
+        "client": "cb1sleep",
+        "block": 0,
+        "arm": "engine",
+        "rtt_p99_ns": 688128,
+        "rtt_p999_ns": 1310720,
+        "rtt_max_ns": 7627500,
+        "response_time_p99_ns": 851968,
+        "response_time_p999_ns": 1638400,
+        "response_time_max_ns": 7681042
+      },
+      {
+        "client": "cb1sleep",
+        "block": 1,
+        "arm": "engine",
+        "rtt_p99_ns": 786432,
+        "rtt_p999_ns": 6029312,
+        "rtt_max_ns": 34514791,
+        "response_time_p99_ns": 983040,
+        "response_time_p999_ns": 6815744,
+        "response_time_max_ns": 34562791
+      },
+      {
+        "client": "cb1sleep",
+        "block": 1,
+        "arm": "echo",
+        "rtt_p99_ns": 557056,
+        "rtt_p999_ns": 1015808,
+        "rtt_max_ns": 2951792,
+        "response_time_p99_ns": 688128,
+        "response_time_p999_ns": 1245184,
+        "response_time_max_ns": 3983458
+      },
+      {
+        "client": "cb1conn",
+        "block": 1,
+        "arm": "echo",
+        "rtt_p99_ns": 753664,
+        "rtt_p999_ns": 1376256,
+        "rtt_max_ns": 3986333,
+        "response_time_p99_ns": 1114112,
+        "response_time_p999_ns": 2228224,
+        "response_time_max_ns": 5449917
+      },
+      {
+        "client": "cb1conn",
+        "block": 1,
+        "arm": "engine",
+        "rtt_p99_ns": 1245184,
+        "rtt_p999_ns": 3145728,
+        "rtt_max_ns": 15259792,
+        "response_time_p99_ns": 1966080,
+        "response_time_p999_ns": 4718592,
+        "response_time_max_ns": 17470417
+      },
+      {
+        "client": "cb1conn",
+        "block": 2,
+        "arm": "engine",
+        "rtt_p99_ns": 1114112,
+        "rtt_p999_ns": 2490368,
+        "rtt_max_ns": 7844042,
+        "response_time_p99_ns": 1769472,
+        "response_time_p999_ns": 3801088,
+        "response_time_max_ns": 9943542
+      },
+      {
+        "client": "cb1conn",
+        "block": 2,
+        "arm": "echo",
+        "rtt_p99_ns": 786432,
+        "rtt_p999_ns": 1507328,
+        "rtt_max_ns": 7509750,
+        "response_time_p99_ns": 1179648,
+        "response_time_p999_ns": 2490368,
+        "response_time_max_ns": 11872208
+      },
+      {
+        "client": "cb1sleep",
+        "block": 2,
+        "arm": "echo",
+        "rtt_p99_ns": 720896,
+        "rtt_p999_ns": 2621440,
+        "rtt_max_ns": 9843292,
+        "response_time_p99_ns": 950272,
+        "response_time_p999_ns": 2883584,
+        "response_time_max_ns": 10316792
+      },
+      {
+        "client": "cb1sleep",
+        "block": 2,
+        "arm": "engine",
+        "rtt_p99_ns": 917504,
+        "rtt_p999_ns": 3932160,
+        "rtt_max_ns": 11573208,
+        "response_time_p99_ns": 1114112,
+        "response_time_p999_ns": 6029312,
+        "response_time_max_ns": 15522834
+      }
+    ],
+    "runs": [
+      {
+        "client": "cb1conn",
+        "block": 0,
+        "arm": "engine",
+        "run": 0,
+        "sound": true,
+        "quiet": true,
+        "error": null,
+        "achieved_share": 0.9962,
+        "rtt_p50_ns": 253952,
+        "rtt_p99_ns": 1507328,
+        "rtt_p99_reading": "over",
+        "rtt_p999_ns": 4456448,
+        "response_p99_ns": 3276800,
+        "max_behind_schedule_ms": 23.85,
+        "loadgen_cores": 4.117,
+        "shard_cores": [
+          1.466,
+          1.453,
+          1.445
+        ],
+        "busy_cores_ours": 8.481,
+        "shard_cpu_us_per_message": 30.92,
+        "foreign_cores": 0.327,
+        "foreign_max_process_cores": 0.054,
+        "foreign_max_process_category": "python",
+        "spotlight_cores": 0.038,
+        "cool_down_met": true,
+        "ac_power": true
+      },
+      {
+        "client": "cb1conn",
+        "block": 0,
+        "arm": "echo",
+        "run": 0,
+        "sound": true,
+        "quiet": true,
+        "error": null,
+        "achieved_share": 0.9962,
+        "rtt_p50_ns": 221184,
+        "rtt_p99_ns": 917504,
+        "rtt_p99_reading": "under",
+        "rtt_p999_ns": 2097152,
+        "response_p99_ns": 1572864,
+        "max_behind_schedule_ms": 8.87,
+        "loadgen_cores": 4.25,
+        "shard_cores": [
+          1.393,
+          1.396,
+          1.398
+        ],
+        "busy_cores_ours": 8.437,
+        "shard_cpu_us_per_message": 29.637,
+        "foreign_cores": 0.245,
+        "foreign_max_process_cores": 0.046,
+        "foreign_max_process_category": "python",
+        "spotlight_cores": 0.009,
+        "cool_down_met": true,
+        "ac_power": true
+      },
+      {
+        "client": "cb1sleep",
+        "block": 0,
+        "arm": "echo",
+        "run": 0,
+        "sound": true,
+        "quiet": true,
+        "error": null,
+        "achieved_share": 0.9962,
+        "rtt_p50_ns": 188416,
+        "rtt_p99_ns": 557056,
+        "rtt_p99_reading": "under",
+        "rtt_p999_ns": 1179648,
+        "response_p99_ns": 688128,
+        "max_behind_schedule_ms": 13.17,
+        "loadgen_cores": 3.273,
+        "shard_cores": [
+          1.672,
+          1.669,
+          1.671
+        ],
+        "busy_cores_ours": 8.285,
+        "shard_cpu_us_per_message": 35.22,
+        "foreign_cores": 0.194,
+        "foreign_max_process_cores": 0.06,
+        "foreign_max_process_category": "python",
+        "spotlight_cores": 0.001,
+        "cool_down_met": true,
+        "ac_power": true
+      },
+      {
+        "client": "cb1sleep",
+        "block": 0,
+        "arm": "engine",
+        "run": 0,
+        "sound": true,
+        "quiet": true,
+        "error": null,
+        "achieved_share": 0.9962,
+        "rtt_p50_ns": 204800,
+        "rtt_p99_ns": 688128,
+        "rtt_p99_reading": "under",
+        "rtt_p999_ns": 1310720,
+        "response_p99_ns": 851968,
+        "max_behind_schedule_ms": 20.01,
+        "loadgen_cores": 3.179,
+        "shard_cores": [
+          1.758,
+          1.759,
+          1.758
+        ],
+        "busy_cores_ours": 8.454,
+        "shard_cpu_us_per_message": 37.1,
+        "foreign_cores": 0.156,
+        "foreign_max_process_cores": 0.042,
+        "foreign_max_process_category": "python",
+        "spotlight_cores": 0.0,
+        "cool_down_met": true,
+        "ac_power": true
+      },
+      {
+        "client": "cb1sleep",
+        "block": 1,
+        "arm": "engine",
+        "run": 1,
+        "sound": true,
+        "quiet": true,
+        "error": null,
+        "achieved_share": 0.9962,
+        "rtt_p50_ns": 204800,
+        "rtt_p99_ns": 786432,
+        "rtt_p99_reading": "under",
+        "rtt_p999_ns": 6029312,
+        "response_p99_ns": 983040,
+        "max_behind_schedule_ms": 19.05,
+        "loadgen_cores": 3.105,
+        "shard_cores": [
+          1.735,
+          1.811,
+          1.757
+        ],
+        "busy_cores_ours": 8.408,
+        "shard_cpu_us_per_message": 37.31,
+        "foreign_cores": 0.23,
+        "foreign_max_process_cores": 0.07,
+        "foreign_max_process_category": "python",
+        "spotlight_cores": 0.004,
+        "cool_down_met": true,
+        "ac_power": true
+      },
+      {
+        "client": "cb1sleep",
+        "block": 1,
+        "arm": "echo",
+        "run": 1,
+        "sound": true,
+        "quiet": true,
+        "error": null,
+        "achieved_share": 0.9962,
+        "rtt_p50_ns": 180224,
+        "rtt_p99_ns": 557056,
+        "rtt_p99_reading": "under",
+        "rtt_p999_ns": 1015808,
+        "response_p99_ns": 688128,
+        "max_behind_schedule_ms": 16.27,
+        "loadgen_cores": 3.257,
+        "shard_cores": [
+          1.644,
+          1.66,
+          1.655
+        ],
+        "busy_cores_ours": 8.216,
+        "shard_cpu_us_per_message": 34.92,
+        "foreign_cores": 0.211,
+        "foreign_max_process_cores": 0.046,
+        "foreign_max_process_category": "python",
+        "spotlight_cores": 0.002,
+        "cool_down_met": true,
+        "ac_power": true
+      },
+      {
+        "client": "cb1conn",
+        "block": 1,
+        "arm": "echo",
+        "run": 1,
+        "sound": true,
+        "quiet": true,
+        "error": null,
+        "achieved_share": 0.9962,
+        "rtt_p50_ns": 221184,
+        "rtt_p99_ns": 753664,
+        "rtt_p99_reading": "under",
+        "rtt_p999_ns": 1376256,
+        "response_p99_ns": 1114112,
+        "max_behind_schedule_ms": 4.7,
+        "loadgen_cores": 4.335,
+        "shard_cores": [
+          1.394,
+          1.403,
+          1.4
+        ],
+        "busy_cores_ours": 8.532,
+        "shard_cpu_us_per_message": 29.72,
+        "foreign_cores": 0.214,
+        "foreign_max_process_cores": 0.061,
+        "foreign_max_process_category": "python",
+        "spotlight_cores": 0.005,
+        "cool_down_met": true,
+        "ac_power": true
+      },
+      {
+        "client": "cb1conn",
+        "block": 1,
+        "arm": "engine",
+        "run": 3,
+        "sound": true,
+        "quiet": true,
+        "error": null,
+        "achieved_share": 0.9962,
+        "rtt_p50_ns": 253952,
+        "rtt_p99_ns": 1245184,
+        "rtt_p99_reading": "over",
+        "rtt_p999_ns": 3145728,
+        "response_p99_ns": 1966080,
+        "max_behind_schedule_ms": 15.76,
+        "loadgen_cores": 4.107,
+        "shard_cores": [
+          1.456,
+          1.466,
+          1.452
+        ],
+        "busy_cores_ours": 8.481,
+        "shard_cpu_us_per_message": 31.07,
+        "foreign_cores": 0.299,
+        "foreign_max_process_cores": 0.073,
+        "foreign_max_process_category": "python",
+        "spotlight_cores": 0.001,
+        "cool_down_met": true,
+        "ac_power": true
+      },
+      {
+        "client": "cb1conn",
+        "block": 2,
+        "arm": "engine",
+        "run": 2,
+        "sound": true,
+        "quiet": true,
+        "error": null,
+        "achieved_share": 0.9962,
+        "rtt_p50_ns": 253952,
+        "rtt_p99_ns": 1114112,
+        "rtt_p99_reading": "over",
+        "rtt_p999_ns": 2490368,
+        "response_p99_ns": 1769472,
+        "max_behind_schedule_ms": 13.43,
+        "loadgen_cores": 4.104,
+        "shard_cores": [
+          1.468,
+          1.47,
+          1.461
+        ],
+        "busy_cores_ours": 8.503,
+        "shard_cpu_us_per_message": 31.16,
+        "foreign_cores": 0.289,
+        "foreign_max_process_cores": 0.072,
+        "foreign_max_process_category": "python",
+        "spotlight_cores": 0.001,
+        "cool_down_met": true,
+        "ac_power": true
+      },
+      {
+        "client": "cb1conn",
+        "block": 2,
+        "arm": "echo",
+        "run": 2,
+        "sound": true,
+        "quiet": true,
+        "error": null,
+        "achieved_share": 0.9962,
+        "rtt_p50_ns": 221184,
+        "rtt_p99_ns": 786432,
+        "rtt_p99_reading": "under",
+        "rtt_p999_ns": 1507328,
+        "response_p99_ns": 1179648,
+        "max_behind_schedule_ms": 11.56,
+        "loadgen_cores": 4.309,
+        "shard_cores": [
+          1.388,
+          1.401,
+          1.4
+        ],
+        "busy_cores_ours": 8.498,
+        "shard_cpu_us_per_message": 29.703,
+        "foreign_cores": 0.2,
+        "foreign_max_process_cores": 0.041,
+        "foreign_max_process_category": "python",
+        "spotlight_cores": 0.008,
+        "cool_down_met": true,
+        "ac_power": true
+      },
+      {
+        "client": "cb1sleep",
+        "block": 2,
+        "arm": "echo",
+        "run": 2,
+        "sound": true,
+        "quiet": true,
+        "error": null,
+        "achieved_share": 0.9962,
+        "rtt_p50_ns": 196608,
+        "rtt_p99_ns": 720896,
+        "rtt_p99_reading": "under",
+        "rtt_p999_ns": 2621440,
+        "response_p99_ns": 950272,
+        "max_behind_schedule_ms": 23.53,
+        "loadgen_cores": 3.142,
+        "shard_cores": [
+          1.611,
+          1.626,
+          1.633
+        ],
+        "busy_cores_ours": 8.012,
+        "shard_cpu_us_per_message": 34.42,
+        "foreign_cores": 0.397,
+        "foreign_max_process_cores": 0.063,
+        "foreign_max_process_category": "python",
+        "spotlight_cores": 0.037,
+        "cool_down_met": true,
+        "ac_power": true
+      },
+      {
+        "client": "cb1sleep",
+        "block": 2,
+        "arm": "engine",
+        "run": 2,
+        "sound": true,
+        "quiet": true,
+        "error": null,
+        "achieved_share": 0.9962,
+        "rtt_p50_ns": 212992,
+        "rtt_p99_ns": 917504,
+        "rtt_p99_reading": "under",
+        "rtt_p999_ns": 3932160,
+        "response_p99_ns": 1114112,
+        "max_behind_schedule_ms": 11.24,
+        "loadgen_cores": 3.186,
+        "shard_cores": [
+          1.721,
+          1.735,
+          1.731
+        ],
+        "busy_cores_ours": 8.373,
+        "shard_cpu_us_per_message": 36.647,
+        "foreign_cores": 0.252,
+        "foreign_max_process_cores": 0.046,
+        "foreign_max_process_category": "python",
+        "spotlight_cores": 0.005,
+        "cool_down_met": true,
+        "ac_power": true
+      }
+    ],
+    "claims_from": "scripts/m4_grpc_sleep_score.py score() on the scored set",
+    "scored_seq": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      12,
+      8,
+      9,
+      10,
+      11
+    ],
+    "replacement": {
+      "rule": "new to this prediction; #3 and the sleep-pacing prediction had none",
+      "max": 3,
+      "voided": 1,
+      "replaced": 1,
+      "pairs": [
+        [
+          7,
+          12
+        ]
+      ],
+      "bound_ran_out": false
+    },
+    "voided_runs": [
+      {
+        "seq": 7,
+        "block": 1,
+        "client": "cb1conn",
+        "arm": "engine",
+        "response_p99_ns": 2228224,
+        "response_p99_reading": "over",
+        "rtt_p99_ns": 1245184,
+        "rtt_p99_reading": "over",
+        "decision": {
+          "sound": true,
+          "quiet": false,
+          "void": true,
+          "fields": {
+            "cool_down_cpubusy": 0.5,
+            "quiet_gate_met": true,
+            "foreign_cores": 0.521,
+            "foreign_max_process_cores": 0.345,
+            "indexing_cores": 0.347,
+            "ac_power": true
+          }
+        }
+      }
+    ],
+    "voided_over_bound": [
+      [
+        7,
+        "cb1conn",
+        "engine",
+        "response_p99"
+      ],
+      [
+        7,
+        "cb1conn",
+        "engine",
+        "rtt_p99"
+      ]
+    ]
+  }
+}
