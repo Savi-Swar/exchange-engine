@@ -861,6 +861,9 @@ def test_the_other_sibling_numbering_scores_with_its_own_cpus(sib):
         ["0-3", "0-3", "0-3", "0-3"],  # one core of 4 threads
         ["0-1", "0-1", "2", "3"],  # a core of 2 and two single cores
         ["0-1", "0-1", "2-3"],  # 3 entries for 4 CPUs
+        ["0-1", "1-2", "2-3", "0,3"],  # four overlapping pairs: not 2 cores
+        ["0", "1-3", "1-3", "1-3"],  # 2 cores, of 1 and 3 threads
+        ["0-1", "0-1", "4-5", "4-5"],  # 2 cores of 2, but not CPUs 0 to 3
     ],
 )
 def test_anything_but_two_cores_of_two_threads_voids(sib):
@@ -988,3 +991,12 @@ def test_claim_7_does_not_move_the_primary():
     set_p99(r, "inline_first", "inline", "feed_wait", 35_999)
     s = ts.score(r, SHA, SIZE)
     assert s["held"]["7_inline_tail_in_the_feed"] is False and s["primary_held"] is True
+
+
+@pytest.mark.parametrize("arm_", ["inline", "ring_send"])
+@pytest.mark.parametrize("key", ["send_queue", "feed_wait"])
+def test_a_missing_new_interval_is_void_not_a_crash(arm_, key):
+    r = good()
+    del r["pooled"]["ring_first"][arm_][key]
+    s = ts.score(r, SHA, SIZE)
+    assert s == {"status": "void", "why": [f"ring_first {arm_} {key}: not 1,267,326 samples"]}
