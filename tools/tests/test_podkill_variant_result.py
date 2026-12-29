@@ -127,11 +127,13 @@ def test_readme_makes_no_attribution_or_cpu_model_sentence():
         assert bad not in part, bad
 
 
-def test_decision_is_proposed_and_unsigned():
+def test_decision_is_proposed_and_signed_as_default():
     text = (REPO / "DECISIONS.md").read_text()
     m = re.search(r"## D\d+\. Kubernetes, the unreplicated shards.*?(?=\n## )", text, re.S)
     assert m and "proposed, not adopted" in m.group(0)
-    assert m.group(0).rstrip().endswith("- Savi:")
+    last = m.group(0).rstrip().splitlines()[-1]
+    signed = "- Savi: signed as the default (keep the StatefulSet; per-shard Deployments not"
+    assert last.startswith(signed)
     for needle in (
         "2.648 s",
         "0.125 s",
