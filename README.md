@@ -194,7 +194,7 @@ the pin `itch-t2t-3-pin`, scored under the frozen rules: 6 of the 7 claims held.
 - **Claim 5, the send queue (from the order encoded to the send thread taking it)**: p50
   10.34 and 10.41 µs, p99 2.34 and 2.25 ms: over the 300 µs edge, so missed. The edge
   was narrowed from 5 ms to 300 µs before the pin, on Control's ruling (the prediction's
-  addenda); under the old edge this p99 would have held. Against the queue model's sweep,
+  addenda). Against the queue model's sweep,
   a reading and not a cause: the send thread's send call had p50 7,885 and 7,905 ns, and
   at a fixed 8 µs a send the model gave a p99 of 398 µs; the measured p99 is several times
   that. Nothing recorded here separates queueing behind sends from the wake latency of a
