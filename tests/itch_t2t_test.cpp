@@ -330,3 +330,85 @@ TEST(ItchT2tPacer, TwoStallsAddUp) {
   EXPECT_EQ(r.p.held, 160u);
   EXPECT_EQ(r.p.max_shift, s2);
 }
+
+TEST(ItchT2t, PlacementGivesTheSendThreadTheStrategyCoresSibling) {
+  // Siblings {0,2} and {1,3}: handler 0, strategy 1, sender 2, send thread 3.
+  const Placement smt = place({0, 1, 2, 3}, {{0, 2}, {1, 3}, {0, 2}, {1, 3}});
+  EXPECT_TRUE(smt.send_ok);
+  EXPECT_EQ(smt.send, 3);
+  // Siblings {0,1} and {2,3} (the scored EPYC 7763 run): handler 0, sender 1, strategy 2, send 3.
+  const Placement adj = place({0, 1, 2, 3}, {{0, 1}, {0, 1}, {2, 3}, {2, 3}});
+  EXPECT_TRUE(adj.ok);
+  EXPECT_TRUE(adj.send_ok);
+  EXPECT_EQ(adj.handler, 0);
+  EXPECT_EQ(adj.sender, 1);
+  EXPECT_EQ(adj.strategy, 2);
+  EXPECT_EQ(adj.send, 3);
+  // No SMT: the old arms still place, the send thread has no sibling to go to.
+  const Placement flat = place({0, 1, 2, 3}, {{0}, {1}, {2}, {3}});
+  EXPECT_TRUE(flat.ok);
+  EXPECT_FALSE(flat.send_ok);
+  EXPECT_EQ(flat.send, -1);
+  // No valid placement at all: send_ok stays false.
+  EXPECT_FALSE(place({0, 1}, {{0, 1}, {0, 1}}).send_ok);
+}
+
+TEST(ItchT2t, ScheduleTakesTheRingArmItIsGiven) {
+  const auto s = schedule(2, Arm::kRingSend);
+  ASSERT_EQ(s.size(), 11u);
+  const Arm I = Arm::kInline, S = Arm::kRingSend;
+  const std::vector<Arm> want = {I, I, I, I, S, S, I, S, I, I, S};
+  for (size_t i = 0; i < want.size(); ++i) EXPECT_EQ(s[i].arm, want[i]) << i;
+  EXPECT_STREQ(arm_name(Arm::kRingSend), "ring_send");
+  EXPECT_STREQ(arm_name(Arm::kRing), "ring");
+  EXPECT_STREQ(arm_name(Arm::kInline), "inline");
+}
+
+TEST(ItchT2t, QueueModelRingWaitIsTheStrategysBacklog) {
+  // Packet 0: 4 messages, orders at messages 0 and 2. Packet 1: 2 messages, order at 1.
+  ModelFeed f;
+  f.count = {4, 2};
+  f.first = {0, 2, 3};
+  f.order_k = {0, 2, 1};
+  ModelCosts c;
+  c.gap = 1000;
+  c.handler = 10;
+  c.decide = 5;
+  c.send = 100;
+  c.recv = 0;
+  // Order 0 ready at 10, taken at once, busy to 115. Order 1 ready at 30: waits 85, busy
+  // to 220. Packet 1 starts at 1000; order 2 ready at 1020, strategy free: no wait.
+  EXPECT_EQ(model_ring_wait(f, c), (std::vector<uint64_t>{0, 85, 0}));
+  // The receive cost delays readiness, not the strategy: order 1 still waits 85.
+  c.recv = 7;
+  EXPECT_EQ(model_ring_wait(f, c), (std::vector<uint64_t>{0, 85, 0}));
+  // The handler falls behind when a packet's work outlasts the gap.
+  c.recv = 0;
+  c.gap = 20;  // packet 0's work is 40: packet 1 starts at 40, not 20
+  c.send = 0;
+  c.decide = 0;
+  EXPECT_EQ(model_ring_wait(f, c), (std::vector<uint64_t>{0, 0, 0}));
+  // A slower strategy: order 0 taken at 10, busy to 110; order 1 (ready 30) waits 80, busy
+  // to 210; order 2 (packet 1 starts at 40, ready 60) waits 150.
+  c.send = 100;
+  EXPECT_EQ(model_ring_wait(f, c), (std::vector<uint64_t>{0, 80, 150}));
+}
+
+TEST(ItchT2t, QueueModelInlineFeedWaitIsThePacketsTimeInTheSocket) {
+  ModelFeed f;
+  f.count = {4, 2, 1};
+  f.first = {0, 2, 3, 3};  // packet 2 has no order
+  f.order_k = {0, 2, 1};
+  ModelCosts c;
+  c.gap = 100;
+  c.handler = 10;
+  c.decide = 5;
+  c.send = 100;
+  c.recv = 3;
+  // Packet 0: starts 0, busy 3 + 40 + 2 x 105 = 253. Packet 1 arrives 100, starts 253
+  // (waits 153), busy 3 + 20 + 105 = 128, to 381. Packet 2 arrives 200, waits 181, no order.
+  EXPECT_EQ(model_inline_feed_wait(f, c), (std::vector<uint64_t>{0, 0, 153}));
+  c.send = 0;
+  c.decide = 0;
+  EXPECT_EQ(model_inline_feed_wait(f, c), (std::vector<uint64_t>{0, 0, 0}));
+}

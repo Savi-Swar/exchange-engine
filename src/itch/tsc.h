@@ -1,4 +1,4 @@
-// Cycle-counter stamps for the tick-to-trade harness (DESIGN.md 19.2, DECISIONS.md D14).
+// Cycle-counter stamps for the tick-to-trade harness (DECISIONS.md D14).
 //
 // stamp() reads the CPU's time-stamp counter: rdtsc behind an lfence on x86-64 (so
 // earlier instructions retire before the read), the virtual counter cntvct_el0 behind

@@ -1,0 +1,233 @@
+{
+ "_doc": "prediction 3 queue model (scripts/itch_t2t_queue_model.py); deterministic, no timing; aggregates only",
+ "record": "bench/results/itch-t2t-bx-2-20261224.json",
+ "costs_from_record": {
+  "base": {
+   "handler": 150,
+   "decide": 80,
+   "ring_send": 5931,
+   "inline_send": 8416,
+   "recv": 0
+  },
+  "p90": {
+   "handler": 209,
+   "ring_send": 7364,
+   "inline_send": 9718
+  }
+ },
+ "variants": [
+  {
+   "variant": "base (p50 costs, recv 0)",
+   "input": "20191230.BX_ITCH_50.gz",
+   "messages": 29156757,
+   "packets": 623271,
+   "orders": 211221,
+   "packets_with_orders": 119168,
+   "most_orders_in_a_packet": 29,
+   "costs_ns": {
+    "gap": 20000,
+    "handler": 150,
+    "decide": 80,
+    "ring_send": 5931,
+    "inline_send": 8416,
+    "recv": 0
+   },
+   "ring_wait": {
+    "count": 211221,
+    "mean": 7602.1,
+    "p50": 0,
+    "p90": 15933,
+    "p99": 108331,
+    "p999": 376216,
+    "max": 731429
+   },
+   "inline_feed_wait": {
+    "count": 211221,
+    "mean": 102575.9,
+    "p50": 0,
+    "p90": 33872,
+    "p99": 5559760,
+    "p999": 7478642,
+    "max": 7995838
+   }
+  },
+  {
+   "variant": "recv 1000",
+   "input": "20191230.BX_ITCH_50.gz",
+   "messages": 29156757,
+   "packets": 623271,
+   "orders": 211221,
+   "packets_with_orders": 119168,
+   "most_orders_in_a_packet": 29,
+   "costs_ns": {
+    "gap": 20000,
+    "handler": 150,
+    "decide": 80,
+    "ring_send": 5931,
+    "inline_send": 8416,
+    "recv": 1000
+   },
+   "ring_wait": {
+    "count": 211221,
+    "mean": 7602.1,
+    "p50": 0,
+    "p90": 15933,
+    "p99": 108331,
+    "p999": 376216,
+    "max": 731429
+   },
+   "inline_feed_wait": {
+    "count": 211221,
+    "mean": 121265.2,
+    "p50": 0,
+    "p90": 40314,
+    "p99": 6196760,
+    "p999": 8808070,
+    "max": 9850838
+   }
+  },
+  {
+   "variant": "recv 2000",
+   "input": "20191230.BX_ITCH_50.gz",
+   "messages": 29156757,
+   "packets": 623271,
+   "orders": 211221,
+   "packets_with_orders": 119168,
+   "most_orders_in_a_packet": 29,
+   "costs_ns": {
+    "gap": 20000,
+    "handler": 150,
+    "decide": 80,
+    "ring_send": 5931,
+    "inline_send": 8416,
+    "recv": 2000
+   },
+   "ring_wait": {
+    "count": 211221,
+    "mean": 7602.1,
+    "p50": 0,
+    "p90": 15933,
+    "p99": 108331,
+    "p999": 376216,
+    "max": 731429
+   },
+   "inline_feed_wait": {
+    "count": 211221,
+    "mean": 142835.4,
+    "p50": 0,
+    "p90": 48672,
+    "p99": 6833760,
+    "p999": 10182900,
+    "max": 11705838
+   }
+  },
+  {
+   "variant": "sends at p90",
+   "input": "20191230.BX_ITCH_50.gz",
+   "messages": 29156757,
+   "packets": 623271,
+   "orders": 211221,
+   "packets_with_orders": 119168,
+   "most_orders_in_a_packet": 29,
+   "costs_ns": {
+    "gap": 20000,
+    "handler": 150,
+    "decide": 80,
+    "ring_send": 7364,
+    "inline_send": 9718,
+    "recv": 0
+   },
+   "ring_wait": {
+    "count": 211221,
+    "mean": 14377.7,
+    "p50": 288,
+    "p90": 22170,
+    "p99": 274782,
+    "p999": 870680,
+    "max": 1009364
+   },
+   "inline_feed_wait": {
+    "count": 211221,
+    "mean": 156991.0,
+    "p50": 0,
+    "p90": 53084,
+    "p99": 7655980,
+    "p999": 11276066,
+    "max": 12849694
+   }
+  },
+  {
+   "variant": "handler at p90",
+   "input": "20191230.BX_ITCH_50.gz",
+   "messages": 29156757,
+   "packets": 623271,
+   "orders": 211221,
+   "packets_with_orders": 119168,
+   "most_orders_in_a_packet": 29,
+   "costs_ns": {
+    "gap": 20000,
+    "handler": 209,
+    "decide": 80,
+    "ring_send": 5931,
+    "inline_send": 8416,
+    "recv": 0
+   },
+   "ring_wait": {
+    "count": 211221,
+    "mean": 7324.4,
+    "p50": 0,
+    "p90": 15316,
+    "p99": 107791,
+    "p999": 375752,
+    "max": 729600
+   },
+   "inline_feed_wait": {
+    "count": 211221,
+    "mean": 166484.7,
+    "p50": 0,
+    "p90": 57373,
+    "p99": 7502656,
+    "p999": 11847598,
+    "max": 13400677
+   }
+  }
+ ],
+ "recorded_for_comparison": {
+  "inline_first": {
+   "ring_book_to_decision": {
+    "count": 1267326,
+    "p50": 316,
+    "p90": 12998,
+    "p99": 72020,
+    "p999": 300079,
+    "max": 2924318
+   },
+   "inline_wire": {
+    "count": 1267326,
+    "p50": 31168,
+    "p90": 89288,
+    "p99": 5429711,
+    "p999": 7972107,
+    "max": 9915295
+   }
+  },
+  "ring_first": {
+   "ring_book_to_decision": {
+    "count": 1267326,
+    "p50": 309,
+    "p90": 12843,
+    "p99": 71954,
+    "p999": 294343,
+    "max": 577375
+   },
+   "inline_wire": {
+    "count": 1267326,
+    "p50": 31149,
+    "p90": 89198,
+    "p99": 5433078,
+    "p999": 8025628,
+    "max": 9977943
+   }
+  }
+ }
+}
