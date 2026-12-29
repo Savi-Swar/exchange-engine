@@ -581,7 +581,10 @@ std::size_t keys_with(const KvServer& s, const std::string& prefix) {
 // a save_snapshot() that sends nothing and a compact() it does not wait on. The
 // loop waits for no request (the counts), every covered Delete comes after the
 // manifest that covers it, ascending, and an append queued meanwhile goes out
-// after at most one low request.
+// after at most one low request. rkv answers nothing from compact() until the
+// append is queued: with replies flowing, a test thread descheduled between
+// compact() and append() let the writer send further Deletes legitimately (the
+// high queue was empty), so the order depended on the scheduler.
 TEST(RkvLogStoreOffLoop, AnOwnCompactionCostsTheLoopNoRequestAndDeletesAfterTheManifest) {
   KvServer s;
   rkv::RkvLogStore st(options(s));
@@ -596,9 +599,15 @@ TEST(RkvLogStoreOffLoop, AnOwnCompactionCostsTheLoopNoRequestAndDeletesAfterTheM
   image_thread.join();  // the host posts the image only once this returned
   // The loop's next pass.
   st.save_snapshot(6, 1, img);  // held already: nothing sent
+  s.hold_writes();              // rkv answers no Put or Delete until released
   EXPECT_TRUE(st.compact(6, 1));
   add(log, 1, 11, 12);
   st.append(log, 10, 12);
+  // The writer ran compact's job (no request) and sent the low request due after
+  // it, which rkv holds; the append's job waits behind that one request.
+  ASSERT_TRUE(eventually([&] { return s.writes_in_flight() == 1; }));
+  EXPECT_EQ(st.queued_high_jobs(), 1u) << "the append is queued behind the held request";
+  s.release_writes();
   st.drain();
   EXPECT_EQ(st.waited_snapshot_requests(), 0u);
   EXPECT_EQ(st.waited_replace_requests(), 0u);
@@ -630,8 +639,8 @@ TEST(RkvLogStoreOffLoop, AnOwnCompactionCostsTheLoopNoRequestAndDeletesAfterTheM
   EXPECT_EQ(low, want) << "the image, then the covered entries ascending";
   ASSERT_LT(p11, kinds.size());
   EXPECT_LT(p11, p12);
-  // The append was queued after compact(): at most one low request (the one in
-  // flight, or the one due after compact's high job) went out before its Put.
+  // The append was queued while the low request due after compact's high job was
+  // held: at most that one low request went out before its Put.
   std::size_t first_delete = kinds.size();
   for (std::size_t i = 0; i < kinds.size(); ++i) {
     if (kinds[i][0] == 'd') {
