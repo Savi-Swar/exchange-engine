@@ -24,7 +24,7 @@ percentile, and 14 stocks range over more than 65,536 cents; 78,279 orders (adds
 - **Why:** the deliverable is every symbol, and a whole-day number over every stock
   is the honest throughput figure. The chosen-set mode gives a 10-book row of the same
   shape as poenitens-42's cited figure (D10); it is labelled wherever it is used.
-- Savi:
+- Savi: signed as the default: "are you waiting on things for me. i okay everything!" (as typed, 2026-12-29 16:48Z; relayed by Control). New data days, money, accounts and public releases still need a specific OK.
 
 ## D2. Price levels: sorted vector, not an array by price offset
 
@@ -40,7 +40,7 @@ percentile, and 14 stocks range over more than 65,536 cents; 78,279 orders (adds
   window and a fallback, which is the complexity a sorted vector avoids. Books are
   shallow and the work sits near the touch, so the scan usually ends within a few
   entries.
-- Savi:
+- Savi: signed as the default: "are you waiting on things for me. i okay everything!" (as typed, 2026-12-29 16:48Z; relayed by Control). New data days, money, accounts and public releases still need a specific OK.
 
 ## D3. Reference to order: open addressing, sized from a cap
 
@@ -57,7 +57,7 @@ percentile, and 14 stocks range over more than 65,536 cents; 78,279 orders (adds
     because doubling is counted and is 0 on the day.
 - **Why:** the live set is small and the references are sparse, so a small table
   stays cache-resident and a direct array would not.
-- Savi:
+- Savi: signed as the default: "are you waiting on things for me. i okay everything!" (as typed, 2026-12-29 16:48Z; relayed by Control). New data days, money, accounts and public releases still need a specific OK.
 
 ## D4. The order record and queue position
 
@@ -74,7 +74,7 @@ percentile, and 14 stocks range over more than 65,536 cents; 78,279 orders (adds
     execution and cancel.
 - **Why:** project B needs exact queue position per order, but only when it asks.
   The walk is O(orders ahead), and the hot path stays 24 bytes.
-- Savi:
+- Savi: signed as the default: "are you waiting on things for me. i okay everything!" (as typed, 2026-12-29 16:48Z; relayed by Control). New data days, money, accounts and public releases still need a specific OK.
 
 ## D5. Untracked stocks are skipped before decoding
 
@@ -82,7 +82,7 @@ percentile, and 14 stocks range over more than 65,536 cents; 78,279 orders (adds
   the type count; book messages of other stocks are counted in `untracked`.
 - **Alternatives:** decode then drop (what poenitens-42 measured as its next cost).
 - **Why:** the locate sits at a fixed offset in every message.
-- Savi:
+- Savi: signed as the default: "are you waiting on things for me. i okay everything!" (as typed, 2026-12-29 16:48Z; relayed by Control). New data days, money, accounts and public releases still need a specific OK.
 
 ## D6. Input: the whole file in memory before the clock starts
 
@@ -94,7 +94,7 @@ percentile, and 14 stocks range over more than 65,536 cents; 78,279 orders (adds
 - **Why:** the number should be parsing plus books, not gzip or the disk. A live feed
   has no gzip; the handler's `feed()` already takes arbitrary chunks and leaves a
   partial frame for the caller, which is what the UDP path in step 4 needs.
-- Savi:
+- Savi: signed as the default: "are you waiting on things for me. i okay everything!" (as typed, 2026-12-29 16:48Z; relayed by Control). New data days, money, accounts and public releases still need a specific OK.
 
 ## D7. Anomalies are counted, never fatal, with the converter's semantics
 
@@ -115,7 +115,7 @@ percentile, and 14 stocks range over more than 65,536 cents; 78,279 orders (adds
   and lengths).
 - **Why:** a feed handler must survive a bad message. Strictness belongs to the
   check, and the BX day has none of these anomalies (every counter is 0).
-- Savi:
+- Savi: signed as the default: "are you waiting on things for me. i okay everything!" (as typed, 2026-12-29 16:48Z; relayed by Control). New data days, money, accounts and public releases still need a specific OK.
 
 ## D8. Cross-check against the converter: summaries at checkpoints, with a queue digest
 
@@ -135,7 +135,7 @@ percentile, and 14 stocks range over more than 65,536 cents; 78,279 orders (adds
   and it fails on a swapped queue (`test_the_digest_sees_queue_order`). It refuses a
   vacuous pass: a stock with no add orders, or no live order at any checkpoint, is a
   difference (`test_a_ticker_not_in_the_file_is_not_a_pass`).
-- Savi:
+- Savi: signed as the default: "are you waiting on things for me. i okay everything!" (as typed, 2026-12-29 16:48Z; relayed by Control). New data days, money, accounts and public releases still need a specific OK.
 
 ## D9. Timing method on the M4
 
@@ -169,7 +169,7 @@ percentile, and 14 stocks range over more than 65,536 cents; 78,279 orders (adds
     than a message takes, so those wait for the x86 runners' TSC in step 4.
 - **Why:** whole-pass throughput is resolvable on this clock, and the per-round
   pairing and both orders guard against drift.
-- Savi:
+- Savi: signed as the default: "are you waiting on things for me. i okay everything!" (as typed, 2026-12-29 16:48Z; relayed by Control). New data days, money, accounts and public releases still need a specific OK.
 
 ## D10. References for the handler's speed
 
@@ -186,7 +186,7 @@ percentile, and 14 stocks range over more than 65,536 cents; 78,279 orders (adds
     conditions (another day, another CPU); no "faster than" and no ratio between them.
 - **Why:** (a) is what the handler replaces, (b) isolates the level container, and
   (c) is the best public student figure.
-- Savi:
+- Savi: signed as the default: "are you waiting on things for me. i okay everything!" (as typed, 2026-12-29 16:48Z; relayed by Control). New data days, money, accounts and public releases still need a specific OK.
 
 ## D11. Data handling
 
@@ -202,7 +202,7 @@ percentile, and 14 stocks range over more than 65,536 cents; 78,279 orders (adds
   sha256 (below). This PR downloads nothing.
 - **The Mac copy:** `20191230.BX_ITCH_50.gz`, 390,561,039 bytes, sha256 in
   `bench/results/itch-handler-bx-20261224.json` (`input.sha256`).
-- Savi:
+- Savi: signed as the default: "are you waiting on things for me. i okay everything!" (as typed, 2026-12-29 16:48Z; relayed by Control). The signature takes no new data day: any day beyond D17's BX file and D30's one Nasdaq day needs its own OK (D17). New data days, money, accounts and public releases still need a specific OK.
 
 ## D12. Queue truth check: an observer on the handler, and a reachability join with the engine
 
@@ -231,7 +231,7 @@ percentile, and 14 stocks range over more than 65,536 cents; 78,279 orders (adds
 - **Why:** the template keeps one handler and leaves the timed code unchanged (the
   same disassembly before and after the change), and the join uses only what the
   feed and the engine's log contain.
-- Savi:
+- Savi: signed as the default: "are you waiting on things for me. i okay everything!" (as typed, 2026-12-29 16:48Z; relayed by Control). New data days, money, accounts and public releases still need a specific OK.
 
 ## D13. The feed-path ring: the engine's SpscRing, against the strategy inline
 
@@ -245,7 +245,7 @@ percentile, and 14 stocks range over more than 65,536 cents; 78,279 orders (adds
   was measured on 2026-12-08 (`handoff_bench`, Xeon 6975P, ring round trip p50
   1.02 µs); what is new here is the cost of moving the decision off the handler
   thread.
-- Savi:
+- Savi: signed as the default: "are you waiting on things for me. i okay everything!" (as typed, 2026-12-29 16:48Z; relayed by Control). New data days, money, accounts and public releases still need a specific OK.
 
 ## D14. Stamps and the counter: rdtsc at six points, calibrated per run
 
@@ -262,7 +262,7 @@ percentile, and 14 stocks range over more than 65,536 cents; 78,279 orders (adds
 - **Why:** rdtsc is the cheapest stamp with sub-ns resolution and is the instrument
   HFT readers expect; a fixed gap keeps the handler from queueing so each stamp
   pair measures work, not backlog.
-- Savi:
+- Savi: signed as the default: "are you waiting on things for me. i okay everything!" (as typed, 2026-12-29 16:48Z; relayed by Control). New data days, money, accounts and public releases still need a specific OK.
 
 ## D15. Toy strategy: one stock, one tick inside, cancel-replace
 
@@ -273,7 +273,7 @@ percentile, and 14 stocks range over more than 65,536 cents; 78,279 orders (adds
 - **Alternatives:** a strategy per stock; a signal model.
 - **Why:** its own time is small next to decode and book, so the A/B measures the
   handoff, and it fires 211,221 times on the BX day, enough for a p99.9.
-- Savi:
+- Savi: signed as the default: "are you waiting on things for me. i okay everything!" (as typed, 2026-12-29 16:48Z; relayed by Control). New data days, money, accounts and public releases still need a specific OK.
 
 ## D16. Runners: offload's ubuntu-latest (26.04), one CPU model per scored run
 
@@ -286,7 +286,7 @@ percentile, and 14 stocks range over more than 65,536 cents; 78,279 orders (adds
   lands; pooling models.
 - **Why:** the hosted fleet mixes models (the dry runs landed on three), and a
   number is only comparable within one model.
-- Savi:
+- Savi: signed as the default: "are you waiting on things for me. i okay everything!" (as typed, 2026-12-29 16:48Z; relayed by Control). New data days, money, accounts and public releases still need a specific OK.
 - *2026-12-24 (coordinator's ruling, before any BX-day run):* the scored run is the
   first dispatch on any of the three dry-run models (8370C, EPYC 9V45, 6975P-C), the
   model recorded with the result; the scored command gets at most 3 dispatches,
@@ -307,7 +307,7 @@ percentile, and 14 stocks range over more than 65,536 cents; 78,279 orders (adds
   its own empty directory outside the artifact directory, read in place by the
   harness (no extraction, no Python), deleted at the end of the job; never
   committed, never in an artifact or a log; logs and artifacts carry aggregates only.
-- Savi:
+- Savi: signed as recorded (this one BX file, onto offload runners only): "are you waiting on things for me. i okay everything!" (as typed, 2026-12-29 16:48Z; relayed by Control). New data days, money, accounts and public releases still need a specific OK.
 
 ## D18. The second tick-to-trade prediction: the sender re-anchors, the set widens
 
@@ -327,7 +327,7 @@ percentile, and 14 stocks range over more than 65,536 cents; 78,279 orders (adds
   re-anchoring removes the burst from the measured load, and the caps keep a pass
   that was re-timed enough to move a p99 out of the result. The p99 figures are about
   the scheduled-rate load, not burst handling, and say so.
-- Savi:
+- Savi: signed as the default: "are you waiting on things for me. i okay everything!" (as typed, 2026-12-29 16:48Z; relayed by Control). New data days, money, accounts and public releases still need a specific OK.
 - *2026-12-24:* rulings by the coordinator and Control, recorded in the prediction.
 
 ## D19. Kubernetes, the unreplicated shards: keep the StatefulSet, or per-shard Deployments (proposed, not adopted)
@@ -394,7 +394,7 @@ the default, and the README's deploy steps use it.
   most one pod each, and the replicated shard keeps its StatefulSet whatever is decided
   here.
 - **Status:** proposed by the pod-kill lane, 2026-12-25; not adopted.
-- Savi:
+- Savi: signed as the default (keep the StatefulSet; per-shard Deployments not adopted): "are you waiting on things for me. i okay everything!" (as typed, 2026-12-29 16:48Z; relayed by Control). New data days, money, accounts and public releases still need a specific OK.
 
 ## D20. md_ws_gateway: a closing connection is closed after 5 s (proposed)
 
@@ -414,7 +414,7 @@ default.
   without a limit a client that stops reading for good still holds its socket and
   everything queued before its close frame. A client that reads within 5 s gets every
   frame and the close frame (`tools/tests/test_md_ws_slow_consumer.py`).
-- Savi:
+- Savi: signed as the default: "are you waiting on things for me. i okay everything!" (as typed, 2026-12-29 16:48Z; relayed by Control). New data days, money, accounts and public releases still need a specific OK.
 
 ## D21. Books: keep the 65,536-order default reserve, or reserve for the expected depth (proposed, not adopted)
 
@@ -444,7 +444,7 @@ deployment and README figure uses it.
   0.26 to 1.38 ms in the other nine cells (cell 0's runner: Xeon Platinum 8370C), so the
   row stays missed with or without the reserve. Result: `bench/results/tenshard-reserve-gha-51776372289.json`.
 - **Status:** proposed by the ten-shard lane, 2026-12-25; not adopted.
-- Savi:
+- Savi: signed as the default (keep the 65,536-order reserve; the depth reserve not adopted): "are you waiting on things for me. i okay everything!" (as typed, 2026-12-29 16:48Z; relayed by Control). New data days, money, accounts and public releases still need a specific OK.
 
 ## D22. The cross-host cell after the connect-first run (record)
 
@@ -464,7 +464,7 @@ is scored. This entry records what it leaves; no default changes.
 - **Open:** the client's control socket gives the shard runner 5 s to answer a stop, and
   the traced diagnostic stop took longer, which voided claim 6. A separate change gives that
   reply a longer, still bounded, wait.
-- Savi:
+- Savi: signed as recorded: "are you waiting on things for me. i okay everything!" (as typed, 2026-12-29 16:48Z; relayed by Control). New data days, money, accounts and public releases still need a specific OK.
 
 ## D23. Project B: the question, the day, and what leaves the runner
 
@@ -498,7 +498,7 @@ estimator's error. D23 to D29 are its decisions; nothing is built yet.
   executions). So any claim about `l3_fifo` against truth is informed by those counts, not
   blind, and the prediction says so. No estimator's fills, queue error or P&L has been
   computed on the day.
-- Savi:
+- Savi: signed as the default: "are you waiting on things for me. i okay everything!" (as typed, 2026-12-29 16:48Z; relayed by Control). New data days, money, accounts and public releases still need a specific OK.
 
 ## D24. Truth: the hypothetical order, and when it is truly filled
 
@@ -578,7 +578,7 @@ estimator's error. D23 to D29 are its decisions; nothing is built yet.
   true shares ahead leave it out (its execution is still handled: it is not a fill).
   Non-displayed orders show only as P. The counterfactual is that of every backtest: real
   participants would have traded differently against a real order.
-- Savi:
+- Savi: signed as the default: "are you waiting on things for me. i okay everything!" (as typed, 2026-12-29 16:48Z; relayed by Control). New data days, money, accounts and public releases still need a specific OK.
 
 ## D25. The estimators
 
@@ -634,7 +634,7 @@ estimator's error. D23 to D29 are its decisions; nothing is built yet.
 - **Why:** these are the rules backtesters ship: fill on touch, fill on trade-through, a
   queue under three cancel assumptions and one probabilistic rule, and an L3 FIFO. Each is
   built from its data alone, so its error against truth is the error a backtest makes.
-- Savi:
+- Savi: signed as the default: "are you waiting on things for me. i okay everything!" (as typed, 2026-12-29 16:48Z; relayed by Control). New data days, money, accounts and public releases still need a specific OK.
 
 ## D26. The sample: stocks, times, sides, and no look-ahead
 
@@ -674,7 +674,7 @@ estimator's error. D23 to D29 are its decisions; nothing is built yet.
 - **Why:** queue value is large only where the tick binds and the queue is long, so the
   sample is the most active stocks with a large-tick group; the window and the seed are
   fixed before the scored day is read.
-- Savi:
+- Savi: signed as the default: "are you waiting on things for me. i okay everything!" (as typed, 2026-12-29 16:48Z; relayed by Control). New data days, money, accounts and public releases still need a specific OK.
 
 ## D27. Metrics
 
@@ -697,7 +697,7 @@ estimator's error. D23 to D29 are its decisions; nothing is built yet.
   attribution (Firoozye and Treleaven's measure, which says nothing about fills).
 - **Why:** a backtest goes wrong by filling the wrong orders, filling at the wrong time,
   or holding the wrong place in the queue; these measure each, and their sign.
-- Savi:
+- Savi: signed as the default: "are you waiting on things for me. i okay everything!" (as typed, 2026-12-29 16:48Z; relayed by Control). New data days, money, accounts and public releases still need a specific OK.
 
 ## D28. P&L: markouts, and Moallemi and Yuan's queue value as the yardstick
 
@@ -744,7 +744,7 @@ estimator's error. D23 to D29 are its decisions; nothing is built yet.
   assuming the front.
 - **Limits:** BX's mid is not the NBBO; one day, and a 60 s markout is noisy (Moallemi and
   Yuan pooled 30 days).
-- Savi:
+- Savi: signed as the default: "are you waiting on things for me. i okay everything!" (as typed, 2026-12-29 16:48Z; relayed by Control). New data days, money, accounts and public releases still need a specific OK.
 
 ## D29. Runs: one pass, a frozen prediction, offload
 
@@ -773,7 +773,7 @@ estimator's error. D23 to D29 are its decisions; nothing is built yet.
   (more dispatches, the same answer).
 - **Why:** the handler already holds the exact queue, and an observer leaves its timed
   code unchanged (D12).
-- Savi:
+- Savi: signed as the default: "are you waiting on things for me. i okay everything!" (as typed, 2026-12-29 16:48Z; relayed by Control). New data days, money, accounts and public releases still need a specific OK.
 
 ## D30. Project B follow-up: one Nasdaq main-exchange day
 
@@ -842,7 +842,7 @@ question on a venue whose queues should be worth more: is QV clearly positive th
   - a 2021-2026 `S…-v50.txt.gz` day (4.7 to 17.9 GB: larger, with less room on a
     runner, and another date);
   - a second BX day (not a main-exchange day, and not what the OK covers).
-- Savi: "okaying everhting" (as typed, around 2026-12-26 20:19Z; relayed by Control)
+- Savi: "okaying everhting" (as typed, around 2026-12-26 20:19Z; relayed by Control); signed again: "are you waiting on things for me. i okay everything!" (as typed, 2026-12-29 16:48Z; relayed by Control). New data days, money, accounts and public releases still need a specific OK.
 
 ## Proposed for the next steps (not built yet)
 
