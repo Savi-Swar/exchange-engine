@@ -255,3 +255,31 @@ Branches:
 - The public demo servers on :8790 (launchd) and :8000 keep running through the lock; their
   CPU is recorded per run.
 - macOS's wake-up delay for `sleep_until` is not measured on its own.
+
+## Addendum 2026-12-29 (Verifier 4, round 1), before the pin and before any run
+
+Written after the text above was pushed (at 36ab9973366fb15004ed876b8eb16cd0ceaaedbb; the
+file is unchanged since 043801076ee71af3adb3b6d651610146a181e034) and before the pin tag
+or any run under it. The text above stays as pushed. Where this addendum corrects it, this
+addendum holds. It changes no claim, band, bound, odd or rule; the scorer and the run are
+unchanged. Each item corrects a sentence of the diagnosis or of "What changes".
+
+1. **Correction, burst size.** "about 7 core-seconds" for the one process in run 7: it used
+   6.3 core-seconds on 12-24 and 7.1 on 12-27 (0.295 and 0.335 core over 21.4 and 21.3 s);
+   the whole indexing category used 6.4 and 7.2.
+2. **Correction, burst timing.** The times 2:45, 4:16, 3:25 and 3:04, and the 5:32 between
+   the two bursts in one window, are the start times of the runs that held the bursts
+   (each row's `machine_before.time`), measured from the window's first run. When a burst
+   itself began inside its run is not recorded.
+3. **Correction, file-indexing part.** "stayed at or under 0.02 core" holds in the three
+   burst runs (0.002 to 0.005 core). Over all 24 runs of the two 12-17 BX records the
+   file-indexing part reached 0.033 core (BX quiet, run 5).
+4. **Correction, run spacing.** "about 26.5 s per run" fits the 12-27 window, whose run
+   starts were 25 to 27 s apart. In #3's 12-24 window they were 26 to 47 s apart, about
+   29.3 s on average over the seven gaps before run 7, so the same delay fell on the same
+   position there only approximately.
+5. **Correction, what the wrapper prints.** "The wrapper prints and reads no latency
+   figure" is true of the wrapper's own code. On a failed loadgen run the harness's
+   `run_once` prints the tail of loadgen's output, as it always has, and that tail can hold
+   figures. Such a run is unsound, is never replaced, and its void decision is the same
+   whatever the tail says, so the void decision is unaffected.
