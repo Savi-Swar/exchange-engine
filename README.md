@@ -19,11 +19,12 @@ leader kills, and shards on Kubernetes.
 
 ## Headline results
 
-Misses stay in the table, marked in their rows: 5 rows say **not met**, one says **not reachable**, three report a pre-registered claim missed (tick to trade, Raft log files, websocket fan-out), and the ten-shards row gives its RTT p99 against a predicted 2 ms. The rows under "Platform and services" keep their earlier order and wording.
+Misses stay in the table, marked in their rows: 5 rows say **not met**, one says **not reachable**, four report a pre-registered claim missed (tick to trade twice, Raft log files, websocket fan-out), and the ten-shards row gives its RTT p99 against a predicted 2 ms. The rows under "Platform and services" keep their earlier order and wording.
 
 | | Result |
 |---|---|
 | **Tick to trade, ITCH 5.0 over loopback UDP**: the Nasdaq BX day of 2019-12-30 as 623,271 MoldUDP64 packets, one every 20 µs, into the ITCH handler and a toy strategy; one pre-registered run on an AMD EPYC 7763 GitHub-hosted VM (4 vCPUs), 27 lossless passes, through the kernel socket path, rdtsc stamps in process | Handler **150 ns p50, 419 ns p99 per message**; inline, message start to order encoded **220 to 230 ns p50, 481 ns p99**: in-process handler and strategy cost, not wire-to-wire. Kernel context: the send call p50 8.42 to 8.43 µs, loopback p50 31.15 to 31.17 µs. The tails: inline loopback p99 5.43 ms (5.23 to 6.85 ms over all three EPYC 7763 runs, two of them unscored; the one unscored EPYC 9V45 attempt read 0.19 to 0.25 ms; cause not established); with the strategy on another core behind a ring, start to encoded p99 72.1 to 72.2 µs, so **claim 3 of 4 missed** (see [Tick to trade](#tick-to-trade-on-the-bx-day-itch-50-over-loopback-udp-2026-12-24)) |
+| **Tick to trade, prediction 3: a changed ring arm (send moved to a third thread)**: the same BX day and harness; the strategy hands each order through a second ring to a send thread on its core's SMT sibling, which makes the send; one pre-registered run on an AMD EPYC 7763 GitHub-hosted VM (4 vCPUs), dated 2026-12-29 | **Primary not held: claim 5 missed**, over its edge: the send queue's p99 2.34 and 2.25 ms against a band of 20 to 300 µs. Claim 6 held: the changed arm's loopback p99 2.47 and 2.69 ms against inline's 5.53 and 5.49 ms, same run. Claim 3's band on the changed arm held, largely by construction (start to encoded now ends before the send). Prediction 2's claim 3 stays missed (row above). See [prediction 3](#tick-to-trade-prediction-3-a-changed-ring-arm-send-moved-to-a-third-thread-2026-12-29) |
 | ITCH 5.0 handler, in process (Apple M4): the whole BX day of 2019-12-30, 29,156,757 messages into every stock's book, one thread | **23.2 ns per message**, the median of 12 process medians (5 timed passes each, the processes run one after another; process medians 22.4 to 24.0 ns), so **43.1 million messages/s** on one thread; 4 of the 12 processes are flagged contended in the record ([result](bench/results/itch-handler-bx-20261224.json)) |
 | Matching, one shard in process (Apple M4, 1M synthetic messages) | **20,363,675 messages/s**, p99 208 ns per message |
 | Replay | byte-identical trade log, checked in CI on every push |
@@ -175,6 +176,53 @@ from these dispatches before the second prediction's outcome was pushed (`c3cf4f
 verifier read them privately before then and passed nothing on. Since then they are
 reported only as unscored attempts, not a claim (above). The fresh prediction scored new
 dispatches only.
+
+### Tick to trade, prediction 3: a changed ring arm, send moved to a third thread (2026-12-29)
+
+**Primary not held: claim 5 missed.** Claim 5 (the send queue's p99 between 20 µs and
+300 µs) missed over its 300 µs edge in both order groups: p99 2.34 ms (inline first) and
+2.25 ms (ring first). Claim 6 (the changed arm's loopback p99 at most inline's, same run)
+held. The primary verdict needed both. Prediction 2's claim 3 stays **missed** as written
+above; this run does not change it. One pre-registered run: an AMD EPYC 7763
+GitHub-hosted VM (4 vCPUs, Ubuntu 26.04, offload run `52636838545`), the first dispatch at
+the pin `itch-t2t-3-pin`, scored under the frozen rules: 6 of the 7 claims held.
+
+- **The change**: the strategy thread decides and encodes, then hands the order's bytes
+  through a second ring to a send thread on the strategy core's SMT sibling, which makes
+  the blocking send. The send thread parks after 50 µs with nothing to send. The inline
+  arm, the input and the passes are prediction 2's.
+- **Claim 5, the send queue (from the order encoded to the send thread taking it)**: p50
+  10.34 and 10.41 µs, p99 2.34 and 2.25 ms: over the 300 µs edge, so missed. The edge
+  was narrowed from 5 ms to 300 µs before the pin, on Control's ruling (the prediction's
+  addenda); under the old edge this p99 would have held. Against the queue model's sweep,
+  a reading and not a cause: the send thread's send call had p50 7,885 and 7,905 ns, and
+  at a fixed 8 µs a send the model gave a p99 of 398 µs; the measured p99 is several times
+  that. Nothing recorded here separates queueing behind sends from the wake latency of a
+  parked send thread or from the core it shares with the strategy thread.
+- **Parks and wakes, beside claim 5, not a claim**: the send thread parked 38,152 to
+  43,483 times a pass (507,323 times over the 12 passes of the changed arm, with 507,379
+  wakes and 378 cancelled parks), against 211,221 orders a pass: about a fifth of the
+  orders found it parked and paid the wake. The prediction's estimate from the packet
+  spacing was about half.
+- **Claim 6, loopback (the feed packet's send to the order's arrival)**: p99 2.47 and
+  2.69 ms against inline's 5.53 and 5.49 ms in the same run: held. The p50 moved the other
+  way: 42.41 and 49.18 µs against inline's 31.20 and 31.26 µs.
+- **Claim 3's band on the changed arm; holds largely by construction**: start to encoded
+  now ends before the send; its p99 is 5.33 and 5.39 µs, 10.43 and 10.35 times inline's,
+  inside the band of 1 to 30. This is not prediction 2's claim 3, which stays missed.
+- **Claim 7, secondary**: inline's feed wait p99 is 5.50 and 5.46 ms, at least 0.6 of
+  inline's loopback p99: held.
+- **The controls, claims 1, 2 and 4, held**: handler p50 157 ns and p99 471 ns per
+  message; inline start to encoded p50 231 ns, p99 511 and 521 ns; inline send call p50
+  8,265 and 8,286 ns; loopback p50 31,199 and 31,259 ns. The A/A ratio was 0.963.
+- **Scope and the sender**: loopback UDP on a GitHub-hosted VM, kernel socket path, at the
+  scheduled rate (20 µs spacing, plus the short catch-up bursts of stalls up to 1 ms). The
+  warm-up lost 0 packets; 0 re-anchors in every pass with 0 ns shifted in total; 6,755
+  packets went out late but under the threshold over the 26 A/A and scored passes, at
+  most 514 in a pass.
+- Prediction (claims, bands, void rules, three blind dry runs, the addenda before the
+  pin): `bench/predictions/2026-12-29-itch-t2t-3.md`; record:
+  `bench/results/itch-t2t-bx-3-20261229.json`, scored by `scripts/itch_t2t_score_3.py`.
 
 ### Backtest fill estimators against the BX day's true queue (2026-12-26)
 
