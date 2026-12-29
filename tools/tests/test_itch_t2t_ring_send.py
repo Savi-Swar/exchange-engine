@@ -87,7 +87,9 @@ def test_the_ring_send_arm_sends_every_order_and_records_its_stamps(ring_send: d
         else:
             # spin, then park: the send thread parked between order clusters and was woken;
             # each park attempt is cleared once, by the send thread or by the strategy
-            assert parks > 0, p
+            # (more than one: a strategy that never woke it would leave it parked from its
+            # first idle spell to the end marker, one wait a pass, every order sent at the end)
+            assert parks >= 2, p
             assert parks <= wakes and attempts == cancels + wakes, p
     for grp in ("inline_first", "ring_first"):
         g = d["pooled"][grp]
