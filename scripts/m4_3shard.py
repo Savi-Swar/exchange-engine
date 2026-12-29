@@ -25,6 +25,11 @@ what it used up to its last sample, and a loadgen run that fails is a row with `
 (the remaining runs go on); only an external stop leaves a partial file.
 Engine runs replay every shard's input log and compare it with the shard's event log
 byte for byte. macOS only (ps -M, lsof).
+--indexing-detail (since bench/predictions/2026-12-29-m4-grpc-submsec.md; off by default,
+and no other field changes with it): rows also carry `indexing` (the indexing category's
+cores by part, file indexing and app content, and a per-interval series of it and of the
+foreign total, from the same samples) and `sampler` (the harness's own CPU and its ps calls'
+CPU while loadgen ran). In no claim.
 
 --mode stream|unary runs the gRPC client against the shards' gRPC ports instead.
 --client NAME=ARGS (repeatable; ARGS are more loadgen flags, space-separated, may be
@@ -43,6 +48,7 @@ import json
 import os
 import platform
 import re
+import resource
 import shutil
 import signal
 import socket
@@ -68,14 +74,27 @@ def cpu_seconds(t: str) -> float:
     return int(h or 0) * 3600 + int(mi) * 60 + float(s)
 
 
+# The CPU of the harness's own ps calls (their children's time, from the kernel's
+# accounting of reaped children around each call), summed: [seconds, calls]. Read per run
+# as `sampler` under --indexing-detail (bench/predictions/2026-12-29-m4-grpc-submsec.md).
+# The harness is single-threaded, so only that ps is reaped inside a call.
+SAMPLER = [0.0, 0]
+
+
+def _ps(cmd: list[str]) -> str:
+    """subprocess.run(cmd).stdout, adding the child's CPU seconds to SAMPLER."""
+    r0 = resource.getrusage(resource.RUSAGE_CHILDREN)
+    out = subprocess.run(cmd, capture_output=True, text=True).stdout
+    r1 = resource.getrusage(resource.RUSAGE_CHILDREN)
+    SAMPLER[0] += (r1.ru_utime + r1.ru_stime) - (r0.ru_utime + r0.ru_stime)
+    SAMPLER[1] += 1
+    return out
+
+
 def proc_cpu(pids: list[int]) -> dict[int, float]:
     if not pids:
         return {}
-    out = subprocess.run(
-        ["ps", "-o", "pid=,time=", "-p", ",".join(map(str, pids))],
-        capture_output=True,
-        text=True,
-    ).stdout
+    out = _ps(["ps", "-o", "pid=,time=", "-p", ",".join(map(str, pids))])
     res = {}
     for line in out.splitlines():
         p, t = line.split()
@@ -85,9 +104,7 @@ def proc_cpu(pids: list[int]) -> dict[int, float]:
 
 def thread_cpu(pid: int) -> list[float]:
     """Each thread's cumulative CPU seconds (system + user), from ps -M."""
-    out = subprocess.run(
-        ["ps", "-M", "-p", str(pid)], capture_output=True, text=True
-    ).stdout
+    out = _ps(["ps", "-M", "-p", str(pid)])
     res = []
     for line in out.splitlines()[1:]:
         ts = [x for x in line.split() if TIME.match(x)]
@@ -121,6 +138,30 @@ def listening(port: int) -> list[int]:
 
 SPOTLIGHT = re.compile(r"^(mds|mds_stores|mdworker\w*|mdsync|spotlightknowledged|corespotlightd)$")
 
+# The indexing category (SPOTLIGHT) split by function, since 2026-12-29
+# (bench/predictions/2026-12-29-m4-grpc-submsec.md): the same processes, in two parts.
+# Rows record the part, never a name.
+INDEXING_PARTS = (
+    ("file_indexing", re.compile(r"^(mds|mds_stores|mdworker\w*|mdsync)$")),
+    ("app_content", re.compile(r"^(spotlightknowledged|corespotlightd)$")),
+)
+PART_NAMES = tuple(name for name, _ in INDEXING_PARTS)
+
+
+def indexing_part(name: str) -> str | None:
+    for part, pat in INDEXING_PARTS:
+        if pat.search(name):
+            return part
+    return None
+
+
+class CpuSample(dict):
+    """all_cpu()'s result: pid -> (ppid, category, seconds), and `parts`: pid -> the
+    indexing part of each indexing-category process (INDEXING_PARTS). Compares as the
+    plain dict."""
+
+    parts: dict[int, str]
+
 
 # Foreign processes are recorded by category, not by name (BENCH-PROTOCOL): the first
 # pattern that matches a process's command name (basename) names its category.
@@ -143,19 +184,19 @@ def category(name: str) -> str:
 
 
 def all_cpu() -> dict[int, tuple[int, str, float]]:
-    """Every process's cumulative CPU seconds: pid -> (ppid, category, seconds)."""
-    out = subprocess.run(
-        ["ps", "-Ao", "pid=,ppid=,time=,comm="], capture_output=True, text=True
-    ).stdout
-    res = {}
+    """Every process's cumulative CPU seconds: pid -> (ppid, category, seconds). The
+    result is a CpuSample: its `parts` names the indexing part of each indexing process."""
+    out = _ps(["ps", "-Ao", "pid=,ppid=,time=,comm="])
+    res = CpuSample()
+    res.parts = {}
     for line in out.splitlines():
         f = line.split(None, 3)
         if len(f) == 4 and TIME.match(f[2]):
-            res[int(f[0])] = (
-                int(f[1]),
-                category(os.path.basename(f[3])),
-                cpu_seconds(f[2]),
-            )
+            base = os.path.basename(f[3])
+            res[int(f[0])] = (int(f[1]), category(base), cpu_seconds(f[2]))
+            part = indexing_part(base)
+            if part is not None:
+                res.parts[int(f[0])] = part
     return res
 
 
@@ -248,6 +289,74 @@ def foreign_cores(
         "interval_max_process_cores": round(iv_proc, 3),
         "samples": len(samples),
         "seconds": round(wall, 3),
+    }
+
+
+SERIES_FIELDS = [
+    "t_s",
+    "interval_s",
+    "indexing_cores",
+    "file_indexing_cores",
+    "app_content_cores",
+    "foreign_cores",
+]
+
+
+def indexing_detail(
+    samples: list[tuple[float, dict]], ours: set[int], me: int, t_start: float | None
+) -> dict | None:
+    """Since 2026-12-29 (--indexing-detail; bench/predictions/2026-12-29-m4-grpc-submsec.md),
+    in no claim. From the same all_cpu() samples as `foreign` and `spotlight`: no new
+    sampling. `parts_cores`: the indexing category's cores over the run by part
+    (INDEXING_PARTS; summed interval by interval as spotlight_cores does, so the parts add
+    up to `spotlight.cores` but for rounding; "unknown" only for a sample without parts).
+    `series`: per interval between two samples, SERIES_FIELDS: the interval's end in
+    seconds from `t_start` (the harness's start; the first sample if None), its length,
+    the indexing category's cores, each part's, and the foreign total's cores (the
+    processes `foreign` counts)."""
+    if len(samples) < 2:
+        return None
+    wall = samples[-1][0] - samples[0][0]
+    if wall <= 0:
+        return None
+
+    def mine(pid: int, info: tuple) -> bool:
+        return pid in ours or pid == me or info[0] == me
+
+    def not_indexing(pid: int, info: tuple) -> bool:
+        return info[1] != "spotlight"
+
+    origin = samples[0][0] if t_start is None else t_start
+    total: dict[str, float] = dict.fromkeys(PART_NAMES, 0.0)
+    series = []
+    for (ta, sa), (tb, sb) in zip(samples, samples[1:], strict=False):
+        names = getattr(sb, "parts", {})
+        per: dict[str, float] = dict.fromkeys(PART_NAMES, 0.0)
+        for pid, (_, d) in interval_deltas(sa, sb, not_indexing).items():
+            part = names.get(pid, "unknown")
+            per[part] = per.get(part, 0.0) + d
+        for part, d in per.items():
+            total[part] = total.get(part, 0.0) + d
+        if tb <= ta:
+            continue
+        dt = tb - ta
+        fsum = sum(x[1] for x in interval_deltas(sa, sb, mine).values())
+        series.append(
+            [
+                round(tb - origin, 3),
+                round(dt, 3),
+                round(sum(per.values()) / dt, 3),
+                round(per["file_indexing"] / dt, 3),
+                round(per["app_content"] / dt, 3),
+                round(fsum / dt, 3),
+            ]
+        )
+    return {
+        "parts_cores": {
+            k: round(v / wall, 3) for k, v in total.items() if k in PART_NAMES or v > 0
+        },
+        "series_fields": SERIES_FIELDS,
+        "series": series,
     }
 
 
@@ -395,7 +504,10 @@ def run_once(a, arm: str, idx: int, work: Path, client: str = "", extra=()) -> d
         cooled = cool_down(a.gate, a.gate_cap_s) if a.cool_down else None
         pub_pids = [x for v in public.values() for x in v]
         before = machine(set(pids))
-        c0 = proc_cpu(pids + pub_pids)
+        detail = getattr(a, "indexing_detail", False)
+        me = [os.getpid()] if detail else []  # the harness, under --indexing-detail
+        c0 = proc_cpu(pids + pub_pids + me)
+        sampler0 = list(SAMPLER)
         js = work / f"{client}{arm}{idx}-lg.json"
         ports = bports if a.mode == "binary" else gports
         lg_args = [str(loadgen), "--targets", ",".join(f"127.0.0.1:{p}" for p in ports),
@@ -420,9 +532,10 @@ def run_once(a, arm: str, idx: int, work: Path, client: str = "", extra=()) -> d
             time.sleep(1.0)
         wall = time.monotonic() - t0
         fg.append((time.monotonic(), all_cpu()))
+        sampler1 = list(SAMPLER)
         foreign = foreign_cores(fg, set(pids) | {lg.pid} | set(pub_pids), os.getpid())
         lg_out = lg.stdout.read()
-        c1 = proc_cpu(pids + pub_pids)
+        c1 = proc_cpu(pids + pub_pids + me)
         after = machine(set(pids))
         error = None
         if lg.returncode != 0 or not js.exists():
@@ -482,6 +595,25 @@ def run_once(a, arm: str, idx: int, work: Path, client: str = "", extra=()) -> d
         "machine_before": public_machine(before),
         "machine_after": public_machine(after),
     }
+    if detail:
+        # in no claim (bench/predictions/2026-12-29-m4-grpc-submsec.md): the indexing
+        # category by part and per interval, and the harness's own cost while loadgen ran
+        ind = indexing_detail(
+            fg, set(pids) | {lg.pid} | set(pub_pids), os.getpid(), getattr(a, "t_start", None)
+        )
+        if ind is not None and getattr(a, "t_start", None) is not None:
+            ind["loadgen_start_s"] = round(t0 - a.t_start, 3)
+        row["indexing"] = ind
+        h = os.getpid()
+        row["sampler"] = {
+            # the harness process, ps cumulative time over the run (as shard_cores)
+            "harness_cores": (
+                round((c1[h] - c0[h]) / wall, 3) if h in c0 and h in c1 and wall > 0 else None
+            ),
+            # its ps calls while loadgen ran (all_cpu, ps -M, ps -o): reaped-child CPU
+            "ps_children_cores": round((sampler1[0] - sampler0[0]) / wall, 4) if wall > 0 else None,
+            "ps_calls": sampler1[1] - sampler0[1],
+        }
     if error is not None:
         row["error"] = error
     if arm == "engine":
@@ -516,6 +648,9 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--mode", default="binary", choices=["binary", "stream", "unary"],
                     help="loadgen --mode; stream and unary use the shards' gRPC ports")  # fmt: skip
     ap.add_argument("--loadgen-args", default="", help="more loadgen flags, space-separated")
+    ap.add_argument("--indexing-detail", action="store_true",
+                    help="rows also record the indexing category by part and per "
+                         "interval, and the harness's own CPU (in no claim)")  # fmt: skip
     ap.add_argument(
         "--client",
         action="append",
@@ -524,6 +659,7 @@ def main(argv: list[str]) -> int:
         help="a client variant: more loadgen flags for its runs (repeatable)",
     )
     a = ap.parse_args(argv)
+    a.t_start = time.monotonic()
     a.build, a.input = a.build.resolve(), a.input.resolve()
     a.loadgen_args = a.loadgen_args.split()
     clients = {}
