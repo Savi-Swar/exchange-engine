@@ -164,6 +164,13 @@ cd tools && uv run itch-truth --handler ../build/src/itch/itch_handler --input .
 ctest --test-dir build -R Itch                                             # hand-built messages, 1M-message differential fuzz
 cd tools && uv run itch-crosscheck ../data/20191230.BX_ITCH_50.gz --handler ../build/src/itch/itch_handler --top 24 --every 1000000 --out /tmp/x.json   # == the Python converter per stock
 cd tools && uv run python ../scripts/itch_bench.py --handler ../build/src/itch/itch_handler --input ../data/20191230.BX_ITCH_50.gz --out /tmp/b.json   # vector/map ABBA + Python + top-N
+# tick to trade over loopback UDP (itch_t2t; predictions bench/predictions/2026-12-2*-itch-t2t*.md, runners only for timing):
+#   --ring-arm ring (default; predictions 1 and 2) | ring_send (prediction 3: a changed ring arm, the send moved to a
+#   third thread behind a second ring, stamp 5b at its pop); --blind for dry runs; per order feed_wait and send_queue
+./build/src/itch/itch_t2t --synthetic 2000000 --rounds 2 --ring-arm ring_send --json /tmp/t.json
+#   the queue model (no sockets, no timing; costs from the committed record): aggregates only
+python3 -I scripts/itch_t2t_queue_model.py build/src/itch/itch_t2t data/20191230.BX_ITCH_50.gz /tmp/qm.json bench/results/itch-t2t-bx-2-20261224.json@0 bench/results/itch-t2t-bx-20261224.json@2
+python3 scripts/itch_t2t_score_3.py build OUT.json COMMIT LOG... | check OUT.json
 # Project B, fill estimators vs ITCH truth (DECISIONS.md D23-D29, bench/predictions/2026-12-26-fill-grade.md):
 #   one pass of the src/itch/fillgrade.h observer; per-order rows stay local, the summary is aggregates only
 ./build/src/itch/itch_fillgrade --synthetic 400000 --orders /tmp/o.csv --json /tmp/meta.json [--seed S] [--cut-ns T]

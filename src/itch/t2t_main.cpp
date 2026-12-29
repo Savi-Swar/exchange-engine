@@ -1,7 +1,9 @@
-// itch_t2t: tick-to-trade on loopback UDP (DESIGN.md 19.2, DECISIONS.md D13 to D16).
+// itch_t2t: tick-to-trade on loopback UDP (DECISIONS.md D13 to D18 and D31; README
+// "Tick to trade").
 //
 //   itch_t2t FILE|--synthetic N [--rounds R] [--gap-us G] [--payload B] [--json OUT]
 //            [--blind] [--count] [--max-messages N] [--drop-warmup N (tests only)]
+//            [--ring-arm ring|ring_send] [--model H,D,SR,SI,R]
 //
 // A sender thread replays the feed as MoldUDP64 packets over loopback UDP, one packet
 // every G microseconds (busy-wait pacing). The handler thread busy-polls the socket,
@@ -9,16 +11,22 @@
 // runs the toy strategy, which sends a 32-byte order over UDP to an order receiver.
 // Two arms: `inline` (the strategy in the handler thread) and `ring` (the handler
 // pushes a Signal into an SpscRing; a strategy thread pinned to another physical core
-// pops it). Six stamps per order (itch/t2t.h); per-message handler cost for every
-// message. Schedule: warm-up, an A/A round (inline twice), then R ABBA rounds (even
-// rounds inline first, odd rounds ring first); every pass replays the whole input with
-// a fresh handler.
+// pops it). `--ring-arm ring_send` (prediction 3, a changed ring arm) replaces `ring`:
+// the strategy thread decides and encodes, then pushes the order's bytes into a second
+// SpscRing; a send thread on the strategy core's SMT sibling pops them (stamp 5b) and
+// sends. Six stamps per order (itch/t2t.h), plus 5b; per-message handler cost for every
+// message; per order, the feed wait (stamp 1 minus the sender's stamp before it sent the
+// packet: the time the packet sat in the feed socket). Schedule: warm-up, an A/A round (inline
+// twice), then R ABBA rounds (even rounds inline first, odd rounds ring first); every pass replays
+// the whole input with a fresh handler.
 //
 // Output: aggregates only (percentiles, counts, host facts), rewritten after every pass.
 // --blind leaves every latency figure out (the dry run: plumbing, placement and wall
 // times only). --count runs handler and strategy without sockets or timing and reports
-// counts. Linux pins threads (sched_setaffinity) by the SMT topology; elsewhere the run
-// is unpinned and recorded as such.
+// counts. --model H,D,SR,SI,R runs the same replay without sockets or timing and reports
+// the queue model's aggregates (itch/t2t.h) at handler H, decide-and-encode D, ring send
+// SR, inline send SI and per-packet receive R ns. Linux pins threads (sched_setaffinity) by the SMT
+// topology; elsewhere the run is unpinned and recorded as such.
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <sys/resource.h>
@@ -67,13 +75,16 @@ struct Args {
   bool count = false;
   uint64_t max_messages = ~uint64_t{0};
   size_t drop_warmup = 0;  // tests only: warm-up packets dropped before the socket
+  Arm ring_arm = Arm::kRing;
+  bool model = false;
+  uint64_t model_costs[5] = {0, 0, 0, 0, 0};  // handler, decide, ring send, inline send, recv
 };
 
 [[noreturn]] void usage(const char* why) {
   std::fprintf(stderr,
                "itch_t2t: %s\nusage: itch_t2t FILE|--synthetic N [--rounds R] [--gap-us G] "
                "[--payload B] [--json OUT] [--blind] [--count] [--max-messages N] "
-               "[--drop-warmup N]\n",
+               "[--drop-warmup N] [--ring-arm ring|ring_send] [--model H,D,SR,SI,R]\n",
                why);
   std::exit(2);
 }
@@ -111,7 +122,24 @@ Args parse_args(int argc, char** argv) {
       a.drop_warmup = static_cast<size_t>(num(next()));
     else if (k == "--max-messages")
       a.max_messages = num(next());
-    else if (!k.empty() && k[0] != '-' && a.input.empty())
+    else if (k == "--ring-arm") {
+      const std::string v = next();
+      if (v == "ring")
+        a.ring_arm = Arm::kRing;
+      else if (v == "ring_send")
+        a.ring_arm = Arm::kRingSend;
+      else
+        usage("--ring-arm must be ring or ring_send");
+    } else if (k == "--model") {
+      std::string v = next();
+      a.model = true;
+      for (int j = 0; j < 5; ++j) {
+        const size_t c = v.find(',');
+        if ((c == std::string::npos) != (j == 4)) usage("--model takes 5 numbers: H,D,SR,SI,R");
+        a.model_costs[j] = num(v.substr(0, c).c_str());
+        if (c != std::string::npos) v = v.substr(c + 1);
+      }
+    } else if (!k.empty() && k[0] != '-' && a.input.empty())
       a.input = k;
     else
       usage(("unknown argument " + k).c_str());
@@ -293,8 +321,9 @@ sockaddr_in loopback(uint16_t port) {
 
 // ---------------------------------------------------------------- one pass
 
+// t5b: the send thread popped the order (ring_send); t5 in the other arms.
 struct Sample {
-  uint64_t t1, t2, t3, t4, t5, t6, msg_seq;
+  uint64_t t1, t2, t3, t4, t5, t5b, t6, msg_seq;
 };
 
 struct Stats {
@@ -334,19 +363,25 @@ std::string stats_json(const Stats& s) {
 }
 
 // The intervals every order gives (ticks), named as in the result JSON.
+// send_queue (stamp 5b minus 5) is 0 by construction outside ring_send; send is the
+// send call itself (6 minus 5b). feed_wait and wire are filled after the pass, by packet.
 struct Intervals {
   std::vector<uint64_t> start_to_encoded, packet_to_encoded, book_to_decision, send, wire;
+  std::vector<uint64_t> send_queue, feed_wait;
   void add(const Sample& s) {
     start_to_encoded.push_back(s.t5 - s.t2);
     packet_to_encoded.push_back(s.t5 - s.t1);
     book_to_decision.push_back(s.t4 - s.t3);
-    send.push_back(s.t6 - s.t5);
+    send_queue.push_back(s.t5b - s.t5);
+    send.push_back(s.t6 - s.t5b);
   }
   void append(const Intervals& o) {
-    for (auto [dst, src] : {std::pair{&start_to_encoded, &o.start_to_encoded},
-                            std::pair{&packet_to_encoded, &o.packet_to_encoded},
-                            std::pair{&book_to_decision, &o.book_to_decision},
-                            std::pair{&send, &o.send}, std::pair{&wire, &o.wire}})
+    for (auto [dst, src] :
+         {std::pair{&start_to_encoded, &o.start_to_encoded},
+          std::pair{&packet_to_encoded, &o.packet_to_encoded},
+          std::pair{&book_to_decision, &o.book_to_decision}, std::pair{&send, &o.send},
+          std::pair{&wire, &o.wire}, std::pair{&send_queue, &o.send_queue},
+          std::pair{&feed_wait, &o.feed_wait}})
       dst->insert(dst->end(), src->begin(), src->end());
   }
   std::string json(const TscRate& r) const {
@@ -354,7 +389,9 @@ struct Intervals {
            ", \"packet_to_encoded\": " + stats_json(exact(packet_to_encoded, r)) +
            ", \"book_to_decision\": " + stats_json(exact(book_to_decision, r)) +
            ", \"send\": " + stats_json(exact(send, r)) +
-           ", \"wire\": " + stats_json(exact(wire, r)) + "}";
+           ", \"wire\": " + stats_json(exact(wire, r)) +
+           ", \"send_queue\": " + stats_json(exact(send_queue, r)) +
+           ", \"feed_wait\": " + stats_json(exact(feed_wait, r)) + "}";
   }
 };
 
@@ -362,13 +399,17 @@ struct PassResult {
   Pass pass;
   double wall_s = 0;
   uint64_t packets_sent = 0, packets_received = 0, messages = 0, gaps = 0;
-  uint64_t late_packets = 0;  // sent more than one gap after its due time
-  uint64_t reanchors = 0;     // stalls past kReanchorGaps that moved the schedule back
-  uint64_t reanchor_ns = 0;   // total time the schedule moved back
+  uint64_t late_packets = 0;     // sent more than one gap after its due time
+  uint64_t reanchors = 0;        // stalls past kReanchorGaps that moved the schedule back
+  uint64_t reanchor_ns = 0;      // total time the schedule moved back
   uint64_t reanchor_max_ns = 0;  // the largest single move
   uint64_t reanchor_held = 0;    // packets the stalls held back (re-timed)
   uint64_t late_under = 0;       // late, but not past the threshold: sent back to back
   uint64_t orders = 0, orders_back = 0, ring_full_spins = 0;
+  uint64_t send_ring_full_spins = 0;  // ring_send: the strategy waited on a full second ring
+  // ring_send's park counts (ParkGate): the send thread's attempts, cancels and waits, the
+  // strategy's wakes.
+  uint64_t send_park_attempts = 0, send_park_cancels = 0, send_parks = 0, send_wakes = 0;
   std::atomic<bool> receiver_done{false};
   int pins_failed = 0;         // threads whose affinity call failed (Linux); unpinned elsewhere
   uint32_t growths = 0;        // pool or reference-table growths inside the pass
@@ -377,7 +418,9 @@ struct PassResult {
   uint64_t send_errors = 0;    // sendto calls on the feed that did not send the whole packet
   UdpDrops drops;              // kernel UDP drop counters over the pass (whole host)
   ThreadUsage receiver_usage;  // the handler thread's faults and switches inside the pass
-  std::string gap_list;        // the first 8 gaps: packet index, messages lost, ms from start
+  // The other threads' switches inside the pass (zeros for a thread the arm does not run).
+  ThreadUsage strategy_usage, send_usage, sender_usage, order_rx_usage;
+  std::string gap_list;  // the first 8 gaps: packet index, messages lost, ms from start
   exchange::LatencyHistogram per_msg;  // ticks
   Intervals iv;
   std::string summary;  // the pass's latency figures as JSON, taken before iv is pooled
@@ -438,6 +481,14 @@ std::unique_ptr<PassResult> run_pass(const Feed& f, const Pass& pass, const Plac
   TouchWatch<FastHandler> watch;
   watch.locate = f.watch;
   exchange::SpscRing<Signal> ring(1 << 16);
+  struct Outgoing {
+    uint8_t buf[kOrderBytes];
+    Sample s;
+  };
+  exchange::SpscRing<Outgoing> ring2(1 << 16);  // ring_send: strategy -> send thread
+  ParkGate gate;  // ring_send: the send thread parks after kSendParkUs with nothing to send
+  const uint64_t park_ticks =
+      static_cast<uint64_t>(static_cast<double>(kSendParkUs) * 1000.0 * rate.ticks_per_ns);
 
   // Strategy: decide, encode, send; the stamps after each.
   Strategy strat;
@@ -451,12 +502,28 @@ std::unique_ptr<PassResult> run_pass(const Feed& f, const Pass& pass, const Plac
     sendto(order_tx, buf, sizeof buf, 0, reinterpret_cast<const sockaddr*>(&order_to),
            sizeof order_to);
     const uint64_t t6 = stamp();
-    samples.push_back(Sample{s.t_packet, s.t_start, s.t_book, t4, t5, t6, s.pkt_seq});
+    samples.push_back(Sample{s.t_packet, s.t_start, s.t_book, t4, t5, t5, t6, s.pkt_seq});
     orders_sent.fetch_add(1, std::memory_order_relaxed);
+  };
+  // ring_send's strategy: decide, encode, hand the bytes to the send thread.
+  auto act_handoff = [&](const Signal& s) {
+    OrderOut o;
+    if (!strat.decide(s, o)) return;
+    const uint64_t t4 = stamp();
+    Outgoing out;
+    encode_order(o, out.buf);
+    const uint64_t t5 = stamp();
+    out.s = Sample{s.t_packet, s.t_start, s.t_book, t4, t5, 0, 0, s.pkt_seq};
+    while (!ring2.try_push(out)) {
+      ++res.send_ring_full_spins;
+      exchange::cpu_relax();
+    }
+    gate.after_push();  // wakes the send thread only if it is parked
   };
 
   std::thread order_rx_thread([&] {
     pin(pl.sender);
+    const ThreadUsage u0 = thread_usage();
     uint8_t buf[64];
     for (;;) {
       const ssize_t n = recv(order_rx, buf, sizeof buf, 0);
@@ -468,12 +535,38 @@ std::unique_ptr<PassResult> run_pass(const Feed& f, const Pass& pass, const Plac
       if (stop_orders.load() && back.size() >= orders_sent.load()) break;
       if (stop_orders.load() && n < 0) break;  // a quiet 200 ms after the end
     }
+    const ThreadUsage u1 = thread_usage();
+    res.order_rx_usage = {u1.minflt - u0.minflt, u1.majflt - u0.majflt, u1.nvcsw - u0.nvcsw,
+                          u1.nivcsw - u0.nivcsw};
   });
 
-  std::thread strategy_thread;
-  if (pass.arm == Arm::kRing) {
+  std::thread strategy_thread, send_thread;
+  std::atomic<bool> send_ready{pass.arm != Arm::kRingSend};
+  if (pass.arm == Arm::kRingSend) {
+    send_thread = std::thread([&] {
+      pin(pl.send);
+      const ThreadUsage u0 = thread_usage();
+      send_ready.store(true);
+      consume_spin_park(
+          ring2, gate, park_ticks, [] { return stamp(); },
+          [](const Outgoing& o) { return o.s.msg_seq == ~uint64_t{0}; },
+          [&](Outgoing& o) {
+            o.s.t5b = stamp();
+            sendto(order_tx, o.buf, sizeof o.buf, 0, reinterpret_cast<const sockaddr*>(&order_to),
+                   sizeof order_to);
+            o.s.t6 = stamp();
+            samples.push_back(o.s);
+            orders_sent.fetch_add(1, std::memory_order_relaxed);
+          });
+      const ThreadUsage u1 = thread_usage();
+      res.send_usage = {u1.minflt - u0.minflt, u1.majflt - u0.majflt, u1.nvcsw - u0.nvcsw,
+                        u1.nivcsw - u0.nivcsw};
+    });
+  }
+  if (pass.arm != Arm::kInline) {
     strategy_thread = std::thread([&] {
       pin(pl.strategy);
+      const ThreadUsage u0 = thread_usage();
       strategy_ready.store(true);
       Signal s;
       for (;;) {
@@ -482,8 +575,20 @@ std::unique_ptr<PassResult> run_pass(const Feed& f, const Pass& pass, const Plac
           continue;
         }
         if (s.pkt_seq == ~uint64_t{0}) break;
-        act(s);
+        if (pass.arm == Arm::kRingSend)
+          act_handoff(s);
+        else
+          act(s);
       }
+      if (pass.arm == Arm::kRingSend) {
+        Outgoing end;
+        end.s.msg_seq = ~uint64_t{0};
+        while (!ring2.try_push(end)) exchange::cpu_relax();
+        gate.after_push();
+      }
+      const ThreadUsage u1 = thread_usage();
+      res.strategy_usage = {u1.minflt - u0.minflt, u1.majflt - u0.majflt, u1.nvcsw - u0.nvcsw,
+                            u1.nivcsw - u0.nivcsw};
     });
   } else {
     strategy_ready.store(true);
@@ -536,7 +641,7 @@ std::unique_ptr<PassResult> run_pass(const Feed& f, const Pass& pass, const Plac
           });
       if (k > 0) res.messages += static_cast<uint64_t>(k);
     }
-    if (pass.arm == Arm::kRing) {
+    if (pass.arm != Arm::kInline) {
       Signal end;
       end.pkt_seq = ~uint64_t{0};
       while (!ring.try_push(end)) exchange::cpu_relax();
@@ -549,7 +654,9 @@ std::unique_ptr<PassResult> run_pass(const Feed& f, const Pass& pass, const Plac
 
   // Sender: this thread.
   pin(pl.sender);
-  while (!receiver_ready.load() || !strategy_ready.load()) std::this_thread::yield();
+  while (!receiver_ready.load() || !strategy_ready.load() || !send_ready.load())
+    std::this_thread::yield();
+  const ThreadUsage su0 = thread_usage();
   std::vector<uint8_t> pkt(kMoldHeader + payload + 8192);
   MoldHeader mh;
   std::memcpy(mh.session, "T2T0000001", 10);
@@ -591,6 +698,11 @@ std::unique_ptr<PassResult> run_pass(const Feed& f, const Pass& pass, const Plac
   res.reanchor_max_ns = rate.to_ns(pacer.max_shift);
   res.reanchor_held = pacer.held;
   res.late_under = pacer.late_under;
+  {
+    const ThreadUsage su1 = thread_usage();
+    res.sender_usage = {su1.minflt - su0.minflt, su1.majflt - su0.majflt, su1.nvcsw - su0.nvcsw,
+                        su1.nivcsw - su0.nivcsw};
+  }
   // End of session, repeated until the receiver has seen it.
   mh.count = kMoldEndOfSession;
   write_mold_header(pkt.data(), mh);
@@ -601,6 +713,11 @@ std::unique_ptr<PassResult> run_pass(const Feed& f, const Pass& pass, const Plac
   }
   receiver.join();
   if (strategy_thread.joinable()) strategy_thread.join();
+  if (send_thread.joinable()) send_thread.join();
+  res.send_park_attempts = gate.attempts;
+  res.send_park_cancels = gate.cancels;
+  res.send_parks = gate.waits;
+  res.send_wakes = gate.wakes;
   stop_orders.store(true);
   order_rx_thread.join();
   res.wall_s = static_cast<double>(steady_ns() - w0) / 1e9;
@@ -618,12 +735,26 @@ std::unique_ptr<PassResult> run_pass(const Feed& f, const Pass& pass, const Plac
   res.orders = samples.size();
   res.orders_back = back.size();
   for (const Sample& s : samples) res.iv.add(s);
-  // Loopback: packet send stamp -> order receive stamp, by the triggering message's seq.
-  for (const auto& [seq, t] : back) {
+  // The packet holding a message: the last plan entry whose first sequence is <= it.
+  auto packet_of = [&](uint64_t seq) -> long {
     auto it = std::upper_bound(f.plan.begin(), f.plan.end(), seq,
                                [](uint64_t v, const PacketPlan& p) { return v < p.seq; });
-    if (it == f.plan.begin()) continue;
-    const size_t i = static_cast<size_t>(it - f.plan.begin()) - 1;
+    if (it == f.plan.begin()) return -1;
+    return static_cast<long>(it - f.plan.begin()) - 1;
+  };
+  // Feed wait: the order's packet received (stamp 1) minus the sender's stamp before it
+  // sent that packet.
+  for (const Sample& s : samples) {
+    const long i = packet_of(s.msg_seq);
+    if (i < 0) continue;
+    const uint64_t ts = t_send[static_cast<size_t>(i)];
+    if (ts && s.t1 >= ts) res.iv.feed_wait.push_back(s.t1 - ts);
+  }
+  // Loopback: packet send stamp -> order receive stamp, by the triggering message's seq.
+  for (const auto& [seq, t] : back) {
+    const long li = packet_of(seq);
+    if (li < 0) continue;
+    const size_t i = static_cast<size_t>(li);
     if (t_send[i] && t >= t_send[i]) res.iv.wire.push_back(t - t_send[i]);
   }
   return res_p;
@@ -695,6 +826,65 @@ int main(int argc, char** argv) {
     return 0;
   }
 
+  if (a.model) {  // no sockets, no timing: the queue model (itch/t2t.h) on this feed
+    auto h = std::make_unique<FastHandler>();
+    TouchWatch<FastHandler> w;
+    w.locate = f.watch;
+    Strategy s;
+    exchange::LatencyHistogram ignore;
+    ModelFeed mf;
+    mf.first.push_back(0);
+    for (const PacketPlan& p : f.plan) {
+      apply_packet(
+          *h, data.data() + p.begin, p.end - p.begin, p.count, 0, p.seq, w,
+          [] { return uint64_t{0}; }, ignore,
+          [&](const Signal& sig) {
+            OrderOut o;
+            if (s.decide(sig, o)) mf.order_k.push_back(static_cast<uint16_t>(sig.pkt_seq - p.seq));
+          });
+      mf.count.push_back(p.count);
+      mf.first.push_back(mf.order_k.size());
+    }
+    uint64_t busy_packets = 0, max_orders = 0;
+    for (size_t i = 0; i + 1 < mf.first.size(); ++i) {
+      const uint64_t n = mf.first[i + 1] - mf.first[i];
+      busy_packets += n > 0;
+      max_orders = std::max(max_orders, n);
+    }
+    auto agg = [](std::vector<uint64_t> v) {
+      double sum = 0;
+      for (uint64_t x : v) sum += static_cast<double>(x);
+      const double mean = v.empty() ? 0 : sum / static_cast<double>(v.size());
+      char b[256];
+      const uint64_t mx = v.empty() ? 0 : *std::max_element(v.begin(), v.end());
+      std::snprintf(b, sizeof b,
+                    "{\"count\": %zu, \"mean\": %.1f, \"p50\": %" PRIu64 ", \"p90\": %" PRIu64
+                    ", \"p99\": %" PRIu64 ", \"p999\": %" PRIu64 ", \"max\": %" PRIu64 "}",
+                    v.size(), mean, exchange::nearest_rank(v, 5000),
+                    exchange::nearest_rank(v, 9000), exchange::nearest_rank(v, 9900),
+                    exchange::nearest_rank(v, 9990), mx);
+      return std::string(b);
+    };
+    ModelCosts ring_c, inline_c;
+    ring_c.gap = inline_c.gap = a.gap_us * 1000;
+    ring_c.handler = inline_c.handler = a.model_costs[0];
+    ring_c.decide = inline_c.decide = a.model_costs[1];
+    ring_c.send = a.model_costs[2];
+    inline_c.send = a.model_costs[3];
+    ring_c.recv = inline_c.recv = a.model_costs[4];
+    std::printf("{\"input\": %s, \"messages\": %" PRIu64
+                ", \"packets\": %zu, \"orders\": %zu, "
+                "\"packets_with_orders\": %" PRIu64 ", \"most_orders_in_a_packet\": %" PRIu64
+                ", \"costs_ns\": {\"gap\": %" PRIu64 ", \"handler\": %" PRIu64
+                ", \"decide\": %" PRIu64 ", \"ring_send\": %" PRIu64 ", \"inline_send\": %" PRIu64
+                ", \"recv\": %" PRIu64 "}, \"ring_wait\": %s, \"inline_feed_wait\": %s}\n",
+                json_str(name).c_str(), messages, f.plan.size(), mf.order_k.size(), busy_packets,
+                max_orders, ring_c.gap, ring_c.handler, ring_c.decide, ring_c.send, inline_c.send,
+                ring_c.recv, agg(model_ring_wait(mf, ring_c)).c_str(),
+                agg(model_inline_feed_wait(mf, inline_c)).c_str());
+    return 0;
+  }
+
   const TscRate rate = calibrate();
   std::string head;
   {
@@ -713,11 +903,12 @@ int main(int argc, char** argv) {
            ",\n \"input\": {\"name\": " + json_str(name) +
            ", \"messages\": " + std::to_string(messages) +
            ", \"packets\": " + std::to_string(f.plan.size()) + "},\n";
-    std::snprintf(b, sizeof b,
-                  " \"config\": {\"rounds\": %d, \"gap_us\": %" PRIu64
-                  ", \"payload\": %zu, \"watched_stock\": \"the stock with the most adds\""
-                  ", \"reanchor_gaps\": %" PRIu64 ", \"drop_warmup\": %zu},\n",
-                  a.rounds, a.gap_us, a.payload, kReanchorGaps, a.drop_warmup);
+    std::snprintf(
+        b, sizeof b,
+        " \"config\": {\"rounds\": %d, \"gap_us\": %" PRIu64
+        ", \"payload\": %zu, \"watched_stock\": \"the stock with the most adds\""
+        ", \"reanchor_gaps\": %" PRIu64 ", \"drop_warmup\": %zu, \"ring_arm\": \"%s\"},\n",
+        a.rounds, a.gap_us, a.payload, kReanchorGaps, a.drop_warmup, arm_name(a.ring_arm));
     head += b;
     head += " \"host\": {\"cpu_model\": " + json_str(host.cpu_model) +
             ", \"microcode\": " + json_str(host.microcode) +
@@ -736,7 +927,9 @@ int main(int argc, char** argv) {
     head += " \"placement\": {\"ok\": " + std::string(pl.ok ? "true" : "false") +
             ", \"handler\": " + std::to_string(pl.handler) +
             ", \"strategy\": " + std::to_string(pl.strategy) +
-            ", \"sender\": " + std::to_string(pl.sender) + ", \"why\": " + json_str(pl.why) +
+            ", \"sender\": " + std::to_string(pl.sender) +
+            ", \"send\": " + std::to_string(pl.send) +
+            ", \"send_ok\": " + (pl.send_ok ? "true" : "false") + ", \"why\": " + json_str(pl.why) +
             ", \"pinned\": " +
 #if defined(__linux__)
             std::string(pl.ok ? "true" : "false")
@@ -754,7 +947,7 @@ int main(int argc, char** argv) {
     std::string out = head + " \"passes\": [\n";
     for (size_t i = 0; i < done.size(); ++i) {
       const PassResult& r = *done[i];
-      char b[2048];
+      char b[4096];
       std::snprintf(
           b, sizeof b,
           "  {\"arm\": \"%s\", \"round\": %d, \"inline_first\": %s, \"wall_s\": %.3f, "
@@ -769,13 +962,24 @@ int main(int argc, char** argv) {
           ", \"receiver_majflt\": %" PRIu64 ", \"receiver_nvcsw\": %" PRIu64
           ", \"receiver_nivcsw\": %" PRIu64 ", \"reanchors\": %" PRIu64
           ", \"reanchor_ns\": %" PRIu64 ", \"reanchor_max_ns\": %" PRIu64
-          ", \"reanchor_held\": %" PRIu64 ", \"late_under\": %" PRIu64 ", \"gap_list\": [%s]",
+          ", \"reanchor_held\": %" PRIu64 ", \"late_under\": %" PRIu64
+          ", \"send_ring_full_spins\": %" PRIu64 ", \"strategy_nvcsw\": %" PRIu64
+          ", \"strategy_nivcsw\": %" PRIu64 ", \"send_nvcsw\": %" PRIu64
+          ", \"send_nivcsw\": %" PRIu64 ", \"sender_nvcsw\": %" PRIu64
+          ", \"sender_nivcsw\": %" PRIu64 ", \"order_rx_nvcsw\": %" PRIu64
+          ", \"order_rx_nivcsw\": %" PRIu64 ", \"send_park_attempts\": %" PRIu64
+          ", \"send_park_cancels\": %" PRIu64 ", \"send_parks\": %" PRIu64
+          ", \"send_wakes\": %" PRIu64 ", \"gap_list\": [%s]",
           arm_name(r.pass.arm), r.pass.round, r.pass.inline_first ? "true" : "false", r.wall_s,
           r.packets_sent, r.packets_received, r.messages, r.gaps, r.late_packets, r.orders,
           r.orders_back, r.ring_full_spins, r.pins_failed, r.growths, r.unknown_refs, r.rcvbuf,
           r.send_errors, r.drops.rcvbuf_errors, r.drops.in_errors, r.receiver_usage.minflt,
           r.receiver_usage.majflt, r.receiver_usage.nvcsw, r.receiver_usage.nivcsw, r.reanchors,
-          r.reanchor_ns, r.reanchor_max_ns, r.reanchor_held, r.late_under, r.gap_list.c_str());
+          r.reanchor_ns, r.reanchor_max_ns, r.reanchor_held, r.late_under, r.send_ring_full_spins,
+          r.strategy_usage.nvcsw, r.strategy_usage.nivcsw, r.send_usage.nvcsw, r.send_usage.nivcsw,
+          r.sender_usage.nvcsw, r.sender_usage.nivcsw, r.order_rx_usage.nvcsw,
+          r.order_rx_usage.nivcsw, r.send_park_attempts, r.send_park_cancels, r.send_parks,
+          r.send_wakes, r.gap_list.c_str());
       out += b;
       if (!a.blind) out += r.summary;
       out += i + 1 < done.size() ? "},\n" : "}\n";
@@ -786,8 +990,8 @@ int main(int argc, char** argv) {
              "},\n \"pooled\": {";
       for (int g = 0; g < 2; ++g) {
         out += std::string(g ? ", " : "") + (g ? "\"ring_first\"" : "\"inline_first\"") +
-               ": {\"inline\": " + pooled[g == 0][0].json(rate) +
-               ", \"ring\": " + pooled[g == 0][1].json(rate) +
+               ": {\"inline\": " + pooled[g == 0][0].json(rate) + ", \"" + arm_name(a.ring_arm) +
+               "\": " + pooled[g == 0][1].json(rate) +
                ", \"per_message_inline\": " + stats_json(from_hist(per_msg_scored[g == 0], rate)) +
                "}";
       }
@@ -807,7 +1011,7 @@ int main(int argc, char** argv) {
   };
 
   int aa_seen = 0;
-  for (const Pass& p : schedule(a.rounds)) {
+  for (const Pass& p : schedule(a.rounds, a.ring_arm)) {
     std::unique_ptr<PassResult> rp = run_pass(f, p, pl, rate, a.gap_us, a.payload, a.drop_warmup);
     PassResult& r = *rp;
     std::fprintf(stderr,
@@ -817,7 +1021,7 @@ int main(int argc, char** argv) {
                  r.orders);
     if (p.round == -1) aa[aa_seen++].append(r.iv);
     if (p.round >= 0) {
-      pooled[p.inline_first][p.arm == Arm::kRing].append(r.iv);
+      pooled[p.inline_first][p.arm != Arm::kInline].append(r.iv);
       if (p.arm == Arm::kInline) per_msg_scored[p.inline_first].merge(r.per_msg);
     }
     r.summary = ", \"per_message\": " + stats_json(from_hist(r.per_msg, rate)) +

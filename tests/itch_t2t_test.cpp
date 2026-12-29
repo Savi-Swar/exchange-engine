@@ -4,8 +4,12 @@
 // synthetic_feed() or are built by hand; no market data.
 #include <gtest/gtest.h>
 
+#include <atomic>
+#include <chrono>
 #include <cstdint>
+#include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "itch/handler.h"
@@ -329,4 +333,205 @@ TEST(ItchT2tPacer, TwoStallsAddUp) {
   EXPECT_EQ(r.p.late, 160u);
   EXPECT_EQ(r.p.held, 160u);
   EXPECT_EQ(r.p.max_shift, s2);
+}
+
+TEST(ItchT2t, PlacementGivesTheSendThreadTheStrategyCoresSibling) {
+  // Siblings {0,2} and {1,3}: handler 0, strategy 1, sender 2, send thread 3.
+  const Placement smt = place({0, 1, 2, 3}, {{0, 2}, {1, 3}, {0, 2}, {1, 3}});
+  EXPECT_TRUE(smt.send_ok);
+  EXPECT_EQ(smt.send, 3);
+  // Siblings {0,1} and {2,3} (the scored EPYC 7763 run): handler 0, sender 1, strategy 2, send 3.
+  const Placement adj = place({0, 1, 2, 3}, {{0, 1}, {0, 1}, {2, 3}, {2, 3}});
+  EXPECT_TRUE(adj.ok);
+  EXPECT_TRUE(adj.send_ok);
+  EXPECT_EQ(adj.handler, 0);
+  EXPECT_EQ(adj.sender, 1);
+  EXPECT_EQ(adj.strategy, 2);
+  EXPECT_EQ(adj.send, 3);
+  // No SMT: the old arms still place, the send thread has no sibling to go to.
+  const Placement flat = place({0, 1, 2, 3}, {{0}, {1}, {2}, {3}});
+  EXPECT_TRUE(flat.ok);
+  EXPECT_FALSE(flat.send_ok);
+  EXPECT_EQ(flat.send, -1);
+  // No valid placement at all: send_ok stays false.
+  EXPECT_FALSE(place({0, 1}, {{0, 1}, {0, 1}}).send_ok);
+}
+
+TEST(ItchT2t, ScheduleTakesTheRingArmItIsGiven) {
+  const auto s = schedule(2, Arm::kRingSend);
+  ASSERT_EQ(s.size(), 11u);
+  const Arm I = Arm::kInline, S = Arm::kRingSend;
+  const std::vector<Arm> want = {I, I, I, I, S, S, I, S, I, I, S};
+  for (size_t i = 0; i < want.size(); ++i) EXPECT_EQ(s[i].arm, want[i]) << i;
+  EXPECT_STREQ(arm_name(Arm::kRingSend), "ring_send");
+  EXPECT_STREQ(arm_name(Arm::kRing), "ring");
+  EXPECT_STREQ(arm_name(Arm::kInline), "inline");
+}
+
+TEST(ItchT2t, QueueModelRingWaitIsTheStrategysBacklog) {
+  // Packet 0: 4 messages, orders at messages 0 and 2. Packet 1: 2 messages, order at 1.
+  ModelFeed f;
+  f.count = {4, 2};
+  f.first = {0, 2, 3};
+  f.order_k = {0, 2, 1};
+  ModelCosts c;
+  c.gap = 1000;
+  c.handler = 10;
+  c.decide = 5;
+  c.send = 100;
+  c.recv = 0;
+  // Order 0 ready at 10, taken at once, busy to 115. Order 1 ready at 30: waits 85, busy
+  // to 220. Packet 1 starts at 1000; order 2 ready at 1020, strategy free: no wait.
+  EXPECT_EQ(model_ring_wait(f, c), (std::vector<uint64_t>{0, 85, 0}));
+  // The receive cost delays readiness, not the strategy: order 1 still waits 85.
+  c.recv = 7;
+  EXPECT_EQ(model_ring_wait(f, c), (std::vector<uint64_t>{0, 85, 0}));
+  // The handler falls behind when a packet's work outlasts the gap.
+  c.recv = 0;
+  c.gap = 20;  // packet 0's work is 40: packet 1 starts at 40, not 20
+  c.send = 0;
+  c.decide = 0;
+  EXPECT_EQ(model_ring_wait(f, c), (std::vector<uint64_t>{0, 0, 0}));
+  // A slower strategy: order 0 taken at 10, busy to 110; order 1 (ready 30) waits 80, busy
+  // to 210; order 2 (packet 1 starts at 40, ready 60) waits 150.
+  c.send = 100;
+  EXPECT_EQ(model_ring_wait(f, c), (std::vector<uint64_t>{0, 80, 150}));
+  // The receive cost counts once the handler is behind: order 0 ready 17, busy to 117;
+  // order 1 (ready 37) waits 80, busy to 217; packet 1 starts at max(20, 47) + 7 = 54,
+  // order 2 ready 74 waits 143. (A shift common to every order cannot change a wait.)
+  c.recv = 7;
+  EXPECT_EQ(model_ring_wait(f, c), (std::vector<uint64_t>{0, 80, 143}));
+}
+
+TEST(ItchT2t, QueueModelInlineFeedWaitIsThePacketsTimeInTheSocket) {
+  ModelFeed f;
+  f.count = {4, 2, 1};
+  f.first = {0, 2, 3, 3};  // packet 2 has no order
+  f.order_k = {0, 2, 1};
+  ModelCosts c;
+  c.gap = 100;
+  c.handler = 10;
+  c.decide = 5;
+  c.send = 100;
+  c.recv = 3;
+  // Packet 0: starts 0, busy 3 + 40 + 2 x 105 = 253. Packet 1 arrives 100, starts 253
+  // (waits 153), busy 3 + 20 + 105 = 128, to 381. Packet 2 arrives 200, waits 181, no order.
+  EXPECT_EQ(model_inline_feed_wait(f, c), (std::vector<uint64_t>{0, 0, 153}));
+  c.send = 0;
+  c.decide = 0;
+  EXPECT_EQ(model_inline_feed_wait(f, c), (std::vector<uint64_t>{0, 0, 0}));
+}
+
+// ring_send's send thread: spin, then park. A producer that pauses between bursts makes
+// the consumer park; every item still arrives, in order, and the counts balance.
+TEST(ItchT2t, ParkedSendThreadWakesAndTakesEveryItem) {
+  exchange::SpscRing<uint64_t> ring(8);  // small, so the producer also waits on full
+  ParkGate gate;
+  constexpr uint64_t kItems = 400;
+  std::thread producer([&] {
+    for (uint64_t i = 1; i <= kItems; ++i) {
+      while (!ring.try_push(i)) exchange::cpu_relax();
+      gate.after_push();
+      if (i % 40 == 0) std::this_thread::sleep_for(std::chrono::milliseconds(3));
+    }
+    while (!ring.try_push(0)) exchange::cpu_relax();  // the end marker
+    gate.after_push();
+  });
+  std::vector<uint64_t> got;
+  const auto now = [] {
+    return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                     std::chrono::steady_clock::now().time_since_epoch())
+                                     .count());
+  };
+  consume_spin_park(
+      ring, gate, 50'000, now, [](uint64_t v) { return v == 0; },
+      [&](uint64_t v) { got.push_back(v); });
+  producer.join();
+  ASSERT_EQ(got.size(), kItems);
+  for (uint64_t i = 0; i < kItems; ++i) {
+    EXPECT_EQ(got[i], i + 1);
+  }
+  // Ten 3 ms pauses against a 50 us threshold: the consumer parked and was woken.
+  EXPECT_GE(gate.waits, 1u);
+  EXPECT_LE(gate.waits, gate.wakes);
+  EXPECT_EQ(gate.attempts, gate.cancels + gate.wakes);
+  EXPECT_EQ(gate.parked.load(), 0u);
+}
+
+// A consumer that looks once more after announcing the park takes the item there and
+// cancels its own park: no wait, no wake.
+TEST(ItchT2t, ParkFindsAnItemAndCancels) {
+  exchange::SpscRing<uint64_t> ring(4);
+  ParkGate gate;
+  ASSERT_TRUE(ring.try_push(7));
+  uint64_t v = 0;
+  EXPECT_TRUE(gate.park([&] { return ring.try_pop(v); }));
+  EXPECT_EQ(v, 7u);
+  EXPECT_EQ(gate.attempts, 1u);
+  EXPECT_EQ(gate.cancels, 1u);
+  EXPECT_EQ(gate.waits, 0u);
+  EXPECT_EQ(gate.parked.load(), 0u);
+  gate.after_push();  // nobody parked: no wake
+  EXPECT_EQ(gate.wakes, 0u);
+}
+
+// Under the threshold the send thread only spins: a producer that never pauses near the
+// threshold (10 s here) never sees it park.
+TEST(ItchT2t, SendThreadDoesNotParkUnderTheThreshold) {
+  exchange::SpscRing<uint64_t> ring(8);
+  ParkGate gate;
+  std::thread producer([&] {
+    for (uint64_t i = 1; i <= 1000; ++i) {
+      while (!ring.try_push(i)) exchange::cpu_relax();
+      gate.after_push();
+    }
+    while (!ring.try_push(0)) exchange::cpu_relax();
+    gate.after_push();
+  });
+  uint64_t n = 0;
+  uint64_t clock = 0;
+  consume_spin_park(
+      ring, gate, 10'000'000'000, [&] { return clock += 1000; }, [](uint64_t v) { return v == 0; },
+      [&](uint64_t) { ++n; });
+  producer.join();
+  EXPECT_EQ(n, 1000u);
+  EXPECT_EQ(gate.attempts, 0u);
+  EXPECT_EQ(gate.wakes, 0u);
+}
+
+// A missed wake must fail, not hang: the consumer is left parked, then one push must
+// wake it. The state is shared and the thread detached, so a consumer that is never
+// woken fails the test after 5 s instead of blocking it.
+TEST(ItchT2t, APushWakesAParkedSendThread) {
+  struct State {
+    exchange::SpscRing<uint64_t> ring{8};
+    ParkGate gate;
+    std::atomic<uint64_t> got{0};
+    std::atomic<bool> done{false};
+  };
+  auto s = std::make_shared<State>();
+  std::thread([s] {
+    uint64_t t = 0;
+    consume_spin_park(
+        s->ring, s->gate, 0, [&] { return ++t; }, [](uint64_t v) { return v == 0; },
+        [&](uint64_t v) { s->got.fetch_add(v); });
+    s->done.store(true);
+  }).detach();
+  const auto until = [](const auto& ok) {
+    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    while (!ok() && std::chrono::steady_clock::now() < end)
+      std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    return ok();
+  };
+  ASSERT_TRUE(until([&] { return s->gate.parked.load() == 1u; })) << "never parked";
+  std::this_thread::sleep_for(std::chrono::milliseconds(20));  // let it reach the wait
+  ASSERT_TRUE(s->ring.try_push(5));
+  s->gate.after_push();
+  ASSERT_TRUE(until([&] { return s->got.load() == 5u; })) << "a push did not wake it";
+  ASSERT_TRUE(s->ring.try_push(0));
+  s->gate.after_push();
+  ASSERT_TRUE(until([&] { return s->done.load(); })) << "the end marker did not wake it";
+  EXPECT_GE(s->gate.waits, 1u);
+  EXPECT_LE(s->gate.waits, s->gate.wakes);
+  EXPECT_EQ(s->gate.attempts, s->gate.cancels + s->gate.wakes);
 }

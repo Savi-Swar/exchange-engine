@@ -1,4 +1,4 @@
-// Tick-to-trade harness pieces (DESIGN.md 19.2, DECISIONS.md D13 to D16): the toy
+// Tick-to-trade harness pieces (DECISIONS.md D13 to D18 and D31; README "Tick to trade"): the toy
 // strategy, the order it sends, the per-packet work of the handler thread with its
 // stamps, CPU placement from the SMT topology, the round schedule, and a synthetic
 // feed for tests and the dry run. itch_t2t (t2t_main.cpp) adds the sockets and threads.
@@ -18,12 +18,14 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <cstring>
 #include <random>
 #include <string>
 #include <vector>
 
+#include "exchange/handoff.h"
 #include "itch/handler.h"
 #include "itch/itch.h"
 #include "itch/mold.h"
@@ -184,9 +186,12 @@ inline std::vector<int> parse_cpulist(const std::string& s) {
 // different physical cores; the sender and the order receiver on the handler core's
 // SMT sibling, or on a third core when the CPUs have no siblings. ok = false when the
 // topology cannot give that (one physical core, or no CPU left for the sender).
+// `send` is the ring_send arm's send thread: the strategy core's SMT sibling, -1 when
+// that core has no sibling (the ring_send arm then has no valid placement, send_ok).
 struct Placement {
   bool ok = false;
-  int handler = -1, strategy = -1, sender = -1;
+  int handler = -1, strategy = -1, sender = -1, send = -1;
+  bool send_ok = false;
   std::string why;
 };
 
@@ -207,6 +212,7 @@ inline Placement place(const std::vector<int>& cpus,
   }
   p.handler = cores[0][0];
   p.strategy = cores[1][0];
+  if (cores[1].size() > 1) p.send = cores[1][1];
   if (cores[0].size() > 1) {
     p.sender = cores[0][1];
   } else if (cores.size() > 2) {
@@ -216,14 +222,18 @@ inline Placement place(const std::vector<int>& cpus,
     return p;
   }
   p.ok = true;
+  p.send_ok = p.send >= 0;
   return p;
 }
 
 // ---------------------------------------------------------------- the schedule
 
-enum class Arm : uint8_t { kInline, kRing };
+// kRing: the strategy thread decides, encodes and sends. kRingSend (prediction 3, a
+// changed ring arm): the strategy thread decides and encodes, then hands the order's
+// bytes through a second ring to a send thread, which sends it.
+enum class Arm : uint8_t { kInline, kRing, kRingSend };
 inline const char* arm_name(Arm a) {
-  return a == Arm::kInline ? "inline" : "ring";
+  return a == Arm::kInline ? "inline" : a == Arm::kRing ? "ring" : "ring_send";
 }
 
 struct Pass {
@@ -233,13 +243,14 @@ struct Pass {
 };
 
 // Warm-up (one inline pass), the A/A round (inline twice), then `rounds` ABBA rounds,
-// even rounds inline first and odd rounds ring first.
-inline std::vector<Pass> schedule(int rounds) {
+// even rounds inline first and odd rounds ring first. `ring` is the ring arm the rounds
+// use (kRing, or kRingSend for prediction 3).
+inline std::vector<Pass> schedule(int rounds, Arm ring = Arm::kRing) {
   std::vector<Pass> out{
       {Arm::kInline, -2, true}, {Arm::kInline, -1, true}, {Arm::kInline, -1, true}};
   for (int r = 0; r < rounds; ++r) {
     const bool f = r % 2 == 0;
-    const Arm a = f ? Arm::kInline : Arm::kRing, b = f ? Arm::kRing : Arm::kInline;
+    const Arm a = f ? Arm::kInline : ring, b = f ? ring : Arm::kInline;
     for (Arm x : {a, b, b, a}) out.push_back({x, r, f});
   }
   return out;
@@ -281,6 +292,136 @@ struct Pacer {
 
 // A stall longer than this many packet gaps re-anchors the schedule (50 x 20 us = 1 ms).
 constexpr uint64_t kReanchorGaps = 50;
+
+// ---------------------------------------------------------------- ring_send: spin, then park
+
+// The ring_send arm's send thread busy-polls its ring while orders come, and parks on a
+// futex (C++20 atomic wait) once the ring has been empty this long, so its CPU is free
+// between clusters (DECISIONS.md D31; fixed before prediction 3's second dry run).
+constexpr uint64_t kSendParkUs = 50;
+
+// The park handshake. The consumer swaps parked to 1, then looks at the ring once more,
+// and waits only if it is still empty; the producer, after each push, swaps parked to 0
+// and wakes the consumer only if it was 1 (one exchange per push, and one notify, the only
+// syscall on its side, at the start of a burst). Both sides write parked with a seq_cst
+// read-modify-write, so the two are ordered on it: if the producer's comes later it reads
+// the 1 and wakes; if earlier, the consumer's exchange reads from it (synchronizes with
+// it) and its second look sees the push. No push is missed, and no standalone fence is
+// needed (GCC's TSan build refuses those).
+// Each park attempt's 1 is cleared exactly once, by the consumer (cancels) or the
+// producer (wakes): at quiescence attempts == cancels + wakes, and waits <= wakes.
+struct ParkGate {
+  std::atomic<uint32_t> parked{0};
+  uint64_t attempts = 0, cancels = 0, waits = 0;  // the consumer's counts
+  uint64_t wakes = 0;                             // the producer's count
+
+  // Producer, after every successful push.
+  void after_push() {
+    if (parked.exchange(0, std::memory_order_seq_cst) == 1) {
+      ++wakes;
+      parked.notify_one();
+    }
+  }
+
+  // Consumer, once its ring has been empty for the threshold. `try_again` pops into the
+  // consumer's slot; returns true when it found an item (no wait), false after a wake.
+  template <class F>
+  bool park(F&& try_again) {
+    ++attempts;
+    parked.exchange(1, std::memory_order_seq_cst);
+    if (try_again()) {
+      if (parked.exchange(0, std::memory_order_seq_cst) == 1) ++cancels;
+      return true;
+    }
+    ++waits;
+    parked.wait(1, std::memory_order_seq_cst);  // until the producer swaps in 0
+    return false;
+  }
+};
+
+// The send thread's loop: pop, hand each item to `handle`, stop after the item `is_end`
+// accepts; spin on an empty ring until `now()` has moved `park_after` past the first empty
+// look, then park on `gate`. `now` and `park_after` share a unit (TSC ticks in the harness).
+template <class T, class Now, class End, class Handle>
+void consume_spin_park(exchange::SpscRing<T>& ring, ParkGate& gate, uint64_t park_after, Now&& now,
+                       End&& is_end, Handle&& handle) {
+  T item;
+  uint64_t idle_from = 0;
+  bool idle = false;
+  for (;;) {
+    if (!ring.try_pop(item)) {
+      const uint64_t t = now();
+      if (!idle) {
+        idle = true;
+        idle_from = t;
+        continue;
+      }
+      if (t - idle_from < park_after) {
+        exchange::cpu_relax();
+        continue;
+      }
+      idle = false;
+      if (!gate.park([&] { return ring.try_pop(item); })) continue;
+    }
+    idle = false;
+    if (is_end(item)) return;
+    handle(item);
+  }
+}
+
+// ---------------------------------------------------------------- queue model (no timing)
+
+// A deterministic model of the two arms' queues (prediction 3's queue model): the feed's
+// packet plan, where its orders fall, and fixed costs in ns; no clock is read. Packet i
+// arrives at i x gap. The handler thread starts a packet at max(arrival, when it is
+// free), spends `recv` on it, then `handler` per message; an order from the packet's
+// message k (0-based) is ready after k + 1 messages.
+//  - ring arm: the handler never waits for the strategy. The strategy thread takes each
+//    order at max(ready, when it is free) and is then busy `decide + send`. The model's
+//    `wait` is take - ready: the queueing part of book-to-decision.
+//  - inline arm: the handler thread spends `decide + send` per order before its next
+//    message. The model's feed wait is a packet's start - arrival (the time it sat in the
+//    feed socket), once per order of that packet.
+struct ModelCosts {
+  uint64_t gap = 20'000, recv = 0, handler = 150, decide = 80, send = 5'931;
+};
+struct ModelFeed {
+  std::vector<uint16_t> count;    // messages per packet
+  std::vector<size_t> first;      // packets + 1 entries: packet i's orders are
+                                  // order_k[first[i] .. first[i + 1])
+  std::vector<uint16_t> order_k;  // per order: its message's index in its packet
+};
+
+inline std::vector<uint64_t> model_ring_wait(const ModelFeed& f, const ModelCosts& c) {
+  std::vector<uint64_t> wait;
+  wait.reserve(f.order_k.size());
+  uint64_t hfree = 0, sfree = 0;
+  for (size_t i = 0; i < f.count.size(); ++i) {
+    const uint64_t start = std::max<uint64_t>(i * c.gap, hfree) + c.recv;
+    hfree = start + f.count[i] * c.handler;
+    for (size_t j = f.first[i]; j < f.first[i + 1]; ++j) {
+      const uint64_t ready = start + (f.order_k[j] + uint64_t{1}) * c.handler;
+      const uint64_t take = std::max(ready, sfree);
+      wait.push_back(take - ready);
+      sfree = take + c.decide + c.send;
+    }
+  }
+  return wait;
+}
+
+inline std::vector<uint64_t> model_inline_feed_wait(const ModelFeed& f, const ModelCosts& c) {
+  std::vector<uint64_t> out;
+  out.reserve(f.order_k.size());
+  uint64_t free = 0;
+  for (size_t i = 0; i < f.count.size(); ++i) {
+    const uint64_t arrival = i * c.gap;
+    const uint64_t start = std::max(arrival, free);
+    const uint64_t orders = f.first[i + 1] - f.first[i];
+    free = start + c.recv + f.count[i] * c.handler + orders * (c.decide + c.send);
+    for (uint64_t j = 0; j < orders; ++j) out.push_back(start - arrival);
+  }
+  return out;
+}
 
 // ---------------------------------------------------------------- synthetic feed
 

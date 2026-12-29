@@ -873,3 +873,38 @@ question on a venue whose queues should be worth more: is QV clearly positive th
   per run recorded (several models over runs). The real BX day is fetched on the
   runner under D11; the Mac takes the same harness for an M4 row.
   - *2026-12-24:* built as D16 above, on `ubuntu-latest` (26.04); the fetch is D17.
+
+## D31. The third tick-to-trade prediction: a changed ring arm (send moved to a third thread)
+
+- **Default:** a fresh prediction, `bench/predictions/2026-12-29-itch-t2t-3.md`, scored by
+  `scripts/itch_t2t_score_3.py`, new dispatches only. `itch_t2t --ring-arm ring_send`: the
+  strategy thread decides and encodes, then hands the order's bytes through a second
+  SpscRing to a send thread on the strategy core's SMT sibling (stamp 5b at its pop),
+  which spins while orders come and parks on a futex after 50 µs with none (the strategy
+  wakes it only when parked; `ParkGate` in src/itch/t2t.h). The
+  inline arm is unchanged, and `--ring-arm ring` stays the default, so predictions 1 and 2
+  reproduce. New per-order fields in both arms: send_queue (5b - 5) and feed_wait (stamp 1
+  minus the sender's stamp before it sent the packet); per-thread switch counts. The
+  primary verdict is claims 5 (the send backlog moved: send_queue p99 20 µs to 300 µs, narrowed from 5 ms by the
+  prediction's addendum before the pin) and 6
+  (ring_send loopback p99 at most inline's, same run) together; claim 3's band on the
+  changed arm is kept, labelled as holding largely by construction, and never the primary.
+  Prediction 2's claim 3 stays missed as written.
+- **Alternatives:** re-running the same ring arm (the record shows a pinned busy-poll
+  consumer, no back-pressure and a tail that repeats pass to pass, and a faster host still
+  4 to 5x over the band: shopping); batching the strategy's sends with one sendmmsg per
+  drain (a long batch send still blocks the next decision; about 0.35 for claim 3's band);
+  dropping stale signals (changes the strategy's orders).
+- **Why:** prediction 2's record puts the ring tail in stamps 3 to 4, behind the strategy
+  thread's blocking sends, and a deterministic queue model with the recorded send costs
+  gives tails of the recorded size (`bench/results/itch-t2t-queue-model-20261229.json`).
+  Moving the send off the strategy thread tests that: the wait should reappear in the
+  second ring (claim 5) while the order's end-to-end time stays no worse than inline's
+  (claim 6). The ring_send arm uses all 4 vCPUs on the 2 x 2 runners while the send thread runs
+  (the inline arm uses 2: handler and sender); any other topology voids.
+- Savi:
+- *2026-12-29:* rulings by the coordinator (relaying Savi's OK via Control): the send-thread
+  arm, not batching; claim 7 in as secondary; the queue model before the freeze; the
+  primary is claims 5 and 6, not claim 3. Then spin-then-park for the send thread, with
+  one more blind dry run, after dry run 1's counters showed every thread preempted with
+  all four vCPUs spinning (pure spin would very likely have voided).
