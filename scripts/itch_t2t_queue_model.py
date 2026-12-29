@@ -1,24 +1,26 @@
-"""Prediction 3's queue model: does pure queueing behind blocking sends give the ring tail?
+"""Prediction 3's queue model: does pure queueing behind blocking sends give the tails?
 
 Deterministic, no timing. `itch_t2t --model` replays the BX day through the handler and
 the toy strategy without sockets or a clock, notes in which packet and at which message
 each order falls, and runs the queue model in `src/itch/t2t.h` (`model_ring_wait`,
-`model_inline_feed_wait`) with fixed costs. The costs come from the committed record of
-prediction 2's scored run (`bench/results/itch-t2t-bx-2-20261224.json`), by field:
+`model_inline_feed_wait`) with fixed costs. The costs come from committed records, by
+field, for each RECORD@i given (attempt i of that record, 0-based):
 
-- handler, per message: `pooled.inline_first.per_message_inline.p50` (150 ns, a histogram
+- handler, per message: `pooled.inline_first.per_message_inline.p50` (a histogram
   bucket's lower edge);
 - decide and encode: `pooled.inline_first.inline.start_to_encoded.p50` minus the handler
-  cost (230 - 150 = 80 ns);
-- ring send: `pooled.inline_first.ring.send.p50` (5,931 ns);
-- inline send: `pooled.inline_first.inline.send.p50` (8,416 ns);
+  cost;
+- ring send: `pooled.inline_first.ring.send.p50`;
+- inline send: `pooled.inline_first.inline.send.p50`;
 - per-packet receive: not recorded; 0 in the base case, 1,000 and 2,000 ns as variants.
 
-Variants also take the p90 of each send and of the handler cost. Output: aggregates only
-(order and packet counts, percentiles of the model's waits); no stock, order or packet
-is named. Usage:
+Variants also take the p90 of each send and of the handler cost, and a sweep of the ring
+send cost (the send thread's cost in the ring_send arm is not recorded anywhere). Each
+variant row carries the record's figures it is compared with (ring book-to-decision and
+inline loopback). Output: aggregates only (order and packet counts, percentiles of the
+model's waits); no stock, order or packet is named. Usage:
 
-    python3 -I scripts/itch_t2t_queue_model.py BINARY DAY.gz RECORD.json OUT.json
+    python3 -I scripts/itch_t2t_queue_model.py BINARY DAY.gz OUT.json RECORD.json@i ...
 """
 
 from __future__ import annotations
@@ -28,9 +30,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+RING_SEND_SWEEP = (4_000, 5_000, 6_000, 7_000, 8_000, 9_000, 10_000, 12_000)
 
-def costs_from_record(record: dict) -> dict:
-    g = record["attempts"][0]["result"]["pooled"]["inline_first"]
+
+def costs_from_attempt(a: dict) -> dict:
+    g = a["result"]["pooled"]["inline_first"]
     handler = g["per_message_inline"]["p50"]
     return {
         "base": {
@@ -48,7 +52,7 @@ def costs_from_record(record: dict) -> dict:
     }
 
 
-def variants(c: dict) -> list[tuple[str, dict]]:
+def variants(c: dict, sweep: bool) -> list[tuple[str, dict]]:
     base = c["base"]
     out = [("base (p50 costs, recv 0)", dict(base))]
     for recv in (1000, 2000):
@@ -64,6 +68,9 @@ def variants(c: dict) -> list[tuple[str, dict]]:
         )
     )
     out.append(("handler at p90", {**base, "handler": c["p90"]["handler"]}))
+    if sweep:
+        for s in RING_SEND_SWEEP:
+            out.append((f"ring send {s}", {**base, "ring_send": s}))
     return out
 
 
@@ -79,38 +86,53 @@ def run_model(binary: str, day: str, k: dict) -> dict:
     return json.loads(p.stdout)
 
 
-def main(argv: list[str]) -> int:
-    if len(argv) != 5:
-        print(__doc__, file=sys.stderr)
-        return 2
-    binary, day, record_path, out_path = argv[1:]
-    record = json.loads(Path(record_path).read_text())
-    c = costs_from_record(record)
-    rows = []
-    for name, k in variants(c):
-        r = run_model(binary, day, k)
-        rows.append({"variant": name, **r})
-        print(
-            f"{name}: ring wait p50/p90/p99/max {r['ring_wait']['p50']}/"
-            f"{r['ring_wait']['p90']}/{r['ring_wait']['p99']}/{r['ring_wait']['max']} ns; "
-            f"inline feed wait p99 {r['inline_feed_wait']['p99']} ns",
-            file=sys.stderr,
-        )
-    g = record["attempts"][0]["result"]["pooled"]
-    recorded = {
+def recorded(a: dict) -> dict:
+    g = a["result"]["pooled"]
+    return {
         grp: {
             "ring_book_to_decision": g[grp]["ring"]["book_to_decision"],
             "inline_wire": g[grp]["inline"]["wire"],
         }
         for grp in g
     }
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) < 5:
+        print(__doc__, file=sys.stderr)
+        return 2
+    binary, day, out_path = argv[1:4]
+    sources = []
+    for n, spec in enumerate(argv[4:]):
+        path, _, idx = spec.rpartition("@")
+        a = json.loads(Path(path).read_text())["attempts"][int(idx)]
+        c = costs_from_attempt(a)
+        rows = []
+        for name, k in variants(c, sweep=n == 0):
+            r = run_model(binary, day, k)
+            rows.append({"variant": name, **r})
+            w = r["ring_wait"]
+            print(
+                f"{a['cpu_model']} {name}: ring wait p50/p90/p99/max "
+                f"{w['p50']}/{w['p90']}/{w['p99']}/{w['max']} ns; "
+                f"inline feed wait p99 {r['inline_feed_wait']['p99']} ns",
+                file=sys.stderr,
+            )
+        sources.append(
+            {
+                "record": path,
+                "attempt": int(idx),
+                "run": a["run"],
+                "cpu_model": a["cpu_model"],
+                "costs_from_record": c,
+                "variants": rows,
+                "recorded_for_comparison": recorded(a),
+            }
+        )
     out = {
         "_doc": "prediction 3 queue model (scripts/itch_t2t_queue_model.py); deterministic, "
         "no timing; aggregates only",
-        "record": record_path,
-        "costs_from_record": c,
-        "variants": rows,
-        "recorded_for_comparison": recorded,
+        "sources": sources,
     }
     Path(out_path).write_text(json.dumps(out, indent=1) + "\n")
     return 0
