@@ -1,0 +1,498 @@
+"""Sources for README figures: computed and quoted entries, round steps, literal kinds and
+the unsourced-literal ratchet. Each test builds a small repo (README, manifest, results)
+so the check's own rules are exercised, not the repo's current figures."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from exchange_tools import readme_check
+from exchange_tools.readme_check import evaluate, literal_table, run, unsourced
+
+REPO = Path(__file__).resolve().parents[2]
+
+RESULT = {
+    "cpu_model": "AMD EPYC 7763",
+    "rows": [
+        {"arm": "engine", "p99": 1.5, "errors": 0, "held": True},
+        {"arm": "echo", "p99": 0.9, "errors": 0, "held": True},
+        {"arm": "engine", "p99": 2.25, "errors": 3, "held": False},
+        {"arm": "engine", "errors": 0, "held": True},
+    ],
+    "claims": {"1_sound": {"held": True}, "2_fast": {"held": False}, "3_x": {"held": True}},
+    "passes": [1, 2, 3, 4],
+    "cpu_per_auction_us": 38.9,
+}
+
+
+def make_repo(tmp: Path, readme: str, manifest: dict, files: dict | None = None) -> list[str]:
+    (tmp / "bench" / "results").mkdir(parents=True, exist_ok=True)
+    (tmp / "README.md").write_text(readme)
+    for name, content in (files or {"bench/results/r.json": RESULT}).items():
+        p = tmp / name
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(content if isinstance(content, str) else json.dumps(content))
+    manifest.setdefault("unsourced_literal_ceiling", unsourced(manifest))
+    (tmp / "readme-numbers.json").write_text(json.dumps(manifest))
+    (tmp / "site.py").write_text("X = 1\n")
+    if "quoted" in manifest:  # quoted files must be tracked by git
+        subprocess.run(["git", "init", "-q", str(tmp)], check=True)
+        subprocess.run(["git", "-C", str(tmp), "add", "-A"], check=True)
+    return run(
+        tmp / "README.md", tmp / "bench" / "results", tmp / "readme-numbers.json", tmp / "site.py"
+    )
+
+
+def ev(node, tmp: Path, data=RESULT):
+    (tmp / "r.json").write_text(json.dumps(data))
+    return evaluate(node, tmp)[0]
+
+
+R = {"file": "r.json", "path": "rows"}
+
+
+# -- the evaluator -----------------------------------------------------------
+def test_count_keeps_the_items_whose_where_holds(tmp_path):
+    assert ev({"op": "count", "args": [R], "where": [["arm", "==", "engine"]]}, tmp_path) == 3
+    two = [["arm", "==", "engine"], ["errors", "==", 0]]
+    assert ev({"op": "count", "args": [R], "where": two}, tmp_path) == 2
+
+
+def test_a_missing_field_drops_the_item_from_a_where(tmp_path):
+    node = {"op": "count", "args": [R], "where": [["p99", ">", 1]]}
+    assert ev(node, tmp_path) == 2  # the row with no p99 is not counted
+
+
+def test_aggregates_take_the_field_of_each_kept_item(tmp_path):
+    eng = [["arm", "==", "engine"], ["p99", ">=", 0]]
+    for op, want in (("sum", 3.75), ("min", 1.5), ("max", 2.25), ("median", 1.875)):
+        assert ev({"op": op, "args": [R], "where": eng, "field": "p99"}, tmp_path) == want
+
+
+def test_a_star_path_maps_over_list_items_and_object_values(tmp_path):
+    rows = {"file": "r.json", "path": "rows.*.errors"}
+    assert ev({"op": "sum", "args": [rows]}, tmp_path) == 3
+    claims = {"file": "r.json", "path": "claims.*.held"}
+    assert ev({"op": "count", "args": [claims], "where": [["", "==", True]]}, tmp_path) == 2
+    assert ev({"op": "count", "args": [claims]}, tmp_path) == 3
+
+
+def test_a_list_at_a_plain_path_is_its_items(tmp_path):
+    assert ev({"op": "count", "args": [{"file": "r.json", "path": "passes"}]}, tmp_path) == 4
+    assert ev({"op": "max", "args": [{"file": "r.json", "path": "passes"}]}, tmp_path) == 4
+
+
+def test_negative_indexes_and_jsonl_files(tmp_path):
+    (tmp_path / "p.jsonl").write_text('{"t": 10}\n{"t": 15}\n\n{"t": 70}\n')
+    span = {
+        "op": "sub",
+        "args": [{"file": "p.jsonl", "path": "-1.t"}, {"file": "p.jsonl", "path": "0.t"}],
+    }
+    assert evaluate(span, tmp_path)[0] == 60
+
+
+def test_arithmetic_runs_left_to_right_on_scalars(tmp_path):
+    cost = {"file": "r.json", "path": "cpu_per_auction_us"}
+    node = {"op": "div", "args": [{"const": 4}, cost]}
+    assert ev(node, tmp_path) == pytest.approx(4 / 38.9)
+    assert ev({"op": "add", "args": [{"const": 1}, {"const": 2}, {"const": 3}]}, tmp_path) == 6
+    with pytest.raises(ValueError):
+        ev({"op": "add", "args": [{"file": "r.json", "path": "rows.*.errors"}]}, tmp_path)
+    with pytest.raises(ValueError):
+        ev({"op": "pow", "args": [{"const": 2}]}, tmp_path)
+    assert ev({"op": "sub", "args": [{"const": 5}, {"const": 0}]}, tmp_path) == 5  # no stray div
+    with pytest.raises(ZeroDivisionError):
+        ev({"op": "div", "args": [{"const": 5}, {"const": 0}]}, tmp_path)
+    with pytest.raises(ValueError):
+        ev({"op": "max", "args": [R], "where": [["arm", "==", "none"]], "field": "p99"}, tmp_path)
+
+
+def test_reads_name_only_the_kept_items(tmp_path):
+    (tmp_path / "r.json").write_text(json.dumps(RESULT))
+    node = {"op": "max", "args": [R], "where": [["arm", "==", "echo"]], "field": "p99"}
+    assert evaluate(node, tmp_path)[1] == [("r.json", "rows.1.p99")]
+
+
+def test_a_filtered_star_keeps_the_items_whose_field_prints_as_the_value(tmp_path):
+    blocks = {
+        "blocks": [
+            {"arm": "v1", "kills": [{"ms": 120}, {"ms": 40}]},
+            {"arm": "v2", "kills": [{"ms": 101}, {"ms": 99}, {"ms": 300}]},
+            {"arm": "v2", "kills": [{"ms": 50}], "held": True},
+            {"kills": [{"ms": 500}]},
+        ]
+    }
+    v2 = {"file": "r.json", "path": "blocks.*[arm=v2].kills.*"}
+    assert ev({"op": "count", "args": [v2]}, tmp_path, blocks) == 4
+    slow = {"op": "count", "args": [v2], "where": [["ms", ">=", 100]]}
+    assert ev(slow, tmp_path, blocks) == 2
+    (tmp_path / "r.json").write_text(json.dumps(blocks))
+    assert [p for _, p in evaluate(slow, tmp_path)[1]] == ["blocks.1.kills.0", "blocks.1.kills.2"]
+    held = {"file": "r.json", "path": "blocks.*[held=true].kills.*.ms"}
+    assert ev({"op": "max", "args": [held]}, tmp_path, blocks) == 50
+    none = {"file": "r.json", "path": "blocks.*[arm=v3].kills.*"}
+    assert ev({"op": "count", "args": [none]}, tmp_path, blocks) == 0
+
+
+def test_a_field_list_adds_the_fields_of_each_item(tmp_path):
+    rounds = {
+        "rounds": [
+            {"server": 24.4, "loadgen": 14.5},
+            {"server": 20.0, "loadgen": 30.0},
+            {"server": 1.0},
+        ]
+    }
+    both = {"op": "min", "args": [{"file": "r.json", "path": "rounds"}]}
+    both["field"] = ["server", "loadgen"]
+    assert ev(both, tmp_path, rounds) == pytest.approx(38.9)  # the round missing one is dropped
+    (tmp_path / "r.json").write_text(json.dumps(rounds))
+    assert len(evaluate(both, tmp_path)[1]) == 4  # both fields of the two kept rounds
+
+
+# -- computed entries ----------------------------------------------------------
+ENGINE_RUNS = {
+    "op": "count",
+    "args": [{"file": "bench/results/r.json", "path": "rows"}],
+    "where": [["arm", "==", "engine"]],
+}
+
+
+def computed(number, context, compute=ENGINE_RUNS, **kw):
+    return {"computed": [{"context": context, "number": number, "compute": compute, **kw}]}
+
+
+def test_a_computed_figure_that_matches_passes(tmp_path):
+    assert make_repo(tmp_path, "The engine ran 3 times.\n", computed("3", "ran 3 times")) == []
+
+
+def test_one_digit_changed_in_the_readme_fails(tmp_path):
+    errs = make_repo(tmp_path, "The engine ran 4 times.\n", computed("3", "ran 3 times"))
+    assert any("stale" in e for e in errs) and any("undeclared number '4'" in e for e in errs)
+
+
+def test_a_wrong_figure_fails_against_its_compute(tmp_path):
+    errs = make_repo(tmp_path, "The engine ran 4 times.\n", computed("4", "ran 4 times"))
+    assert any("computed '4'" in e and "its compute = 3" in e for e in errs), errs
+
+
+def test_a_wrong_path_fails(tmp_path):
+    bad = {**ENGINE_RUNS, "args": [{"file": "bench/results/r.json", "path": "rowz"}]}
+    errs = make_repo(tmp_path, "The engine ran 3 times.\n", computed("3", "ran 3 times", bad))
+    assert any("cannot compute" in e for e in errs), errs
+
+
+def test_a_division_by_zero_is_reported_not_raised(tmp_path):
+    zero = {"op": "div", "args": [{"const": 3}, {"const": 0}]}
+    errs = make_repo(tmp_path, "The engine ran 3 times.\n", computed("3", "ran 3 times", zero))
+    assert any("cannot compute" in e and "ZeroDivisionError" in e for e in errs), errs
+
+
+def test_a_value_that_is_text_or_a_bool_is_not_a_number(tmp_path):
+    for value, printed in (("abc", "3"), (True, "1"), (False, "0")):
+        m = computed(printed, f"ran {printed} times", {"const": value})
+        errs = make_repo(tmp_path, f"The engine ran {printed} times.\n", m)
+        assert any("is not a number" in e for e in errs), (value, errs)
+    m = computed("3", "ran 3 times", {"const": "3"})  # a number written as text still reads
+    assert make_repo(tmp_path, "The engine ran 3 times.\n", m) == []
+
+
+def test_favourable_none_needs_a_reason(tmp_path):
+    p99 = {"op": "max", "args": [{"file": "bench/results/r.json", "path": "rows"}], "field": "p99"}
+    m = computed("2.2", "p99 2.2 ms", p99, favourable="none")
+    errs = make_repo(tmp_path, "The p99 2.2 ms.\n", m)
+    assert any("favourable 'none' needs a reason" in e for e in errs), errs
+    m["computed"][0]["reason"] = "the network's own ping, not the engine's"
+    assert make_repo(tmp_path, "The p99 2.2 ms.\n", m) == []  # 2.25 to nearest
+
+
+def test_a_star_over_a_number_is_reported_not_raised(tmp_path):
+    bad = {
+        "op": "count",
+        "args": [{"file": "bench/results/r.json", "path": "cpu_per_auction_us.*"}],
+    }
+    errs = make_repo(tmp_path, "The engine ran 3 times.\n", computed("3", "ran 3 times", bad))
+    assert any("cannot compute" in e and "needs a list or an object" in e for e in errs), errs
+
+
+def test_an_unknown_where_comparison_is_an_error(tmp_path):
+    with pytest.raises(ValueError, match="not one of"):
+        ev({"op": "count", "args": [R], "where": [["errors", "=>", 0]]}, tmp_path)
+    bad = {**ENGINE_RUNS, "where": [["arm", "=", "engine"]]}
+    errs = make_repo(tmp_path, "The engine ran 3 times.\n", computed("3", "ran 3 times", bad))
+    assert any("cannot compute" in e and "comparison is not one of" in e for e in errs), errs
+
+
+def test_an_aggregate_reads_its_scalar_operands_for_the_machine_rule(tmp_path):
+    other = {**RESULT, "cpu_model": "Intel Xeon 6975P-C"}
+    files = {"bench/results/r.json": RESULT, "bench/results/s.json": other}
+    least = {
+        "op": "min",
+        "args": [
+            {"file": "bench/results/r.json", "path": "passes.2"},
+            {"file": "bench/results/s.json", "path": "passes.3"},
+        ],
+    }
+    (tmp_path / "bench").mkdir()
+    errs = make_repo(
+        tmp_path, "At least 3 passes.\n", computed("3", "least 3 passes", least), files
+    )
+    assert any("different CPU models without a label" in e for e in errs), errs
+    assert {f for f, _ in evaluate(least, tmp_path)[1]} == set(files)
+
+
+def test_a_wrong_op_fails(tmp_path):
+    p99 = {"file": "bench/results/r.json", "path": "rows"}
+    eng = [["arm", "==", "engine"], ["p99", ">=", 0]]
+    node = {"op": "max", "args": [p99], "where": eng, "field": "p99"}
+    ok = make_repo(tmp_path, "worst p99 2.25 ms\n", computed("2.25", "p99 2.25 ms", node))
+    assert ok == []
+    errs = make_repo(
+        tmp_path, "worst p99 2.25 ms\n", computed("2.25", "p99 2.25 ms", {**node, "op": "min"})
+    )
+    assert any("computed '2.25'" in e and "= 1.5" in e for e in errs), errs
+
+
+def test_a_rounded_computed_figure_needs_its_tag(tmp_path):
+    p99 = {"file": "bench/results/r.json", "path": "rows"}
+    node = {"op": "median", "args": [p99], "where": [["p99", ">=", 0]], "field": "p99"}
+    # the three p99s 1.5, 0.9, 2.25: median 1.5 exactly; mean of engine 1.875 below
+    mean = {
+        "op": "div",
+        "args": [
+            {
+                "op": "sum",
+                "args": [p99],
+                "where": [["arm", "==", "engine"], ["p99", ">=", 0]],
+                "field": "p99",
+            },
+            {"const": 2},
+        ],
+    }
+    assert make_repo(tmp_path, "median 1.5 ms\n", computed("1.5", "median 1.5 ms", node)) == []
+    errs = make_repo(tmp_path, "mean 1.88 ms\n", computed("1.88", "mean 1.88 ms", mean))
+    assert any("tag it favourable" in e for e in errs), errs
+    low = computed("1.88", "mean 1.88 ms", mean, favourable="low")
+    assert make_repo(tmp_path, "mean 1.88 ms\n", low) == []
+    high = computed("1.88", "mean 1.88 ms", mean, favourable="high")
+    assert any("prints 1.87" in e for e in make_repo(tmp_path, "mean 1.88 ms\n", high))
+
+
+# -- round steps -----------------------------------------------------------------
+PER_SECOND = {
+    "op": "div",
+    "args": [{"const": 4}, {"file": "bench/results/r.json", "path": "cpu_per_auction_us"}],
+}
+
+
+def stepped(number, **kw):
+    ctx = f"at most about {number}/s"
+    return f"It reaches {ctx}.\n", computed(number, ctx, PER_SECOND, scale=1e6, **kw)
+
+
+def test_a_step_floors_a_high_figure_to_whole_steps(tmp_path):
+    # 4 / 38.9 us = 102,827/s
+    assert make_repo(tmp_path, *stepped("100,000", step=10000, favourable="high")) == []
+    assert make_repo(tmp_path, *stepped("102,000", step=1000, favourable="high")) == []
+    errs = make_repo(tmp_path, *stepped("110,000", step=10000, favourable="high"))
+    assert any("prints 100000" in e for e in errs), errs  # the ceiling, the engine's way
+    errs = make_repo(tmp_path, *stepped("120,000", step=10000, favourable="high"))
+    assert any("computed '120,000'" in e and "!=" in e for e in errs), errs
+    errs = make_repo(tmp_path, *stepped("103,000", step=1000, favourable="high"))
+    assert any("prints 102000" in e for e in errs), errs
+
+
+def test_a_step_needs_a_tag_and_whole_steps(tmp_path):
+    errs = make_repo(tmp_path, *stepped("100,000", step=10000))
+    assert any("tag it favourable" in e for e in errs), errs
+    errs = make_repo(tmp_path, *stepped("105,000", step=10000, favourable="high"))
+    assert any("not a whole number of steps" in e for e in errs), errs
+
+
+# -- quoted entries --------------------------------------------------------------
+PRED = "bench/predictions/p.md"
+
+
+def quoted(number, context, quote, **kw):
+    entry = {"context": context, "number": number, "file": PRED, "quote": quote, **kw}
+    entry.setdefault("reason", "the prediction's bound, frozen before the run")
+    return {"quoted": [entry]}
+
+
+def test_a_quote_in_its_file_that_holds_the_number_passes(tmp_path):
+    files = {PRED: "Claim 4: every echo p99 <= 950272 ns.\n", "bench/results/r.json": RESULT}
+    m = quoted("950,272", "under 950,272 ns", "p99 <= 950272 ns")
+    assert make_repo(tmp_path, "all under 950,272 ns.\n", m, files) == []
+    rate = quoted("1.05", "at 1.05M/s", "bin-s2@1050000", scale=1e-6)
+    files[PRED] += "Rows: bin-s2@1050000.\n"
+    assert make_repo(tmp_path, "answered at 1.05M/s offered\n", rate, files) == []
+
+
+def test_a_quote_missing_from_its_file_or_without_the_number_fails(tmp_path):
+    files = {PRED: "Claim 4: every echo p99 <= 950272 ns.\n", "bench/results/r.json": RESULT}
+    gone = quoted("950,272", "under 950,272 ns", "p99 <= 983040 ns")
+    errs = make_repo(tmp_path, "all under 950,272 ns.\n", gone, files)
+    assert any("is not in bench/predictions/p.md" in e for e in errs), errs
+    other = quoted("950,272", "under 950,272 ns", "Claim 4")
+    errs = make_repo(tmp_path, "all under 950,272 ns.\n", other, files)
+    assert any("does not hold 950,272" in e for e in errs), errs
+    unreasoned = quoted("950,272", "under 950,272 ns", "p99 <= 950272 ns", reason="")
+    errs = make_repo(tmp_path, "all under 950,272 ns.\n", unreasoned, files)
+    assert any("needs a reason" in e for e in errs), errs
+    nofile = {"quoted": [{**gone["quoted"][0], "file": "bench/predictions/none.md"}]}
+    errs = make_repo(tmp_path, "all under 950,272 ns.\n", nofile, files)
+    assert any("not a committed file" in e for e in errs), errs
+
+
+def test_a_quoted_file_must_be_inside_the_repo_and_tracked(tmp_path):
+    files = {PRED: "Claim 4: every echo p99 <= 950272 ns.\n", "bench/results/r.json": RESULT}
+    ok = quoted("950,272", "under 950,272 ns", "p99 <= 950272 ns")
+    assert make_repo(tmp_path / "repo", "all under 950,272 ns.\n", ok, files) == []
+    (tmp_path / "outside.md").write_text("Claim 4: every echo p99 <= 950272 ns.\n")
+    for bad in ("../outside.md", "bench/../../outside.md", str(tmp_path / "outside.md")):
+        m = {"quoted": [{**ok["quoted"][0], "file": bad}]}
+        errs = make_repo(tmp_path / "repo", "all under 950,272 ns.\n", m, files)
+        assert any("must be a path inside the repo" in e for e in errs), (bad, errs)
+    (tmp_path / "repo" / "bench" / "link.md").symlink_to(tmp_path / "outside.md")
+    link = {"quoted": [{**ok["quoted"][0], "file": "bench/link.md"}]}
+    errs = make_repo(tmp_path / "repo", "all under 950,272 ns.\n", link, files)
+    assert any("resolves outside the repo" in e for e in errs), errs
+    m = quoted("950,272", "under 950,272 ns", "p99 <= 950272 ns")
+    m["quoted"][0]["file"] = "bench/predictions/late.md"
+    errs = make_repo(tmp_path / "repo", "all under 950,272 ns.\n", m, files)
+    assert any("not a committed file" in e for e in errs), errs  # not on disk yet
+    (tmp_path / "repo" / "bench/predictions/late.md").write_text(files[PRED])
+    errs = readme_check.run(
+        *(
+            tmp_path / "repo" / n
+            for n in ("README.md", "bench/results", "readme-numbers.json", "site.py")
+        )
+    )
+    assert any("git ls-files does not list it" in e for e in errs), errs  # on disk, untracked
+
+
+# -- literal kinds and the ratchet -----------------------------------------------
+def literals(*kinds):
+    out = []
+    for i, k in enumerate(kinds):
+        e = {"context": f"item {i + 1} of the list", "number": str(i + 1), "reason": "a label"}
+        if k is not None:
+            e["kind"] = k
+        out.append(e)
+    return out
+
+
+def readme_for(n):
+    return "".join(f"item {i + 1} of the list.\n\n" for i in range(n))
+
+
+def test_the_ceiling_equal_to_the_unsourced_count_passes(tmp_path):
+    m = {"literal": literals("label", "unsourced", None), "unsourced_literal_ceiling": 2}
+    assert make_repo(tmp_path, readme_for(3), m) == []
+
+
+def test_a_literal_with_no_kind_counts_as_unsourced(tmp_path):
+    m = {"literal": literals("label", None), "unsourced_literal_ceiling": 0}
+    errs = make_repo(tmp_path, readme_for(2), m)
+    assert any("rose to 1, above unsourced_literal_ceiling 0" in e for e in errs), errs
+
+
+def test_the_unsourced_count_above_the_ceiling_fails(tmp_path):
+    m = {"literal": literals("unsourced", "unsourced"), "unsourced_literal_ceiling": 1}
+    errs = make_repo(tmp_path, readme_for(2), m)
+    assert any("rose to 2" in e for e in errs), errs
+
+
+def test_the_unsourced_count_below_the_ceiling_asks_to_lower_it(tmp_path):
+    m = {"literal": literals("label", "unsourced"), "unsourced_literal_ceiling": 2}
+    errs = make_repo(tmp_path, readme_for(2), m)
+    assert any("lower unsourced_literal_ceiling from 2 to 1" in e for e in errs), errs
+
+
+def test_a_missing_ceiling_or_an_unknown_kind_fails(tmp_path):
+    m = {"literal": literals("label")}
+    (tmp_path / "x").mkdir()
+    errs = make_repo(tmp_path / "x", readme_for(1), m)
+    assert errs == []  # make_repo sets the ceiling; now drop it
+    raw = json.loads((tmp_path / "x" / "readme-numbers.json").read_text())
+    del raw["unsourced_literal_ceiling"]
+    assert any("unsourced_literal_ceiling is missing" in e for e in readme_check.check_ratchet(raw))
+    bad = {"literal": literals("measurement"), "unsourced_literal_ceiling": 0}
+    errs = make_repo(tmp_path, readme_for(1), bad)
+    assert any("kind 'measurement' is not one of" in e for e in errs), errs
+
+
+def test_the_repo_ceiling_is_the_repo_unsourced_count():
+    m = json.loads((REPO / "readme-numbers.json").read_text())
+    assert m["unsourced_literal_ceiling"] == unsourced(m)
+    assert all(e.get("kind") in readme_check.LITERAL_KINDS for e in m["literal"])
+
+
+# -- machines and the review table -------------------------------------------------
+def test_a_computed_figure_over_two_cpu_models_needs_a_label(tmp_path):
+    other = {**RESULT, "cpu_model": "Intel Xeon 6975P-C"}
+    files = {"bench/results/r.json": RESULT, "bench/results/s.json": other}
+    both = {
+        "op": "add",
+        "args": [
+            {"file": "bench/results/r.json", "path": "passes.0"},
+            {"file": "bench/results/s.json", "path": "passes.1"},
+        ],
+    }
+    m = computed("3", "together 3 passes", both)
+    errs = make_repo(tmp_path, "Seen together 3 passes.\n", m, files)
+    assert any("different CPU models without a label" in e for e in errs), errs
+    m["cross_machine"] = [
+        {
+            "label": "on two runners",
+            "models": ["AMD EPYC 7763", "Intel Xeon 6975P-C"],
+            "reason": "a sum over two runners",
+        }
+    ]
+    assert make_repo(tmp_path, "Seen together 3 passes on two runners.\n", m, files) == []
+
+
+def test_a_jsonl_read_takes_its_records_cpu_model(tmp_path):
+    probe = '{"t_ns": 0, "cpu_model": "Intel Xeon 6975P-C"}\n{"t_ns": 120000000000}\n'
+    files = {"bench/results/r.json": RESULT, "bench/results/p.jsonl": probe}
+    mins = {
+        "op": "div",
+        "args": [
+            {
+                "op": "sub",
+                "args": [
+                    {"file": "bench/results/p.jsonl", "path": "-1.t_ns"},
+                    {"file": "bench/results/p.jsonl", "path": "0.t_ns"},
+                ],
+            },
+            {"const": 60000000000},
+        ],
+    }
+    m = computed("2", "for 2 minutes", mins)
+    assert make_repo(tmp_path, "Probed for 2 minutes.\n", m, files) == []
+    m["computed"].append({"context": "and 4 passes", "number": "4", "compute": ENGINE_RUNS})
+    m["computed"][-1]["compute"] = {
+        "op": "count",
+        "args": [{"file": "bench/results/r.json", "path": "passes"}],
+    }
+    errs = make_repo(tmp_path, "Probed for 2 minutes and 4 passes.\n", m, files)
+    assert any("different CPU models without a label" in e for e in errs), errs
+
+
+def test_the_literal_table_flags_a_number_found_in_a_result_the_paragraph_reads(tmp_path):
+    m = computed("3", "ran 3 times", ENGINE_RUNS)
+    m["literal"] = [
+        {"context": "with 4 passes", "number": "4", "reason": "a config", "kind": "config"},
+        {"context": "in 7 days", "number": "7", "reason": "a plan", "kind": "config"},
+    ]
+    text = "The engine ran 3 times with 4 passes in 7 days.\n"
+    assert make_repo(tmp_path, text, m) == []
+    table = literal_table(
+        text, json.loads((tmp_path / "readme-numbers.json").read_text()), tmp_path
+    )
+    rows = table.splitlines()[2:]
+    assert "| config | 4 | yes (r.json) |" in rows[0]
+    assert "| config | 7 |  |" in rows[1]
