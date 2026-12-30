@@ -764,6 +764,8 @@ def test_a_file_declared_histogram_holds_only_bucket_lower_edges(tmp_path):
     assert any("rows.2.rtt_ns.p99 = 327681 is declared histogram" in e for e in errs), errs
     nested["rows"][2]["rtt_ns"]["p99"] = 327680
     assert p99_repo(tmp_path, ok, [decl()], data=nested) == []
+    nested["rows"][2]["rtt_ms"] = {"p99": 0.328}  # not ns-keyed: no grid to check against
+    assert p99_repo(tmp_path, ok, [decl()], data=nested) == []
     ratios = {"rows": HIST["rows"], "ratio": {"rtt_p99_ns": [0.65, 0.66]}}  # per-repeat list
     errs = p99_repo(tmp_path, ok, [decl()], data=ratios)
     assert any("ratio.rtt_p99_ns.0 = 0.65 is declared histogram" in e for e in errs), errs
