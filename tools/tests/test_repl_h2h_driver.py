@@ -167,18 +167,20 @@ def test_the_open_loop_counts_every_request_and_errors_against_the_stand_in(tmp_
 
 @needs_build
 def test_the_client_says_when_it_cannot_connect(tmp_path):
+    # A port that is bound and never listens refuses every connection, and stays ours for the
+    # whole test (a port released first could be taken by another test's server).
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
-    for arm in ("etcd", "ours-binary"):
-        r = subprocess.run(
-            [str(CLIENT), "--arm", arm, "--target", f"127.0.0.1:{port}", "--conns", "2"]
-            + ["--closed", "1", "--connect-s", "1", "--json", str(tmp_path / "x.json")],
-            capture_output=True,
-            text=True,
-        )
-        assert r.returncode == 3 and "could not connect" in r.stderr
-        assert not (tmp_path / "x.json").exists()
+        for arm in ("etcd", "ours-binary"):
+            r = subprocess.run(
+                [str(CLIENT), "--arm", arm, "--target", f"127.0.0.1:{port}", "--conns", "2"]
+                + ["--closed", "1", "--connect-s", "1", "--json", str(tmp_path / "x.json")],
+                capture_output=True,
+                text=True,
+            )
+            assert r.returncode == 3 and "could not connect" in r.stderr
+            assert not (tmp_path / "x.json").exists()
     r = subprocess.run([str(CLIENT), "--arm", "etcd"], capture_output=True, text=True)
     assert r.returncode == 2
 

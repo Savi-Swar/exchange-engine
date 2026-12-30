@@ -413,6 +413,30 @@ def test_procedure_void_rules(good):
         "procedure: a block is missing"
     )
 
+    # A rate the rule did not name: the block's last rate moved by one, and a rate run after
+    # the ladder had finished. Each record is consistent in itself.
+    def retarget(r, rate):
+        scale = {"rate": rate, "cap": rate, "offered": rate * 15, "acked": rate * 15}
+        r["client"] = r["client"] | scale
+        r["client"]["response_hist"] = [[r["client"]["response_hist"][0][0], rate * 15]]
+        r["client"]["send_lag_hist"] = [[r["client"]["send_lag_hist"][0][0], rate * 15]]
+        r["named_rate"] = r["rate"] = rate
+
+    def move_last(x):
+        for r in ladder(x, 0):
+            if r["named_rate"] == last:
+                retarget(r, last + 1)
+
+    assert reason(move_last) == "procedure: not the ladder"
+
+    def one_more(x):
+        end = ladder(x, 0)[-1]
+        more = copy.deepcopy(ladder(x, 0)[0])  # a passing attempt, so it needs no second
+        retarget(more, last + 1)
+        x["records"].insert(x["records"].index(end) + 1, more)
+
+    assert reason(one_more) == "procedure: not the ladder"
+
 
 def test_the_verdict_is_recomputed_from_the_attempts(good):
     """A rate the job treated as passing, whose histogram says it failed: the rates after it are
