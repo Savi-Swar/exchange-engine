@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from exchange_tools.rounding import fmt, rounded
+from exchange_tools.rounding import fmt, rounded, scaled
 
 try:
     from exchange_sdk.leaderboard import render_html as render_leaderboard
@@ -553,7 +553,7 @@ def section_pacing(results: Path) -> str:
         rows.append(
             f"<tr><td>{d['advertisers']}</td><td>{d['seed']}</td><td>{d['days']} × {fmt_int(d['per_day'])}</td>"
             f"<td>{d['within_1pct']}/{d['total']} ({fmt(100 * d['within_1pct'] / d['total'], 0, 'high')}%)</td>"
-            f"<td>{fmt(100 * d['worst_dev'], 2, 'small')}%</td><td>{fmt(100 * d['mean_abs_dev'], 2, 'low')}%</td><td>{d['overspent']}</td>"
+            f"<td>{fmt(scaled(d['worst_dev'], 100), 2, 'small')}%</td><td>{fmt(scaled(d['mean_abs_dev'], 100), 2, 'low')}%</td><td>{d['overspent']}</td>"
             f"<td>{fmt(d['load_avg'][0], 1, 'none')}</td></tr>"
         )
     return (

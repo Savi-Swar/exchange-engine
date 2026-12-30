@@ -162,3 +162,24 @@ def test_site_rounds_like_the_blocks(tmp_path):
         assert f"<td>{ceil(100 * d['mean_abs_dev'], 2)}%</td>" in page
     # a bare fmt_int of a fraction raises, so building the page at all shows that every
     # whole-number figure on it was given a direction
+
+
+def test_percentages_are_scaled_in_decimal():
+    """100 * 0.0057 is 0.5700000000000001 in float, which a ceiling prints as 0.58; the
+    renderers scale through rounding.scaled (Verifier 3 on PR 243, the same float trap)."""
+    run = {
+        "advertisers": 20,
+        "seed": 1,
+        "days": 7,
+        "per_day": 1_000_000,
+        "interval": 5000,
+        "within_1pct": 140,
+        "total": 140,
+        "worst_dev": 0.0057,
+        "mean_abs_dev": 0.0057,
+        "overspent": 0,
+        "load_avg": [1.0],
+    }
+    assert "| 0.57% | 0.57% |" in pacing_block([run])
+    # a signed deviation rounds away from zero, still from its decimal value
+    assert "| -0.57% | 0.57% |" in pacing_block([dict(run, worst_dev=-0.0057)])
