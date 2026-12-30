@@ -1277,3 +1277,74 @@ def test_row38_names_the_echo_runs_behind_its_extremes():
         assert extreme["arm"] == "echo", text
         other = max(rows, key=key) if end == "low" else min(rows, key=key)
         assert key(other) == (e_hi if end == "low" else e_lo), text
+
+
+WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8}
+# Rows whose result cell says "missed" but that the intro does not count, and why.
+NOT_A_CLAIM_MISS = {
+    "over the shard's UDP multicast": "only 2 of 12 unscored probes missed; the row's scored claims held",
+}
+# The intro's names for the claim-missed rows, and the phrase that finds each row's label.
+CLAIM_MISSED_NAMES = {
+    "tick to trade twice": ("**Tick to trade", 2),
+    "Raft log files": ("Raft log files, v2 against v1", 1),
+    "websocket fan-out": ("over the **websocket gateway", 1),
+    "ten shards": ("**Ten shards, one per machine**", 1),
+}
+
+
+def _headline_rows() -> list[tuple[str, str]]:
+    lines = (REPO / "README.md").read_text().splitlines()
+    i = lines.index("## Headline results")
+    start = next(k for k in range(i, len(lines)) if lines[k].startswith("| |")) + 2
+    end = next(k for k in range(start, len(lines)) if not lines[k].startswith("|"))
+    rows = []
+    for line in lines[start:end]:
+        label, result = line.strip("|").split(" | ", 1)
+        rows.append((label.strip(), result))
+    return rows
+
+
+def _intro() -> str:
+    text = (REPO / "README.md").read_text()
+    i = text.index("## Headline results")
+    return text[i : text.index("\n| |", i)]
+
+
+def test_the_intro_counts_match_the_table_rows():
+    """The intro's 'N rows say not met, ... five report a pre-registered claim missed, ...'
+    must count the table's own verdicts (Verifier 4's surviving mutant set 'five' to 'four')."""
+    m = re.search(
+        r"(\w+) rows say \*\*not met\*\*, (\w+) says \*\*not reachable\*\*, (\w+) report a "
+        r"pre-registered claim missed \((.*?)\), and (\w+) says \*\*not decided\*\*",
+        " ".join(_intro().split()),
+    )
+    assert m, "the intro's verdict sentence changed shape: update this test with it"
+    n = [int(x) if x.isdigit() else WORDS[x] for x in m.group(1, 2, 3, 5)]
+    rows = _headline_rows()
+    not_met = [lab for lab, res in rows if re.search(r"\bnot met\b", res, re.I)]
+    reachable = [lab for lab, res in rows if re.search(r"\bnot reachable\b", res, re.I)]
+    decided = [lab for lab, res in rows if re.search(r"\bnot decided\b", res, re.I)]
+    missed = [
+        lab
+        for lab, res in rows
+        if re.search(r"\bmissed\b", res, re.I)
+        and lab not in not_met
+        and not any(k in lab for k in NOT_A_CLAIM_MISS)
+    ]
+    assert n[0] == len(not_met), not_met
+    assert n[1] == len(reachable), reachable
+    assert n[2] == len(missed), missed
+    assert n[3] == len(decided), decided
+    named = m.group(4)
+    for name, (phrase, count) in CLAIM_MISSED_NAMES.items():
+        assert name in named
+        assert sum(phrase in lab for lab in missed) == count, (name, missed)
+    assert sum(c for _, c in CLAIM_MISSED_NAMES.values()) == len(missed)
+
+
+def test_the_rows_the_intro_does_not_count_say_why():
+    rows = _headline_rows()
+    for key, why in NOT_A_CLAIM_MISS.items():
+        hits = [res for lab, res in rows if key in lab]
+        assert len(hits) == 1 and "unscored probes" in hits[0] and "missed" in hits[0], why
