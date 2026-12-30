@@ -104,3 +104,8 @@ if(EXCHANGE_BUILD_TESTS)
   target_compile_options(raft_tcp_test PRIVATE -Wno-sign-conversion -Wno-conversion)
   gtest_discover_tests(raft_tcp_test PROPERTIES TIMEOUT 60)
 endif()
+
+# The replication head-to-head's load client (src/h2h/repl_client.h): etcd's KV.Put and this
+# repo's Submit through one gRPC path, and this repo's binary order entry.
+add_executable(repl_h2h_client ${CMAKE_SOURCE_DIR}/src/h2h/repl_client_main.cpp)
+target_link_libraries(repl_h2h_client PRIVATE exchange exchange_proto exchange_warnings Threads::Threads)
