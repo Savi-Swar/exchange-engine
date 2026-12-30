@@ -183,6 +183,14 @@ python3 scripts/fillgrade_score.py build OUT.json --commit SHA RUN=DIR ... | che
 #   the job logs the sha256 it computes and the scorer requires every dispatch to log the same one
 ~/Projects/bin/offload -L -t 30 Savi-Swar/exchange-engine <sha> bash scripts/fillgrade_job.sh --nasdaq --preflight   # build + HEAD + disk, no download
 python3 -I scripts/fillgrade_nasdaq_score.py build OUT.json --commit SHA RUN=DIR ... | check OUT.json
+# the book head-to-head against Liquibook (bench/predictions/2026-12-30-book-h2h.md; src/h2h): Liquibook is
+#   fetched and compiled only on runners (job script, pinned commit + header sha256 manifest); locally the
+#   adapter is tested against the stand-in tests/h2h_fake. Modes: parity | time [--blind] | counters | dump | alloc
+./build/src/h2h/book_h2h --mode parity --arm map --stream phases --json /tmp/p.json    # ours vs map book, lockstep
+./build/tests/h2h_standin_tests && ctest --test-dir build -R H2h                     # adapter vs stand-in, rewrite, ITCH
+scripts/book_h2h_native_check.sh build data/20191230.BX_ITCH_50.gz 24                # C++ mapping == converter bytes (D11)
+~/Projects/bin/offload -L -t 60 Savi-Swar/exchange-engine <sha> 'bash scripts/book_h2h_job.sh --stage unit|dry|scored'
+python3 scripts/book_h2h_score.py build OUT.json SHA DIR... | check OUT.json DIR...
 # every local build/test goes through the gate: refuses under another session's HARD lock or at 1-min load >= 6
 scripts/lock-gate.sh cmake --build build -j2
 # continue a stopped unreplicated shard on its own log dir, same flags (exit 3 unless input.bin replays to events.bin)

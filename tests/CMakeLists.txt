@@ -36,8 +36,9 @@ add_executable(exchange_tests
   auction_entry_test.cpp
   itch_test.cpp
   itch_t2t_test.cpp
-  itch_fillgrade_test.cpp)
-target_link_libraries(exchange_tests PRIVATE exchange auction raft rkv rkv_log_store itch GTest::gtest_main)
+  itch_fillgrade_test.cpp
+  h2h_test.cpp)
+target_link_libraries(exchange_tests PRIVATE exchange auction raft rkv rkv_log_store itch h2h GTest::gtest_main)
 # bot_core.h is the C++ SDK's network-free part: no gRPC needed to test it.
 target_include_directories(exchange_tests PRIVATE ${PROJECT_SOURCE_DIR}/sdk/cpp/include
   # legacy/: frozen copies of code the state-image and feed tests compare against.
@@ -56,6 +57,21 @@ include(GoogleTest)
 # under ASan+UBSan on CI takes about 30 s (Raft.ChaosKeepsSafetyInvariants, run 47661419385);
 # 300 s leaves room for throttled local runs (taskpolicy -b).
 gtest_discover_tests(exchange_tests PROPERTIES TIMEOUT 300)
+# The book head-to-head's Liquibook arm (src/h2h/liquibook_arm.h): against the stand-in in
+# tests/h2h_fake everywhere, against the real library only when the offload job passes
+# EXCHANGE_H2H_LIQUIBOOK_DIR (its fetched copy at the pinned commit).
+add_executable(h2h_standin_tests h2h_liquibook_test.cpp)
+target_include_directories(h2h_standin_tests PRIVATE ${PROJECT_SOURCE_DIR}/tests/h2h_fake)
+target_link_libraries(h2h_standin_tests PRIVATE h2h GTest::gtest_main)
+target_compile_options(h2h_standin_tests PRIVATE -Wno-sign-conversion -Wno-conversion)
+gtest_discover_tests(h2h_standin_tests TEST_PREFIX "standin." PROPERTIES TIMEOUT 300)
+if(EXCHANGE_H2H_LIQUIBOOK_DIR)
+  add_executable(h2h_liquibook_tests h2h_liquibook_test.cpp)
+  target_include_directories(h2h_liquibook_tests SYSTEM PRIVATE ${EXCHANGE_H2H_LIQUIBOOK_DIR}/src)
+  target_link_libraries(h2h_liquibook_tests PRIVATE h2h GTest::gtest_main)
+  target_compile_options(h2h_liquibook_tests PRIVATE -Wno-sign-conversion -Wno-conversion)
+  gtest_discover_tests(h2h_liquibook_tests TEST_PREFIX "liquibook." PROPERTIES TIMEOUT 300)
+endif()
 # The simulator tests again with pipelined replication (raft_sim.h reads the
 # variable): safety, loss, partitions, restarts, snapshots and durable
 # acknowledgements must hold on both paths. One process, so a longer limit.
