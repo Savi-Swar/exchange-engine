@@ -32,6 +32,9 @@ def test_facts_of_a_clean_dispatch(tmp_path):
         assert st["latency_passes"] == len(sc.ORDER) * sc.LAT_PASSES
         assert st["ops_per_pass"] == [OPS[s]]
         assert st["nivcsw_hit_passes"] == {"ours": 0, "liquibook": 0}
+    # each stream's smallest window is its ours passes (10M/s against Liquibook's 2M/s)
+    for s in sc.STREAMS:
+        assert f["streams"][s]["window_ns_min"] == int(OPS[s] * 1e9 / 10e6), s
     # the smallest window: phases' ours passes (450,000 ops at 10M/s)
     assert f["window_ns_min"] == int(450_000 * 1e9 / 10e6)
 

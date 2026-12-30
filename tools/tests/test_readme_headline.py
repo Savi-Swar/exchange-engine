@@ -1119,6 +1119,16 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
         [("expr", "len(j(RAFT)['verdicts'])")],
     ),
     (
+        "2019",
+        "(BX, 2019-12-30): ours/Liquibook 0.78",
+        [
+            (
+                "DATE",
+                "date of the BX day, inside the frozen primary wording (WORDING in book_h2h_score.py)",
+            )
+        ],
+    ),
+    (
         "2026",
         "9V74 GitHub-hosted VM (4 vCPUs), dated 2026-12-30",
         [("DATE", "date of the book head-to-head's scored run (its prediction's date)")],
