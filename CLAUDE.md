@@ -646,15 +646,21 @@ thread` hands them to `AsyncUdpPublisher` (`src/exchange/md_udp_async.h`, thread
   `computed` (count, sum, min, max, median or arithmetic over committed results;
   `evaluate` in readme_check.py), `quoted` (text in a committed file: a frozen
   prediction or verdict, a script, a config; a verdict figure is labelled as the
-  verdict's) or `literal` with a `kind`: date, name, label, target, config, or
-  `unsourced` (no committed source yet). The unsourced count must equal
-  `unsourced_literal_ceiling`; a change may only lower it, in the same commit.
+  verdict's) or `literal` with a `kind` (date, name, label, target, config, or
+  `unsourced`: no committed source yet) and a `reason`. The unsourced count must equal
+  `unsourced_literal_ceiling` (the checker enforces equality; reviewers hold it
+  to lowering only, in the same commit).
   site.py page text uses `site_literal`. Rounding goes against the engine
   (`favourable` high, low, small, or none with a reason). Histogram percentiles:
   our own latencies print the bucket upper edge, rounded up (`upper_edge`, low);
   comparators, baselines and controls the lower edge, rounded down (`lower_edge`,
-  high); tick histograms use `tick_upper_edge`/`tick_lower_edge`. Check with
-  `uv run readme-check` and `uv run pytest -q tests/test_readme_*.py tests/test_histogram_edges.py`.
+  high); tick histograms use `tick_upper_edge`/`tick_lower_edge`. That is the
+  rule for the headline table and for new or changed figures; sections under a
+  resolution sentence ("... are histogram bucket lower edges") and a frozen
+  verdict's or scorer's own readings still print lower edges and say so. Every
+  figure on a percentile field also needs an `instruments` declaration
+  (`check_instruments`). Check from `tools/` with `uv run readme-check` and
+  `uv run pytest -q tests/test_readme_*.py tests/test_histogram_edges.py`.
   Two more rules per README paragraph (each list item counts as one): numbers
   from results on different CPU models need a `cross_machine` entry whose `label`
   text is in the paragraph and whose `models` list covers every model there; a
