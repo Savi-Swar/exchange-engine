@@ -153,6 +153,32 @@ def test_a_field_list_adds_the_fields_of_each_item(tmp_path):
     assert len(evaluate(both, tmp_path)[1]) == 4  # both fields of the two kept rounds
 
 
+def test_each_works_an_expression_out_per_kept_item(tmp_path):
+    runs = {
+        "runs": [
+            {"arm": "base", "orders": 6000, "drive_s": 10.0},
+            {"arm": "base", "orders": 6090, "drive_s": 10.0},
+            {"arm": "change", "orders": 9220, "drive_s": 10.0},
+        ]
+    }
+    rate = {"op": "div", "args": [{"field": "orders"}, {"field": "drive_s"}]}
+    base = {"op": "max", "args": [{"file": "r.json", "path": "runs"}]}
+    base |= {"where": [["arm", "==", "base"]], "each": rate}
+    assert ev(base, tmp_path, runs) == 609
+    assert ev({**base, "op": "min"}, tmp_path, runs) == 600
+    (tmp_path / "r.json").write_text(json.dumps(runs))
+    assert evaluate(base, tmp_path)[1] == [
+        ("r.json", "runs.0.orders"),
+        ("r.json", "runs.0.drive_s"),
+        ("r.json", "runs.1.orders"),
+        ("r.json", "runs.1.drive_s"),
+    ]
+    with pytest.raises(ValueError, match="only valid inside"):
+        ev({"field": "orders"}, tmp_path, runs)
+    with pytest.raises(KeyError):
+        ev({**base, "each": {"field": "seconds"}}, tmp_path, runs)
+
+
 # -- computed entries ----------------------------------------------------------
 ENGINE_RUNS = {
     "op": "count",
@@ -372,6 +398,17 @@ def test_a_quoted_file_must_be_inside_the_repo_and_tracked(tmp_path):
         )
     )
     assert any("git ls-files does not list it" in e for e in errs), errs  # on disk, untracked
+
+
+def test_quoted_entries_outside_a_git_checkout_say_so(tmp_path):
+    files = {PRED: "Claim 4: every echo p99 <= 950272 ns.\n", "bench/results/r.json": RESULT}
+    m = quoted("950,272", "under 950,272 ns", "p99 <= 950272 ns")
+    make_repo(tmp_path, "all under 950,272 ns.\n", m, files)
+    subprocess.run(["rm", "-rf", str(tmp_path / ".git")], check=True)  # an export, not a clone
+    errs = readme_check.run(
+        *(tmp_path / n for n in ("README.md", "bench/results", "readme-numbers.json", "site.py"))
+    )
+    assert any("not a git checkout" in e for e in errs), errs
 
 
 # -- literal kinds and the ratchet -----------------------------------------------

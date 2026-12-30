@@ -349,7 +349,9 @@ def _keep(item, where: list) -> bool:
     return True
 
 
-def evaluate(node: dict, repo: Path, cache: dict | None = None) -> tuple[object, list]:
+def evaluate(
+    node: dict, repo: Path, cache: dict | None = None, item: tuple | None = None
+) -> tuple[object, list]:
     """The value of a `computed` entry's tree, with the (file, concrete path) of every
     committed value it read. A node is one of:
 
@@ -360,11 +362,18 @@ def evaluate(node: dict, repo: Path, cache: dict | None = None) -> tuple[object,
       those whose `where` fields compare true (a missing field drops the item), take
       `field` of each (a list of fields: their sum; an item missing one is dropped),
       then count them or aggregate the values;
-    - {"op": add|sub|mul|div, "args": [...]}: arithmetic on scalar args, left to right.
+    - {"op": add|sub|mul|div, "args": [...]}: arithmetic on scalar args, left to right;
+    - an aggregate may give "each" instead of "field": an expression worked out per kept
+      item, in which {"field": f} is that item's field f (orders / drive_s of each run).
     """
     cache = {} if cache is None else cache
     if "const" in node:
         return node["const"], []
+    if "field" in node and "op" not in node:
+        if item is None:
+            raise ValueError(f"{{'field': {node['field']!r}}} is only valid inside 'each'")
+        f, p, v = item
+        return lookup(v, node["field"]), ([(f, f"{p}.{node['field']}")] if f else [])
     if "file" in node:
         f = node["file"]
         if f not in cache:
@@ -380,7 +389,7 @@ def evaluate(node: dict, repo: Path, cache: dict | None = None) -> tuple[object,
     op = node.get("op")
     vals, reads, scalar_reads = [], [], []
     for a in node.get("args", []):
-        v, r = evaluate(a, repo, cache)
+        v, r = evaluate(a, repo, cache, item)
         vals.append(v)
         reads += r
         if not isinstance(v, Items):
@@ -391,7 +400,14 @@ def evaluate(node: dict, repo: Path, cache: dict | None = None) -> tuple[object,
             items += v if isinstance(v, Items) else [(None, None, v)]
         kept = [it for it in items if _keep(it[2], node.get("where", []))]
         field = node.get("field")
-        if field:
+        if "each" in node:  # a per-item expression; {"field": f} reads the item
+            done, reads = [], []
+            for f, p, v in kept:
+                x, r = evaluate(node["each"], repo, cache, (f, p, v))
+                done.append((f, p, x))
+                reads += r
+            kept = done
+        elif field:
             names = field if isinstance(field, list) else [field]
             kept = [(f, p, v) for f, p, v in kept if all(_has(v, n) for n in names)]
             reads = [(f, f"{p}.{n}") for f, p, _ in kept if f is not None for n in names]
@@ -483,18 +499,19 @@ LITERAL_KINDS = ("date", "name", "label", "target", "config", "unsourced")
 CEILING = "unsourced_literal_ceiling"
 
 
-def tracked_files(repo: Path) -> set[str]:
-    """The files git tracks in `repo` (its index), relative paths. Empty outside git."""
+def tracked_files(repo: Path) -> set[str] | None:
+    """The files git tracks in `repo` (its index), relative paths; None when `repo` is
+    not a git checkout (a tarball, an export), where no quote can be verified."""
     key = str(repo.resolve())
     if key not in _TRACKED:
         r = subprocess.run(
             ["git", "-C", key, "ls-files", "-z"], capture_output=True, text=True, check=False
         )
-        _TRACKED[key] = set(r.stdout.split("\0")) - {""} if r.returncode == 0 else set()
+        _TRACKED[key] = set(r.stdout.split("\0")) - {""} if r.returncode == 0 else None
     return _TRACKED[key]
 
 
-_TRACKED: dict[str, set[str]] = {}  # per run: run() clears it
+_TRACKED: dict[str, set[str] | None] = {}  # per run: run() clears it
 
 
 def quoted_error(e: dict, repo: Path) -> str | None:
@@ -508,7 +525,10 @@ def quoted_error(e: dict, repo: Path) -> str | None:
         return f"file {rel!r} must be a path inside the repo"
     if not path.is_relative_to(repo.resolve()):
         return f"file {rel!r} resolves outside the repo"
-    if not path.is_file() or rel not in tracked_files(repo):
+    tracked = tracked_files(repo)
+    if tracked is None:
+        return "not a git checkout: quoted entries can't be verified (run readme-check in a clone)"
+    if not path.is_file() or rel not in tracked:
         return f"file {rel!r} is not a committed file (git ls-files does not list it)"
     flat = " ".join(path.read_text().split())
     quote = " ".join(e.get("quote", "").split())
