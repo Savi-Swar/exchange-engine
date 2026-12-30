@@ -136,6 +136,63 @@ def inproc_parity(D: dict) -> dict:
     return out
 
 
+def inproc_soundness(D: dict) -> list[str]:
+    """The scored run's per-process conditions (scripts/book_h2h_score.py's void rules),
+    applied to every timed h2h process: pinned, 5 wall and 3 per-op passes of the stream's
+    op count, a window on every wall pass, an invariant TSC with a residual under the cap,
+    one CPU model and one build, the same hashes and classes in every process of a
+    stream, and the involuntary-switch cap per arm. Listed, not voiding: this is evidence,
+    not a scored run; any line here is reported beside the figures."""
+    r, models, builds = [], set(), set()
+    for s in STREAMS:
+        hashes = set()
+        for i in range(len(H2H_ORDER)):
+            t = h2h_proc(D, s, i)
+            if t is None:
+                r.append(f"missing time file {s} {i}")
+                continue
+            h = t.get("host", {})
+            models.add(h.get("cpu_model"))
+            builds.add(json.dumps(t.get("build", {}), sort_keys=True))
+            if t.get("blind") is not False:
+                r.append(f"blind {s} {i}")
+            if not t.get("pinned"):
+                r.append(f"not pinned {s} {i}")
+            if not (h.get("constant_tsc") and h.get("nonstop_tsc")):
+                r.append(f"no invariant TSC {s} {i}")
+            res = t.get("tsc", {}).get("residual")
+            if res is None or res > sc.TSC_RESIDUAL_MAX:
+                r.append(f"tsc residual {s} {i}")
+            if len(t.get("wall", [])) != sc.PASSES or len(t.get("latency", [])) != sc.LAT_PASSES:
+                r.append(f"pass count {s} {i}")
+            if any(
+                x.get("ops") != sc.EXPECTED_OPS[s]
+                for x in [*t.get("wall", []), *t.get("latency", [])]
+            ):
+                r.append(f"ops per pass {s} {i}")
+            if any(not w.get("window_ns") for w in t.get("wall", [])):
+                r.append(f"wall pass without window {s} {i}")
+            hashes.add(json.dumps([t.get("hash"), t.get("classes")], sort_keys=True))
+        if len(hashes) > 1:
+            r.append(f"processes did different work: {s}")
+        for arm in ("main", "change", "liquibook"):
+            hit = sum(
+                1
+                for i, a in enumerate(H2H_ORDER)
+                if a == arm
+                for w in (h2h_proc(D, s, i) or {}).get("wall", [])
+                if w.get("window_ns")
+                and w.get("rusage", {}).get("nivcsw", 0) * 1e9 / w["window_ns"] > sc.NIVCSW_RATE_CAP
+            )
+            if hit > sc.NIVCSW_HIT_MAX * H2H_ORDER.count(arm) / 4:
+                r.append(f"{hit} wall passes over the switch cap: {s} {arm}")
+    if len(models) > 1:
+        r.append("more than one CPU model")
+    if len(builds) > 2:  # main's build and the change's
+        r.append("more than two builds")
+    return r
+
+
 def h2h_proc(D: dict, s: str, i: int) -> dict | None:
     return D["files"].get(f"time-{s}-{i}-{H2H_ORDER[i]}")
 
@@ -382,6 +439,7 @@ def build(commit: str, inproc: Path | None, server: Path | None) -> dict:
         par = inproc_parity(D)
         st = {"dir": inproc.name, "job": job_facts(D, "inproc", commit), "parity": par}
         if par["ok"]:
+            st["soundness"] = inproc_soundness(D)
             st["figures"] = inproc_figures(D)
         doc["inproc"] = st
     if server:

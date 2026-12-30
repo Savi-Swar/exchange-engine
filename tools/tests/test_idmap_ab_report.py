@@ -23,9 +23,10 @@ spec.loader.exec_module(rep)
 COMMIT = "e" * 40
 FIXTURE = (REPO / "fixtures" / "flow_20k.events.sha256").read_text()[:64]
 RATE = {"main": 10e6, "change": 11e6, "liquibook": 12e6}
+OPS = rep.sc.EXPECTED_OPS
 
 
-def time_doc(arm: str, scale: float = 1.0) -> dict:
+def time_doc(arm: str, scale: float = 1.0, stream: str = "bx") -> dict:
     r = RATE[arm] * scale
     ns_per = 1e9 / r
     cls = {
@@ -35,11 +36,28 @@ def time_doc(arm: str, scale: float = 1.0) -> dict:
     return {
         "hash": {"fills": "1", "book": "2"},
         "classes": {"add": 5},
-        "tsc": {"ticks_per_ns": 1.0},
+        "tsc": {"ticks_per_ns": 1.0, "residual": 0.0001},
         "stamp_overhead_ticks": 0,
         "stream": {"segments": [{"ops": 1000}] * 4},
-        "wall": [{"ops_per_s": r, "window_ns": 1, "segment_ns": [1000 * ns_per] * 4}] * 5,
-        "latency": [{"classes": cls}] * 3,
+        "wall": [
+            {
+                "ops_per_s": r,
+                "window_ns": 1,
+                "segment_ns": [1000 * ns_per] * 4,
+                "ops": OPS[stream],
+                "rusage": {"nivcsw": 0},
+            }
+        ]
+        * 5,
+        "latency": [{"classes": cls, "ops": OPS[stream]}] * 3,
+        "blind": False,
+        "pinned": True,
+        "host": {
+            "cpu_model": "AMD EPYC 7763 64-Core Processor",
+            "constant_tsc": True,
+            "nonstop_tsc": True,
+        },
+        "build": {"flags": "-O3"},
     }
 
 
@@ -57,9 +75,9 @@ def inproc_dir(tmp: Path, mutate=None) -> Path:
     for s in rep.STREAMS:
         write(d, f"parity-{s}", {"parity": {"equal": True}})
         for b in ("main", "change"):
-            write(d, f"hash-{s}-{b}", time_doc(b))
+            write(d, f"hash-{s}-{b}", time_doc(b, stream=s))
         for i, arm in enumerate(rep.H2H_ORDER):
-            write(d, f"time-{s}-{i}-{arm}", time_doc(arm))
+            write(d, f"time-{s}-{i}-{arm}", time_doc(arm, stream=s))
     sha = {f: {"main": "a" * 64, "change": "a" * 64, "bytes": 48} for f in rep.PARITY_FLOWS}
     sha["fixture"] = {"main": FIXTURE, "change": FIXTURE, "bytes": 48}
     write(d, "replay-parity", {"replay_events_sha256": sha, "parity": 1})
@@ -92,6 +110,7 @@ def test_inproc_ratios_groups_aa_and_liquibook(tmp_path):
         "nproc": 4,
     }
     assert st["parity"]["ok"] is True
+    assert st["soundness"] == []
     bx = st["figures"]["bx"]
     b = bx["rates"]["blended"]
     assert b["ratio"] == pytest.approx(1.1)
@@ -297,3 +316,32 @@ def test_check_agrees_and_catches_an_edit(tmp_path):
     bad["inproc"]["figures"]["bx"]["rates"]["blended"]["ratio"] = 1.5
     out.write_text(json.dumps(bad))
     assert rep.main(["check", str(out), "--inproc", str(i), "--server", str(s)]) == 1
+
+
+@pytest.mark.parametrize(
+    "edit,line",
+    [
+        (lambda t: t.update(pinned=False), "not pinned flow 4"),
+        (lambda t: t.update(blind=True), "blind flow 4"),
+        (lambda t: t["tsc"].update(residual=0.01), "tsc residual flow 4"),
+        (lambda t: t.update(latency=t["latency"][:2]), "pass count flow 4"),
+        (lambda t: t.update(wall=[{**t["wall"][0], "ops": 7}] * 5), "ops per pass flow 4"),
+        (
+            lambda t: t.update(hash={"fills": "3", "book": "2"}),
+            "processes did different work: flow",
+        ),
+        (lambda t: t["host"].update(cpu_model="other"), "more than one CPU model"),
+        (
+            lambda t: t.update(wall=[{**t["wall"][0], "rusage": {"nivcsw": 1}}] * 5),
+            "5 wall passes over the switch cap: flow change",
+        ),
+    ],
+)
+def test_soundness_lists_each_scored_run_condition(tmp_path, edit, line):
+    def m(d):
+        t = time_doc("change", stream="flow")
+        edit(t)
+        write(d, "time-flow-4-change", t)
+
+    st = rep.build(COMMIT, inproc_dir(tmp_path, m), None)["inproc"]
+    assert line in st["soundness"] and "figures" in st
