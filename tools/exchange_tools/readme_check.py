@@ -356,9 +356,20 @@ EDGES = {  # a histogram percentile (the bucket's lower edge, ns) to either edge
 }
 
 
+TICK_EDGES = {  # a ns value converted from a tick histogram's lower edge, and ticks per ns
+    "tick_lower_edge": lambda v, r: histogram_edges.tick_edges(v, r)[0],
+    "tick_upper_edge": lambda v, r: histogram_edges.tick_edges(v, r)[1],
+}
+
+
 class EdgeRead(tuple):
     """A (file, path) read that a lower_edge / upper_edge operator turned into a bucket
     edge, so the figure is printed from the instrument's edge, not its reported value."""
+
+
+class TickEdgeRead(EdgeRead):
+    """A read a tick_lower_edge / tick_upper_edge operator turned into a bucket edge of a
+    histogram kept in TSC ticks and converted to ns (histogram-ticks)."""
 
 
 def _pairs(kept: list, spec: dict) -> list:
@@ -407,6 +418,9 @@ def evaluate(
       one pair, reading {"field": f, "side": a};
     - {"op": lower_edge|upper_edge, "args": [x]}: the edges of the histogram bucket whose
       lower edge is x ns (histogram_edges); an error when x is not a lower edge.
+    - {"op": tick_lower_edge|tick_upper_edge, "args": [x, r]}: the same for a histogram
+      kept in TSC ticks whose lower edge was converted to x ns at r ticks per ns
+      (histogram_edges.tick_edges); an error unless exactly one tick bucket fits.
     """
     cache = {} if cache is None else cache
     if "const" in node:
@@ -479,6 +493,10 @@ def evaluate(
         if len(vals) != 1 or isinstance(vals[0], Items):
             raise ValueError(f"{op} needs one scalar arg")
         return EDGES[op](vals[0]), [EdgeRead(r) for r in reads]
+    if op in TICK_EDGES:
+        if len(vals) != 2 or any(isinstance(v, Items) for v in vals):
+            raise ValueError(f"{op} needs two scalar args: the ns value and ticks per ns")
+        return TICK_EDGES[op](*vals), [TickEdgeRead(r) for r in reads]
     if op in ARITHMETIC:
         if any(isinstance(v, Items) for v in vals) or not vals:
             raise ValueError(f"{op} needs scalar args")
@@ -940,7 +958,8 @@ def check_instruments(text: str, manifest: dict, repo: Path) -> list[str]:
     producing code (each cited text must be in its file). A file declared histogram is
     checked: every ns percentile in it is a bucket lower edge, as LatencyHistogram
     reports. A figure on a histogram (or histogram-ticks) field must be printed from the
-    bucket's edge (a lower_edge / upper_edge operator on that read) or stand in a README
+    bucket's edge (lower_edge / upper_edge on a histogram read, tick_lower_edge /
+    tick_upper_edge on a histogram-ticks read; the other family is refused) or stand in a README
     section that states the resolution ("... are histogram bucket lower edges: the true
     value can be up to 6.25% above the printed one"); on an unknown field, the section
     says they "may be"."""
@@ -1017,10 +1036,16 @@ def check_instruments(text: str, manifest: dict, repo: Path) -> list[str]:
                     f"{e['number']!r} in {e['context']!r}: percentile {r[0]}:{r[1]} "
                     "has no instruments declaration"
                 )
-            elif d["instrument"] in ("histogram", "histogram-ticks") and not isinstance(
-                r, EdgeRead
-            ):
-                need.add(RESOLUTION)
+            elif d["instrument"] in ("histogram", "histogram-ticks"):
+                ticks = d["instrument"] == "histogram-ticks"
+                if isinstance(r, EdgeRead) and isinstance(r, TickEdgeRead) != ticks:
+                    errs.append(
+                        f"{e['number']!r} in {e['context']!r}: {r[0]}:{r[1]} is a "
+                        f"{d['instrument']} read, so its edge op is "
+                        f"{'tick_lower_edge/tick_upper_edge' if ticks else 'lower_edge/upper_edge'}"
+                    )
+                elif not isinstance(r, EdgeRead):
+                    need.add(RESOLUTION)
             elif d["instrument"] == "unknown" and not isinstance(r, EdgeRead):
                 need.add(RESOLUTION_MAYBE)
         if not need:

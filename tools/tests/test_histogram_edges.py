@@ -7,7 +7,15 @@ from pathlib import Path
 
 import pytest
 
-from exchange_tools.histogram_edges import BUCKETS, SUB, bucket, edges, lower_bound
+from exchange_tools.histogram_edges import (
+    BUCKETS,
+    SUB,
+    TPN_HALF_STEP,
+    bucket,
+    edges,
+    lower_bound,
+    tick_edges,
+)
 
 REPO = Path(__file__).resolve().parents[2]
 HEADER = REPO / "src/exchange/histogram.h"
@@ -76,3 +84,70 @@ def test_every_committed_rtt_percentile_is_a_lower_edge():
                     assert edges(v)[0] == v
                     seen += 1
     assert seen > 100
+
+
+T2T = REPO / "src/itch/t2t_main.cpp"
+TSC = REPO / "src/itch/tsc.h"
+BX2 = REPO / "bench/results/itch-t2t-bx-2-20261224.json"
+
+
+def _to_ns(ticks: int, tpn: float) -> int:
+    """TscRate::to_ns: llround(ticks / ticks_per_ns), halves away from zero."""
+    q = ticks / tpn
+    return int(q + 0.5)
+
+
+def test_the_tick_conversion_mirrored_here_is_the_producers():
+    tsc = " ".join(TSC.read_text().split())
+    assert (
+        "uint64_t to_ns(uint64_t ticks) const { return static_cast<uint64_t>("
+        "std::llround(static_cast<double>(ticks) / ticks_per_ns)); }" in tsc
+    )
+    src = T2T.read_text()
+    assert "s.p50 = r.to_ns(h.percentile(50));" in src  # from_hist: a lower edge, to ns
+    assert "s.p99 = r.to_ns(h.percentile(99));" in src
+    assert '\\"ticks_per_ns\\": %.6f, ' in src  # the rate is written to 6 decimals
+
+
+def test_tick_edges_of_the_handler_figures():
+    """The tick-to-trade handler's per-message p50 and p99 (150 and 419 ns at 2.445388
+    ticks/ns) each come from exactly one tick bucket: [368, 384) and [1024, 1088)."""
+    tpn = json.loads(BX2.read_text())["attempts"][0]["result"]["tsc"]["ticks_per_ns"]
+    assert tpn == 2.445388 and TPN_HALF_STEP == 5e-7
+    for ns, lo_t, hi_t in ((150, 368, 384), (419, 1024, 1088)):
+        assert edges(lo_t) == (lo_t, hi_t) and _to_ns(lo_t, tpn) == ns
+        lo, hi = tick_edges(ns, tpn)
+        assert lo == lo_t / (tpn + TPN_HALF_STEP)  # the same float operations
+        assert hi == hi_t / (tpn - TPN_HALF_STEP)
+        assert lo <= ns + 0.5 and hi > ns
+    assert (round(tick_edges(150, tpn)[1], 2), round(tick_edges(419, tpn)[1], 2)) == (
+        157.03,
+        444.92,
+    )
+
+
+def test_every_committed_handler_percentile_has_one_tick_bucket():
+    """Each per-message percentile in the committed record is some tick lower edge
+    converted by to_ns at the record's rate, and tick_edges finds that bucket."""
+    d = json.loads(BX2.read_text())
+    tpn = d["attempts"][0]["result"]["tsc"]["ticks_per_ns"]
+    for g in ("inline_first", "ring_first"):
+        s = d["attempts"][0]["result"]["pooled"][g]["per_message_inline"]
+        for k in ("p50", "p90", "p99", "p999"):
+            lo, hi = tick_edges(s[k], tpn)
+            b = bucket(round(lo * tpn))
+            assert _to_ns(lower_bound(b), tpn) == s[k]
+            assert hi == lower_bound(b + 1) / (tpn - TPN_HALF_STEP)
+
+
+def test_tick_edges_refuses_what_it_cannot_place():
+    with pytest.raises(ValueError, match="not one"):
+        tick_edges(152, 2.445388)  # between buckets: no tick lower edge converts to it
+    with pytest.raises(ValueError, match="fits 0 tick buckets"):
+        tick_edges(151, 2.445388)  # 368 ticks is 150.49 ns, which to_ns rounds to 150, not 151
+    with pytest.raises(ValueError, match="fits 0 tick buckets"):
+        tick_edges(156, 2.445388)  # 384 ticks is 157.03 ns, which to_ns rounds to 157, not 156
+    with pytest.raises(ValueError, match="not one"):
+        tick_edges(3, 2.445388)  # buckets narrower than a nanosecond: several fit
+    with pytest.raises(ValueError, match="whole number"):
+        tick_edges(150.5, 2.445388)

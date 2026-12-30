@@ -318,7 +318,7 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "2026",
-        "client measured 184.6 to 209.8 ms in the same run, which suggests most of the 125.9 ms recorded on 2026-12-04 was",
+        "client measured 184.5 to 209.7 ms in the same run (bucket lower edges, as for any comparator), which suggests most of the 125.8 ms (a bucket lower edge) recorded on 2026-12-04 was",
         [("DATE", "date of the earlier gRPC run (e2e-2026-12-04T025610+0000.json)")],
     ),
     (
@@ -388,7 +388,7 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "3",
-        "over the bound in 3 of 3 (1.71, 1.84 and 1.58 ms) and RTT p99 over, over and undecided (1.05, 1.05 and 0.99 ms; 983,040 ns straddles 1 ms)",
+        "over the bound in 3 of 3 (1.77, 1.91 and 1.64 ms) and RTT p99 over, over and undecided (1.12, 1.12 and 1.02 ms; the bucket from 983,040 ns straddles 1 ms) (see",
         [
             (
                 "TARGET",
@@ -398,7 +398,7 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "1",
-        "over the bound in 3 of 3 (1.71, 1.84 and 1.58 ms) and RTT p99 over, over and undecided (1.05, 1.05 and 0.99 ms; 983,040 ns straddles 1 ms)",
+        "over the bound in 3 of 3 (1.77, 1.91 and 1.64 ms) and RTT p99 over, over and undecided (1.12, 1.12 and 1.02 ms; the bucket from 983,040 ns straddles 1 ms) (see",
         [
             (
                 "TARGET",
@@ -443,7 +443,7 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "1,",
-        "engine run in block 1, response p99 2.23 ms and RTT p99 1.25 ms, both over the bound",
+        "engine run in block 1, response p99 2.36 ms and RTT p99 1.32 ms, both over the bound",
         [("LABEL", "block index in the harness's rotated ABBA order")],
     ),
     (
@@ -504,12 +504,12 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "3",
-        "RTT p99 44.05 to 46.14 ms in the 3 engine runs, 3.41 to 7.12 ms above the tunnel's p99",
+        "RTT p99 46.14 to 48.24 ms in the 3 engine runs, 8.67 to 10.00 ms above the tunnel's p99",
         [("expr", "len(remote(MH17, 'engine'))")],
     ),
     (
         "3",
-        "with the 3 echo runs, which give both ends, 41.95 to 52.43 ms and 3.28 to 12.64 ms",
+        "with the 3 echo runs, which give both ends, 44.05 to 54.53 ms and 6.63 to 16.97 ms",
         [("expr", "len(remote(MH17, 'echo'))")],
     ),
     (
@@ -778,7 +778,7 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "2",
-        "RTT p99 63.0 to 218.2 ms at that rate (bucket lower edges), against a predicted 2 ms",
+        "RTT p99 65.1 to 226.5 ms at that rate (bucket upper edges), against a predicted 2 ms",
         [("TARGET", "claim 3's bound in bench/predictions/2026-12-18-ten-shards.md")],
     ),
     (
@@ -803,7 +803,7 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "2",
-        "RTT p99 **MISSED** again, 113.3 ms on one runner (a bucket lower edge) against 0.28 to 1.45 ms on the other nine (bucket upper edges), where the claim needed every runner under 2 ms",
+        "RTT p99 **MISSED** again, 117.5 ms on one runner against 0.28 to 1.45 ms on the other nine (bucket upper edges), where the claim needed every runner under 2 ms",
         [
             (
                 "CONFIG",
@@ -1201,7 +1201,7 @@ def test_listed_expressions_cover_the_cross_host_engine_and_echo_split():
     echo = [r["loadgen"]["rtt"]["p99_ns"] for r in remote(MH17, "echo")]
     assert min(echo) < min(eng) and max(echo) > max(eng)
     body, _ = _table()
-    lo, hi = (fmt(x / 1e6, 2, "low") for x in (min(eng), max(eng)))  # latencies round up
+    lo, hi = (fmt(edges(x)[1] / 1e6, 2, "low") for x in (min(eng), max(eng)))  # upper edges
     assert f"RTT p99 {lo} to {hi} ms in the 3 engine runs" in body
     b1 = {
         a: [r["added_ms"]["b1_idle100"] for r in j(MH25)["scored"]["rows"] if r["arm"] == a]
@@ -1296,8 +1296,8 @@ def test_row38_names_the_echo_runs_behind_its_extremes():
         ),
         (
             remote(MH17),
-            lambda r: r["loadgen"]["rtt"]["p50_ns"] / 1e6,
-            "RTT p50 35.66 ms in each engine run (35.66 to 37.75 ms with the echo runs; an echo run gives the top end)",
+            lambda r: edges(r["loadgen"]["rtt"]["p50_ns"])[1] / 1e6,  # upper edges
+            "RTT p50 37.75 ms in each engine run (37.75 to 39.85 ms with the echo runs; an echo run gives the top end)",
         ),
     ]
     for rows, key, text in cases:
@@ -1451,14 +1451,15 @@ def test_no_single_6975p_c_pipeline_gain_above_the_worst_pair():
 
 def test_headline_histogram_figures_are_printed_from_bucket_edges():
     """B3b: every headline figure read from a histogram field is printed from its
-    bucket's edge (lower_edge / upper_edge), so the table needs no resolution
-    sentence. The one exception is the tick-to-trade handler's per-message
-    percentiles: the record keeps them in ns converted from TSC ticks, not the tick
-    edges, so their row states the resolution in place."""
+    bucket's edge, so the table needs no resolution sentence: lower_edge / upper_edge
+    for histograms kept in ns, tick_lower_edge / tick_upper_edge for the tick-to-trade
+    handler's per-message percentiles, which the record keeps in ns converted from
+    TSC ticks (readme-check refuses the wrong family of edge op for a field)."""
     from exchange_tools.readme_check import (
         PERCENTILE,
         RESOLUTION,
         EdgeRead,
+        TickEdgeRead,
         entry_reads,
         instrument_of,
     )
@@ -1474,13 +1475,48 @@ def test_headline_histogram_figures_are_printed_from_bucket_edges():
             continue
         for r in entry_reads(e, REPO, cache):
             d = instrument_of(decls, r[0], r[1])
-            if d is None or isinstance(r, EdgeRead) or not PERCENTILE.search(r[1]):
+            if d is None or not PERCENTILE.search(r[1]):
                 continue
-            if d["instrument"] == "histogram":
+            if d["instrument"] in ("histogram", "histogram-ticks") and not isinstance(r, EdgeRead):
                 bare.append((e["number"], e["context"][:50], r[1]))
-            elif d["instrument"] == "histogram-ticks":
+            if isinstance(r, TickEdgeRead):
                 ticks.append(e["number"])
     assert not bare, bare
-    assert sorted(set(ticks)) == ["150", "419"]
-    assert table.count(RESOLUTION) == 1
-    assert "per message**, which " + RESOLUTION in table
+    assert sorted(set(ticks)) == ["158", "445"]
+    assert RESOLUTION not in table
+    assert "Handler **158 ns p50, 445 ns p99 per message** (bucket upper edges" in table
+
+
+# Headline figures printed from a bucket's lower edge alone: each is a comparator,
+# baseline or bound, never our own latency (coordinator ruling 12-30: our latencies
+# print the bucket's upper edge everywhere, misses included).
+LOWER_EDGE_ONLY = {
+    "184.5": "the earlier thread-per-symbol client, a comparator",
+    "209.7": "the earlier thread-per-symbol client, a comparator",
+    "125.8": "the 12-04 run with the earlier client and server, a comparator",
+    "983,040": "the straddling bucket's own lower edge, stated as the bucket",
+}
+
+
+def test_our_headline_latencies_print_the_upper_edge():
+    """Every headline figure that reads a bucket edge reads the upper edge, rounded up
+    (tag low), unless it is listed above as a comparator or a bucket statement; a ratio
+    puts our latency's upper edge over a baseline's lower edge."""
+    manifest = json.loads((REPO / "readme-numbers.json").read_text())
+    body, span = _table()
+    table = body[span[0] : span[1]]
+    seen = set()
+    for e in manifest["computed"]:
+        if prose(e["context"]) not in table:
+            continue
+        ops = re.findall(r'"op": "((?:tick_)?(?:lower|upper)_edge)"', json.dumps(e["compute"]))
+        if not ops:
+            continue
+        if any(o.endswith("upper_edge") for o in ops):
+            if '"op": "div"' not in json.dumps(e["compute"]):  # a ratio's tag is its own
+                assert e["favourable"] == "low", (e["number"], e["context"][:60])
+            continue
+        assert e["number"] in LOWER_EDGE_ONLY, (e["number"], e["context"][:60])
+        assert e["favourable"] in ("high", "none"), (e["number"], e["favourable"])
+        seen.add(e["number"])
+    assert seen == set(LOWER_EDGE_ONLY)

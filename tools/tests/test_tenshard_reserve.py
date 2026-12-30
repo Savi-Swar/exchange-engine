@@ -618,7 +618,7 @@ def test_the_readme_states_the_scored_run_as_scored():
     assert "Cell 0's tail is unexplained by any recorded field." in text
     assert "The ten-shard p99 row stays missed" in text
     assert (
-        "RTT p99 **MISSED** again, 113.3 ms on one runner (a bucket lower edge) against "
+        "RTT p99 **MISSED** again, 117.5 ms on one runner against "
         "0.28 to 1.45 ms on the other nine (bucket upper edges)" in text
     )
     # no pass count for claim 1: the bound was every cell

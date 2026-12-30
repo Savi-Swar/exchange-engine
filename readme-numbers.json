@@ -1,6 +1,6 @@
 {
  "_doc": "Every number in README.md prose and in site.py page text. 'measured' must match the JSON value at 'path'; 'computed' must match its compute over committed files; 'quoted' must be in its committed file; 'literal' and 'site_literal' are not measurements and say why, and each literal has a kind (unsourced: no committed source yet, counted against unsourced_literal_ceiling). Checked by `uv run readme-check` in CI.",
- "unsourced_literal_ceiling": 221,
+ "unsourced_literal_ceiling": 220,
  "measured": [
   {
    "context": "ticks every 41 ns (24 MHz)",
@@ -13649,18 +13649,6 @@
   "path": "attempts.0.scored.aa_ratio"
  },
  {
-  "context": "Handler **150 ns p50, 419 ns p99 per message**, which are histogram bucket lower edges: the true value can be up to 6.25% above the printed one (the histogram counts TSC ticks, converted to ns afterwards);",
-  "number": "150",
-  "file": "bench/results/itch-t2t-bx-2-20261224.json",
-  "path": "attempts.0.scored.figures.inline_first.per_message_p50"
- },
- {
-  "context": "Handler **150 ns p50, 419 ns p99 per message**, which are histogram bucket lower edges: the true value can be up to 6.25% above the printed one (the histogram counts TSC ticks, converted to ns afterwards);",
-  "number": "419",
-  "file": "bench/results/itch-t2t-bx-2-20261224.json",
-  "path": "attempts.0.scored.figures.inline_first.per_message_p99"
- },
- {
   "context": "message start to order encoded **220 to 230 ns p50, 481 ns p99**",
   "number": "220",
   "file": "bench/results/itch-t2t-bx-2-20261224.json",
@@ -21321,12 +21309,6 @@
    "kind": "unsourced"
   },
   {
-   "context": "client measured 184.6 to 209.8 ms in the same run, which suggests most of the 125.9 ms recorded on 2026-12-04 was",
-   "number": "2026",
-   "reason": "a date",
-   "kind": "date"
-  },
-  {
    "context": "The roadmap's 1 ms is narrowly not met",
    "number": "1",
    "reason": "the roadmap's target (p99 < 1 ms), not a measurement",
@@ -21631,12 +21613,6 @@
    "number": "1",
    "reason": "the per-shard offered rate of rounds 0 to 3, 1,000,000/s (bench/predictions/2026-12-18-ten-shards.md)",
    "kind": "config"
-  },
-  {
-   "context": "RTT p99 63.0 to 218.2 ms at that rate (bucket lower edges), against a predicted 2 ms",
-   "number": "2",
-   "reason": "claim 3's bound in bench/predictions/2026-12-18-ten-shards.md",
-   "kind": "target"
   },
   {
    "context": "on 10 GitHub runners of 4 vCPUs each (10 runners of 5 CPU models)",
@@ -23055,12 +23031,6 @@
    "number": "524,288",
    "reason": "the reserve the plan sets for every book (--initial-orders 524288; bench/predictions/2026-12-25-tenshard-reserve.md)",
    "kind": "config"
-  },
-  {
-   "context": "RTT p99 **MISSED** again, 113.3 ms on one runner (a bucket lower edge) against 0.28 to 1.45 ms on the other nine (bucket upper edges), where the claim needed every runner under 2 ms",
-   "number": "2",
-   "reason": "the claim's 2 ms (bench/predictions/2026-12-25-tenshard-reserve.md, claim 1)",
-   "kind": "target"
   },
   {
    "context": "**The scored attempt with the larger reserve (2026-12-25): claim 1 MISSED; claims 2 and 3 held.**",
@@ -24569,12 +24539,6 @@
    "kind": "target"
   },
   {
-   "context": "engine response p99 852.0, 884.8 and 852.0 µs and RTT p99 720.9, 720.9 and 688.2 µs in 3 runs (bucket upper edges), each under the 950,272 ns bound; the spinning client in the same blocks (bucket lower edges),",
-   "number": "950,272",
-   "reason": "the prediction's claim 4 bound, the histogram bucket under 1 ms (bench/predictions/2026-12-24-m4-grpc-sleep-pacing.md)",
-   "kind": "target"
-  },
-  {
    "context": "single host, 2026-12-27: a separate row",
    "number": "2026",
    "reason": "date of the scored run (its result file name)",
@@ -24600,12 +24564,6 @@
   },
   {
    "context": "over the bound in 3 of 3 (1.71, 1.84 and 1.58 ms) and RTT p99 over, over and undecided (1.05, 1.05 and 0.99 ms; 983,040 ns straddles 1 ms)",
-   "number": "3",
-   "reason": "cb1conn engine runs in the prediction's run set (3 blocks), each over the bound by the scorers' reading function",
-   "kind": "unsourced"
-  },
-  {
-   "context": "over the bound in 3 of 3 (1.71, 1.84 and 1.58 ms) and RTT p99 over, over and undecided (1.05, 1.05 and 0.99 ms; 983,040 ns straddles 1 ms)",
    "number": "1",
    "reason": "the roadmap's 1 ms target; the prediction's reading rule says 983,040 ns straddles it",
    "kind": "target"
@@ -24627,18 +24585,6 @@
    "number": "2026",
    "reason": "year of the run's date",
    "kind": "date"
-  },
-  {
-   "context": "(under, undecided and over the 950,272 ns bound in its 3 runs; the bucket from 983,040 ns straddles 1 ms). The quoted figures and the others in this row are bucket lower edges; every kept RTT bucket ends under 1 ms.",
-   "number": "950,272",
-   "reason": "the prediction's bound (bench/predictions/2026-12-29-m4-grpc-submsec.md), a lower bucket edge of the latency histogram",
-   "kind": "target"
-  },
-  {
-   "context": "(under, undecided and over the 950,272 ns bound in its 3 runs; the bucket from 983,040 ns straddles 1 ms). The quoted figures and the others in this row are bucket lower edges; every kept RTT bucket ends under 1 ms.",
-   "number": "1",
-   "reason": "the roadmap's 1 ms target; the reading rule says 983,040 ns straddles it",
-   "kind": "target"
   },
   {
    "context": "quiet rule, 2026-12-29: not met.",
@@ -24947,18 +24893,6 @@
    "kind": "unsourced"
   },
   {
-   "context": "RTT p99 44.05 to 46.14 ms in the 3 engine runs, 3.41 to 7.12 ms above the tunnel's p99",
-   "number": "3",
-   "reason": "remote engine rows in the multihost result (rows 0, 7 and 10: one per block)",
-   "kind": "unsourced"
-  },
-  {
-   "context": "with the 3 echo runs, which give both ends, 41.95 to 52.43 ms and 3.28 to 12.64 ms; all of these and the p50s before them are bucket lower edges, so lower bounds:",
-   "number": "3",
-   "reason": "remote echo rows in the multihost result (rows 2, 5 and 8: one per block)",
-   "kind": "unsourced"
-  },
-  {
    "context": "not met in at least 3 of 6 runs, 1 of them an engine run",
    "number": "1",
    "reason": "remote engine rows with added_p99_ms over 5: row 10 (7.11 ms); rows 0 and 7 read 3.40 and 3.53",
@@ -25257,34 +25191,69 @@
   "number": "6",
   "reason": "the worst pair's place in the result: runners.0 (its own run id) and pair 6, where the 4.2x is reached; the computed 4.2x beside it is the min over all 24 pairs",
   "kind": "label"
+ },
+ {
+  "context": "RTT p99 65.1 to 226.5 ms at that rate (bucket upper edges), against a predicted 2 ms",
+  "number": "2",
+  "reason": "claim 3's bound in bench/predictions/2026-12-18-ten-shards.md",
+  "kind": "target"
+ },
+ {
+  "context": "RTT p99 **MISSED** again, 117.5 ms on one runner against 0.28 to 1.45 ms on the other nine (bucket upper edges), where the claim needed every runner under 2 ms",
+  "number": "2",
+  "reason": "the claim's 2 ms (bench/predictions/2026-12-25-tenshard-reserve.md, claim 1)",
+  "kind": "target"
+ },
+ {
+  "context": "engine response p99 852.0, 884.8 and 852.0 µs and RTT p99 720.9, 720.9 and 688.2 µs in 3 runs (bucket upper edges), each under the 950,272 ns bound; the spinning client in the same blocks (bucket upper edges),",
+  "number": "950,272",
+  "reason": "the prediction's claim 4 bound, the histogram bucket under 1 ms (bench/predictions/2026-12-24-m4-grpc-sleep-pacing.md)",
+  "kind": "target"
+ },
+ {
+  "context": "over the bound in 3 of 3 (1.77, 1.91 and 1.64 ms) and RTT p99 over, over and undecided (1.12, 1.12 and 1.02 ms; the bucket from 983,040 ns straddles 1 ms) (see",
+  "number": "1",
+  "reason": "the roadmap's 1 ms target; the prediction's reading rule says 983,040 ns straddles it",
+  "kind": "target"
+ },
+ {
+  "context": "this attempt: the spinning client's engine run in block 1, response p99 2.36 ms and RTT p99 1.32 ms, both over the bound",
+  "number": "1,",
+  "reason": "block index in the harness's rotated ABBA order",
+  "kind": "label"
+ },
+ {
+  "context": "(under, undecided and over the 950,272 ns bound in its 3 runs; the bucket from 983,040 ns straddles 1 ms). The quoted figures are the frozen verdict's own, which are bucket lower edges, and every kept RTT bucket ends under 1 ms; the spinning client's figures in this row are bucket upper edges.",
+  "number": "950,272",
+  "reason": "the prediction's bound (bench/predictions/2026-12-29-m4-grpc-submsec.md), a lower bucket edge of the latency histogram",
+  "kind": "target"
+ },
+ {
+  "context": "(under, undecided and over the 950,272 ns bound in its 3 runs; the bucket from 983,040 ns straddles 1 ms). The quoted figures are the frozen verdict's own, which are bucket lower edges, and every kept RTT bucket ends under 1 ms; the spinning client's figures in this row are bucket upper edges.",
+  "number": "1",
+  "reason": "the roadmap's 1 ms target; the reading rule says 983,040 ns straddles it",
+  "kind": "target"
+ },
+ {
+  "context": "RTT p50 37.75 ms in each engine run (37.75 to 39.85 ms with the echo runs; an echo run gives the top end) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms, which lies inside the engine runs' p50 bucket: the round trip is the network's. RTT p99 46.14 to 48.24 ms in the 3 engine runs, 8.67 to 10.00 ms above the tunnel's p99; with the 3 echo runs, which give both ends, 44.05 to 54.53 ms and 6.63 to 16.97 ms; all of these and the p50s before them are bucket upper edges, and each added p99 is over the lower of the tunnel's two p99s (before and after the run): loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs, 1 of them an engine run, by the scorer's count from lower edges, and at upper edges no run met it (see",
+  "number": "3",
+  "reason": "remote engine rows in the multihost result (rows 0, 7 and 10: one per block)",
+  "kind": "unsourced"
+ },
+ {
+  "context": "RTT p50 37.75 ms in each engine run (37.75 to 39.85 ms with the echo runs; an echo run gives the top end) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms, which lies inside the engine runs' p50 bucket: the round trip is the network's. RTT p99 46.14 to 48.24 ms in the 3 engine runs, 8.67 to 10.00 ms above the tunnel's p99; with the 3 echo runs, which give both ends, 44.05 to 54.53 ms and 6.63 to 16.97 ms; all of these and the p50s before them are bucket upper edges, and each added p99 is over the lower of the tunnel's two p99s (before and after the run): loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs, 1 of them an engine run, by the scorer's count from lower edges, and at upper edges no run met it (see",
+  "number": "3",
+  "reason": "remote echo rows in the multihost result (rows 2, 5 and 8: one per block)",
+  "kind": "unsourced"
+ },
+ {
+  "context": "client measured 184.5 to 209.7 ms in the same run (bucket lower edges, as for any comparator), which suggests most of the 125.8 ms (a bucket lower edge) recorded on 2026-12-04 was",
+  "number": "2026",
+  "reason": "a date",
+  "kind": "date"
  }
  ],
  "computed": [
- {
-  "context": "engine RTT p99 1.05 to 1.18 ms in 3 runs (one of them",
-  "number": "3",
-  "compute": {
-   "op": "count",
-   "args": [
-    {
-     "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
-     "path": "scored.runs"
-    }
-   ],
-   "where": [
-    [
-     "client",
-     "==",
-     "cb1conn"
-    ],
-    [
-     "arm",
-     "==",
-     "engine"
-    ]
-   ]
-  }
- },
  {
   "context": "Engine RTT p99 was 1.05 to 1.18 ms in its 3 runs, every one over 1 ms",
   "number": "3",
@@ -25467,31 +25436,6 @@
     }
    ],
    "where": [
-    [
-     "arm",
-     "==",
-     "engine"
-    ]
-   ]
-  }
- },
- {
-  "context": "RTT p99 **1.05 to 1.25 ms** in 3 runs (bucket lower edges, as are the other RTTs in this row), every shard log replayed identically; the earlier",
-  "number": "3",
-  "compute": {
-   "op": "count",
-   "args": [
-    {
-     "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
-     "path": "scored.runs"
-    }
-   ],
-   "where": [
-    [
-     "client",
-     "==",
-     "cb1conn"
-    ],
     [
      "arm",
      "==",
@@ -26187,31 +26131,6 @@
    "args": [
     {
      "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
-     "path": "scored.runs"
-    }
-   ],
-   "where": [
-    [
-     "client",
-     "==",
-     "cb1sleep"
-    ],
-    [
-     "arm",
-     "==",
-     "engine"
-    ]
-   ]
-  }
- },
- {
-  "context": "(under, undecided and over the 950,272 ns bound in its 3 runs; the bucket from 983,040 ns straddles 1 ms). The quoted figures and the others in this row are bucket lower edges; every kept RTT bucket ends under 1 ms.",
-  "number": "3",
-  "compute": {
-   "op": "count",
-   "args": [
-    {
-     "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
      "path": "scored.runs"
     }
    ],
@@ -31258,261 +31177,6 @@
   "favourable": "low"
  },
  {
-  "context": "where the same cell is 1.05 to 1.25 ms (bucket lower edges) with the callback client",
-  "number": "1.05",
-  "compute": {
-   "op": "min",
-   "args": [
-    {
-     "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
-     "path": "rows"
-    }
-   ],
-   "where": [
-    [
-     "client",
-     "==",
-     "cb1conn"
-    ],
-    [
-     "arm",
-     "==",
-     "engine"
-    ]
-   ],
-   "each": {
-    "op": "lower_edge",
-    "args": [
-     {
-      "field": "loadgen.rtt.p99_ns"
-     }
-    ]
-   }
-  },
-  "scale": 1e-06,
-  "favourable": "low"
- },
- {
-  "context": "where the same cell is 1.05 to 1.25 ms (bucket lower edges) with the callback client",
-  "number": "1.25",
-  "compute": {
-   "op": "max",
-   "args": [
-    {
-     "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
-     "path": "rows"
-    }
-   ],
-   "where": [
-    [
-     "client",
-     "==",
-     "cb1conn"
-    ],
-    [
-     "arm",
-     "==",
-     "engine"
-    ]
-   ],
-   "each": {
-    "op": "lower_edge",
-    "args": [
-     {
-      "field": "loadgen.rtt.p99_ns"
-     }
-    ]
-   }
-  },
-  "scale": 1e-06,
-  "favourable": "low"
- },
- {
-  "context": "RTT p99 **1.05 to 1.25 ms** in 3 runs (bucket lower edges, as are the other RTTs in this row), every shard log replayed identically; the earlier",
-  "number": "1.05",
-  "compute": {
-   "op": "min",
-   "args": [
-    {
-     "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
-     "path": "rows"
-    }
-   ],
-   "where": [
-    [
-     "client",
-     "==",
-     "cb1conn"
-    ],
-    [
-     "arm",
-     "==",
-     "engine"
-    ]
-   ],
-   "each": {
-    "op": "lower_edge",
-    "args": [
-     {
-      "field": "loadgen.rtt.p99_ns"
-     }
-    ]
-   }
-  },
-  "scale": 1e-06,
-  "favourable": "low"
- },
- {
-  "context": "RTT p99 **1.05 to 1.25 ms** in 3 runs (bucket lower edges, as are the other RTTs in this row), every shard log replayed identically; the earlier",
-  "number": "1.25",
-  "compute": {
-   "op": "max",
-   "args": [
-    {
-     "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
-     "path": "rows"
-    }
-   ],
-   "where": [
-    [
-     "client",
-     "==",
-     "cb1conn"
-    ],
-    [
-     "arm",
-     "==",
-     "engine"
-    ]
-   ],
-   "each": {
-    "op": "lower_edge",
-    "args": [
-     {
-      "field": "loadgen.rtt.p99_ns"
-     }
-    ]
-   }
-  },
-  "scale": 1e-06,
-  "favourable": "low"
- },
- {
-  "context": "client measured 184.6 to 209.8 ms in the same run, which suggests most of the 125.9 ms recorded on 2026-12-04 was",
-  "number": "184.6",
-  "compute": {
-   "op": "min",
-   "args": [
-    {
-     "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
-     "path": "rows"
-    }
-   ],
-   "where": [
-    [
-     "client",
-     "==",
-     "sync"
-    ],
-    [
-     "arm",
-     "==",
-     "engine"
-    ]
-   ],
-   "each": {
-    "op": "lower_edge",
-    "args": [
-     {
-      "field": "loadgen.rtt.p99_ns"
-     }
-    ]
-   }
-  },
-  "scale": 1e-06,
-  "favourable": "low"
- },
- {
-  "context": "client measured 184.6 to 209.8 ms in the same run, which suggests most of the 125.9 ms recorded on 2026-12-04 was",
-  "number": "209.8",
-  "compute": {
-   "op": "max",
-   "args": [
-    {
-     "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
-     "path": "rows"
-    }
-   ],
-   "where": [
-    [
-     "client",
-     "==",
-     "sync"
-    ],
-    [
-     "arm",
-     "==",
-     "engine"
-    ]
-   ],
-   "each": {
-    "op": "lower_edge",
-    "args": [
-     {
-      "field": "loadgen.rtt.p99_ns"
-     }
-    ]
-   }
-  },
-  "scale": 1e-06,
-  "favourable": "low"
- },
- {
-  "context": "client measured 184.6 to 209.8 ms in the same run, which suggests most of the 125.9 ms recorded on 2026-12-04 was",
-  "number": "125.9",
-  "compute": {
-   "op": "lower_edge",
-   "args": [
-    {
-     "file": "bench/results/e2e-2026-12-04T025610+0000.json",
-     "path": "summary.rtt_p99_ns"
-    }
-   ]
-  },
-  "scale": 1e-06,
-  "favourable": "low"
- },
- {
-  "context": "engine RTT p99 1.05 to 1.18 ms in 3 runs (one of them",
-  "number": "1.05",
-  "compute": {
-   "op": "lower_edge",
-   "args": [
-    {
-     "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
-     "path": "scored.ranges.cb1conn.engine.rtt_p99_ns.0"
-    }
-   ]
-  },
-  "scale": 1e-06,
-  "favourable": "low"
- },
- {
-  "context": "engine RTT p99 1.05 to 1.18 ms in 3 runs (one of them",
-  "number": "1.18",
-  "compute": {
-   "op": "lower_edge",
-   "args": [
-    {
-     "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
-     "path": "scored.ranges.cb1conn.engine.rtt_p99_ns.1"
-    }
-   ]
-  },
-  "scale": 1e-06,
-  "favourable": "low"
- },
- {
   "context": "engine response p99 852.0, 884.8 and 852.0 µs and RTT p99 720.9, 720.9 and 688.2 µs in 3 runs (bucket upper edges), each under",
   "number": "852.0",
   "compute": {
@@ -31663,21 +31327,6 @@
   "reason": "an exact bucket lower edge in ns, printed whole"
  },
  {
-  "context": "(under, undecided and over the 950,272 ns bound in its 3 runs; the bucket from 983,040 ns straddles 1 ms). The quoted figures and the others in this row are bucket lower edges; every kept RTT bucket ends under 1 ms.",
-  "number": "983,040",
-  "compute": {
-   "op": "lower_edge",
-   "args": [
-    {
-     "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
-     "path": "scored.runs.4.response_p99_ns"
-    }
-   ]
-  },
-  "favourable": "none",
-  "reason": "an exact bucket lower edge in ns, printed whole"
- },
- {
   "context": "engine run in block 1, response p99 2.23 ms and RTT p99 1.25 ms, both over the bound",
   "number": "2.23",
   "compute": {
@@ -31798,10 +31447,450 @@
   "favourable": "low"
  },
  {
-  "context": "RTT p50 35.66 ms in each engine run (35.66 to 37.75 ms with the echo runs; an echo run gives the top end)",
-  "number": "35.66",
+  "context": "still not met, engine RTT p99 1.12 to 1.25 ms in 3 runs (bucket upper edges) (one of them",
+  "number": "3",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+     "path": "scored.runs"
+    }
+   ],
+   "where": [
+    [
+     "client",
+     "==",
+     "cb1conn"
+    ],
+    [
+     "arm",
+     "==",
+     "engine"
+    ]
+   ]
+  }
+ },
+ {
+  "context": "RTT p99 **1.12 to 1.32 ms** in 3 runs (bucket upper edges), every shard log replayed identically; the earlier",
+  "number": "3",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+     "path": "scored.runs"
+    }
+   ],
+   "where": [
+    [
+     "client",
+     "==",
+     "cb1conn"
+    ],
+    [
+     "arm",
+     "==",
+     "engine"
+    ]
+   ]
+  }
+ },
+ {
+  "context": "(under, undecided and over the 950,272 ns bound in its 3 runs; the bucket from 983,040 ns straddles 1 ms). The quoted figures are the frozen verdict's own, which are bucket lower edges, and every kept RTT bucket ends under 1 ms; the spinning client's figures in this row are bucket upper edges.",
+  "number": "3",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
+     "path": "scored.runs"
+    }
+   ],
+   "where": [
+    [
+     "client",
+     "==",
+     "cb1sleep"
+    ],
+    [
+     "arm",
+     "==",
+     "engine"
+    ]
+   ]
+  }
+ },
+ {
+  "context": "where the same cell is 1.12 to 1.32 ms (bucket upper edges) with the callback client",
+  "number": "1.12",
+  "compute": {
+   "op": "min",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+     "path": "rows"
+    }
+   ],
+   "where": [
+    [
+     "client",
+     "==",
+     "cb1conn"
+    ],
+    [
+     "arm",
+     "==",
+     "engine"
+    ]
+   ],
+   "each": {
+    "op": "upper_edge",
+    "args": [
+     {
+      "field": "loadgen.rtt.p99_ns"
+     }
+    ]
+   }
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "where the same cell is 1.12 to 1.32 ms (bucket upper edges) with the callback client",
+  "number": "1.32",
+  "compute": {
+   "op": "max",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+     "path": "rows"
+    }
+   ],
+   "where": [
+    [
+     "client",
+     "==",
+     "cb1conn"
+    ],
+    [
+     "arm",
+     "==",
+     "engine"
+    ]
+   ],
+   "each": {
+    "op": "upper_edge",
+    "args": [
+     {
+      "field": "loadgen.rtt.p99_ns"
+     }
+    ]
+   }
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "RTT p99 **1.12 to 1.32 ms** in 3 runs (bucket upper edges), every shard log replayed identically; the earlier",
+  "number": "1.12",
+  "compute": {
+   "op": "min",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+     "path": "rows"
+    }
+   ],
+   "where": [
+    [
+     "client",
+     "==",
+     "cb1conn"
+    ],
+    [
+     "arm",
+     "==",
+     "engine"
+    ]
+   ],
+   "each": {
+    "op": "upper_edge",
+    "args": [
+     {
+      "field": "loadgen.rtt.p99_ns"
+     }
+    ]
+   }
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "RTT p99 **1.12 to 1.32 ms** in 3 runs (bucket upper edges), every shard log replayed identically; the earlier",
+  "number": "1.32",
+  "compute": {
+   "op": "max",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+     "path": "rows"
+    }
+   ],
+   "where": [
+    [
+     "client",
+     "==",
+     "cb1conn"
+    ],
+    [
+     "arm",
+     "==",
+     "engine"
+    ]
+   ],
+   "each": {
+    "op": "upper_edge",
+    "args": [
+     {
+      "field": "loadgen.rtt.p99_ns"
+     }
+    ]
+   }
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "still not met, engine RTT p99 1.12 to 1.25 ms in 3 runs (bucket upper edges) (one of them",
+  "number": "1.12",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+     "path": "scored.ranges.cb1conn.engine.rtt_p99_ns.0"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "still not met, engine RTT p99 1.12 to 1.25 ms in 3 runs (bucket upper edges) (one of them",
+  "number": "1.25",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+     "path": "scored.ranges.cb1conn.engine.rtt_p99_ns.1"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "over the bound in 3 of 3 (1.77, 1.91 and 1.64 ms) and RTT p99 over, over and undecided (1.12, 1.12 and 1.02 ms; the bucket from 983,040 ns straddles 1 ms) (see",
+  "number": "1.77",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
+     "path": "scored.runs.0.response_p99_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "over the bound in 3 of 3 (1.77, 1.91 and 1.64 ms) and RTT p99 over, over and undecided (1.12, 1.12 and 1.02 ms; the bucket from 983,040 ns straddles 1 ms) (see",
+  "number": "1.91",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
+     "path": "scored.runs.7.response_p99_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "over the bound in 3 of 3 (1.77, 1.91 and 1.64 ms) and RTT p99 over, over and undecided (1.12, 1.12 and 1.02 ms; the bucket from 983,040 ns straddles 1 ms) (see",
+  "number": "1.64",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
+     "path": "scored.runs.8.response_p99_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "over the bound in 3 of 3 (1.77, 1.91 and 1.64 ms) and RTT p99 over, over and undecided (1.12, 1.12 and 1.02 ms; the bucket from 983,040 ns straddles 1 ms) (see",
+  "number": "1.12",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
+     "path": "scored.runs.0.rtt_p99_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "over the bound in 3 of 3 (1.77, 1.91 and 1.64 ms) and RTT p99 over, over and undecided (1.12, 1.12 and 1.02 ms; the bucket from 983,040 ns straddles 1 ms) (see",
+  "number": "1.02",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
+     "path": "scored.runs.8.rtt_p99_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "over the bound in 3 of 3 (1.77, 1.91 and 1.64 ms) and RTT p99 over, over and undecided (1.12, 1.12 and 1.02 ms; the bucket from 983,040 ns straddles 1 ms) (see",
+  "number": "983,040",
   "compute": {
    "op": "lower_edge",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
+     "path": "scored.runs.8.rtt_p99_ns"
+    }
+   ]
+  },
+  "favourable": "none",
+  "reason": "an exact bucket lower edge in ns, printed whole"
+ },
+ {
+  "context": "(under, undecided and over the 950,272 ns bound in its 3 runs; the bucket from 983,040 ns straddles 1 ms). The quoted figures are the frozen verdict's own, which are bucket lower edges, and every kept RTT bucket ends under 1 ms; the spinning client's figures in this row are bucket upper edges.",
+  "number": "983,040",
+  "compute": {
+   "op": "lower_edge",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
+     "path": "scored.runs.4.response_p99_ns"
+    }
+   ]
+  },
+  "favourable": "none",
+  "reason": "an exact bucket lower edge in ns, printed whole"
+ },
+ {
+  "context": "this attempt: the spinning client's engine run in block 1, response p99 2.36 ms and RTT p99 1.32 ms, both over the bound",
+  "number": "2.36",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
+     "path": "scored.voided_runs.0.response_p99_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "this attempt: the spinning client's engine run in block 1, response p99 2.36 ms and RTT p99 1.32 ms, both over the bound",
+  "number": "1.32",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
+     "path": "scored.voided_runs.0.rtt_p99_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "kept engine runs read response p99 1.84 to 3.41 ms and RTT p99 1.18 to 1.58 ms, all over",
+  "number": "1.84",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
+     "path": "scored.runs.8.response_p99_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "kept engine runs read response p99 1.84 to 3.41 ms and RTT p99 1.18 to 1.58 ms, all over",
+  "number": "3.41",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
+     "path": "scored.runs.0.response_p99_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "kept engine runs read response p99 1.84 to 3.41 ms and RTT p99 1.18 to 1.58 ms, all over",
+  "number": "1.18",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
+     "path": "scored.runs.8.rtt_p99_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "kept engine runs read response p99 1.84 to 3.41 ms and RTT p99 1.18 to 1.58 ms, all over",
+  "number": "1.58",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
+     "path": "scored.runs.0.rtt_p99_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "RTT p50 37.75 ms in each engine run (37.75 to 39.85 ms with the echo runs; an echo run gives the top end) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms, which lies inside the engine runs' p50 bucket: the round trip is the network's. RTT p99 46.14 to 48.24 ms in the 3 engine runs, 8.67 to 10.00 ms above the tunnel's p99; with the 3 echo runs, which give both ends, 44.05 to 54.53 ms and 6.63 to 16.97 ms; all of these and the p50s before them are bucket upper edges, and each added p99 is over the lower of the tunnel's two p99s (before and after the run): loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs, 1 of them an engine run, by the scorer's count from lower edges, and at upper edges no run met it (see",
+  "number": "37.75",
+  "compute": {
+   "op": "upper_edge",
    "args": [
     {
      "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
@@ -31813,10 +31902,10 @@
   "favourable": "low"
  },
  {
-  "context": "RTT p50 35.66 ms in each engine run (35.66 to 37.75 ms with the echo runs; an echo run gives the top end)",
-  "number": "37.75",
+  "context": "RTT p50 37.75 ms in each engine run (37.75 to 39.85 ms with the echo runs; an echo run gives the top end) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms, which lies inside the engine runs' p50 bucket: the round trip is the network's. RTT p99 46.14 to 48.24 ms in the 3 engine runs, 8.67 to 10.00 ms above the tunnel's p99; with the 3 echo runs, which give both ends, 44.05 to 54.53 ms and 6.63 to 16.97 ms; all of these and the p50s before them are bucket upper edges, and each added p99 is over the lower of the tunnel's two p99s (before and after the run): loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs, 1 of them an engine run, by the scorer's count from lower edges, and at upper edges no run met it (see",
+  "number": "39.85",
   "compute": {
-   "op": "lower_edge",
+   "op": "upper_edge",
    "args": [
     {
      "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
@@ -31828,10 +31917,10 @@
   "favourable": "low"
  },
  {
-  "context": "RTT p99 44.05 to 46.14 ms in the 3 engine runs, 3.41 to 7.12 ms above the tunnel's p99",
-  "number": "44.05",
+  "context": "RTT p50 37.75 ms in each engine run (37.75 to 39.85 ms with the echo runs; an echo run gives the top end) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms, which lies inside the engine runs' p50 bucket: the round trip is the network's. RTT p99 46.14 to 48.24 ms in the 3 engine runs, 8.67 to 10.00 ms above the tunnel's p99; with the 3 echo runs, which give both ends, 44.05 to 54.53 ms and 6.63 to 16.97 ms; all of these and the p50s before them are bucket upper edges, and each added p99 is over the lower of the tunnel's two p99s (before and after the run): loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs, 1 of them an engine run, by the scorer's count from lower edges, and at upper edges no run met it (see",
+  "number": "46.14",
   "compute": {
-   "op": "lower_edge",
+   "op": "upper_edge",
    "args": [
     {
      "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
@@ -31843,10 +31932,10 @@
   "favourable": "low"
  },
  {
-  "context": "RTT p99 44.05 to 46.14 ms in the 3 engine runs, 3.41 to 7.12 ms above the tunnel's p99",
-  "number": "46.14",
+  "context": "RTT p50 37.75 ms in each engine run (37.75 to 39.85 ms with the echo runs; an echo run gives the top end) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms, which lies inside the engine runs' p50 bucket: the round trip is the network's. RTT p99 46.14 to 48.24 ms in the 3 engine runs, 8.67 to 10.00 ms above the tunnel's p99; with the 3 echo runs, which give both ends, 44.05 to 54.53 ms and 6.63 to 16.97 ms; all of these and the p50s before them are bucket upper edges, and each added p99 is over the lower of the tunnel's two p99s (before and after the run): loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs, 1 of them an engine run, by the scorer's count from lower edges, and at upper edges no run met it (see",
+  "number": "48.24",
   "compute": {
-   "op": "lower_edge",
+   "op": "upper_edge",
    "args": [
     {
      "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
@@ -31858,8 +31947,8 @@
   "favourable": "low"
  },
  {
-  "context": "RTT p99 44.05 to 46.14 ms in the 3 engine runs, 3.41 to 7.12 ms above the tunnel's p99",
-  "number": "3.41",
+  "context": "RTT p50 37.75 ms in each engine run (37.75 to 39.85 ms with the echo runs; an echo run gives the top end) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms, which lies inside the engine runs' p50 bucket: the round trip is the network's. RTT p99 46.14 to 48.24 ms in the 3 engine runs, 8.67 to 10.00 ms above the tunnel's p99; with the 3 echo runs, which give both ends, 44.05 to 54.53 ms and 6.63 to 16.97 ms; all of these and the p50s before them are bucket upper edges, and each added p99 is over the lower of the tunnel's two p99s (before and after the run): loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs, 1 of them an engine run, by the scorer's count from lower edges, and at upper edges no run met it (see",
+  "number": "8.67",
   "compute": {
    "op": "min",
    "args": [
@@ -31887,7 +31976,7 @@
       "op": "mul",
       "args": [
        {
-        "op": "lower_edge",
+        "op": "upper_edge",
         "args": [
          {
           "field": "loadgen.rtt.p99_ns"
@@ -31900,7 +31989,7 @@
       ]
      },
      {
-      "op": "max",
+      "op": "min",
       "args": [
        {
         "field": "tunnel_before.p99_ms"
@@ -31916,8 +32005,8 @@
   "favourable": "low"
  },
  {
-  "context": "RTT p99 44.05 to 46.14 ms in the 3 engine runs, 3.41 to 7.12 ms above the tunnel's p99",
-  "number": "7.12",
+  "context": "RTT p50 37.75 ms in each engine run (37.75 to 39.85 ms with the echo runs; an echo run gives the top end) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms, which lies inside the engine runs' p50 bucket: the round trip is the network's. RTT p99 46.14 to 48.24 ms in the 3 engine runs, 8.67 to 10.00 ms above the tunnel's p99; with the 3 echo runs, which give both ends, 44.05 to 54.53 ms and 6.63 to 16.97 ms; all of these and the p50s before them are bucket upper edges, and each added p99 is over the lower of the tunnel's two p99s (before and after the run): loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs, 1 of them an engine run, by the scorer's count from lower edges, and at upper edges no run met it (see",
+  "number": "10.00",
   "compute": {
    "op": "max",
    "args": [
@@ -31945,7 +32034,7 @@
       "op": "mul",
       "args": [
        {
-        "op": "lower_edge",
+        "op": "upper_edge",
         "args": [
          {
           "field": "loadgen.rtt.p99_ns"
@@ -31958,7 +32047,7 @@
       ]
      },
      {
-      "op": "max",
+      "op": "min",
       "args": [
        {
         "field": "tunnel_before.p99_ms"
@@ -31974,10 +32063,10 @@
   "favourable": "low"
  },
  {
-  "context": "with the 3 echo runs, which give both ends, 41.95 to 52.43 ms and 3.28 to 12.64 ms; all of these and the p50s before them are bucket lower edges, so lower bounds:",
-  "number": "41.95",
+  "context": "RTT p50 37.75 ms in each engine run (37.75 to 39.85 ms with the echo runs; an echo run gives the top end) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms, which lies inside the engine runs' p50 bucket: the round trip is the network's. RTT p99 46.14 to 48.24 ms in the 3 engine runs, 8.67 to 10.00 ms above the tunnel's p99; with the 3 echo runs, which give both ends, 44.05 to 54.53 ms and 6.63 to 16.97 ms; all of these and the p50s before them are bucket upper edges, and each added p99 is over the lower of the tunnel's two p99s (before and after the run): loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs, 1 of them an engine run, by the scorer's count from lower edges, and at upper edges no run met it (see",
+  "number": "44.05",
   "compute": {
-   "op": "lower_edge",
+   "op": "upper_edge",
    "args": [
     {
      "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
@@ -31989,10 +32078,10 @@
   "favourable": "low"
  },
  {
-  "context": "with the 3 echo runs, which give both ends, 41.95 to 52.43 ms and 3.28 to 12.64 ms; all of these and the p50s before them are bucket lower edges, so lower bounds:",
-  "number": "52.43",
+  "context": "RTT p50 37.75 ms in each engine run (37.75 to 39.85 ms with the echo runs; an echo run gives the top end) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms, which lies inside the engine runs' p50 bucket: the round trip is the network's. RTT p99 46.14 to 48.24 ms in the 3 engine runs, 8.67 to 10.00 ms above the tunnel's p99; with the 3 echo runs, which give both ends, 44.05 to 54.53 ms and 6.63 to 16.97 ms; all of these and the p50s before them are bucket upper edges, and each added p99 is over the lower of the tunnel's two p99s (before and after the run): loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs, 1 of them an engine run, by the scorer's count from lower edges, and at upper edges no run met it (see",
+  "number": "54.53",
   "compute": {
-   "op": "lower_edge",
+   "op": "upper_edge",
    "args": [
     {
      "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
@@ -32004,8 +32093,8 @@
   "favourable": "low"
  },
  {
-  "context": "with the 3 echo runs, which give both ends, 41.95 to 52.43 ms and 3.28 to 12.64 ms; all of these and the p50s before them are bucket lower edges, so lower bounds:",
-  "number": "3.28",
+  "context": "RTT p50 37.75 ms in each engine run (37.75 to 39.85 ms with the echo runs; an echo run gives the top end) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms, which lies inside the engine runs' p50 bucket: the round trip is the network's. RTT p99 46.14 to 48.24 ms in the 3 engine runs, 8.67 to 10.00 ms above the tunnel's p99; with the 3 echo runs, which give both ends, 44.05 to 54.53 ms and 6.63 to 16.97 ms; all of these and the p50s before them are bucket upper edges, and each added p99 is over the lower of the tunnel's two p99s (before and after the run): loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs, 1 of them an engine run, by the scorer's count from lower edges, and at upper edges no run met it (see",
+  "number": "6.63",
   "compute": {
    "op": "min",
    "args": [
@@ -32028,7 +32117,7 @@
       "op": "mul",
       "args": [
        {
-        "op": "lower_edge",
+        "op": "upper_edge",
         "args": [
          {
           "field": "loadgen.rtt.p99_ns"
@@ -32041,7 +32130,7 @@
       ]
      },
      {
-      "op": "max",
+      "op": "min",
       "args": [
        {
         "field": "tunnel_before.p99_ms"
@@ -32057,8 +32146,8 @@
   "favourable": "low"
  },
  {
-  "context": "with the 3 echo runs, which give both ends, 41.95 to 52.43 ms and 3.28 to 12.64 ms; all of these and the p50s before them are bucket lower edges, so lower bounds:",
-  "number": "12.64",
+  "context": "RTT p50 37.75 ms in each engine run (37.75 to 39.85 ms with the echo runs; an echo run gives the top end) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms, which lies inside the engine runs' p50 bucket: the round trip is the network's. RTT p99 46.14 to 48.24 ms in the 3 engine runs, 8.67 to 10.00 ms above the tunnel's p99; with the 3 echo runs, which give both ends, 44.05 to 54.53 ms and 6.63 to 16.97 ms; all of these and the p50s before them are bucket upper edges, and each added p99 is over the lower of the tunnel's two p99s (before and after the run): loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs, 1 of them an engine run, by the scorer's count from lower edges, and at upper edges no run met it (see",
+  "number": "16.97",
   "compute": {
    "op": "max",
    "args": [
@@ -32081,7 +32170,7 @@
       "op": "mul",
       "args": [
        {
-        "op": "lower_edge",
+        "op": "upper_edge",
         "args": [
          {
           "field": "loadgen.rtt.p99_ns"
@@ -32094,7 +32183,7 @@
       ]
      },
      {
-      "op": "max",
+      "op": "min",
       "args": [
        {
         "field": "tunnel_before.p99_ms"
@@ -32110,10 +32199,10 @@
   "favourable": "low"
  },
  {
-  "context": "RTT p99 63.0 to 218.2 ms at that rate (bucket lower edges), against a predicted 2 ms",
-  "number": "63.0",
+  "context": "RTT p99 65.1 to 226.5 ms at that rate (bucket upper edges), against a predicted 2 ms",
+  "number": "65.1",
   "compute": {
-   "op": "lower_edge",
+   "op": "upper_edge",
    "args": [
     {
      "file": "bench/results/ten-shards-gha-50549981570.json",
@@ -32125,10 +32214,10 @@
   "favourable": "low"
  },
  {
-  "context": "RTT p99 63.0 to 218.2 ms at that rate (bucket lower edges), against a predicted 2 ms",
-  "number": "218.2",
+  "context": "RTT p99 65.1 to 226.5 ms at that rate (bucket upper edges), against a predicted 2 ms",
+  "number": "226.5",
   "compute": {
-   "op": "lower_edge",
+   "op": "upper_edge",
    "args": [
     {
      "file": "bench/results/ten-shards-gha-50549981570.json",
@@ -32140,10 +32229,10 @@
   "favourable": "low"
  },
  {
-  "context": "RTT p99 **MISSED** again, 113.3 ms on one runner (a bucket lower edge) against 0.28 to 1.45 ms on the other nine (bucket upper edges), where the claim needed every runner under 2 ms",
-  "number": "113.3",
+  "context": "RTT p99 **MISSED** again, 117.5 ms on one runner against 0.28 to 1.45 ms on the other nine (bucket upper edges), where the claim needed every runner under 2 ms",
+  "number": "117.5",
   "compute": {
-   "op": "lower_edge",
+   "op": "upper_edge",
    "args": [
     {
      "file": "bench/results/tenshard-reserve-gha-51776372289.json",
@@ -32155,7 +32244,7 @@
   "favourable": "low"
  },
  {
-  "context": "RTT p99 **MISSED** again, 113.3 ms on one runner (a bucket lower edge) against 0.28 to 1.45 ms on the other nine (bucket upper edges), where the claim needed every runner under 2 ms",
+  "context": "RTT p99 **MISSED** again, 117.5 ms on one runner against 0.28 to 1.45 ms on the other nine (bucket upper edges), where the claim needed every runner under 2 ms",
   "number": "0.28",
   "compute": {
    "op": "upper_edge",
@@ -32170,7 +32259,7 @@
   "favourable": "low"
  },
  {
-  "context": "RTT p99 **MISSED** again, 113.3 ms on one runner (a bucket lower edge) against 0.28 to 1.45 ms on the other nine (bucket upper edges), where the claim needed every runner under 2 ms",
+  "context": "RTT p99 **MISSED** again, 117.5 ms on one runner against 0.28 to 1.45 ms on the other nine (bucket upper edges), where the claim needed every runner under 2 ms",
   "number": "1.45",
   "compute": {
    "op": "upper_edge",
@@ -32183,6 +32272,177 @@
   },
   "scale": 1e-06,
   "favourable": "low"
+ },
+ {
+  "context": "over the bound in 3 of 3 (1.71, 1.84 and 1.58 ms) and RTT p99 over, over and undecided (1.05, 1.05 and 0.99 ms; 983,040 ns straddles 1 ms)",
+  "number": "3",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
+     "path": "scored.runs"
+    }
+   ],
+   "where": [
+    [
+     "client",
+     "==",
+     "cb1conn"
+    ],
+    [
+     "arm",
+     "==",
+     "engine"
+    ]
+   ]
+  }
+ },
+ {
+  "context": "over the bound in 3 of 3 (1.77, 1.91 and 1.64 ms) and RTT p99 over, over and undecided (1.12, 1.12 and 1.02 ms; the bucket from 983,040 ns straddles 1 ms) (see",
+  "number": "3",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
+     "path": "scored.runs"
+    }
+   ],
+   "where": [
+    [
+     "client",
+     "==",
+     "cb1conn"
+    ],
+    [
+     "arm",
+     "==",
+     "engine"
+    ]
+   ]
+  }
+ },
+ {
+  "context": "Handler **158 ns p50, 445 ns p99 per message** (bucket upper edges: the histogram counts TSC ticks, and each edge is converted to ns at the run's measured tick rate);",
+  "number": "158",
+  "compute": {
+   "op": "tick_upper_edge",
+   "args": [
+    {
+     "file": "bench/results/itch-t2t-bx-2-20261224.json",
+     "path": "attempts.0.scored.figures.inline_first.per_message_p50"
+    },
+    {
+     "file": "bench/results/itch-t2t-bx-2-20261224.json",
+     "path": "attempts.0.result.tsc.ticks_per_ns"
+    }
+   ]
+  },
+  "favourable": "low"
+ },
+ {
+  "context": "Handler **158 ns p50, 445 ns p99 per message** (bucket upper edges: the histogram counts TSC ticks, and each edge is converted to ns at the run's measured tick rate);",
+  "number": "445",
+  "compute": {
+   "op": "tick_upper_edge",
+   "args": [
+    {
+     "file": "bench/results/itch-t2t-bx-2-20261224.json",
+     "path": "attempts.0.scored.figures.inline_first.per_message_p99"
+    },
+    {
+     "file": "bench/results/itch-t2t-bx-2-20261224.json",
+     "path": "attempts.0.result.tsc.ticks_per_ns"
+    }
+   ]
+  },
+  "favourable": "low"
+ },
+ {
+  "context": "client measured 184.5 to 209.7 ms in the same run (bucket lower edges, as for any comparator), which suggests most of the 125.8 ms (a bucket lower edge) recorded on 2026-12-04 was",
+  "number": "184.5",
+  "compute": {
+   "op": "min",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+     "path": "rows"
+    }
+   ],
+   "where": [
+    [
+     "client",
+     "==",
+     "sync"
+    ],
+    [
+     "arm",
+     "==",
+     "engine"
+    ]
+   ],
+   "each": {
+    "op": "lower_edge",
+    "args": [
+     {
+      "field": "loadgen.rtt.p99_ns"
+     }
+    ]
+   }
+  },
+  "scale": 1e-06,
+  "favourable": "high"
+ },
+ {
+  "context": "client measured 184.5 to 209.7 ms in the same run (bucket lower edges, as for any comparator), which suggests most of the 125.8 ms (a bucket lower edge) recorded on 2026-12-04 was",
+  "number": "209.7",
+  "compute": {
+   "op": "max",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+     "path": "rows"
+    }
+   ],
+   "where": [
+    [
+     "client",
+     "==",
+     "sync"
+    ],
+    [
+     "arm",
+     "==",
+     "engine"
+    ]
+   ],
+   "each": {
+    "op": "lower_edge",
+    "args": [
+     {
+      "field": "loadgen.rtt.p99_ns"
+     }
+    ]
+   }
+  },
+  "scale": 1e-06,
+  "favourable": "high"
+ },
+ {
+  "context": "client measured 184.5 to 209.7 ms in the same run (bucket lower edges, as for any comparator), which suggests most of the 125.8 ms (a bucket lower edge) recorded on 2026-12-04 was",
+  "number": "125.8",
+  "compute": {
+   "op": "lower_edge",
+   "args": [
+    {
+     "file": "bench/results/e2e-2026-12-04T025610+0000.json",
+     "path": "summary.rtt_p99_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "high"
  }
  ],
  "quoted": [

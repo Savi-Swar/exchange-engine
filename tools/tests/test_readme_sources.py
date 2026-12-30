@@ -272,6 +272,30 @@ def test_edge_operators_give_the_bucket_edges_of_a_reported_percentile(tmp_path)
     )  # 4.22x, not the 4.47x the lower edges give
 
 
+def test_tick_edge_operators_place_a_converted_tick_percentile(tmp_path):
+    """tick_lower_edge / tick_upper_edge take the ns value t2t_main.cpp wrote and the
+    record's ticks_per_ns, find the one tick bucket whose lower edge converts to it
+    and give that bucket's edges in ns (lower at the fastest rate the 6 written
+    decimals allow, upper at the slowest)."""
+    r, half = 2.445388, 5e-7
+    up = {
+        "op": "tick_upper_edge",
+        "args": [{"file": "r.json", "path": "v"}, {"file": "r.json", "path": "tpn"}],
+    }
+    assert ev(up, tmp_path, {"v": 150, "tpn": r}) == 384 / (r - half)
+    assert ev({**up, "op": "tick_lower_edge"}, tmp_path, {"v": 150, "tpn": r}) == 368 / (r + half)
+    assert ev(up, tmp_path, {"v": 419, "tpn": r}) == 1088 / (r - half)
+    assert ev(up, tmp_path, {"v": 419, "tpn": 2 * r}) == 2176 / (2 * r - half)
+    with pytest.raises(ValueError, match="fits 0 tick buckets"):
+        ev(up, tmp_path, {"v": 152, "tpn": r})
+    with pytest.raises(ValueError, match="two scalar args"):
+        ev(
+            {"op": "tick_upper_edge", "args": [{"file": "r.json", "path": "v"}]},
+            tmp_path,
+            {"v": 150},
+        )
+
+
 # -- computed entries ----------------------------------------------------------
 ENGINE_RUNS = {
     "op": "count",
@@ -718,6 +742,38 @@ def test_a_histogram_figure_needs_the_resolution_in_its_section_or_an_edge(tmp_p
     assert p99_repo(tmp_path, "## B\n\np99 0.345 ms\n", [decl()], edge) == []
     exact = decl("exact", text="nearest_rank(v, 9900)")
     assert p99_repo(tmp_path, "## B\n\np99 0.328 ms\n", [exact]) == []
+
+
+def test_each_histogram_kind_takes_its_own_family_of_edge_op(tmp_path):
+    """A histogram kept in ns is printed with lower_edge / upper_edge, one kept in TSC
+    ticks and converted to ns (histogram-ticks) with tick_lower_edge / tick_upper_edge;
+    the other family is refused, as it reads the wrong bucket grid."""
+    data = {"tsc": 2.445388, "rows": [{"rtt": {"p99_ns": 419}}]}
+    ns_edge = {"tsc": 2.445388, "rows": [{"rtt": {"p99_ns": 1024}}]}
+    read = {"file": "bench/results/h.json", "path": "rows.0.rtt.p99_ns"}
+    tpn = {"file": "bench/results/h.json", "path": "tsc"}
+
+    def entry(op, number):
+        args = [read, tpn] if op.startswith("tick_") else [read]
+        node = {"op": op, "args": args}
+        return {
+            "context": f"p99 {number} ns",
+            "number": number,
+            "compute": node,
+            "favourable": "low",
+        }
+
+    ticks = decl("histogram-ticks")
+    ok = p99_repo(tmp_path, "## B\n\np99 445 ns\n", [ticks], entry("tick_upper_edge", "445"), data)
+    assert ok == [], ok
+    errs = p99_repo(
+        tmp_path, "## B\n\np99 1,088 ns\n", [ticks], entry("upper_edge", "1,088"), ns_edge
+    )
+    assert any("its edge op is tick_lower_edge/tick_upper_edge" in e for e in errs), errs
+    errs = p99_repo(
+        tmp_path, "## B\n\np99 445 ns\n", [decl()], entry("tick_upper_edge", "445"), data
+    )
+    assert any("its edge op is lower_edge/upper_edge" in e for e in errs), errs
 
 
 def test_an_unknown_instrument_needs_may_be(tmp_path):
