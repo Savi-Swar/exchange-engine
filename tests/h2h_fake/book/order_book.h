@@ -5,7 +5,8 @@
 //   * one std::multimap per side keyed by ComparablePrice (buys best = highest first), so
 //     orders at one price keep arrival order;
 //   * add() matches against the other side at each resting order's price, then rests the
-//     remainder unless the order is immediate-or-cancel; a market order is price 0;
+//     remainder unless the order is immediate-or-cancel; a market order is price 0 and,
+//     without immediate-or-cancel, rests (the adapter always sends it as IOC);
 //   * cancel() and replace() find the order from the first entry at its price, then by
 //     pointer; replace() changes the open quantity by size_delta, takes the order off the
 //     book and adds it again at the new price (back of the queue, matching first);
@@ -180,7 +181,9 @@ class OrderBook {
       if (rest.filled()) other.erase(best);
     }
     if (!in.filled()) {
-      if (in.immediate_or_cancel() || price == MARKET_ORDER_PRICE) {
+      // As Liquibook: only immediate-or-cancel drops the remainder; a market order without
+      // it rests at price 0, ahead of every limit order on its side.
+      if (in.immediate_or_cancel()) {
         queue_.push_back(Cb{Cb::Cancel, in.ptr(), nullptr, 0, 0, false, false});
       } else {
         (buy ? bids_ : asks_).insert(std::make_pair(ComparablePrice(buy, price), in));

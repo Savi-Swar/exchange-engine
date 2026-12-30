@@ -133,6 +133,17 @@ TEST(H2hLiquibookArm, ReplaceThatCrossesMatchesAndOneToFilledOrBelowRejects) {
   EXPECT_EQ(rep.resting_at_end, 0u);  // 4 took all 10 of id 1 and ended filled at 12
 }
 
+TEST(H2hLiquibookArm, ReplaceOutsideTheBandRejectsAndLeavesTheOrder) {
+  // The engine refuses a replace to a price above its band (65536 ticks); the arm answers it
+  // without calling Liquibook, so the order keeps resting under its old id in both.
+  const ParityReport rep = lockstep({nw(1, Side::Buy, 100, 10), rp(1, 2, 70000, 10),
+                                     rp(1, 3, 65536, 10), nw(4, Side::Sell, 65536, 4), cx(3)});
+  EXPECT_TRUE(rep.equal) << rep.field << " at " << rep.first_op;
+  EXPECT_EQ(rep.rejects, 1u);
+  EXPECT_EQ(rep.fills, 1u);  // 3 at the band's top trades with 4
+  EXPECT_EQ(rep.user_cancels, 1u);
+}
+
 TEST(H2hLiquibookArm, ParityOnThePhaseStreams) {
   PhaseSpec p;
   p.orders = 20000;
