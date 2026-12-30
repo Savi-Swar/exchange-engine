@@ -2317,8 +2317,8 @@ on three 4-vCPU runners, binary RTT p99 went:
 
 The Raft loop's longest log rewrite fell from 4.84 to 418.67 ms to 1.16 to 3.65 ms on
 the slow-disk EPYC 9V45, and from 6.89 to 64.88 ms to 1.41 to 7.56 ms on the slow-disk
-Xeon Platinum 8573C. 21 of 23 claims held. Both misses are one run on the Xeon Platinum
-8573C: a follower's log rewrite took 7.56 ms against a bound of 5 ms, which put that
+Xeon Platinum 8573C. 21 of 23 claims held over the three runners. Both misses are one
+run on the Xeon Platinum 8573C: a follower's log rewrite took 7.56 ms against a bound of 5 ms, which put that
 loop's time on the image at 8.14 ms against a bound of 8 ms. The cost: with fsync off,
 a machine crash can now leave an image file that fails its checksum, and that replica
 refuses to start until it is restored from a peer. The rewritten log is not synced

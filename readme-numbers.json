@@ -1,6 +1,6 @@
 {
  "_doc": "Every number in README.md prose and in site.py page text. 'measured' must match the JSON value at 'path'; 'computed' must match its compute over committed files; 'quoted' must be in its committed file; 'literal' and 'site_literal' are not measurements and say why, and each literal has a kind (unsourced: no committed source yet, counted against unsourced_literal_ceiling). Checked by `uv run readme-check` in CI.",
- "unsourced_literal_ceiling": 296,
+ "unsourced_literal_ceiling": 274,
  "measured": [
   {
    "context": "ticks every 41 ns (24 MHz)",
@@ -18752,6 +18752,12 @@
   "number": "623,271",
   "file": "bench/results/itch-t2t-bx-2-20261224.json",
   "path": "attempts.0.result.passes.0.packets_sent"
+ },
+ {
+  "context": "over the 26 A/A and scored passes",
+  "number": "26",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.sender.aa_and_scored.passes"
  }
  ],
  "literal": [
@@ -21116,18 +21122,6 @@
    "kind": "target"
   },
   {
-   "context": "It held 20 of 21 claims",
-   "number": "20",
-   "reason": "7 + 6 + 7 held claims over the three runners (held_count per runner in bench/results/snapoff2-ab-gha-49147481590-20261213.json)",
-   "kind": "unsourced"
-  },
-  {
-   "context": "It held 20 of 21 claims",
-   "number": "21",
-   "reason": "7 claims on each of 3 runners",
-   "kind": "unsourced"
-  },
-  {
    "context": "the p50 bound of 1.10 times",
    "number": "1.10",
    "reason": "the bound of claim S6 in bench/predictions/2026-12-13-image-publish-off-loop.md, not a measurement",
@@ -21204,18 +21198,6 @@
    "number": "6975",
    "reason": "part of a CPU model name",
    "kind": "name"
-  },
-  {
-   "context": "21 of 23 claims held",
-   "number": "21",
-   "reason": "7 + 8 + 6 held claims over the three runners (held_count per runner in bench/results/noreplace-ab-gha-49200383330-20261214.json)",
-   "kind": "unsourced"
-  },
-  {
-   "context": "21 of 23 claims held",
-   "number": "23",
-   "reason": "7 + 8 + 8 claims that apply (claims_applying per runner in bench/results/noreplace-ab-gha-49200383330-20261214.json; claim W5 applies to slow-disk runners only)",
-   "kind": "unsourced"
   },
   {
    "context": "took 7.56 ms against a bound of 5 ms",
@@ -21828,18 +21810,6 @@
    "kind": "config"
   },
   {
-   "context": "the 5 runs whose cool-down ended",
-   "number": "5",
-   "reason": "rows listed under post_hoc_by_start_busy.under_1 in bench/results/bx-replay-score-20261217.json",
-   "kind": "unsourced"
-  },
-  {
-   "context": "and the 7 whose cool-down ended",
-   "number": "7",
-   "reason": "rows listed under post_hoc_by_start_busy.1_or_more in bench/results/bx-replay-score-20261217.json",
-   "kind": "unsourced"
-  },
-  {
    "context": "the day is replayed at a constant rate, not with its own timing or bursts; 150,000 orders/s is the offered load",
    "number": "150,000",
    "reason": "the offered rate of the runs (scripts/m4_3shard.py --rate default)",
@@ -22194,18 +22164,6 @@
    "kind": "target"
   },
   {
-   "context": "4 of 5 claims held",
-   "number": "4",
-   "reason": "claims held in the outcome of bench/predictions/2026-12-20-grpc-shards.md (claims 1 to 4; the scorer's verdicts in bench/results/grpc-shards-gha-50693803425.json)",
-   "kind": "unsourced"
-  },
-  {
-   "context": "4 of 5 claims held",
-   "number": "5",
-   "reason": "claims in bench/predictions/2026-12-20-grpc-shards.md",
-   "kind": "target"
-  },
-  {
    "context": "the busiest symbol's last order of a round is due at 20.104 s",
    "number": "20.104",
    "reason": "from the input: the busiest of 8 symbols holds 125,653 of the first 1,000,000 messages, paced at 50,000 / 8 per second (prediction, Definitions)",
@@ -22354,12 +22312,6 @@
    "number": "3",
    "reason": "the run's configuration (3 repeats), bench/predictions/2026-12-21-udp-target.md",
    "kind": "config"
-  },
-  {
-   "context": "In all 24 runs every subscriber",
-   "number": "24",
-   "reason": "8 runners x 3 repeats, every run in bench/results/udp-target-score-20261221.json",
-   "kind": "unsourced"
   },
   {
    "context": "The tail past p99 is not under 2 ms everywhere",
@@ -22611,16 +22563,8 @@
   "kind": "config"},
   {"context": "A day here is 400,000 auctions, not 24 hours", "number": "24", "reason": "hours in a calendar day, for contrast with the count-based day",
   "kind": "target"},
-  {"context": "a pre-registered A/B on 3 runners of two CPU models", "number": "3", "reason": "the prediction's runner count (bench/predictions/2026-12-23-raft-files-ab.md, three scored runners: offload 51518343797, 51521586800, 51524956481)",
-  "kind": "unsourced"},
   {"context": "one Intel Xeon Platinum 8573C), 3 Raft replicas with fsync", "number": "3", "reason": "replicas per phase, a config value of the harness (scripts/raft_files_ab.py, chaos.Group(server, 3, ...))",
   "kind": "config"},
-  {"context": "10 of 11 claims held: the failover-median band missed low", "number": "10", "reason": "count of true verdicts in the score file's verdicts (every claim but F1_failover_median_ratio_in_band)",
-  "kind": "unsourced"},
-  {"context": "10 of 11 claims held: the failover-median band missed low", "number": "11", "reason": "the prediction's claim count (CLAIMS in scripts/raft_files_ab_score.py)",
-  "kind": "target"},
-  {"context": "The default switch to v2 rests on 3 scored runners", "number": "3", "reason": "the scored runner count of the A/B (score file 'scored': offload 51518343797, 51521586800, 51524956481)",
-  "kind": "unsourced"},
   {"context": "would fail the count rule alone (limit 15)", "number": "15", "reason": "the no-worse limit for that pair: v1's 10 plus max(3, 10/2) (scripts/raft_files_ab_score.py no_worse)",
   "kind": "config"},
  {
@@ -22628,12 +22572,6 @@
   "number": "100",
   "reason": "the roadmap's target of 100M new orders in competition week, a threshold",
   "kind": "target"
- },
- {
-  "context": "pre-registered, 12 of 12 claims held",
-  "number": "12",
-  "reason": "claims held of the pre-registered 12 in the committed score (bench/results/week100m-score-gha-51413915693.json, claims all true), pinned by tools/tests/test_compete_100m_result.py",
-  "kind": "unsourced"
  },
  {
   "context": "identically, 2,520 account-days reconciled. The 14 parts",
@@ -22648,12 +22586,6 @@
   "kind": "target"
  },
  {
-  "context": "and 12 of 12 pre-registered claims held",
-  "number": "12",
-  "reason": "claims held of the pre-registered 12 in the committed score (bench/results/week100m-score-gha-51413915693.json, claims all true), pinned by tools/tests/test_compete_100m_result.py",
-  "kind": "unsourced"
- },
- {
   "context": "and 2,520 account-days reconciled. The 14 parts ran",
   "number": "14",
   "reason": "parts in the scored week, 7 days of 2 chained parts (the prediction's design)",
@@ -22666,28 +22598,10 @@
   "kind": "name"
  },
  {
-  "context": "not measured: 2 dispatches on a model outside the set",
-  "number": "2",
-  "reason": "count of wrong_model attempts in bench/results/itch-t2t-bx-20261224.json (attempts 0 and 1, scored.status)",
-  "kind": "unsourced"
- },
- {
   "context": "outside the set (EPYC 7763), 1 void",
   "number": "7763",
   "reason": "part of the CPU model name",
   "kind": "name"
- },
- {
-  "context": "(EPYC 7763), 1 void (3 packets lost",
-  "number": "1",
-  "reason": "count of void attempts in bench/results/itch-t2t-bx-20261224.json (attempt 2, scored.status)",
-  "kind": "unsourced"
- },
- {
-  "context": "1 void (3 packets lost in the unscored warm-up pass",
-  "number": "3",
-  "reason": "623,271 packets sent minus 623,268 received in the warm-up pass: bench/results/itch-t2t-bx-20261224.json attempts.2.result.passes.0 packets_sent and packets_received",
-  "kind": "unsourced"
  },
  {
   "context": "ITCH 5.0 over loopback UDP (2026-12-24)",
@@ -22796,18 +22710,6 @@
   "number": "4",
   "reason": "passes per ABBA round",
   "kind": "config"
- },
- {
-  "context": "(0.065% of its packets)",
-  "number": "0.065",
-  "reason": "403 / 623,271 packets: attempts.0.result.passes.24.late_under over INPUT_PACKETS, in bench/results/itch-t2t-bx-2-20261224.json",
-  "kind": "unsourced"
- },
- {
-  "context": "over the 26 A/A and scored passes",
-  "number": "26",
-  "reason": "attempts.0.scored.sender.aa_and_scored.passes in bench/results/itch-t2t-bx-2-20261224.json",
-  "kind": "unsourced"
  },
  {
   "context": "stall over 1 ms is deliberately not sent",
@@ -23002,12 +22904,6 @@
   "kind": "config"
  },
  {
-  "context": "and a toy strategy; one pre-registered run on an AMD EPYC 7763 GitHub-hosted VM (4 vCPUs), 27 lossless passes",
-  "number": "27",
-  "reason": "len(attempts.0.result.passes) in bench/results/itch-t2t-bx-2-20261224.json: 1 warm-up, 2 A/A and 24 scored passes, every one lossless",
-  "kind": "unsourced"
- },
- {
   "context": "start to encoded p99 72.1 to 72.2 µs, so **claim 3 of 4 missed**",
   "number": "3",
   "reason": "claim number in bench/predictions/2026-12-24-itch-t2t-2.md",
@@ -23030,12 +22926,6 @@
   "number": "2019",
   "reason": "date of the BX day",
   "kind": "date"
- },
- {
-  "context": "process medians 22.5 to 24.1 ns), so **43.1 million messages/s** on one thread; 4 of the 12 processes",
-  "number": "4",
-  "reason": "processes with arm \"vector\" and contended true in processes[] of bench/results/itch-handler-bx-20261224.json (rounds 2, 4, 4 and 5)",
-  "kind": "unsourced"
  },
  {
   "context": "Claim 3's p99 ratio read 133.1 to 208.1 in all three attempts: over the band's 30 in all four runs",
@@ -25642,30 +25532,6 @@
    "kind": "name"
   },
   {
-   "context": "6 of the 8 claims held",
-   "number": "6",
-   "reason": "claims held in the scored attempt (attempts.0.claims.*.held in bench/results/book-h2h-bx-20261230.json)",
-   "kind": "unsourced"
-  },
-  {
-   "context": "6 of the 8 claims held",
-   "number": "8",
-   "reason": "the prediction's claim count (CLAIMS in scripts/book_h2h_score.py)",
-   "kind": "target"
-  },
-  {
-   "context": "6 of the 8 pre-registered claims held",
-   "number": "6",
-   "reason": "claims held in the scored attempt (attempts.0.claims.*.held in bench/results/book-h2h-bx-20261230.json)",
-   "kind": "unsourced"
-  },
-  {
-   "context": "6 of the 8 pre-registered claims held",
-   "number": "8",
-   "reason": "the prediction's claim count (CLAIMS in scripts/book_h2h_score.py)",
-   "kind": "target"
-  },
-  {
    "context": "at least 10; 30 to 300 reported",
    "number": "10",
    "reason": "claim 2's bound, frozen in bench/predictions/2026-12-30-book-h2h.md",
@@ -26701,6 +26567,409 @@
     ]
    ]
   }
+ },
+ {
+  "context": "a pre-registered A/B on 3 runners of two CPU models",
+  "number": "3",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/raft-files-ab-score-gha-51518343797-51521586800-51524956481.json",
+     "path": "scored"
+    }
+   ]
+  }
+ },
+ {
+  "context": "The default switch to v2 rests on 3 scored runners",
+  "number": "3",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/raft-files-ab-score-gha-51518343797-51521586800-51524956481.json",
+     "path": "scored"
+    }
+   ]
+  }
+ },
+ {
+  "context": "10 of 11 claims held: the failover-median band missed low",
+  "number": "10",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/raft-files-ab-score-gha-51518343797-51521586800-51524956481.json",
+     "path": "verdicts.*"
+    }
+   ],
+   "where": [
+    [
+     "",
+     "==",
+     true
+    ]
+   ]
+  }
+ },
+ {
+  "context": "10 of 11 claims held: the failover-median band missed low",
+  "number": "11",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/raft-files-ab-score-gha-51518343797-51521586800-51524956481.json",
+     "path": "verdicts.*"
+    }
+   ]
+  }
+ },
+ {
+  "context": "not measured: 2 dispatches on a model outside the set",
+  "number": "2",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/itch-t2t-bx-20261224.json",
+     "path": "attempts"
+    }
+   ],
+   "where": [
+    [
+     "scored.status",
+     "==",
+     "wrong_model"
+    ]
+   ]
+  }
+ },
+ {
+  "context": "(EPYC 7763), 1 void (3 packets lost",
+  "number": "1",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/itch-t2t-bx-20261224.json",
+     "path": "attempts"
+    }
+   ],
+   "where": [
+    [
+     "scored.status",
+     "==",
+     "void"
+    ]
+   ]
+  }
+ },
+ {
+  "context": "1 void (3 packets lost in the unscored warm-up pass",
+  "number": "3",
+  "compute": {
+   "op": "sub",
+   "args": [
+    {
+     "file": "bench/results/itch-t2t-bx-20261224.json",
+     "path": "attempts.2.result.passes.0.packets_sent"
+    },
+    {
+     "file": "bench/results/itch-t2t-bx-20261224.json",
+     "path": "attempts.2.result.passes.0.packets_received"
+    }
+   ]
+  }
+ },
+ {
+  "context": "(0.065% of its packets)",
+  "number": "0.065",
+  "compute": {
+   "op": "div",
+   "args": [
+    {
+     "file": "bench/results/itch-t2t-bx-2-20261224.json",
+     "path": "attempts.0.result.passes.24.late_under"
+    },
+    {
+     "file": "bench/results/itch-t2t-bx-2-20261224.json",
+     "path": "attempts.0.result.passes.24.packets_sent"
+    }
+   ]
+  },
+  "scale": 100,
+  "favourable": "low"
+ },
+ {
+  "context": "and a toy strategy; one pre-registered run on an AMD EPYC 7763 GitHub-hosted VM (4 vCPUs), 27 lossless passes",
+  "number": "27",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/itch-t2t-bx-2-20261224.json",
+     "path": "attempts.0.result.passes"
+    }
+   ]
+  }
+ },
+ {
+  "context": "process medians 22.5 to 24.1 ns), so **43.1 million messages/s** on one thread; 4 of the 12 processes",
+  "number": "4",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/itch-handler-bx-20261224.json",
+     "path": "processes"
+    }
+   ],
+   "where": [
+    [
+     "arm",
+     "==",
+     "vector"
+    ],
+    [
+     "contended",
+     "==",
+     true
+    ]
+   ]
+  }
+ },
+ {
+  "context": "It held 20 of 21 claims",
+  "number": "20",
+  "compute": {
+   "op": "sum",
+   "args": [
+    {
+     "file": "bench/results/snapoff2-ab-gha-49147481590-20261213.json",
+     "path": "runners.*.scored.held_count"
+    }
+   ]
+  }
+ },
+ {
+  "context": "It held 20 of 21 claims",
+  "number": "21",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/snapoff2-ab-gha-49147481590-20261213.json",
+     "path": "runners.*.scored.held.*"
+    }
+   ]
+  }
+ },
+ {
+  "context": "21 of 23 claims held",
+  "number": "21",
+  "compute": {
+   "op": "sum",
+   "args": [
+    {
+     "file": "bench/results/noreplace-ab-gha-49200383330-20261214.json",
+     "path": "runners.*.scored.held_count"
+    }
+   ]
+  }
+ },
+ {
+  "context": "21 of 23 claims held",
+  "number": "23",
+  "compute": {
+   "op": "sum",
+   "args": [
+    {
+     "file": "bench/results/noreplace-ab-gha-49200383330-20261214.json",
+     "path": "runners.*.scored.claims_applying"
+    }
+   ]
+  }
+ },
+ {
+  "context": "the 5 runs whose cool-down ended",
+  "number": "5",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/bx-replay-score-20261217.json",
+     "path": "e2e_summary.post_hoc_by_start_busy.under_1.rows"
+    }
+   ]
+  }
+ },
+ {
+  "context": "and the 7 whose cool-down ended",
+  "number": "7",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/bx-replay-score-20261217.json",
+     "path": "e2e_summary.post_hoc_by_start_busy.1_or_more.rows"
+    }
+   ]
+  }
+ },
+ {
+  "context": "4 of 5 claims held",
+  "number": "4",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/grpc-shards-gha-50693803425.json",
+     "path": "claims.*"
+    }
+   ],
+   "where": [
+    [
+     "held",
+     "==",
+     true
+    ]
+   ]
+  }
+ },
+ {
+  "context": "4 of 5 claims held",
+  "number": "5",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/grpc-shards-gha-50693803425.json",
+     "path": "claims.*"
+    }
+   ]
+  }
+ },
+ {
+  "context": "In all 24 runs every subscriber",
+  "number": "24",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/udp-target-score-20261221.json",
+     "path": "raw.*.runs.*"
+    }
+   ]
+  }
+ },
+ {
+  "context": "pre-registered, 12 of 12 claims held",
+  "number": "12",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/week100m-score-gha-51413915693.json",
+     "path": "claims.*"
+    }
+   ],
+   "where": [
+    [
+     "",
+     "==",
+     true
+    ]
+   ]
+  }
+ },
+ {
+  "context": "and 12 of 12 pre-registered claims held",
+  "number": "12",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/week100m-score-gha-51413915693.json",
+     "path": "claims.*"
+    }
+   ],
+   "where": [
+    [
+     "",
+     "==",
+     true
+    ]
+   ]
+  }
+ },
+ {
+  "context": "6 of the 8 claims held",
+  "number": "6",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/book-h2h-bx-20261230.json",
+     "path": "attempts.0.claims.*"
+    }
+   ],
+   "where": [
+    [
+     "held",
+     "==",
+     true
+    ]
+   ]
+  }
+ },
+ {
+  "context": "6 of the 8 claims held",
+  "number": "8",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/book-h2h-bx-20261230.json",
+     "path": "attempts.0.claims.*"
+    }
+   ]
+  }
+ },
+ {
+  "context": "6 of the 8 pre-registered claims held",
+  "number": "6",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/book-h2h-bx-20261230.json",
+     "path": "attempts.0.claims.*"
+    }
+   ],
+   "where": [
+    [
+     "held",
+     "==",
+     true
+    ]
+   ]
+  }
+ },
+ {
+  "context": "6 of the 8 pre-registered claims held",
+  "number": "8",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/book-h2h-bx-20261230.json",
+     "path": "attempts.0.claims.*"
+    }
+   ]
+  }
  }
  ],
  "cross_machine": [
@@ -27141,6 +27410,23 @@
    "AMD EPYC 7763 64-Core Processor",
    "AMD EPYC 9V74 80-Core Processor",
    "INTEL(R) XEON(R) PLATINUM 8573C"
+  ]
+ },
+ {
+  "label": "over the three runners",
+  "reason": "the claim counts total the A/B's three runners (one Xeon 6975P-C, one EPYC 9V45, one Xeon Platinum 8573C; held_count and claims_applying per runner), each scored against the same prediction; the paragraph names the runner of both misses and compares no CPU models",
+  "models": [
+   "Intel(R) Xeon(R) 6975P-C",
+   "AMD EPYC 9V45 96-Core Processor",
+   "INTEL(R) XEON(R) PLATINUM 8573C"
+  ]
+ },
+ {
+  "label": "a model outside the set (EPYC 7763)",
+  "reason": "the counts are of the first prediction's three dispatches by frozen status: two on EPYC 7763 runners (wrong model) and one on an EPYC 9V45 (void), each named with its model; no latency figure and no comparison between models",
+  "models": [
+   "AMD EPYC 7763 64-Core Processor",
+   "AMD EPYC 9V45 96-Core Processor"
   ]
  }
  ],
