@@ -154,6 +154,12 @@ def _tag_rule(e: dict) -> str | None:
         # held claim 2's effect is negative, printed as a magnitude (scale -1): toward zero;
         # its 95% interval stays widened
         return "high"
+    queue_none = ("queue_none.pnl_error_h60.value", "pnl_error_ticks.queue_none")
+    if "fill-grade" in f and p.endswith(queue_none):
+        # "queue_none is ... the most pessimistic queue model in P&L" and claim 3's "the largest
+        # absolute P&L error ... is queue_none's": its P&L error rounds toward zero, against both
+        # (claim 3's miss rests on queue_all's interval including 0, not on this point)
+        return "high"
     if p.endswith(("fill_share_of_truth", "mu_lo_over_model_error", "inproc_p99_share_of_rtt_p99")):
         return "low"
     return None
@@ -164,7 +170,7 @@ def test_claim_backing_figures_round_against_the_claim():
     effect that supports a held claim rounds toward zero, never away from it."""
     m = json.loads((REPO / "readme-numbers.json").read_text())
     ruled = [(e, _tag_rule(e)) for e in m["measured"] if _tag_rule(e)]
-    assert len(ruled) == 27
+    assert len(ruled) == 32
     wrong = [
         (e["number"], e["path"], e.get("favourable")) for e, t in ruled if e.get("favourable") != t
     ]
@@ -173,3 +179,8 @@ def test_claim_backing_figures_round_against_the_claim():
     assert "on_through's fill rate minus truth's is −0.085" in flat  # -0.0853, toward zero
     assert "on_through's fill rate minus truth's is −0.182" in flat  # -0.18219
     assert "it fills at 0.0010 of truth's rate" in flat  # 0.00094, against the claim
+    assert "its P&L error is −0.025 ticks" in flat  # BX queue_none -0.02594, toward zero
+    assert "the four queue models is queue_none's (−0.025), not queue_all's (0.006)" in flat
+    assert (
+        "the four queue models is queue_none's (0.014), not queue_all's (0.003)" in flat
+    )  # 0.01409

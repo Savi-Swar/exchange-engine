@@ -263,14 +263,14 @@ is stated as a multiple of QV (D28). For scale, the mean half-spread is 7.31 tic
 |---|---|---|---|
 | on_touch | 0.088 | [−0.006, 0.219] | 0.123 |
 | on_through | −0.066 | [−0.166, −0.010] | −0.085 |
-| queue_none | −0.026 | [−0.071, −0.002] | −0.015 |
+| queue_none | −0.025 | [−0.071, −0.002] | −0.015 |
 | queue_power2 | −0.007 | [−0.035, 0.011] | 0.041 |
 | queue_prorata | −0.003 | [−0.031, 0.016] | 0.045 |
 | queue_all | 0.006 | [−0.024, 0.024] | 0.048 |
 | l3_fifo | 0.0004 | [−0.0005, 0.0014] | −0.0005 |
 
 **queue_none is closest to the true queue position yet the most pessimistic queue model
-in P&L.** Its 60 s position error is 0.021 of the level, and its P&L error is −0.026
+in P&L.** Its 60 s position error is 0.021 of the level, and its P&L error is −0.025
 ticks (95% interval [−0.071, −0.002]), the only queue model whose interval lies below 0.
 This run does not say why.
 
@@ -295,7 +295,7 @@ The other claims, as scored:
   before the run: it fills only on a print past p, which a regular order at the best
   sees only when a sweep goes through its level.
 - Claim 3 missed: queue_all's interval [−0.024, 0.024] includes 0; and the largest
-  absolute P&L error of the four queue models is queue_none's (−0.026), not queue_all's
+  absolute P&L error of the four queue models is queue_none's (−0.025), not queue_all's
   (0.006).
 - Claim 4 not held (undefined, because QV's interval reaches 0). Observed: l3_fifo's
   precision against truth is 0.993 and its recall 0.987.
@@ -350,7 +350,7 @@ close to QV by construction, as on BX: its rule is close to the front order's.
 |---|---|---|---|
 | on_touch | −0.059 | [−0.100, −0.024] | 0.190 |
 | on_through | 0.079 | [0.055, 0.104] | −0.182 |
-| queue_none | 0.015 | [0.006, 0.022] | −0.041 |
+| queue_none | 0.014 | [0.006, 0.022] | −0.041 |
 | queue_power2 | −0.013 | [−0.021, −0.004] | 0.058 |
 | queue_prorata | −0.006 | [−0.015, 0.003] | 0.064 |
 | queue_all | 0.003 | [−0.007, 0.013] | 0.070 |
@@ -361,7 +361,7 @@ The other claims, as scored:
 - Claim 2 held: on_through's fill rate minus truth's is −0.182 (95% interval [−0.219,
   −0.146]), and it fills at 0.058 of truth's rate.
 - Claim 3 missed: queue_all's interval [−0.007, 0.013] includes 0; and the largest absolute
-  P&L error of the four queue models is queue_none's (0.015), not queue_all's (0.003).
+  P&L error of the four queue models is queue_none's (0.014), not queue_all's (0.003).
 - Claim 4 not held (undefined, because QV's interval does not lie above 0). Observed:
   l3_fifo's precision against truth is 0.938 and its recall 0.943.
 - Claim 5 missed: 36 regular orders were filled first by a hidden trade while a displayed
