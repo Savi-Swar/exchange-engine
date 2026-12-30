@@ -2,9 +2,9 @@
 
 The histogram reports a percentile as the lower edge of the bucket that holds it.
 Above 16 ns a bucket is 1/16 of a power of two wide, so the true value lies in
-[lower, upper) and a reported value can understate it by up to 1/(16 + sub), between
-3.1% and 6.25%. These functions mirror histogram.h line for line; a test pins them to
-its source text and to values the instrument wrote.
+[lower, upper): the true value can be above the reported one by up to 1/(16 + sub)
+of it, between 1/31 (3.2%) and 1/16 (6.25%). These functions mirror histogram.h line
+for line; a test pins them to its source text and to values the instrument wrote.
 """
 
 from __future__ import annotations

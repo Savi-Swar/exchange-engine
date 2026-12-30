@@ -665,7 +665,7 @@ HIST = {
         {"arm": "base", "rtt": {"p99_ns": 1245184}},
     ]
 }
-RES = "are histogram bucket lower edges, up to 6.25% below the true value"
+RES = "are histogram bucket lower edges: the true value can be up to 6.25% above the printed one"
 
 
 def decl(kind="histogram", text="h.percentile(99)", **kw):
@@ -685,7 +685,7 @@ def p99_repo(tmp, readme, decls, entry=None, data=HIST):
     }
     sec = "measured" if "file" in entry else "computed"
     width = {
-        "context": "up to 6.25% below",
+        "context": "up to 6.25% above",
         "number": "6.25",
         "reason": "bucket width",
         "kind": "config",
@@ -759,6 +759,11 @@ def test_a_file_declared_histogram_holds_only_bucket_lower_edges(tmp_path):
     assert any("rows.2.rtt.p99_ns = 327681 is declared histogram" in e for e in errs), errs
     split = [decl(fields=["rows.2.*"], derived=True), decl()]  # an earlier declaration claims it
     assert p99_repo(tmp_path, ok, split, data=bad) == []
+    nested = {"rows": [*HIST["rows"], {"arm": "x", "rtt_ns": {"p99": 327681}}]}  # x_ns.pN form
+    errs = p99_repo(tmp_path, ok, [decl()], data=nested)
+    assert any("rows.2.rtt_ns.p99 = 327681 is declared histogram" in e for e in errs), errs
+    nested["rows"][2]["rtt_ns"]["p99"] = 327680
+    assert p99_repo(tmp_path, ok, [decl()], data=nested) == []
     ratios = {"rows": HIST["rows"], "ratio": {"rtt_p99_ns": [0.65, 0.66]}}  # per-repeat list
     errs = p99_repo(tmp_path, ok, [decl()], data=ratios)
     assert any("ratio.rtt_p99_ns.0 = 0.65 is declared histogram" in e for e in errs), errs

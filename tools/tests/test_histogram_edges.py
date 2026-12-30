@@ -45,8 +45,8 @@ def test_round_trip_and_widths_over_every_bucket():
     for b in range(BUCKETS - 1):
         lo, hi = lower_bound(b), lower_bound(b + 1)
         assert bucket(lo) == b and bucket(hi - 1) == b and hi > lo
-        if b >= 16:  # 1/16 of a power of two: understates by 1/(16 + sub), 3.1% to 6.25%
-            assert 1 / 32 <= (hi - lo) / lo <= 1 / 16
+        if b >= 16:  # 1/16 of a power of two: true value up to 1/(16 + sub) above, 3.2% to 6.25%
+            assert 1 / 31 <= (hi - lo) / lo <= 1 / 16
 
 
 def test_the_cpp_unit_test_values():  # tests/histogram_test.cpp

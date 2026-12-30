@@ -894,8 +894,12 @@ def check_machines(text: str, manifest: dict, repo: Path) -> list[str]:
 PERCENTILE = re.compile(r"(?:^|[._])p(?:50|90|99|999|9999)(?:[._]|$)|_p(?:50|90|99|999)(?:_|$)")
 NS_PERCENTILE = re.compile(r"(?:^|[._])p(?:50|90|99|999|9999)_ns$")
 INSTRUMENTS = ("histogram", "histogram-ticks", "exact", "unknown")
-RESOLUTION = "are histogram bucket lower edges, up to 6.25% below the true value"
-RESOLUTION_MAYBE = "may be histogram bucket lower edges, up to 6.25% below the true value"
+RESOLUTION = (
+    "are histogram bucket lower edges: the true value can be up to 6.25% above the printed one"
+)
+RESOLUTION_MAYBE = (
+    "may be histogram bucket lower edges: the true value can be up to 6.25% above the printed one"
+)
 
 
 def instrument_of(decls: list, f: str, p: str) -> dict | None:
@@ -937,8 +941,9 @@ def check_instruments(text: str, manifest: dict, repo: Path) -> list[str]:
     checked: every ns percentile in it is a bucket lower edge, as LatencyHistogram
     reports. A figure on a histogram (or histogram-ticks) field must be printed from the
     bucket's edge (a lower_edge / upper_edge operator on that read) or stand in a README
-    section that states the resolution ("... are histogram bucket lower edges, up to
-    6.25% below the true value"); on an unknown field, the section says they "may be"."""
+    section that states the resolution ("... are histogram bucket lower edges: the true
+    value can be up to 6.25% above the printed one"); on an unknown field, the section
+    says they "may be"."""
     errs: list[str] = []
     decls = manifest.get("instruments", [])
     for d in decls:
@@ -1032,8 +1037,8 @@ def check_instruments(text: str, manifest: dict, repo: Path) -> list[str]:
             errs.append(
                 f"{e['number']!r} in {e['context']!r} reads histogram percentiles: print it from "
                 f"the bucket edge (lower_edge/upper_edge) or state in its section that they "
-                f"{'may be' if RESOLUTION_MAYBE in need else 'are'} histogram bucket lower edges, "
-                "up to 6.25% below the true value"
+                f"{'may be' if RESOLUTION_MAYBE in need else 'are'} histogram bucket lower edges: "
+                "the true value can be up to 6.25% above the printed one"
             )
     return errs
 

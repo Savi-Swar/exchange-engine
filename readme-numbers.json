@@ -31048,11 +31048,11 @@
   "reason": "the outcome section of the prediction, written after the run"
  },
  {
-  "context": "lower edges, up to 6.25% below the true value",
+  "context": "the true value can be up to 6.25% above the printed one",
   "number": "6.25",
   "file": "src/exchange/histogram.h",
   "quote": "16 sub-buckets per // power of two, so values are resolved to within 6.25%",
-  "reason": "the histogram's bucket width: 16 sub-buckets per power of two, so a bucket's lower edge is at most 1/16 below any value in it; histogram_edges pins the formula to this header"
+  "reason": "the histogram's bucket width: 16 sub-buckets per power of two, so a bucket is at most 1/16 of its lower edge wide and the true value at most 6.25% above the printed lower edge; histogram_edges pins the formula to this header"
  }
  ],
  "instruments": [

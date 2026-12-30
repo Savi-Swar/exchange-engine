@@ -21,7 +21,7 @@ leader kills, and shards on Kubernetes.
 
 Misses stay in the table, marked in their rows: 5 rows say **not met**, one says **not reachable**, six report a pre-registered claim missed (tick to trade twice, Raft log files, websocket fan-out, the book against Liquibook, and ten shards: the first run's RTT p99 is given against a predicted 2 ms, and the scored rerun of 2026-12-25 is **MISSED**), and one says **not decided** (the sleep-paced gRPC client, 2026-12-27). The rows under "Platform and services" keep their earlier order and wording.
 
-In this table, every RTT and response-time percentile taken from the load generator's histogram, and the in-process matching and tick-to-trade per-message percentiles, are histogram bucket lower edges, up to 6.25% below the true value, except in the replicated-order-entry row, which prints bucket upper edges.
+In this table, every RTT and response-time percentile taken from the load generator's histogram, and the in-process matching and tick-to-trade per-message percentiles, are histogram bucket lower edges: the true value can be up to 6.25% above the printed one. The replicated-order-entry row is the exception: it prints bucket upper edges.
 
 | | Result |
 |---|---|
@@ -100,7 +100,7 @@ literal such as a target with the reason it is not a measurement); CI runs
 
 ### Tick to trade on the BX day: ITCH 5.0 over loopback UDP (2026-12-24)
 
-The per-message percentiles in this section are histogram bucket lower edges, up to 6.25% below the true value (the histogram counts TSC ticks, converted to ns afterwards); the per-stage percentiles are exact.
+The per-message percentiles in this section are histogram bucket lower edges: the true value can be up to 6.25% above the printed one (the histogram counts TSC ticks, converted to ns afterwards); the per-stage percentiles are exact.
 
 **Claims 1, 2 and 4 held in both order groups; claim 3 (the ring's cost over inline)
 missed in both**, on its p99 ratio. One pre-registered run: an AMD EPYC 7763
@@ -184,7 +184,7 @@ dispatches only.
 
 ### Tick to trade, prediction 3: a changed ring arm, send moved to a third thread (2026-12-29)
 
-The per-message percentiles in this section are histogram bucket lower edges, up to 6.25% below the true value (the histogram counts TSC ticks, converted to ns afterwards); the per-stage percentiles are exact.
+The per-message percentiles in this section are histogram bucket lower edges: the true value can be up to 6.25% above the printed one (the histogram counts TSC ticks, converted to ns afterwards); the per-stage percentiles are exact.
 
 **Primary not held: claim 5 missed.** Claim 5 (the send queue's p99 between 20 µs and
 300 µs) missed over its 300 µs edge in both order groups: p99 2.34 ms (inline first) and
@@ -488,7 +488,7 @@ measured in the same job, in alternating processes (ABBA, one book per process, 
 
 ### A real day: Nasdaq BX, 2019-12-30
 
-The load generator's RTT percentiles and the in-process replay percentiles in this section are histogram bucket lower edges, up to 6.25% below the true value.
+The load generator's RTT percentiles and the in-process replay percentiles in this section are histogram bucket lower edges: the true value can be up to 6.25% above the printed one.
 
 The day's order flow for 24 stocks from Nasdaq's BX TotalView-ITCH file, converted
 by `exchange_tools.itch` (DESIGN.md 5.6) into 4,811,565 records, against the same
@@ -626,7 +626,7 @@ near-linear scaling is not; one shard per machine is the run that would settle i
 
 ### Ten shards, one per runner
 
-The load generator's RTT percentiles in this section are histogram bucket lower edges, up to 6.25% below the true value; the diagnosis run's percentiles are exact.
+The load generator's RTT percentiles in this section are histogram bucket lower edges: the true value can be up to 6.25% above the printed one; the diagnosis run's percentiles are exact.
 
 The run the paragraph above asks for: one shard per machine, on 10 GitHub runners of 4 vCPUs each (10 runners of 5 CPU models), each with its own load generator on loopback (binary order entry, the tick client, one shard thread). Every load generator sent message 0 at one wall-clock instant; NTP put every runner's clock within 4.1 µs, its last correction within 81 µs. A round's aggregate is every answer divided by one window, from that instant to the last answer on any runner, never a sum of cells timed apart. Predicted first (`bench/predictions/2026-12-18-ten-shards.md`, 3 of 5 claims held); result: [`bench/results/ten-shards-gha-50549981570.json`](bench/results/ten-shards-gha-50549981570.json).
 
@@ -671,7 +671,7 @@ Limits: each load generator shares its runner's 4 vCPUs with its shard and reach
 
 ### Three shards over gRPC, one per runner
 
-The load generator's RTT and response-time percentiles in this section are histogram bucket lower edges, up to 6.25% below the true value.
+The load generator's RTT and response-time percentiles in this section are histogram bucket lower edges: the true value can be up to 6.25% above the printed one.
 
 The roadmap's gRPC row on the ten-shard harness: 3 GitHub runners of 4 vCPUs each, all three an AMD EPYC 9V45, each running one unreplicated shard (8 symbols) and a load generator on gRPC's callback API over loopback (one connection, sleeping pacers). The latency figures leave out the first 30,000 answers of each round; the answered rates count every message. Five rounds of 20 s at 50,000 orders/s per shard started on one wall-clock instant, a fresh shard for each. Predicted first (`bench/predictions/2026-12-20-grpc-shards.md`, 4 of 5 claims held; the fifth scores only CPU models the probes had seen, and none came up); result: [`bench/results/grpc-shards-gha-50693803425.json`](bench/results/grpc-shards-gha-50693803425.json).
 
@@ -694,7 +694,7 @@ Limits: every load generator ran on its shard's own runner, sharing its 4 vCPUs,
 
 ### End to end over gRPC
 
-The load generator's RTT and response-time percentiles in this section are histogram bucket lower edges, up to 6.25% below the true value.
+The load generator's RTT and response-time percentiles in this section are histogram bucket lower edges: the true value can be up to 6.25% above the printed one.
 
 Three shard processes plus the load generator on one machine. The table is
 generated by `uv run e2e` from `bench/results/e2e-*.json`; after each run every
@@ -1058,7 +1058,7 @@ never rose:
 
 ### Across two hosts: two GitHub runners over WireGuard
 
-The load generator's RTT percentiles in this section are histogram bucket lower edges, up to 6.25% below the true value; the per-order trace's percentiles and the tunnel ping medians are exact.
+The load generator's RTT percentiles in this section are histogram bucket lower edges: the true value can be up to 6.25% above the printed one; the per-order trace's percentiles and the tunnel ping medians are exact.
 
 Every other end-to-end number here has the client and the shards on one machine.
 Hosted GitHub runners cannot reach each other over TCP, but a UDP hole punch
@@ -1178,7 +1178,7 @@ all written before the timeout.
 
 ### Handoff: ring vs mutex (in process, no gRPC)
 
-The RTT and response-time percentiles in this section, from the handoff benchmark's and the load generator's histograms, are histogram bucket lower edges, up to 6.25% below the true value.
+The RTT and response-time percentiles in this section, from the handoff benchmark's and the load generator's histograms, are histogram bucket lower edges: the true value can be up to 6.25% above the printed one.
 
 The server hands each order to the engine under one mutex: a gRPC handler
 thread takes the lock, matches, copies the events out and unlocks (DESIGN.md,
@@ -1323,7 +1323,7 @@ Mac run unchanged.
 
 ### Kubernetes (kind, local)
 
-The load generator's RTT and response-time percentiles in this section are histogram bucket lower edges, up to 6.25% below the true value.
+The load generator's RTT and response-time percentiles in this section are histogram bucket lower edges: the true value can be up to 6.25% above the printed one.
 
 Validated on Docker Desktop + kind: the StatefulSet of shard pods with gRPC
 readiness probes comes up, the load generator on the host reaches every shard
@@ -1491,7 +1491,7 @@ a committed run yet. Method and the controller design: [DESIGN.md](DESIGN.md) se
 
 ### Auction service (real-time bidding)
 
-The auction load generator's RTT and response-time percentiles in this section are histogram bucket lower edges, up to 6.25% below the true value.
+The auction load generator's RTT and response-time percentiles in this section are histogram bucket lower edges: the true value can be up to 6.25% above the printed one.
 
 `auction_server` fans each impression out to registered bidders under one
 deadline (`tmax`), excludes bidders that miss it, opens a circuit breaker on a
@@ -1706,7 +1706,7 @@ CPU cost lowered p99 to 4.1 ms at best, at 100 orders/s). The websocket gateway'
 pre-registered run on 8 runners **MISSED** on 2026-12-25, with no runner under 2 ms (the last
 paragraphs of this section).
 
-The market-data fan-out percentiles in this section that md_fanout takes from its histograms (delivery latency, skew and order RTT, over gRPC, UDP and websockets) are histogram bucket lower edges, up to 6.25% below the true value.
+The market-data fan-out percentiles in this section that md_fanout takes from its histograms (delivery latency, skew and order RTT, over gRPC, UDP and websockets) are histogram bucket lower edges: the true value can be up to 6.25% above the printed one.
 
 gRPC fan-out misses the roadmap target (1,000 subscribers at p99 under 2 ms) by
 far. On one 4-vCPU GitHub Actions runner holding the shard, the order sender and
@@ -2254,7 +2254,7 @@ add up across runners rather than one cluster's wall time. Status:
 
 ### Binary order entry on a replicated shard
 
-The load generator's RTT and response-time percentiles in this section are histogram bucket lower edges, up to 6.25% below the true value.
+The load generator's RTT and response-time percentiles in this section are histogram bucket lower edges: the true value can be up to 6.25% above the printed one.
 
 **Failover with a pipelined binary client, on 4 runners of 3 CPU models.** Each run
 was 3-replica Raft: local processes, fsync off, a 5 ms tick. A client offered 5,000
@@ -2434,7 +2434,7 @@ Kubernetes on kind: see [k8s/README.md](k8s/README.md).
 
 ## Limits
 
-The replay benchmark's, the load generator's and md_fanout's latency percentiles are histogram bucket lower edges, up to 6.25% below the true value, unless a section prints a bucket's edge or says a percentile is exact.
+The replay benchmark's, the load generator's and md_fanout's latency percentiles are histogram bucket lower edges: the true value can be up to 6.25% above the printed one. A section that prints a bucket's edge, or says a percentile is exact, says so where it does.
 
 - Fill estimators: one day of one venue (Nasdaq BX, 2019-12-30) and one run. 15 of the
   50 stocks have under 10 truth fills and 5 have none. QV's interval reaches 0: no
