@@ -29,6 +29,14 @@ RESULT = {
 }
 
 
+FIXTURE_INSTRUMENT = {
+    "files": ["bench/results/r.json"],
+    "instrument": "exact",
+    "chain": "a test fixture's numbers",
+    "producer": [{"file": "site.py", "text": "X = 1"}],
+}
+
+
 def make_repo(tmp: Path, readme: str, manifest: dict, files: dict | None = None) -> list[str]:
     (tmp / "bench" / "results").mkdir(parents=True, exist_ok=True)
     (tmp / "README.md").write_text(readme)
@@ -37,6 +45,7 @@ def make_repo(tmp: Path, readme: str, manifest: dict, files: dict | None = None)
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(content if isinstance(content, str) else json.dumps(content))
     manifest.setdefault("unsourced_literal_ceiling", unsourced(manifest))
+    manifest.setdefault("instruments", [FIXTURE_INSTRUMENT])  # r.json's p99s: a fixture
     (tmp / "readme-numbers.json").write_text(json.dumps(manifest))
     (tmp / "site.py").write_text("X = 1\n")
     if "quoted" in manifest:  # quoted files must be tracked by git
@@ -177,6 +186,90 @@ def test_each_works_an_expression_out_per_kept_item(tmp_path):
         ev({"field": "orders"}, tmp_path, runs)
     with pytest.raises(KeyError):
         ev({**base, "each": {"field": "seconds"}}, tmp_path, runs)
+
+
+PAIRED = {
+    "runners": [
+        {
+            "rows": [
+                {"pair": 0, "arm": "base", "p99": 1245184},
+                {"pair": 0, "arm": "change", "p99": 278528},
+                {"pair": 1, "arm": "change", "p99": 262144},
+                {"pair": 1, "arm": "base", "p99": 1310720},
+            ]
+        },
+        {
+            "rows": [
+                {"pair": 0, "arm": "base", "p99": 1507328},
+                {"pair": 0, "arm": "change", "p99": 327680},
+            ]
+        },
+    ]
+}
+PAIR = {"by": ["pair"], "side": "arm", "sides": ["base", "change"]}
+
+
+def side(s):
+    return {"field": "p99", "side": s}
+
+
+def test_pairs_are_grouped_per_list_and_key_and_read_by_side(tmp_path):
+    gain = {"op": "div", "args": [side("base"), side("change")]}
+    node = {
+        "op": "min",
+        "args": [{"file": "r.json", "path": "runners.*.rows.*"}],
+        "pair": PAIR,
+        "each": gain,
+    }
+    assert (
+        ev(node, tmp_path, PAIRED) == 1245184 / 278528
+    )  # runner 0 pair 0; runner 1 pair 0 is its own pair
+    assert ev({**node, "op": "count"}, tmp_path, PAIRED) == 3
+    (tmp_path / "r.json").write_text(json.dumps(PAIRED))
+    reads = evaluate(node, tmp_path)[1]
+    assert ("r.json", "runners.1.rows.1.p99") in reads and len(reads) == 6
+    with pytest.raises(ValueError, match="exactly when"):
+        ev({**node, "each": {"field": "p99"}}, tmp_path, PAIRED)
+    with pytest.raises(ValueError, match="needs 'each'"):
+        ev({"op": "count", "args": node["args"], "pair": PAIR}, tmp_path, PAIRED)
+
+
+def test_a_pair_missing_a_side_or_with_two_of_one_is_an_error(tmp_path):
+    node = {"op": "min", "args": [{"file": "r.json", "path": "runners.0.rows.*"}], "pair": PAIR}
+    node["each"] = side("base")
+    lone = {"runners": [{"rows": PAIRED["runners"][0]["rows"][:3]}]}
+    with pytest.raises(ValueError, match="lacks"):
+        ev(node, tmp_path, lone)
+    twice = {
+        "runners": [{"rows": [*lone["runners"][0]["rows"], {"pair": 1, "arm": "change", "p99": 1}]}]
+    }
+    with pytest.raises(ValueError, match="two 'change'"):
+        ev(node, tmp_path, twice)
+    odd = {"runners": [{"rows": [{"pair": 0, "arm": "echo", "p99": 1}]}]}
+    with pytest.raises(ValueError, match="not one of"):
+        ev(node, tmp_path, odd)
+
+
+def test_edge_operators_give_the_bucket_edges_of_a_reported_percentile(tmp_path):
+    up = {"op": "upper_edge", "args": [{"file": "r.json", "path": "v"}]}
+    assert ev(up, tmp_path, {"v": 327680}) == 344064
+    assert ev(up, tmp_path, {"v": 327680.0}) == 344064
+    assert ev({**up, "op": "lower_edge"}, tmp_path, {"v": 327680}) == 327680
+    with pytest.raises(ValueError, match="not a bucket lower edge"):
+        ev(up, tmp_path, {"v": 327681})
+    with pytest.raises(ValueError, match="one scalar arg"):
+        ev({"op": "upper_edge", "args": [{"file": "r.json", "path": "w"}]}, tmp_path, {"w": [1, 2]})
+    worst = {"op": "div", "args": [{"op": "lower_edge", "args": [side("base")]}]}
+    worst["args"].append({"op": "upper_edge", "args": [side("change")]})
+    node = {
+        "op": "min",
+        "args": [{"file": "r.json", "path": "runners.*.rows.*"}],
+        "pair": PAIR,
+        "each": worst,
+    }
+    assert (
+        ev(node, tmp_path, PAIRED) == 1245184 / 294912
+    )  # 4.22x, not the 4.47x the lower edges give
 
 
 # -- computed entries ----------------------------------------------------------
@@ -560,3 +653,155 @@ def test_the_literal_table_flags_a_number_found_in_a_result_the_paragraph_reads(
     rows = table.splitlines()[2:]
     assert "| config | 4 | yes (r.json) |" in rows[0]
     assert "| config | 7 |  |" in rows[1]
+
+
+# -- percentile instruments --------------------------------------------------------
+
+LG = "src/loadgen.cpp"
+LG_SRC = "out << h.percentile(99);\nexact = nearest_rank(v, 9900);\n"
+HIST = {
+    "rows": [
+        {"arm": "change", "rtt": {"p99_ns": 327680}},
+        {"arm": "base", "rtt": {"p99_ns": 1245184}},
+    ]
+}
+RES = "are histogram bucket lower edges: the true value can be up to 6.25% above the printed one"
+
+
+def decl(kind="histogram", text="h.percentile(99)", **kw):
+    d = {"files": ["bench/results/h.json"], "instrument": kind, "chain": "loadgen histogram"}
+    d["producer"] = [{"file": LG, "text": text}]
+    return {**d, **kw}
+
+
+def p99_repo(tmp, readme, decls, entry=None, data=HIST):
+    entry = entry or {
+        "context": "p99 0.328 ms",
+        "number": "0.328",
+        "file": "bench/results/h.json",
+        "path": "rows.0.rtt.p99_ns",
+        "scale": 1e-6,
+        "favourable": "low",
+    }
+    sec = "measured" if "file" in entry else "computed"
+    width = {
+        "context": "up to 6.25% above",
+        "number": "6.25",
+        "reason": "bucket width",
+        "kind": "config",
+    }
+    m = {sec: [entry], "instruments": decls, "literal": [width] if "6.25" in readme else []}
+    files = {"bench/results/h.json": data, LG: LG_SRC}
+    return make_repo(tmp, readme, m, files)
+
+
+def test_a_percentile_figure_needs_an_instrument_declaration(tmp_path):
+    errs = p99_repo(tmp_path, f"## A\n\nRTT p99s here {RES}.\n\np99 0.328 ms\n", [])
+    assert any("has no instruments declaration" in e for e in errs), errs
+    assert p99_repo(tmp_path, f"## A\n\nRTT p99s here {RES}.\n\np99 0.328 ms\n", [decl()]) == []
+
+
+def test_a_histogram_figure_needs_the_resolution_in_its_section_or_an_edge(tmp_path):
+    errs = p99_repo(tmp_path, f"## A\n\nRTT p99s here {RES}.\n\n## B\n\np99 0.328 ms\n", [decl()])
+    assert any("print it from the bucket edge" in e for e in errs), errs
+    up = {
+        "op": "upper_edge",
+        "args": [{"file": "bench/results/h.json", "path": "rows.0.rtt.p99_ns"}],
+    }
+    edge = {
+        "context": "p99 0.345 ms",
+        "number": "0.345",
+        "compute": up,
+        "scale": 1e-6,
+        "favourable": "low",
+    }
+    assert p99_repo(tmp_path, "## B\n\np99 0.345 ms\n", [decl()], edge) == []
+    exact = decl("exact", text="nearest_rank(v, 9900)")
+    assert p99_repo(tmp_path, "## B\n\np99 0.328 ms\n", [exact]) == []
+
+
+def test_an_unknown_instrument_needs_may_be(tmp_path):
+    unk = {
+        "files": ["bench/results/h.json"],
+        "instrument": "unknown",
+        "chain": "no committed writer",
+    }
+    errs = p99_repo(tmp_path, f"## A\n\nRTT p99s {RES}.\n\np99 0.328 ms\n", [unk])
+    assert any("may be" in e for e in errs), errs
+    assert (
+        p99_repo(
+            tmp_path,
+            f"## A\n\nRTT p99s may be {RES.removeprefix('are ')}.\n\np99 0.328 ms\n",
+            [unk],
+        )
+        == []
+    )
+
+
+def test_declarations_cite_real_code(tmp_path):
+    ok = f"## A\n\nRTT p99s {RES}.\n\np99 0.328 ms\n"
+    errs = p99_repo(tmp_path, ok, [decl(text="h.percentile(50)")])
+    assert any("is not in src/loadgen.cpp" in e for e in errs), errs
+    errs = p99_repo(tmp_path, ok, [decl(producer=[{"file": "src/nope.cpp", "text": "x"}])])
+    assert any("does not exist" in e for e in errs), errs
+    errs = p99_repo(tmp_path, ok, [decl(text="nearest_rank(v, 9900)")])
+    assert any("must cite a LatencyHistogram percentile() call" in e for e in errs), errs
+    errs = p99_repo(tmp_path, ok, [decl(chain="")])
+    assert any("needs a 'chain'" in e for e in errs), errs
+    errs = p99_repo(tmp_path, ok, [decl("guess")])
+    assert any("is not one of" in e for e in errs), errs
+
+
+def test_a_file_declared_histogram_holds_only_bucket_lower_edges(tmp_path):
+    ok = f"## A\n\nRTT p99s {RES}.\n\np99 0.328 ms\n"
+    bad = {"rows": [*HIST["rows"], {"arm": "x", "rtt": {"p99_ns": 327681}}]}
+    errs = p99_repo(tmp_path, ok, [decl()], data=bad)
+    assert any("rows.2.rtt.p99_ns = 327681 is declared histogram" in e for e in errs), errs
+    split = [decl(fields=["rows.2.*"], derived=True), decl()]  # an earlier declaration claims it
+    assert p99_repo(tmp_path, ok, split, data=bad) == []
+    nested = {"rows": [*HIST["rows"], {"arm": "x", "rtt_ns": {"p99": 327681}}]}  # x_ns.pN form
+    errs = p99_repo(tmp_path, ok, [decl()], data=nested)
+    assert any("rows.2.rtt_ns.p99 = 327681 is declared histogram" in e for e in errs), errs
+    nested["rows"][2]["rtt_ns"]["p99"] = 327680
+    assert p99_repo(tmp_path, ok, [decl()], data=nested) == []
+    nested["rows"][2]["rtt_ms"] = {"p99": 0.328}  # not ns-keyed: no grid to check against
+    assert p99_repo(tmp_path, ok, [decl()], data=nested) == []
+    ratios = {"rows": HIST["rows"], "ratio": {"rtt_p99_ns": [0.65, 0.66]}}  # per-repeat list
+    errs = p99_repo(tmp_path, ok, [decl()], data=ratios)
+    assert any("ratio.rtt_p99_ns.0 = 0.65 is declared histogram" in e for e in errs), errs
+    assert p99_repo(tmp_path, ok, [decl("exact", text="nearest_rank(v, 9900)")], data=bad) == []
+
+
+def test_a_file_declared_exact_whose_values_are_all_bucket_edges_is_flagged(tmp_path):
+    ok = "## A\n\np99 0.328 ms\n"
+    edges = {"rows": [{"rtt": {"p99_ns": 327680}} for _ in range(20)]}
+    exact = decl("exact", text="nearest_rank(v, 9900)")
+    errs = p99_repo(tmp_path, ok, [exact], data=edges)
+    assert any("declared exact, but all 20" in e for e in errs), errs
+    edges["rows"][3]["rtt"]["p99_ns"] = 327681  # one value off the bucket grid
+    assert p99_repo(tmp_path, ok, [exact], data=edges) == []
+
+
+def test_a_list_of_cpu_models_counts_every_model_it_names(tmp_path):
+    """A record keeping its CPUs only as a list (`cpu_models`: one per job) gives every
+    listed model to the figures under it, so a paragraph citing it needs a label."""
+    from exchange_tools.readme_check import all_cpus, cpu_models_at
+
+    jobs = {"cpu_models": ["Xeon 8370C", "EPYC 7763"], "attribution": {"share": 0.4}}
+    assert cpu_models_at(jobs, "attribution.share") == {"Xeon 8370C", "EPYC 7763"}
+    assert all_cpus({"runs": [jobs]}) == {"Xeon 8370C", "EPYC 7763"}
+    assert cpu_models_at({"cpu_model": ["A", "A"], "x": 1}, "x") == {"A"}
+    assert cpu_models_at({"models": ["A", 3], "x": 1}, "x") == set()  # not a list of names
+    files = {"bench/results/a.json": jobs}
+    m = {
+        "measured": [
+            {
+                "context": "a share of 0.4",
+                "number": "0.4",
+                "file": "bench/results/a.json",
+                "path": "attribution.share",
+            }
+        ]
+    }
+    errs = make_repo(tmp_path, "## A\n\nThe split was a share of 0.4.\n", m, files)
+    assert any("different CPU models without a label" in e for e in errs), errs
