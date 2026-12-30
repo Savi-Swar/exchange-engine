@@ -10,7 +10,7 @@
 //   8   A4  match(): no self-trade comparison
 //   16  A5  EventSink::drop: stamp the seq, keep no event (set on the timed path only)
 //   32  A6  the id index is h2h::DirectIdMap (a vector indexed by id) instead of IdMap
-//   64  A7  (harness only) BookConfig::initial_orders 1024 instead of 65536
+//   64  A7  (harness only) BookConfig::initial_orders and initial_ids 1024 (ids: default now)
 //   128 A8  IdMap::prefetch / OrderBook::prefetch_id, called by the harness 8 ops ahead
 #pragma once
 

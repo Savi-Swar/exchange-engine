@@ -49,7 +49,7 @@ class OrderBook {
         cfg_(cfg),
         bids_(Side::Buy, cfg),
         asks_(Side::Sell, cfg),
-        ids_(cfg.initial_orders),
+        ids_(cfg.initial_ids),
         history_(cfg.id_history) {
     pool_.reserve(cfg.initial_orders);
   }
