@@ -5,9 +5,14 @@
 Every number on the page comes from a JSON file in bench/results/; each section
 names its run's commit where the JSON records one, the machine and the load
 average; nothing is typed in.
-Sections: in-process matching benchmark, end to end over gRPC, replicated
-shard chaos run, budget pacing, bot competition leaderboard (when a
-compete-*.json exists). Missing inputs produce an honest "not recorded yet".
+Sections: in-process matching benchmark, end to end over gRPC, the scored
+failover rows and the earlier chaos runs, budget pacing, auction service, bot
+competition. Missing inputs produce an honest "not recorded yet".
+
+Each section shows the newest committed result of each kind it covers (KINDS),
+picked by the time or GitHub Actions run id the file itself records, never by
+file name; the file is named on the page (`<code class="src" data-kind=...>`), and
+older files of the kind are listed as earlier runs.
 """
 
 from __future__ import annotations
@@ -16,6 +21,9 @@ import argparse
 import html
 import json
 import statistics
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 
 try:
@@ -53,7 +61,7 @@ FAILOVER_TARGET_MS = 100
 # Runs whose numbers include a known defect fixed later, keyed by commit prefix.
 COMMIT_NOTES = {
     "aa1c7e3": "built before the risk-layer fix (commit 7971e42), so the slower risk "
-    "layer is inside these numbers; not rerun yet",
+    "layer is inside these numbers",
 }
 
 
@@ -82,6 +90,139 @@ def load_all(results: Path, prefix: str) -> list[dict]:
     return out
 
 
+@dataclass(frozen=True)
+class Kind:
+    """A family of committed results that answer the same question. `by` says which
+    recorded field orders them: "date", the run's own UTC time (`timestamp_utc`, `utc`,
+    or the earliest `machine_before.time` of its rows), or "run", its GitHub Actions run
+    id (`run`, `run_id`, the largest run of its `runners`, or of its `dispatches`)."""
+
+    what: str
+    prefixes: tuple[str, ...] = ()
+    by: str = "date"
+    match: Callable[[dict], bool] | None = None  # a content test, for kinds not named by prefix
+
+
+KINDS: dict[str, Kind] = {
+    "bench": Kind("in-process matching benchmark", by="date", match=lambda d: "books" in d),
+    "scale": Kind("in-process scale study", ("scale-",)),
+    "scaling": Kind("scored one-shard-per-runner scaling run", ("scaling-score-",), by="run"),
+    "ten-shards": Kind("ten-shards rounds (exploratory points)", ("ten-shards-gha-",), by="run"),
+    "e2e-grpc": Kind(
+        "the 3-shard cell over gRPC, client and shards on one Apple M4",
+        ("e2e-", "m4-3shard-grpc-"),
+    ),
+    "failover-row": Kind("scored failover row", ("failover-row-score-",), by="run"),
+    "failover-ab": Kind("scored failover fsync A/B", ("failover-ab-score-",), by="run"),
+    "failover-floor": Kind("scored shared-disk floor run", ("failover-floor-score-",), by="run"),
+    "chaos": Kind("single-machine chaos run", ("chaos-",)),
+    "auction-1m": Kind(
+        "scored 1M auctions/s run over binary entry", ("eba1-auction-1m-",), by="run"
+    ),
+    "auction-ceiling": Kind("auction ceiling by layer", ("ceiling-auction-gha-",), by="run"),
+    "auction-callback": Kind(
+        "auction gRPC callback-server A/B", ("callback-auction-ab-gha-",), by="run"
+    ),
+    "compete-week": Kind("scored competition week", ("week100m-score-gha-",), by="run"),
+    "compete-diag": Kind("competition diagnosis run", ("compete-diag-",), by="run"),
+}
+
+
+def probe(d: object, k: str) -> object:
+    """d[k] if d is an object holding k, else None: an ordering probe, not a rendered value
+    (a missing field read with .get is what the site tests treat as a rendering bug)."""
+    return d[k] if isinstance(d, dict) and k in d else None
+
+
+def recorded_utc(d: dict) -> datetime | None:
+    """The UTC time the result records for its run, or None."""
+    for k in ("timestamp_utc", "utc"):
+        if k in d and isinstance(d[k], str):
+            t = datetime.fromisoformat(d[k])
+            return t if t.tzinfo else t.replace(tzinfo=UTC)
+    rows = probe(d, "rows")
+    times = [
+        t
+        for r in (rows if isinstance(rows, list) else [])
+        if isinstance(t := probe(probe(r, "machine_before"), "time"), str)
+    ]
+    if times:
+        return min(datetime.fromisoformat(t) for t in times)
+    return None
+
+
+def recorded_run(d: dict) -> int | None:
+    """The GitHub Actions run id the result records (the largest, for several), or None."""
+    for k in ("run", "run_id"):
+        if k in d and str(d[k]).isdigit():
+            return int(d[k])
+    runners = probe(d, "runners") or []
+    if isinstance(runners, dict):
+        runners = list(runners.values())
+    ids = [int(r["run"]) for r in runners if str(probe(r, "run")).isdigit()]
+    ids += [int(x) for x in probe(d, "dispatches") or [] if str(x).isdigit()]
+    return max(ids) if ids else None
+
+
+def of_kind(results: Path, kind: str) -> list[dict]:
+    """Every committed result of a kind, oldest first by its recorded field. A file of
+    the kind that records no such field is an error, not a silent skip."""
+    k = KINDS[kind]
+    if k.match:
+        files = sorted(results.glob("*.json"))
+    else:
+        files = sorted(p for pre in k.prefixes for p in results.glob(f"{pre}*.json"))
+    out = []
+    for p in files:
+        try:
+            d = json.loads(p.read_text())
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(d, dict) or (k.match and not k.match(d)):
+            continue
+        key = recorded_utc(d) if k.by == "date" else recorded_run(d)
+        if key is None:
+            raise ValueError(f"{p.name}: no recorded {k.by} to order the {kind} kind by")
+        d["_file"], d["_key"] = p.name, key
+        out.append(d)
+    return sorted(out, key=lambda d: d["_key"])
+
+
+def newest(results: Path, kind: str) -> dict | None:
+    runs = of_kind(results, kind)
+    return runs[-1] if runs else None
+
+
+def when(d: dict) -> str:
+    k = d["_key"]
+    return k.strftime("%Y-%m-%d %H:%M UTC") if isinstance(k, datetime) else f"run {k}"
+
+
+def src(d: dict, kind: str) -> str:
+    """The file a section shows, named on the page: the newest of its kind."""
+    return f'<code class="src" data-kind="{esc(kind)}">{esc(d["_file"])}</code>'
+
+
+def earlier(results: Path, kind: str) -> str:
+    """Older files of a kind, named, so a reader can find them; their figures are not shown."""
+    old = of_kind(results, kind)[:-1]
+    if not old:
+        return ""
+    names = ", ".join(
+        f'<code class="src-earlier">{esc(d["_file"])}</code> ({esc(when(d))})'
+        for d in reversed(old)
+    )
+    return f'<p class="meta">Earlier results of this kind, newest first: {names}.</p>'
+
+
+def present(d: dict, fields: list[tuple[str, str, Callable[[object], str]]]) -> str:
+    """'label value' for each field the file has; a missing field is left out, never
+    rendered as None."""
+    return ", ".join(
+        f"{label} {fmt(d[k])}".strip() for k, label, fmt in fields if k in d and d[k] is not None
+    )
+
+
 def load_flag(load: float | None, cores: int | None) -> str:
     if load is None:
         return ""
@@ -92,10 +233,9 @@ def load_flag(load: float | None, cores: int | None) -> str:
 
 
 def section_bench(results: Path) -> str:
-    runs = [d for d in load_all(results, "2026-") + load_all(results, "20") if "books" in d]
-    if not runs:
+    d = newest(results, "bench")
+    if d is None:
         return "<p>No in-process benchmark recorded yet.</p>"
-    d = runs[-1]
     m = d.get("machine", {})
     rows = []
     for book, b in d["books"].items():
@@ -111,18 +251,76 @@ def section_bench(results: Path) -> str:
         f'<p class="meta">{esc(d.get("timestamp_utc", ""))}, commit <code>{esc(str(d.get("commit", ""))[:7])}</code>, '
         f"{esc(m.get('cpu', ''))} ({m.get('cores', '?')} cores), {load_flag(m.get('load_avg_1m'), m.get('cores'))}. "
         f"Input {esc(inp.get('name', ''))}: {fmt_int(inp.get('messages', 0))} messages, {esc(inp.get('kind', ''))}. "
-        f"Median of {d.get('repeat', '?')} runs; the noise column is half the max-min spread.</p>"
+        f"Median of {d.get('repeat', '?')} runs; the noise column is half the max-min spread. "
+        f"Source {src(d, 'bench')}.</p>"
         "<table><tr><th>Book</th><th>msgs/s (median)</th><th>Noise</th><th>p50</th><th>p99</th><th>p99.9</th><th>Replay identical</th></tr>"
         + "".join(rows)
         + "</table>"
+        + earlier(results, "bench")
     )
 
 
 def section_e2e(results: Path) -> str:
-    runs = load_all(results, "e2e-")
-    if not runs:
+    d = newest(results, "e2e-grpc")
+    if d is None:
         return "<p>No end-to-end run recorded yet.</p>"
-    d = runs[-1]
+    body = e2e_rows_html(d) if "rows" in d else e2e_summary_html(d)
+    return body + earlier(results, "e2e-grpc")
+
+
+def e2e_rows_html(d: dict) -> str:
+    """A 3-shard harness result (scripts/m4_3shard.py and its scored variants): one row
+    per run, each client and arm, kept or voided as the file records."""
+    rows = sorted(d["rows"], key=lambda r: (r["client"], r["arm"], r.get("block", 0), r["run"]))
+    has_resp = any("response_time" in r["loadgen"] for r in rows)
+    has_void = any("void" in r for r in rows)
+    trs = []
+    for r in rows:
+        lg = r["loadgen"]
+        logs = r.get("logs_replay_identical")
+        logs_s = f"{sum(bool(x) for x in logs)}/{len(logs)}" if isinstance(logs, list) else "n/a"
+        resp = f"<td>{fmt_ns(lg['response_time']['p99_ns'])}</td>" if has_resp else ""
+        void = f"<td>{'voided' if r.get('void') else 'kept'}</td>" if has_void else ""
+        trs.append(
+            f"<tr><td>{esc(r['client'])}</td><td>{esc(r['arm'])}</td><td>{r.get('block', r['run'])}</td>"
+            f"<td>{fmt_int(lg['achieved_rate'])}</td><td>{fmt_ns(lg['rtt']['p99_ns'])}</td>{resp}"
+            f"<td>{lg['errors']}</td><td>{logs_s}</td>{void}</tr>"
+        )
+    sc = d.get("scored") or {}
+    status = sc.get("status") or {
+        k: ("held" if v else "not held") for k, v in (sc.get("claims") or {}).items()
+    }
+    claims = (
+        "<p>Claims as scored: "
+        + "; ".join(f"<code>{esc(k)}</code> {esc(v)}" for k, v in status.items())
+        + "</p>"
+        if status
+        else ""
+    )
+    pred = (
+        f" Pre-registered in <code>{esc(sc['prediction'])}</code>." if sc.get("prediction") else ""
+    )
+    clients = "; ".join(
+        f"<code>{esc(k)}</code>: <code>{esc(' '.join(v))}</code>" for k, v in d["clients"].items()
+    )
+    return (
+        f'<p class="meta">{esc(when(d))}, commit <code>{esc(str(d.get("commit", ""))[:7])}</code>, '
+        f"{esc(d.get('cpu_model', ''))}. {d['shards']} shards and the gRPC load generator on one "
+        f"machine over loopback, {fmt_int(d['rate'])} orders/s offered in total ({esc(d.get('mode', ''))} mode), "
+        f"input {esc(d.get('input', ''))}. Clients: {clients}. The echo arm answers without matching. "
+        f"Latencies are the load generator's histogram buckets.{pred} Source {src(d, 'e2e-grpc')}.</p>"
+        "<table><tr><th>Client</th><th>Arm</th><th>Block</th><th>Achieved/s</th><th>RTT p99</th>"
+        + ("<th>Response p99 (from the intended send)</th>" if has_resp else "")
+        + "<th>Errors</th><th>Shard logs replayed</th>"
+        + ("<th>Run</th>" if has_void else "")
+        + "</tr>"
+        + "".join(trs)
+        + "</table>"
+        + claims
+    )
+
+
+def e2e_summary_html(d: dict) -> str:
     m = d.get("machine", {})
     s = d["summary"]
     rows = [
@@ -139,7 +337,8 @@ def section_e2e(results: Path) -> str:
     return (
         f'<p class="meta">{esc(d.get("timestamp_utc", ""))}, commit <code>{esc(str(d.get("commit", ""))[:7])}</code>, '
         f"{esc(m.get('cpu', ''))}, {load_flag(m.get('load_avg_1m'), m.get('cores'))}. Shards and load generator on one "
-        f"machine over localhost gRPC; median of {d.get('repeat', '?')} runs.{commit_note(d.get('commit'))}</p>"
+        f"machine over localhost gRPC; median of {d.get('repeat', '?')} runs.{commit_note(d.get('commit'))} "
+        f"Source {src(d, 'e2e-grpc')}.</p>"
         "<table><tr><th>Setup</th><th>Offered/s</th><th>Achieved/s</th><th>RTT p50</th><th>RTT p99</th><th>RTT p99.9</th><th>Errors</th><th>Logs replayed</th></tr>"
         + "".join(rows)
         + "</table>"
@@ -186,18 +385,110 @@ def chaos_stats(d: dict) -> tuple[dict, str, dict]:
     return stats, note, extra
 
 
+def held(x: object) -> str:
+    return {True: "held", False: "not held", None: "not scored"}.get(x, esc(x))  # type: ignore[arg-type]
+
+
+def claims_line(claims: dict) -> str:
+    """Each claim as the scorer recorded it ({"held": bool} or a bare bool)."""
+    items = [
+        f"<code>{esc(k)}</code> {held(v.get('held') if isinstance(v, dict) else v)}"
+        for k, v in claims.items()
+    ]
+    return f"<p>Claims as scored: {'; '.join(items)}.</p>" if items else ""
+
+
+def failover_row_html(results: Path, d: dict) -> str:
+    met = d["row_met"]
+    trs = "".join(
+        f"<tr><td>{esc(r['cpu_model'])}</td><td>{'on' if r['fsync'] else 'off'}</td><td>{fmt_int(r['kills'])}</td>"
+        f"<td>{r['failover_median_ms']}</td><td>{r['failover_p99_ms']}</td><td>{r['failover_max_ms']}</td>"
+        f"<td>{fmt_int(r['under_bound'])} of {fmt_int(r['failovers_timed'])}</td><td>{fmt_int(r['acknowledged'])}</td>"
+        f"<td>{r['lost_acknowledged']}</td><td>{r['duplicate_accepts']}</td><td>{'yes' if r['logs_ok'] else 'no'}</td></tr>"
+        for r in d["runs"]
+    )
+    return (
+        f"<h3>Scored failover row: kill to the next accepted order</h3>"
+        f'<p class="meta">Run <code>{esc(d["run"])}</code>, commit <code>{esc(d["commit"][:7])}</code>, '
+        f"one runner per row, pre-registered in <code>{esc(d['prediction'])}</code>. Source {src(d, 'failover-row')}.</p>"
+        f'<p><strong class="{"ok" if met else "flag"}">This run, failover under {FAILOVER_TARGET_MS} ms on '
+        f"every kill: {'met' if met else 'not met'}.</strong> {fmt_int(d['under_100ms_total'])} of "
+        f"{fmt_int(d['failovers_total'])} under {FAILOVER_TARGET_MS} ms; slowest {d['failover_max_ms']} ms.</p>"
+        "<table><tr><th>Runner CPU</th><th>fsync</th><th>Kills</th><th>Median (ms)</th><th>p99 (ms)</th>"
+        f"<th>Max (ms)</th><th>Under {FAILOVER_TARGET_MS} ms</th><th>Acknowledged</th><th>Lost</th>"
+        f"<th>Accepted twice</th><th>Logs identical and replayed</th></tr>{trs}</table>"
+        + claims_line(d["claims"])
+        + earlier(results, "failover-row")
+    )
+
+
+def failover_ab_html(d: dict) -> str:
+    cpus = ", ".join(sorted({r["cpu_model"] for r in d["runners"].values()}))
+    trs = "".join(
+        f"<tr><td><code>{esc(arm)}</code></td><td>{fmt_int(a['kills'])}</td>"
+        f"<td>{fmt_int(a['under_100ms'])} of {fmt_int(a['kills'])}</td><td>{a['failover_median_ms']}</td>"
+        f"<td>{a['failover_p99_ms']}</td><td>{a['failover_max_ms']}</td><td>{fmt_int(a['acknowledged'])}</td></tr>"
+        for arm, a in d["arms"].items()
+    )
+    return (
+        "<h3>Scored A/B: fsync on the Raft loop (<code>sync</code>) against "
+        "<code>--raft-fsync-async</code> (<code>async</code>)</h3>"
+        f'<p class="meta">Run <code>{esc(d["run"])}</code>, commit <code>{esc(d["commit"][:7])}</code>, '
+        f"{len(d['runners'])} runners ({esc(cpus)}), pre-registered in <code>{esc(d['prediction'])}</code>. "
+        f"Source {src(d, 'failover-ab')}.</p>"
+        f"<table><tr><th>Arm</th><th>Kills</th><th>Under {FAILOVER_TARGET_MS} ms</th><th>Median (ms)</th>"
+        f"<th>p99 (ms)</th><th>Max (ms)</th><th>Acknowledged</th></tr>{trs}</table>"
+        + claims_line(d["claims"])
+    )
+
+
+def failover_floor_html(d: dict) -> str:
+    cpus = ", ".join(sorted({d["jobs"][j]["cpu_model"] for j in d["informative_jobs"]}))
+    rows = d["claims"].get("rows", {})
+    trs = "".join(
+        f"<tr><td><code>{esc(arm)}</code></td><td>{fmt_int(a['scored_kills'])}</td><td>{fmt_int(a['slow_kills'])}</td>"
+        f"<td>{a['spurious_elections_per_h']}</td><td>{esc(rows.get(arm, {}).get('line', ''))}</td></tr>"
+        for arm, a in d["arms"].items()
+    )
+    return (
+        "<h3>Scored shared-disk floor run</h3>"
+        f'<p class="meta">Dispatches {", ".join(f"<code>{esc(x)}</code>" for x in d["dispatches"])}, '
+        f"commit <code>{esc(d['commit'][:7])}</code>, scored on the {len(d['informative_jobs'])} runners whose "
+        f"disk probe qualified them ({esc(cpus)}), pre-registered in <code>{esc(d['prediction'])}</code>; "
+        f"verdict: {esc(d['verdict'])}. Source {src(d, 'failover-floor')}.</p>"
+        f"<table><tr><th>Arm</th><th>Scored kills</th><th>Kills at {FAILOVER_TARGET_MS} ms or more</th>"
+        f"<th>Spurious elections an hour (kill-free time)</th><th>Row</th></tr>{trs}</table>"
+    )
+
+
 def section_chaos(results: Path) -> str:
-    runs = load_all(results, "chaos-")
-    if not runs:
+    parts = []
+    if (d := newest(results, "failover-row")) is not None:
+        parts.append(failover_row_html(results, d))
+    if (d := newest(results, "failover-ab")) is not None:
+        parts.append(failover_ab_html(d))
+    if (d := newest(results, "failover-floor")) is not None:
+        parts.append(failover_floor_html(d))
+    mac = chaos_mac_html(results)
+    if not parts and not mac:
         return "<p>No chaos run recorded yet.</p>"
-    d = runs[-1]
+    if mac and parts:
+        mac = "<h3>Earlier: single-machine chaos runs</h3>" + mac
+    return "".join(parts) + mac
+
+
+def chaos_mac_html(results: Path) -> str:
+    d = newest(results, "chaos")
+    if d is None:
+        return ""
+    runs = of_kind(results, "chaos")
     f, note, extra = chaos_stats(d)
     c = d["check"]
     under, n = under_target(d)
     met = n > 0 and under == n and d.get("kills") == n
     verdict = (
         f'<p><strong class="{"ok" if met else "flag"}">Roadmap target, failover under '
-        f"{FAILOVER_TARGET_MS} ms on every kill: {'met' if met else 'not met'}.</strong> "
+        f"{FAILOVER_TARGET_MS} ms on every kill, in this run: {'met' if met else 'not met'}.</strong> "
         f"{fmt_int(under)} of {fmt_int(n)} failovers were under {FAILOVER_TARGET_MS} ms.</p>"
     )
     others = [
@@ -206,7 +497,7 @@ def section_chaos(results: Path) -> str:
         if "failover_definition" in r and r.get("failover_ms", {}).get("median") is not None
     ]
     other_rows = "".join(
-        f"<tr><td><code>{esc(r['_file'])}</code></td><td>{esc(str(r.get('commit') or 'not recorded'))}</td>"
+        f'<tr><td><code class="src-earlier">{esc(r["_file"])}</code></td><td>{esc(str(r.get("commit") or "not recorded"))}</td>'
         f"<td>{r.get('kills')}</td><td>{'on' if r.get('fsync') else 'off'}</td>"
         f"<td>{r['failover_ms']['median']}</td><td>{r['failover_ms']['max']}</td>"
         f"<td>{under_target(r)[0]} of {under_target(r)[1]}</td></tr>"
@@ -222,7 +513,8 @@ def section_chaos(results: Path) -> str:
     return (
         f'<p class="meta">{esc(d.get("utc", ""))}, commit <code>{esc(str(d.get("commit", "not recorded")))}</code>, '
         f"{d.get('replicas')} replicas, {d.get('kills')} leader kills, "
-        f"tick {d.get('tick_ms')} ms, fsync {'on' if d.get('fsync') else 'off'}, load {d.get('load_avg_1m_before')} to {d.get('load_avg_1m_after')}.</p>"
+        f"tick {d.get('tick_ms')} ms, fsync {'on' if d.get('fsync') else 'off'}, load {d.get('load_avg_1m_before')} to {d.get('load_avg_1m_after')}. "
+        f"Source {src(d, 'chaos')}.</p>"
         + verdict
         + "<table><tr><th>Failover</th><th>min</th><th>median</th><th>p90</th><th>max</th></tr>"
         f"<tr><td>{f['n']} failovers (ms)</td><td>{f['min']}</td><td>{f['median']}</td><td>{f['p90']}</td><td>{f['max']}</td></tr></table>"
@@ -263,12 +555,41 @@ def section_pacing(results: Path) -> str:
 
 
 def section_compete(results: Path, out: Path) -> str:
-    runs = load_all(results, "compete-")
-    if not runs:
+    parts = []
+    if (w := newest(results, "compete-week")) is not None:
+        parts.append(compete_week_html(w))
+    if (d := newest(results, "compete-diag")) is not None:
+        parts.append(compete_diag_html(d, out))
+    if not parts:
         return "<p>No competition recorded yet. The harness is <code>uv run compete</code> in sdk/python; results land here when a run is committed.</p>"
-    d = runs[-1]
+    return "".join(parts)
+
+
+def compete_week_html(d: dict) -> str:
+    w, wk = d["raw"]["week"], d["summary"]["week"]
+    c = w["check"]
+    claims = d["claims"]
+    n_held = sum(bool(v) for v in claims.values())
+    met = claims.get("1_target_met") is True
+    unit = w["target_unit"].replace("_", " ")
+    return (
+        f'<p class="meta">Run <code>{esc(d["run"])}</code>, commit <code>{esc(d["commit"][:7])}</code>, '
+        f"pre-registered in <code>{esc(d['prediction'])}</code>: {n_held} of {len(claims)} claims held. "
+        f"{sum(w['population'].values())} bots, {w['days_expected']} days, "
+        f"{sum(int(v) for v in w['parts_per_day'].values())} chained parts on Actions runners. "
+        f"Source {src(d, 'compete-week')}.</p>"
+        f'<p><strong class="{"ok" if met else "flag"}">Target {fmt_int(w["target"])} {esc(unit)}: '
+        f"{'met' if met else 'not met'}.</strong> {fmt_int(wk['new_orders'])} new orders in "
+        f"{fmt_int(wk['messages'])} order messages, {fmt_int(wk['trades'])} trades; "
+        f"incident-free: {'yes' if w['incident_free'] else 'no'}; every shard log replayed identically: "
+        f"{'yes' if c['logs_replay_identically'] else 'no'}; account-days reconciled: "
+        f"{fmt_int(c['reconciled_account_days'])}.</p>"
+    )
+
+
+def compete_diag_html(d: dict, out: Path) -> str:
     link = ""
-    if render_leaderboard and "leaderboard" in d:
+    if render_leaderboard and "leaderboard" in d and isinstance(d["leaderboard"], dict):
         names = (
             {int(k): v for k, v in d.get("names", {}).items()}
             if isinstance(d.get("names"), dict)
@@ -278,39 +599,117 @@ def section_compete(results: Path, out: Path) -> str:
             render_leaderboard(d["leaderboard"], "Leaderboard", names)
         )
         link = ' <a href="leaderboard.html">Full leaderboard</a>.'
+    yes_no = lambda v: "yes" if v else "no"  # noqa: E731
+    facts = present(
+        d,
+        [
+            ("bots", "bots:", str),
+            ("day_seconds", "day length (s):", str),
+            ("wall_s", "wall time (s):", str),
+            ("messages", "messages:", fmt_int),
+            ("msgs_per_s", "messages/s:", fmt_int),
+            ("incidents", "incidents:", str),
+            ("reconcile_mismatches", "reconcile mismatches:", str),
+            ("logs_replay_identically", "logs replayed identically:", yes_no),
+        ],
+    )
     return (
-        f'<p class="meta">{esc(d.get("_file", ""))}: {d.get("bots")} bots, {d.get("seconds")} s, {fmt_int(d.get("messages", 0))} messages '
-        f"({fmt_int(d.get('msgs_per_s', 0))}/s), {fmt_int(d.get('trades', 0))} trades, market data dropped: {d.get('md_dropped')}, "
-        f"logs replayed identically: {'yes' if d.get('logs_replayed_identically') else 'no'}.{link}</p>"
+        f'<p class="meta">Earlier: diagnosis run <code>{esc(d.get("run_id", ""))}</code>, not the scored '
+        f"week. {esc(facts)}. Source {src(d, 'compete-diag')}.{link}</p>"
     )
 
 
 def section_auction(results: Path) -> str:
-    runs = load_all(results, "auction-")
-    if not runs:
-        return "<p>No auction throughput run recorded yet.</p>"
-    d = runs[-1]
-    m = d["machine"]
-    rows = "".join(
-        f"<tr><td>{c['processes']}</td><td>{fmt_int(c['aggregate_per_s'])}</td>"
-        f"<td>±{d['core_spread_pct'][str(c['processes'])]}%</td></tr>"
-        for c in d["core"]
-    )
-    svc = "".join(
-        f"<tr><td>{r['bidders']} {'in process' if r['kind'] == 'local' else 'over gRPC'}</td>"
-        f"<td>{fmt_int(r['offered_rate'])}</td><td>{fmt_int(r['auctions_per_s'])}</td>"
-        f"<td>{r['rtt_us']['p50']}</td><td>{r['rtt_us']['p99']}</td><td>{r['response_us']['p99']}</td>"
-        f"<td>{r['errors']}</td><td>{'identical' if r['log_replay_identical'] else 'DIFFERENT'}</td></tr>"
-        for r in d["service"]
-    )
+    parts = []
+    if (d := newest(results, "auction-1m")) is not None:
+        parts.append(auction_1m_html(d))
+    if (d := newest(results, "auction-ceiling")) is not None:
+        parts.append(auction_ceiling_html(d))
+    if (d := newest(results, "auction-callback")) is not None:
+        parts.append(auction_callback_html(d))
+    for x in load_all(results, "auction-"):
+        m = x.get("machine") or {}
+        load = ((m.get("state") or {}).get("load_avg") or [None])[0]
+        parts.append(
+            f'<p class="meta">Earlier service run, {esc(x.get("utc", ""))} on {esc(m.get("cpu", ""))}, '
+            f"{load_flag(load, m.get('cores'))}: "
+            f'<code class="src-earlier">{esc(x["_file"])}</code>; the runs above are later.</p>'
+        )
+    return "".join(parts) or "<p>No auction throughput run recorded yet.</p>"
+
+
+def auction_1m_html(d: dict) -> str:
+    trs = []
+    for r in d["runners"]:
+        c = r["claims"]
+        agg = c["1"]["aggregates"]
+        offered = [
+            k.split("@")[1]
+            for k, v in r["summary"]["rows"].items()
+            if "@" in k and "aggregate_per_s" in v and v["aggregate_per_s"] == agg
+        ]
+        trs.append(
+            f"<tr><td><code>{esc(r['run'])}</code></td><td>{esc(r['cpu_model'])}</td>"
+            f"<td>{fmt_int(int(offered[0])) if offered else ''}</td>"
+            f"<td>{' / '.join(fmt_int(v) for v in agg)}</td>"
+            f"<td>{' / '.join(str(v) for v in c['3']['server_us'])}</td><td>{c['3']['ratio_to_grpc']}</td>"
+            f"<td>{sum(bool(v.get('holds')) for v in c.values())} of {len(c)}</td></tr>"
+        )
     return (
-        f'<p class="meta">{esc(d["utc"])}, commit <code>{esc(d["commit"][:7])}</code>, '
-        f"{esc(m.get('cpu', ''))}, {load_flag(m['state']['load_avg'][0], m.get('cores'))}. "
-        f"Core alone: {d['core_bidders']} bidders, {fmt_int(d['core_count'])} auctions per process."
-        f"{commit_note(d.get('commit'))}</p>"
-        f"<table><tr><th>Processes</th><th>Auctions/s (aggregate)</th><th>Noise floor</th></tr>{rows}</table>"
-        "<table><tr><th>Bidders</th><th>Offered/s</th><th>Achieved/s</th><th>RTT p50 (µs)</th>"
-        f"<th>RTT p99 (µs)</th><th>Response p99 (µs)</th><th>Errors</th><th>Log replay</th></tr>{svc}</table>"
+        "<h3>Auctions over binary entry, the roadmap's target rate</h3>"
+        f'<p class="meta">Pre-registered in <code>{esc(d["prediction"])}</code>; claims held: '
+        f"{esc(d['claims_held'])}. The shards and the load generator on each runner, bidders in process, "
+        f"every answer checked against its shard's log. Source {src(d, 'auction-1m')}.</p>"
+        "<table><tr><th>Run</th><th>Runner CPU</th><th>Offered/s</th><th>Answered/s (three rounds)</th>"
+        "<th>Server CPU per auction (µs)</th><th>Ratio to the gRPC server's</th><th>Claims held</th></tr>"
+        + "".join(trs)
+        + "</table>"
+    )
+
+
+def auction_ceiling_html(d: dict) -> str:
+    trs = []
+    for r in d["runners"]:
+        sm = r["summary"]
+        inp = sm.get("inproc") or {}
+        g = sm.get("grpc") or {}
+        trs.append(
+            f"<tr><td><code>{esc(r['run'])}</code></td><td>{esc(sm['cpu_model'])}</td>"
+            f"<td>{fmt_int(inp['one_process_per_s']) if inp.get('one_process_per_s') else 'not measured'}</td>"
+            f"<td>{fmt_int(g['ceiling_per_s']) if g.get('ceiling_per_s') else 'not measured'}</td>"
+            f"<td>{g['server_cpu_us_per_auction'] if g.get('server_cpu_us_per_auction') else 'not measured'}</td></tr>"
+        )
+    return (
+        "<h3>Auction ceiling by layer</h3>"
+        f'<p class="meta">Commit <code>{esc(d["commit"][:7])}</code>, one runner per row, server and '
+        f"load generator on the same runner; the file records no prediction. Source {src(d, 'auction-ceiling')}.</p>"
+        "<table><tr><th>Run</th><th>Runner CPU</th><th>In process, one CPU (auctions/s)</th>"
+        "<th>gRPC ceiling (auctions/s)</th><th>gRPC server CPU per auction (µs)</th></tr>"
+        + "".join(trs)
+        + "</table>"
+    )
+
+
+def auction_callback_html(d: dict) -> str:
+    trs = []
+    for r in d["runners"]:
+        arms = r["summary"]["arms"]
+        base = [v["ceiling_per_s"] for k, v in arms.items() if k.endswith("-base")]
+        change = [v["ceiling_per_s"] for k, v in arms.items() if k.endswith("-change")]
+        ratios = list(r["summary"]["score"]["ceiling_ratio_per_pair"].values())
+        trs.append(
+            f"<tr><td><code>{esc(r['run'])}</code></td><td>{esc(r['cpu_model'])}</td>"
+            f"<td>{fmt_int(min(base))} to {fmt_int(max(base))}</td><td>{fmt_int(min(change))} to {fmt_int(max(change))}</td>"
+            f"<td>{min(ratios)} to {max(ratios)}</td></tr>"
+        )
+    return (
+        "<h3>gRPC callback server against the sync server, ceiling A/B</h3>"
+        f'<p class="meta">Change <code>{esc(d["commit"][:7])}</code>; each runner ran both arms in alternating pairs in '
+        f"one job. Source {src(d, 'auction-callback')}.</p>"
+        "<table><tr><th>Run</th><th>Runner CPU</th><th>Sync server ceiling (auctions/s)</th>"
+        "<th>Callback server ceiling (auctions/s)</th><th>Ratio per pair</th></tr>"
+        + "".join(trs)
+        + "</table>"
     )
 
 
@@ -348,10 +747,9 @@ def scale_svg(rows: list[dict]) -> str:
 
 
 def section_scale(results: Path) -> str:
-    runs = load_all(results, "scale-")
-    if not runs:
+    d = newest(results, "scale")
+    if d is None:
         return "<p>No scale study recorded yet.</p>"
-    d = runs[-1]
     m = d["machine"]
     one = d["rows"][0]["aggregate_msgs_per_sec"] / d["rows"][0]["shards"]
     rows = "".join(
@@ -363,7 +761,7 @@ def section_scale(results: Path) -> str:
         f'<p class="meta">{esc(d["utc"])}, commit <code>{esc(d["commit"][:7])}</code>, '
         f"{esc(m.get('cpu', ''))}, {load_flag(m.get('load_avg_1m'), m.get('cores'))}. "
         "Independent shards on separate cores, in process (no network); the dashed line is linear "
-        "scaling from one shard.</p>"
+        f"scaling from one shard. Source {src(d, 'scale')}.</p>"
         + scale_svg(d["rows"])
         + f"<table><tr><th>Shards</th><th>Aggregate msgs/s</th><th>Efficiency</th></tr>{rows}</table>"
     )
@@ -403,19 +801,17 @@ def runners_svg(series: list[tuple[str, str, list[tuple[int, float]]]], nmax: in
 def section_runners(results: Path) -> str:
     """The scored scaling run (scaling-score-*.json) with the ten-shards run's rounds as
     exploratory, unscored points."""
-    runs = load_all(results, "scaling-score-")
-    if not runs:
+    d = newest(results, "scaling")
+    if d is None:
         return "<p>No one-shard-per-runner scaling run recorded yet.</p>"
-    d = runs[-1]
     sums = [(p["n"], v) for p in d["per_n"] for v in p["sum_of_cell_rates"]]
     aggs = [(p["n"], v) for p in d["per_n"] for v in p["aggregate_rate"] if v]
     series = [
         ("aggregate, one window (scored run)", "#246", aggs),
         ("sum of the shards' own rates, separate windows", "#9a6", sums),
     ]
-    old = load_all(results, "ten-shards-gha-")
-    if old:
-        e = old[-1]
+    e = newest(results, "ten-shards")
+    if e is not None:
         pts = [
             (r["cells"], r["aggregate_rate"])
             for r in e["rounds"]
@@ -444,7 +840,10 @@ def section_runners(results: Path) -> str:
         f"({esc(worst['cpu_model'])}). Shards share nothing on the order path (no gateway, replication or "
         "market data in this run), so this shows no interference between shards, not a coordinated system "
         "scaling. The one-window aggregate is set by the slowest shard to finish; "
-        "the grey points are an earlier run offered less than capacity, exploratory and not scored.</p>"
+        "the grey points are an earlier run offered less than capacity, exploratory and not scored. "
+        f"Source {src(d, 'scaling')}"
+        + (f", grey points {src(e, 'ten-shards')}" if e is not None else "")
+        + ".</p>"
         + runners_svg(series, nmax)
         + "<table><tr><th>Shards</th><th>Aggregate, one window, msgs/s (up / down)</th>"
         f"<th>Sum of shard rates, separate windows</th><th>CPU models</th></tr>{rows}</table>"
