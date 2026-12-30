@@ -893,12 +893,13 @@ def _manifest():
 
 
 def test_the_0_19_under_declaration_is_bound_to_the_negative_value(tmp_path):
-    """'from 0.19 ms under' is declared with scale -1: a sign flip in the result fails."""
+    """'from 0.18 ms under' (0.19 before it rounded against the engine) is declared with scale
+    -1: a sign flip in the result fails."""
     from exchange_tools import readme_check
 
-    ctx = "0.19 ms under to 2.09 ms over"
+    ctx = "0.18 ms under to 2.10 ms over"
     ents = [e for e in _manifest()["measured"] if e["context"] == ctx]
-    assert {e["number"]: e.get("scale", 1.0) for e in ents} == {"0.19": -1, "2.09": 1.0}
+    assert {e["number"]: e.get("scale", 1.0) for e in ents} == {"0.18": -1, "2.10": 1.0}
     man = {"measured": ents, "literal": []}
     text = f"after the first 2 s, from {ctx} the concurrent probe"
     text = text.replace("2 s", "two seconds")
@@ -910,7 +911,7 @@ def test_the_0_19_under_declaration_is_bound_to_the_negative_value(tmp_path):
     d["scored"]["rows"][2]["added_ms"]["b3_steady"] *= -1
     (tmp_path / NEW).write_text(json.dumps(d))
     errs = readme_check.check_numbers(text, man, tmp_path)
-    assert len(errs) == 1 and "measured '0.19'" in errs[0] and "b3_steady" in errs[0]
+    assert len(errs) == 1 and "measured '0.18'" in errs[0] and "b3_steady" in errs[0]
 
 
 def test_each_run_s_figures_stay_on_its_side_of_the_rerun_line():

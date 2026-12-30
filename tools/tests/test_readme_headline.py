@@ -28,6 +28,7 @@ from pathlib import Path
 import pytest
 
 from exchange_tools.readme_check import NUM, prose
+from exchange_tools.rounding import fmt
 
 REPO = Path(__file__).resolve().parents[2]
 R = "bench/results/"
@@ -116,7 +117,7 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "7763",
-        "inline loopback p99 5.43 ms (5.23 to 6.85 ms over all three EPYC 7763 runs, two of them unscored; the one EPYC 9V45 attempt, void for packets lost in its unscored warm-up pass, read 0.19 to 0.25 ms",
+        "inline loopback p99 5.43 ms (5.23 to 6.86 ms over all three EPYC 7763 runs, two of them unscored; the one EPYC 9V45 attempt, void for packets lost in its unscored warm-up pass, read 0.19 to 0.25 ms",
         [("MODEL", "part of the CPU model name")],
     ),
     (
@@ -222,7 +223,7 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "4",
-        "process medians 22.4 to 24.0 ns), so **43.1 million messages/s** on one thread; 4 of the 12 processes",
+        "process medians 22.5 to 24.1 ns), so **43.1 million messages/s** on one thread; 4 of the 12 processes",
         [
             (
                 "expr",
@@ -247,7 +248,7 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "3",
-        "With every run started after a cool-down reading of at most 0.5 busy cores (the BX runs read 0.2 to 0.3 just before launch): RTT p99 **69.6 to 73.7 µs**, p99.9 155.6 to 229.4 µs in 3 runs",
+        "With every run started after a cool-down reading of at most 0.5 busy cores (the BX runs read 0.2 to 0.3 just before launch): RTT p99 **69.7 to 73.8 µs**, p99.9 155.7 to 229.4 µs in 3 runs",
         [("DERIVED", "runs: one per rotated block of the cell")],
     ),
     (
@@ -307,7 +308,7 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "2026",
-        "client measured 184.5 to 209.7 ms in the same run, which suggests most of the 125.8 ms recorded on 2026-12-04 was",
+        "client measured 184.6 to 209.8 ms in the same run, which suggests most of the 125.9 ms recorded on 2026-12-04 was",
         [("DATE", "date of the earlier gRPC run (e2e-2026-12-04T025610+0000.json)")],
     ),
     (
@@ -342,7 +343,7 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "10",
-        "the cell itself uses 8.3 to 8.5 of the 10 cores",
+        "the cell itself uses 8.4 to 8.5 of the 10 cores",
         [
             (
                 "CONFIG",
@@ -377,7 +378,7 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "3",
-        "engine response p99 819.2, 852.0 and 819.2 µs and RTT p99 688.1, 688.1 and 655.4 µs in 3 runs",
+        "engine response p99 819.2, 852.0 and 819.2 µs and RTT p99 688.2, 688.2 and 655.4 µs in 3 runs",
         [("DERIVED", "engine runs per client in the prediction's run set (3 blocks)")],
     ),
     (
@@ -392,7 +393,7 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "3",
-        "over the bound in 3 of 3 (1.70, 1.84 and 1.57 ms) and RTT p99 over, over and undecided (1.05, 1.05 and 0.98 ms; 983,040 ns straddles 1 ms)",
+        "over the bound in 3 of 3 (1.71, 1.84 and 1.58 ms) and RTT p99 over, over and undecided (1.05, 1.05 and 0.99 ms; 983,040 ns straddles 1 ms)",
         [
             (
                 "TARGET",
@@ -402,7 +403,7 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "1",
-        "over the bound in 3 of 3 (1.70, 1.84 and 1.57 ms) and RTT p99 over, over and undecided (1.05, 1.05 and 0.98 ms; 983,040 ns straddles 1 ms)",
+        "over the bound in 3 of 3 (1.71, 1.84 and 1.58 ms) and RTT p99 over, over and undecided (1.05, 1.05 and 0.99 ms; 983,040 ns straddles 1 ms)",
         [
             (
                 "TARGET",
@@ -487,7 +488,7 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "3",
-        "**148,787 to 148,795 orders/s** in the 3 engine runs",
+        "**148,787 to 148,794 orders/s** in the 3 engine runs",
         [("expr", "len(remote(MH17, 'engine'))")],
     ),
     ("6", "orders/s in all 6 cross-host runs; an echo run", [("expr", "len(remote(MH17))")]),
@@ -503,12 +504,12 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "3",
-        "RTT p99 44.04 to 46.14 ms in the 3 engine runs, 3.40 to 7.11 ms above the tunnel's p99",
+        "RTT p99 44.05 to 46.14 ms in the 3 engine runs, 3.41 to 7.12 ms above the tunnel's p99",
         [("expr", "len(remote(MH17, 'engine'))")],
     ),
     (
         "3",
-        "with the 3 echo runs, which give both ends, 41.94 to 52.43 ms and 3.28 to 12.63 ms",
+        "with the 3 echo runs, which give both ends, 41.95 to 52.43 ms and 3.28 to 12.64 ms",
         [("expr", "len(remote(MH17, 'echo'))")],
     ),
     (
@@ -560,7 +561,7 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "24",
-        "The client starts about 1 s behind schedule (24 connects in a row)",
+        "The client starts 1.01 to 1.02 s behind schedule (24 connects in a row)",
         [("CONFIG", "loadgen's connections, one per symbol (24 symbols)")],
     ),
     (
@@ -570,7 +571,7 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "3",
-        "RTT p99 6.04 to 7.66 ms over the tunnel's own p99 in the 3 engine runs and 4.62 to 6.71 ms in the 3 echo runs, over 5 ms in 5 of 6 runs, all 3 engine runs among them",
+        "RTT p99 6.04 to 7.67 ms over the tunnel's own p99 in the 3 engine runs and 4.62 to 6.71 ms in the 3 echo runs, over 5 ms in 5 of 6 runs, all 3 engine runs among them",
         [
             ("expr", "arms(MH25, 'engine')"),
             ("expr", "arms(MH25, 'echo')"),
@@ -579,7 +580,7 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "5",
-        "RTT p99 6.04 to 7.66 ms over the tunnel's own p99 in the 3 engine runs and 4.62 to 6.71 ms in the 3 echo runs, over 5 ms in 5 of 6 runs, all 3 engine runs among them",
+        "RTT p99 6.04 to 7.67 ms over the tunnel's own p99 in the 3 engine runs and 4.62 to 6.71 ms in the 3 echo runs, over 5 ms in 5 of 6 runs, all 3 engine runs among them",
         [
             (
                 "TARGET",
@@ -590,7 +591,7 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "6",
-        "RTT p99 6.04 to 7.66 ms over the tunnel's own p99 in the 3 engine runs and 4.62 to 6.71 ms in the 3 echo runs, over 5 ms in 5 of 6 runs, all 3 engine runs among them",
+        "RTT p99 6.04 to 7.67 ms over the tunnel's own p99 in the 3 engine runs and 4.62 to 6.71 ms in the 3 echo runs, over 5 ms in 5 of 6 runs, all 3 engine runs among them",
         [("expr", "len(j(MH25)['scored']['rows'])")],
     ),
     (
@@ -832,7 +833,7 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "2",
-        "RTT p99 62.9 to 218.1 ms at that rate, against a predicted 2 ms",
+        "RTT p99 63.0 to 218.2 ms at that rate, against a predicted 2 ms",
         [("TARGET", "claim 3's bound in bench/predictions/2026-12-18-ten-shards.md")],
     ),
     (
@@ -857,7 +858,7 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "2",
-        "RTT p99 **MISSED** again, 113.2 ms on one runner against 0.26 to 1.38 ms on the other nine, where the claim needed every runner under 2 ms",
+        "RTT p99 **MISSED** again, 113.3 ms on one runner against 0.27 to 1.38 ms on the other nine, where the claim needed every runner under 2 ms",
         [
             (
                 "CONFIG",
@@ -867,7 +868,7 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "2",
-        "**p99 under 2 ms on all 8 runners**: 0.70 to 1.65 ms at 100 orders/s, every update delivered. On loopback the shard makes all 1,000 copies",
+        "**p99 under 2 ms on all 8 runners**: 0.70 to 1.66 ms at 100 orders/s, every update delivered. On loopback the shard makes all 1,000 copies",
         [
             (
                 "TARGET",
@@ -897,7 +898,7 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "2",
-        "**MISSED**: the claim that every runner is under 2 ms was not held (forecast 0.02); under 2 ms on 0 of 8 runners. Runner p99 (worst of 3) 2.603 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763, at 100 orders/s, every update delivered",
+        "**MISSED**: the claim that every runner is under 2 ms was not held (forecast 0.02); under 2 ms on 0 of 8 runners. Runner p99 (worst of 3) 2.604 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763, at 100 orders/s, every update delivered",
         [
             (
                 "TARGET",
@@ -907,7 +908,7 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "0.02",
-        "**MISSED**: the claim that every runner is under 2 ms was not held (forecast 0.02); under 2 ms on 0 of 8 runners. Runner p99 (worst of 3) 2.603 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763, at 100 orders/s, every update delivered",
+        "**MISSED**: the claim that every runner is under 2 ms was not held (forecast 0.02); under 2 ms on 0 of 8 runners. Runner p99 (worst of 3) 2.604 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763, at 100 orders/s, every update delivered",
         [
             (
                 "TARGET",
@@ -917,12 +918,12 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "6973",
-        "**MISSED**: the claim that every runner is under 2 ms was not held (forecast 0.02); under 2 ms on 0 of 8 runners. Runner p99 (worst of 3) 2.603 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763, at 100 orders/s, every update delivered",
+        "**MISSED**: the claim that every runner is under 2 ms was not held (forecast 0.02); under 2 ms on 0 of 8 runners. Runner p99 (worst of 3) 2.604 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763, at 100 orders/s, every update delivered",
         [("MODEL", "part of the CPU model name")],
     ),
     (
         "7763,",
-        "**MISSED**: the claim that every runner is under 2 ms was not held (forecast 0.02); under 2 ms on 0 of 8 runners. Runner p99 (worst of 3) 2.603 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763, at 100 orders/s, every update delivered",
+        "**MISSED**: the claim that every runner is under 2 ms was not held (forecast 0.02); under 2 ms on 0 of 8 runners. Runner p99 (worst of 3) 2.604 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763, at 100 orders/s, every update delivered",
         [("MODEL", "part of the CPU model name")],
     ),
     (
@@ -1012,7 +1013,7 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "50,000",
-        "0141** for one shard at 50,000 message",
+        "0142** for one shard at 50,000 message",
         [
             (
                 "CONFIG",
@@ -1022,7 +1023,7 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "3",
-        "0.0181 to $0.0207** for 3 Raft re",
+        "0.0182 to $0.0208** for 3 Raft re",
         [("CONFIG", "a Raft group of 3 replicas, the replicated runs' setup")],
     ),
     (
@@ -1194,13 +1195,15 @@ def test_listed_expressions_cover_the_cross_host_engine_and_echo_split():
     echo = [r["loadgen"]["rtt"]["p99_ns"] for r in remote(MH17, "echo")]
     assert min(echo) < min(eng) and max(echo) > max(eng)
     body, _ = _table()
-    assert f"RTT p99 {min(eng) / 1e6:.2f} to {max(eng) / 1e6:.2f} ms in the 3 engine runs" in body
+    lo, hi = (fmt(x / 1e6, 2, "low") for x in (min(eng), max(eng)))  # latencies round up
+    assert f"RTT p99 {lo} to {hi} ms in the 3 engine runs" in body
     b1 = {
         a: [r["added_ms"]["b1_idle100"] for r in j(MH25)["scored"]["rows"] if r["arm"] == a]
         for a in ("engine", "echo")
     }
     assert min(b1["echo"]) < min(b1["engine"])
-    assert f"RTT p99 {min(b1['engine']):.2f} to {max(b1['engine']):.2f} ms over" in body
+    lo, hi = (fmt(x, 2, "low") for x in (min(b1["engine"]), max(b1["engine"])))
+    assert f"RTT p99 {lo} to {hi} ms over" in body
 
 
 def test_the_replicated_row_spans_every_scored_runner():
@@ -1239,12 +1242,12 @@ def test_row38_names_the_echo_runs_behind_its_extremes():
         (
             remote(MH17),
             rate,
-            "**148,787 to 148,795 orders/s** in the 3 engine runs (148,776 to 148,795 orders/s in all 6 cross-host runs; an echo run gives the low end)",
+            "**148,787 to 148,794 orders/s** in the 3 engine runs (148,776 to 148,794 orders/s in all 6 cross-host runs; an echo run gives the low end)",
         ),
         (
             [r for r in j(MH24)["rows"] if r["where"] == "remote"],
             rate,
-            "148,609 to 148,612 orders/s in the engine runs (148,596 to 148,612 orders/s with the echo runs; an echo run gives the low end)",
+            "148,609 to 148,611 orders/s in the engine runs (148,596 to 148,611 orders/s with the echo runs; an echo run gives the low end)",
         ),
         (
             j(MH25)["scored"]["rows"],
@@ -1254,21 +1257,94 @@ def test_row38_names_the_echo_runs_behind_its_extremes():
         (
             remote(MH17),
             lambda r: r["loadgen"]["rtt"]["p50_ns"] / 1e6,
-            "RTT p50 35.65 ms in each engine run (35.65 to 37.75 ms with the echo runs; an echo run gives the top end)",
+            "RTT p50 35.66 ms in each engine run (35.66 to 37.75 ms with the echo runs; an echo run gives the top end)",
         ),
     ]
     for rows, key, text in cases:
         assert text in body, text
-        nums = [float(m.group(0).replace(",", "")) for m in NUM.finditer(text.replace("**", ""))]
-        nums = [n for n in nums if n not in (3, 6)]
+        nums = [m.group(0).replace(",", "") for m in NUM.finditer(text.replace("**", ""))]
+        nums = [n for n in nums if n not in ("3", "6")]
+        way = "low" if "RTT" in text else "high"  # latencies round up, rates down
+        dp = len(nums[0].split(".")[1]) if "." in nums[0] else 0
         e_lo, e_hi = _arm_range(rows, "engine", key)
         a_lo, a_hi = _arm_range(rows, "all", key)
-        dp = 2 if e_hi < 1000 else 0
         engine = nums[:-2]  # one figure when every engine run reads the same
-        assert (engine * 2)[:2] == [round(e_lo, dp), round(e_hi, dp)], (text, e_lo, e_hi)
-        assert nums[-2:] == [round(a_lo, dp), round(a_hi, dp)], (text, a_lo, a_hi)
+        printed = [fmt(x, dp, way) for x in (e_lo, e_hi)]
+        assert (engine * 2)[:2] == printed, (text, e_lo, e_hi)
+        assert nums[-2:] == [fmt(x, dp, way) for x in (a_lo, a_hi)], (text, a_lo, a_hi)
         end = "low" if "low end" in text else "top"
         extreme = min(rows, key=key) if end == "low" else max(rows, key=key)
         assert extreme["arm"] == "echo", text
         other = max(rows, key=key) if end == "low" else min(rows, key=key)
-        assert round(key(other), dp) == round(e_hi if end == "low" else e_lo, dp), text
+        assert key(other) == (e_hi if end == "low" else e_lo), text
+
+
+WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8}
+# Rows whose result cell says "missed" but that the intro does not count, and why.
+NOT_A_CLAIM_MISS = {
+    "over the shard's UDP multicast": "only 2 of 12 unscored probes missed; the row's scored claims held",
+}
+# The intro's names for the claim-missed rows, and the phrase that finds each row's label.
+CLAIM_MISSED_NAMES = {
+    "tick to trade twice": ("**Tick to trade", 2),
+    "Raft log files": ("Raft log files, v2 against v1", 1),
+    "websocket fan-out": ("over the **websocket gateway", 1),
+    "ten shards": ("**Ten shards, one per machine**", 1),
+}
+
+
+def _headline_rows() -> list[tuple[str, str]]:
+    lines = (REPO / "README.md").read_text().splitlines()
+    i = lines.index("## Headline results")
+    start = next(k for k in range(i, len(lines)) if lines[k].startswith("| |")) + 2
+    end = next(k for k in range(start, len(lines)) if not lines[k].startswith("|"))
+    rows = []
+    for line in lines[start:end]:
+        label, result = line.strip("|").split(" | ", 1)
+        rows.append((label.strip(), result))
+    return rows
+
+
+def _intro() -> str:
+    text = (REPO / "README.md").read_text()
+    i = text.index("## Headline results")
+    return text[i : text.index("\n| |", i)]
+
+
+def test_the_intro_counts_match_the_table_rows():
+    """The intro's 'N rows say not met, ... five report a pre-registered claim missed, ...'
+    must count the table's own verdicts (Verifier 4's surviving mutant set 'five' to 'four')."""
+    m = re.search(
+        r"(\w+) rows say \*\*not met\*\*, (\w+) says \*\*not reachable\*\*, (\w+) report a "
+        r"pre-registered claim missed \((.*?)\), and (\w+) says \*\*not decided\*\*",
+        " ".join(_intro().split()),
+    )
+    assert m, "the intro's verdict sentence changed shape: update this test with it"
+    n = [int(x) if x.isdigit() else WORDS[x] for x in m.group(1, 2, 3, 5)]
+    rows = _headline_rows()
+    not_met = [lab for lab, res in rows if re.search(r"\bnot met\b", res, re.I)]
+    reachable = [lab for lab, res in rows if re.search(r"\bnot reachable\b", res, re.I)]
+    decided = [lab for lab, res in rows if re.search(r"\bnot decided\b", res, re.I)]
+    missed = [
+        lab
+        for lab, res in rows
+        if re.search(r"\bmissed\b", res, re.I)
+        and lab not in not_met
+        and not any(k in lab for k in NOT_A_CLAIM_MISS)
+    ]
+    assert n[0] == len(not_met), not_met
+    assert n[1] == len(reachable), reachable
+    assert n[2] == len(missed), missed
+    assert n[3] == len(decided), decided
+    named = m.group(4)
+    for name, (phrase, count) in CLAIM_MISSED_NAMES.items():
+        assert name in named
+        assert sum(phrase in lab for lab in missed) == count, (name, missed)
+    assert sum(c for _, c in CLAIM_MISSED_NAMES.values()) == len(missed)
+
+
+def test_the_rows_the_intro_does_not_count_say_why():
+    rows = _headline_rows()
+    for key, why in NOT_A_CLAIM_MISS.items():
+        hits = [res for lab, res in rows if key in lab]
+        assert len(hits) == 1 and "unscored probes" in hits[0] and "missed" in hits[0], why

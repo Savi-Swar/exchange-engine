@@ -23,6 +23,8 @@ from pathlib import Path
 import exchange_sdk.ports as sdk_ports
 import pytest
 
+from exchange_tools.rounding import fmt
+
 REPO = Path(__file__).resolve().parents[2]
 BUILD = Path(os.environ.get("EXCHANGE_BUILD", REPO / "build"))
 SERVER = BUILD / "src" / "server" / "exchange_server"
@@ -1191,14 +1193,14 @@ def test_the_readme_s_per_row_figures_are_the_result_s():
     text = _readme_prose()
     b1 = [r["added_ms"]["b1_idle100"] for r in s["rows"]]
     for r, v in zip(s["rows"], b1, strict=True):
-        assert f"block {r['block']} {r['arm']} {v:.2f} ms" in text
+        assert f"block {r['block']} {r['arm']} {fmt(v, 2, 'low')} ms" in text  # rounded up
     over = [r for r, v in zip(s["rows"], b1, strict=True) if v > cs.ADDED_LIMIT_MS]
     assert len(over) == 5 and "over 5 ms in 5 of 6 runs" in text
     assert [(r["block"], r["arm"]) for r in s["rows"] if r not in over] == [(0, "echo")]
     late = [r for r in s["rows"] if r["max_behind_ms"] > cs.BEHIND_LIMIT_MS]
     assert len(late) == 4 and "over 50 ms in 4 of 6 rows" in text
     for r in late:
-        assert f"block {r['block']} {r['arm']} {r['max_behind_ms']:.1f} ms" in text
+        assert f"block {r['block']} {r['arm']} {fmt(r['max_behind_ms'], 1, 'low')} ms" in text
     assert "**B1 MISSED**" in text and "B1 MISSED.**" in text  # the row and the section lead
 
 

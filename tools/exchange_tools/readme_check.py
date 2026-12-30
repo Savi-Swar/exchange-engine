@@ -16,6 +16,11 @@ check enforces that split:
    list at that path whose field is below a bound), or `literal`, which says why the number is not
    a measurement (a target, a section number, a protocol version, a config
    value written in the command next to it).
+   A measured number that is rounded rounds against the engine. Its entry says which
+   way is favourable in `favourable`: `high` (more is better for the engine: the
+   printed value must be the floor), `low` (less is better: the ceiling), `small`
+   (nearer zero is better: rounded away from zero) or `none` with a `reason` (not
+   the engine's result: rounded to nearest). An untagged rounded entry fails.
 3. Numbers in the string literals of the results site generator (site.py) must
    be declared the same way under `site_literal`: everything else on the page
    is computed from JSON.
@@ -33,9 +38,11 @@ import json
 import re
 import statistics
 import sys
+from decimal import Decimal
 from pathlib import Path
 
 from exchange_tools import auction_bench, bench, e2e, mdfanout, scale, soak, zones
+from exchange_tools.rounding import DIRECTIONS, is_exact, rounded, scaled
 from exchange_tools.site import chaos_stats, fmt_int, load_all
 
 REPO = Path(__file__).resolve().parents[2]
@@ -245,6 +252,29 @@ def matches(printed: str, value: float, scale: float = 1.0) -> bool:
     return round(float(value) * scale, decimals) == shown
 
 
+def rounding_error(e: dict, value: float) -> str | None:
+    """None when the entry's printed number rounds the way its tag says."""
+    printed, scale, tag = e["number"], e.get("scale", 1.0), e.get("favourable")
+    if tag is not None and tag not in DIRECTIONS:
+        return f"favourable {tag!r} is not one of {', '.join(DIRECTIONS)}"
+    decimals = len(printed.split(".")[1]) if "." in printed else 0
+    x = scaled(value, scale)  # in decimal: float 100000 * 1e-6 would floor to 0.099
+    exact = is_exact(x, decimals)
+    if tag == "none" and not e.get("reason"):
+        return "favourable 'none' needs a reason"
+    if exact or tag == "none":
+        return None if matches(printed, value, scale) else "!="
+    shown = Decimal(printed.replace(",", ""))
+    if shown not in (rounded(x, decimals, "high"), rounded(x, decimals, "low")):
+        return "!="
+    if tag is None:
+        return f"is rounded ({value}): tag it favourable high, low, small or none"
+    want = rounded(x, decimals, tag)
+    if shown != want:
+        return f"rounds the engine's way: favourable {tag} prints {want} ({value})"
+    return None
+
+
 def check_numbers(text: str, manifest: dict, repo: Path) -> list[str]:
     body = prose(text)
     covered: set[int] = set()
@@ -270,10 +300,13 @@ def check_numbers(text: str, manifest: dict, repo: Path) -> list[str]:
                 if "count_below" in e:  # how many items of the list at path are below a bound
                     f, bound = e["count_below"]["field"], e["count_below"]["value"]
                     value = sum(1 for x in value if x.get(f) is not None and x[f] < bound)
-                if not matches(e["number"], value, e.get("scale", 1.0)):
+                why = rounding_error(e, value)
+                if why == "!=":
                     errs.append(
                         f"measured {e['number']!r} in {ctx!r} != {e['file']}:{e['path']} = {value}"
                     )
+                elif why:
+                    errs.append(f"measured {e['number']!r} in {ctx!r} {why}")
             elif not e.get("reason"):
                 errs.append(f"literal {e['number']!r} in {ctx!r} needs a reason")
             covered.update(hits)
@@ -496,6 +529,41 @@ def run(readme: Path, results: Path, manifest_path: Path, site_py: Path) -> list
     )
 
 
+def favourable_table(manifest: dict, repo: Path) -> str:
+    """Markdown table of the rounding tags, grouped by tag, for review."""
+    rows = []
+    cache: dict[str, object] = {}
+    for e in manifest.get("measured", []):
+        tag = e.get("favourable")
+        if tag is None:
+            continue
+        if e["file"] not in cache:
+            cache[e["file"]] = json.loads((repo / e["file"]).read_text())
+        value = scaled(lookup(cache[e["file"]], e["path"]), e.get("scale", 1.0))
+        ctx = re.sub(r"\s+", " ", e["context"]).replace("|", "\\|")
+        rows.append(
+            (
+                DIRECTIONS.index(tag),
+                tag,
+                e["number"],
+                f"{value:.6g}",
+                e["file"].split("/")[-1],
+                e["path"],
+                e.get("reason", ""),
+                ctx,
+            )
+        )
+    out = [
+        "| tag | printed | value | file | path | reason (none) | context |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for _, *cells in sorted(rows):
+        out.append(
+            "| " + " | ".join(f"`{c}`" if i in (3, 4) else c for i, c in enumerate(cells)) + " |"
+        )
+    return "\n".join(out)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -509,7 +577,15 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="rewrite the pacing, chaos, auction, scale, zones and soak blocks",
     )
+    ap.add_argument(
+        "--favourable-table",
+        action="store_true",
+        help="print every tagged measured entry (tag, printed, value, source, reason) and exit",
+    )
     a = ap.parse_args(argv)
+    if a.favourable_table:
+        print(favourable_table(json.loads(a.manifest.read_text()), REPO))
+        return 0
     if a.update:
         a.readme.write_text(update(a.readme.read_text(), a.results))
     errs = run(a.readme, a.results, a.manifest, a.site)

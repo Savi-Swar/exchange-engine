@@ -23,31 +23,31 @@ Misses stay in the table, marked in their rows: 5 rows say **not met**, one says
 
 | | Result |
 |---|---|
-| **Tick to trade, ITCH 5.0 over loopback UDP**: the Nasdaq BX day of 2019-12-30 as 623,271 MoldUDP64 packets, one every 20 µs, into the ITCH handler and a toy strategy; one pre-registered run on an AMD EPYC 7763 GitHub-hosted VM (4 vCPUs), 27 lossless passes, through the kernel socket path, rdtsc stamps in process | Handler **150 ns p50, 419 ns p99 per message**; inline, message start to order encoded **220 to 230 ns p50, 481 ns p99**: in-process handler and strategy cost, not wire-to-wire. Kernel context: the send call p50 8.42 to 8.43 µs, loopback p50 31.15 to 31.17 µs. The tails: inline loopback p99 5.43 ms (5.23 to 6.85 ms over all three EPYC 7763 runs, two of them unscored; the one EPYC 9V45 attempt, void for packets lost in its unscored warm-up pass, read 0.19 to 0.25 ms; cause not established); with the strategy on another core behind a ring, start to encoded p99 72.1 to 72.2 µs, so **claim 3 of 4 missed** (see [Tick to trade](#tick-to-trade-on-the-bx-day-itch-50-over-loopback-udp-2026-12-24)) |
-| **Tick to trade, prediction 3: a changed ring arm (send moved to a third thread)**: the same BX day and harness; the strategy hands each order through a second ring to a send thread on its core's SMT sibling, which makes the send; one pre-registered run on an AMD EPYC 7763 GitHub-hosted VM (4 vCPUs), dated 2026-12-29 | **Primary not held: claim 5 missed**, over its edge: the send queue's p99 2.34 and 2.25 ms against a band of 20 to 300 µs. Claim 6 held: the changed arm's loopback p99 2.47 and 2.69 ms against inline's 5.53 and 5.49 ms, same run. Claim 3's band on the changed arm held, largely by construction (start to encoded now ends before the send). Prediction 2's claim 3 stays missed (row above). See [prediction 3](#tick-to-trade-prediction-3-a-changed-ring-arm-send-moved-to-a-third-thread-2026-12-29) |
-| ITCH 5.0 handler, in process (Apple M4): the whole BX day of 2019-12-30, 29,156,757 messages into every stock's book, one thread | **23.2 ns per message**, the median of 12 process medians (5 timed passes each, the processes run one after another; process medians 22.4 to 24.0 ns), so **43.1 million messages/s** on one thread; 4 of the 12 processes are flagged contended in the record ([result](bench/results/itch-handler-bx-20261224.json)) |
+| **Tick to trade, ITCH 5.0 over loopback UDP**: the Nasdaq BX day of 2019-12-30 as 623,271 MoldUDP64 packets, one every 20 µs, into the ITCH handler and a toy strategy; one pre-registered run on an AMD EPYC 7763 GitHub-hosted VM (4 vCPUs), 27 lossless passes, through the kernel socket path, rdtsc stamps in process | Handler **150 ns p50, 419 ns p99 per message**; inline, message start to order encoded **220 to 230 ns p50, 481 ns p99**: in-process handler and strategy cost, not wire-to-wire. Kernel context: the send call p50 8.42 to 8.43 µs, loopback p50 31.15 to 31.17 µs. The tails: inline loopback p99 5.43 ms (5.23 to 6.86 ms over all three EPYC 7763 runs, two of them unscored; the one EPYC 9V45 attempt, void for packets lost in its unscored warm-up pass, read 0.19 to 0.25 ms; cause not established); with the strategy on another core behind a ring, start to encoded p99 72.1 to 72.2 µs, so **claim 3 of 4 missed** (see [Tick to trade](#tick-to-trade-on-the-bx-day-itch-50-over-loopback-udp-2026-12-24)) |
+| **Tick to trade, prediction 3: a changed ring arm (send moved to a third thread)**: the same BX day and harness; the strategy hands each order through a second ring to a send thread on its core's SMT sibling, which makes the send; one pre-registered run on an AMD EPYC 7763 GitHub-hosted VM (4 vCPUs), dated 2026-12-29 | **Primary not held: claim 5 missed**, over its edge: the send queue's p99 2.34 and 2.25 ms against a band of 20 to 300 µs. Claim 6 held: the changed arm's loopback p99 2.47 and 2.70 ms against inline's 5.53 and 5.50 ms, same run. Claim 3's band on the changed arm held, largely by construction (start to encoded now ends before the send). Prediction 2's claim 3 stays missed (row above). See [prediction 3](#tick-to-trade-prediction-3-a-changed-ring-arm-send-moved-to-a-third-thread-2026-12-29) |
+| ITCH 5.0 handler, in process (Apple M4): the whole BX day of 2019-12-30, 29,156,757 messages into every stock's book, one thread | **23.2 ns per message**, the median of 12 process medians (5 timed passes each, the processes run one after another; process medians 22.5 to 24.1 ns), so **43.1 million messages/s** on one thread; 4 of the 12 processes are flagged contended in the record ([result](bench/results/itch-handler-bx-20261224.json)) |
 | Matching, one shard in process (Apple M4, 1M synthetic messages) | **20,363,675 messages/s**, p99 208 ns per message |
 | Replay | byte-identical trade log, checked in CI on every push |
-| Real order flow: Nasdaq BX's day of 2019-12-30 for 24 stocks (4,811,565 records), 3 shards at 150,000 orders/s in total, **binary protocol, single host**: the shards and the client share one Apple M4 over loopback | RTT p50 **20.5 to 22.5 µs**, p99 **63.5 to 360.4 µs** in 3 runs, every shard log replayed identically; in process the day runs at 11.6 million messages/s, p99 208 ns per message (see [A real day](#a-real-day-nasdaq-bx-2019-12-30)). With every run started after a cool-down reading of at most 0.5 busy cores (the BX runs read 0.2 to 0.3 just before launch): RTT p99 **69.6 to 73.7 µs**, p99.9 155.6 to 229.4 µs in 3 runs |
+| Real order flow: Nasdaq BX's day of 2019-12-30 for 24 stocks (4,811,565 records), 3 shards at 150,000 orders/s in total, **binary protocol, single host**: the shards and the client share one Apple M4 over loopback | RTT p50 **20.5 to 22.6 µs**, p99 **63.5 to 360.5 µs** in 3 runs, every shard log replayed identically; in process the day runs at 11.6 million messages/s, p99 208 ns per message (see [A real day](#a-real-day-nasdaq-bx-2019-12-30)). With every run started after a cool-down reading of at most 0.5 busy cores (the BX runs read 0.2 to 0.3 just before launch): RTT p99 **69.7 to 73.8 µs**, p99.9 155.7 to 229.4 µs in 3 runs |
 | Replicated order entry, 3 Raft replicas and the client on one 4 vCPU Actions runner, binary protocol, 25,000 orders/s, the replicas on one gRPC stream per peer (the path before Raft over TCP became the default in #119; see Raft over plain TCP) | RTT p99 **0.254 to 2.228 ms** on all six scored runners, of three CPU models: 0.254 to 0.328 ms on four Xeon 6975P-C, 0.655 to 2.228 ms on an EPYC 9V45 and 0.754 to 1.016 ms on a Xeon Platinum 8370C; 0.174 to 0.302 of the previous replication path's in the same runs (see Pipelined replication) |
 | 1,000 leader kills, 3 Raft replicas, fsync off | **0 of 4,068,021** acknowledged orders lost, none accepted twice within the 6 s retry window |
 | Unreplicated order entry, 3 shards at 50,000 orders/s each, **binary protocol, single host**: the shards and the client share one Apple M4 over loopback | RTT p99 **131.1 to 155.6 µs** in all 3 runs, every shard log replayed identically. Under 1 ms for binary on a single host only: the roadmap's target names gRPC, where the same cell is 1.05 to 1.25 ms with the callback client (next row), not met. The client's sender thread used a full core in every run (see Three shards over binary order entry) |
-| The same 3-shard cell over **gRPC streams**, single host: load generator on gRPC's callback API with one connection per shard, the client and the shards on one Apple M4 over loopback | RTT p99 **1.05 to 1.25 ms** in 3 runs, every shard log replayed identically; the earlier thread-per-symbol client measured 184.5 to 209.7 ms in the same run, which suggests most of the 125.8 ms recorded on 2026-12-04 was the load generator (that run had other input and an older server, so it is not one comparison). The roadmap's 1 ms is narrowly not met. A system indexing process used most of a core through the run (see Three shards over gRPC with a callback client). Rerun on 2026-12-24 with the M4 otherwise quiet: still not met, engine RTT p99 1.05 to 1.18 ms in 3 runs (one of them with a system indexing process at 0.30 cores, over the 0.25 limit), so the miss was not the indexing process's core, nor other processes' CPU (0.31 and 0.35 cores in the two quiet engine runs; the record is CPU only); the cell itself uses 8.3 to 8.5 of the 10 cores in the engine runs of both clients |
-| The same 3-shard cell over gRPC with a **sleep-paced client** (callback API, one connection per shard, `--wait sleep`), single host, 2026-12-27: a separate row and client from the one above, judged on response p99 from the intended send, the client and the shards on one Apple M4 over loopback | Not decided: the Mac was not quiet in 1 of 12 runs (a system indexing process over its 0.25-core limit). Reported, not scored, read without the quiet claim: engine response p99 819.2, 852.0 and 819.2 µs and RTT p99 688.1, 688.1 and 655.4 µs in 3 runs, each under the 950,272 ns bound; the spinning client in the same blocks, response p99 over the bound in 3 of 3 (1.70, 1.84 and 1.57 ms) and RTT p99 over, over and undecided (1.05, 1.05 and 0.98 ms; 983,040 ns straddles 1 ms) (see Three shards over gRPC with a callback client) |
-| The same 3-shard cell over gRPC with the **sleep-paced client under a frozen void-and-replace quiet rule**, single host, 2026-12-29: a new pre-registered attempt, judged on response p99 from the intended send, the client and the shards on one Apple M4 over loopback | Not met with the sleep-paced client on runs the frozen quiet rule kept: RTT p99 688.1 to 917.5 µs is under 1 ms, but response p99 from the intended send is 0.85 to 1.11 ms (under, undecided and over the 950,272 ns bound in its 3 runs; 983,040 ns straddles 1 ms). 1 run voided as unquiet and replaced under the frozen rule, a rule new to this attempt: the spinning client's engine run in block 1, response p99 2.23 ms and RTT p99 1.25 ms, both over the bound. The spinning client's kept engine runs read response p99 1.77 to 3.28 ms and RTT p99 1.11 to 1.51 ms, all over (see Three shards over gRPC with a callback client) |
+| The same 3-shard cell over **gRPC streams**, single host: load generator on gRPC's callback API with one connection per shard, the client and the shards on one Apple M4 over loopback | RTT p99 **1.05 to 1.25 ms** in 3 runs, every shard log replayed identically; the earlier thread-per-symbol client measured 184.6 to 209.8 ms in the same run, which suggests most of the 125.9 ms recorded on 2026-12-04 was the load generator (that run had other input and an older server, so it is not one comparison). The roadmap's 1 ms is narrowly not met. A system indexing process used most of a core through the run (see Three shards over gRPC with a callback client). Rerun on 2026-12-24 with the M4 otherwise quiet: still not met, engine RTT p99 1.05 to 1.18 ms in 3 runs (one of them with a system indexing process at 0.30 cores, over the 0.25 limit), so the miss was not the indexing process's core, nor other processes' CPU (0.31 and 0.35 cores in the two quiet engine runs; the record is CPU only); the cell itself uses 8.4 to 8.5 of the 10 cores in the engine runs of both clients |
+| The same 3-shard cell over gRPC with a **sleep-paced client** (callback API, one connection per shard, `--wait sleep`), single host, 2026-12-27: a separate row and client from the one above, judged on response p99 from the intended send, the client and the shards on one Apple M4 over loopback | Not decided: the Mac was not quiet in 1 of 12 runs (a system indexing process over its 0.25-core limit). Reported, not scored, read without the quiet claim: engine response p99 819.2, 852.0 and 819.2 µs and RTT p99 688.2, 688.2 and 655.4 µs in 3 runs, each under the 950,272 ns bound; the spinning client in the same blocks, response p99 over the bound in 3 of 3 (1.71, 1.84 and 1.58 ms) and RTT p99 over, over and undecided (1.05, 1.05 and 0.99 ms; 983,040 ns straddles 1 ms) (see Three shards over gRPC with a callback client) |
+| The same 3-shard cell over gRPC with the **sleep-paced client under a frozen void-and-replace quiet rule**, single host, 2026-12-29: a new pre-registered attempt, judged on response p99 from the intended send, the client and the shards on one Apple M4 over loopback | The frozen outcome ([prediction](bench/predictions/2026-12-29-m4-grpc-submsec.md)) reads: "Not met with the sleep-paced client on runs the frozen quiet rule kept: RTT p99 688.1 to 917.5 µs is under 1 ms, but response p99 from the intended send is 0.85 to 1.11 ms" (under, undecided and over the 950,272 ns bound in its 3 runs; 983,040 ns straddles 1 ms). 1 run voided as unquiet and replaced under the frozen rule, a rule new to this attempt: the spinning client's engine run in block 1, response p99 2.23 ms and RTT p99 1.25 ms, both over the bound. The spinning client's kept engine runs read response p99 1.77 to 3.28 ms and RTT p99 1.12 to 1.51 ms, all over (see Three shards over gRPC with a callback client) |
 | **Three shards over gRPC, one per machine**: 3 GitHub runners (4 vCPUs each, all AMD EPYC 9V45), one unreplicated shard and its gRPC load generator (callback API, one connection) on each over loopback, 50,000 orders/s per shard, every load generator started on one wall-clock instant | RTT p99 **221.2 to 524.3 µs** in all 15 shard-rounds, 149,218 to 149,219 orders/s answered together per round, every shard log replayed identically. The roadmap's gRPC row (p99 under 1 ms at 50k orders/s per shard, 3 shards) is met on these runners, each client on its shard's machine, not across a network (see Three shards over gRPC, one per runner) |
-| Unreplicated order entry **across two hosts**: 3 shards on one 4 vCPU Actions runner (AMD EPYC 7763), the load generator on another (AMD EPYC 9V74) in a different Azure region, binary protocol over a WireGuard tunnel, 150,000 orders/s offered | **148,787 to 148,795 orders/s** in the 3 engine runs (148,776 to 148,795 orders/s in all 6 cross-host runs; an echo run gives the low end), 0 errors, every shard log replayed identically. RTT p50 35.65 ms in each engine run (35.65 to 37.75 ms with the echo runs; an echo run gives the top end) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms: the round trip is the network's. RTT p99 44.04 to 46.14 ms in the 3 engine runs, 3.40 to 7.11 ms above the tunnel's p99; with the 3 echo runs, which give both ends, 41.94 to 52.43 ms and 3.28 to 12.63 ms; all as lower bounds: loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs, 1 of them an engine run (see Across two hosts). Rerun on 2026-12-24 on another pair of runners (Azure westus2 to southcentralus, EPYC 9V74 client, Xeon 8573C shards, tunnel p50 53.7 ms; a different pair, so its figures are not one comparison with those above) with exact quantiles from a per-request trace: 148,609 to 148,612 orders/s in the engine runs (148,596 to 148,612 orders/s with the echo runs; an echo run gives the low end), 0 errors, every shard log replayed identically; RTT p99 70.10 to 86.54 ms, 13.4 to 31.4 ms over the tunnel's own p99, not met in 6 of 6; after the first 2 s, from 0.19 ms under (an echo run) to 2.09 ms over the concurrent probe in five runs (the engine runs 0.68 to 2.09 ms over) and 11.90 ms over in one, an echo run, so the predicted at most 5 ms is not met there either. The client starts about 1 s behind schedule (24 connects in a row); in the run at 11.90 ms over, and slightly in one other, it was still sending that backlog after 2 s. Third run on 2026-12-25, with all connections opened before the start stamp, same harness, on a third pair of runners (Azure northcentralus to eastus, EPYC 9V74 client, EPYC 9V45 shards, tunnel p50 16.35 to 16.57 ms): **B1 MISSED**, RTT p99 6.04 to 7.66 ms over the tunnel's own p99 in the 3 engine runs and 4.62 to 6.71 ms in the 3 echo runs, over 5 ms in 5 of 6 runs, all 3 engine runs among them; 149,020 orders/s in each engine run (149,014 to 149,020 orders/s with the echo runs; an echo run gives the low end), 0 errors, every shard log replayed identically; the connect fix missed as well (up to 159.4 ms behind schedule, against at most 50 ms), and the diagnostic is void (a harness timeout, see Across two hosts) |
+| Unreplicated order entry **across two hosts**: 3 shards on one 4 vCPU Actions runner (AMD EPYC 7763), the load generator on another (AMD EPYC 9V74) in a different Azure region, binary protocol over a WireGuard tunnel, 150,000 orders/s offered | **148,787 to 148,794 orders/s** in the 3 engine runs (148,776 to 148,794 orders/s in all 6 cross-host runs; an echo run gives the low end), 0 errors, every shard log replayed identically. RTT p50 35.66 ms in each engine run (35.66 to 37.75 ms with the echo runs; an echo run gives the top end) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms: the round trip is the network's. RTT p99 44.05 to 46.14 ms in the 3 engine runs, 3.41 to 7.12 ms above the tunnel's p99; with the 3 echo runs, which give both ends, 41.95 to 52.43 ms and 3.28 to 12.64 ms; all as lower bounds: loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs, 1 of them an engine run (see Across two hosts). Rerun on 2026-12-24 on another pair of runners (Azure westus2 to southcentralus, EPYC 9V74 client, Xeon 8573C shards, tunnel p50 53.7 ms; a different pair, so its figures are not one comparison with those above) with exact quantiles from a per-request trace: 148,609 to 148,611 orders/s in the engine runs (148,596 to 148,611 orders/s with the echo runs; an echo run gives the low end), 0 errors, every shard log replayed identically; RTT p99 70.10 to 86.54 ms, 13.5 to 31.4 ms over the tunnel's own p99, not met in 6 of 6; after the first 2 s, from 0.18 ms under (an echo run) to 2.10 ms over the concurrent probe in five runs (the engine runs 0.69 to 2.10 ms over) and 11.90 ms over in one, an echo run, so the predicted at most 5 ms is not met there either. The client starts 1.01 to 1.02 s behind schedule (24 connects in a row); in the run at 11.90 ms over, and slightly in one other, it was still sending that backlog after 2 s. Third run on 2026-12-25, with all connections opened before the start stamp, same harness, on a third pair of runners (Azure northcentralus to eastus, EPYC 9V74 client, EPYC 9V45 shards, tunnel p50 16.35 to 16.57 ms): **B1 MISSED**, RTT p99 6.04 to 7.67 ms over the tunnel's own p99 in the 3 engine runs and 4.62 to 6.71 ms in the 3 echo runs, over 5 ms in 5 of 6 runs, all 3 engine runs among them; 149,020 orders/s in each engine run (149,014 to 149,020 orders/s with the echo runs; an echo run gives the low end), 0 errors, every shard log replayed identically; the connect fix missed as well (up to 159.5 ms behind schedule, against at most 50 ms), and the diagnostic is void (a harness timeout, see Across two hosts) |
 | **Platform and services** | |
 | Simulated competition week (200 bots over gRPC, FIX and websocket; 7 days, each day in two chained parts on 4 vCPU Actions runners); target: 100M new orders, **met** | **100,003,237 new orders in 7 days** (run `51413915693`, pre-registered, 12 of 12 claims held), no incident; every shard log replayed identically, 2,520 account-days reconciled. The 14 parts ran on six CPU models, four of them not used by any full-size exploration part (see the competition week under Results) |
 | Failover, kill to the next accepted order (3 x 1,000 kills on Actions); target: every one under 100 ms, **not met** | fsync on, v1 Raft files, the code of 2026-12-22 (`3d87352`, pre-registered, three runners, two CPU models): median 65.8 to 68.3 ms, p99 93.4 to 99.8 ms; **2,986 of 3,000** under 100 ms, 12 of the 14 slower ones with a replica's loop stalled. No runner was an AMD EPYC 9V74, the model on which those stalls were most common in exploration, so this figure may be the better side of the runner draw; the first scored run, before a Raft TCP fix, is in Failover tail. Fsync on, v2 Raft files (the server's default since 2026-12-24; `85233c1`, 2026-12-24, pre-registered A/B, three runners, two CPU models): this run met the row, **3,000 of 3,000** under 100 ms, median 63.6 ms, p99 90.6 ms, max 96.8 ms. Its runners were two AWS Xeon 6975P-C (root on device-mapper over Amazon EBS and EC2 instance-store NVMe) and one Azure EPYC 7763 (Virtual Disk), none with the MSFT NVMe Accelerator disk that all three scored runners of the Raft files A/B (predicted 2026-12-23, run 2026-12-24) had (the 2026-12-22 run's disk model is not recorded); the fsync probe saw 2, 0 and 7 syncs of 20 ms or more in 66 to 68 minutes of probing each. The same server, store and fsync flags had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B, all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups ([Raft files A/B](bench/predictions/2026-12-23-raft-files-ab.md#outcome-2026-12-24-three-scored-runners-at-3e55b61)), so the row is not met. Fsync off the loop (`--raft-fsync-async`), same run: 2,999 of 3,000; the one slower kill, 133.7 ms, classed disk ([outcome](bench/predictions/2026-12-24-failover-fsync-loop-ab.md#outcome-2026-12-24-run-51657856929-at-85233c1)). Shared-disk floor run (`8ca9afd`, 2026-12-25, pre-registered; three runners whose disk probe saw at least 100 stalls of 20 ms or more an hour, out of nine drawn; [outcome](bench/predictions/2026-12-25-failover-shared-disk-floor.md#outcome-2026-12-25-three-scored-dispatches-at-8ca9afd)): this run did not meet the row, fsync on the loop 1 of 3,055 scored kills at 100 ms or more and `--raft-fsync-async` 8 of 3,058, with 28.0 and 0.0 spurious elections an hour in kill-free time. On a separate, dated line (2026-12-25), the non-default `--raft-tick-ms 2`: this run did not meet the row, 6 of 3,054, with 16.0 spurious elections an hour against async's 0.0. Fsync off (`48ec449`, 2026-12-07): median 65.5 to 65.9 ms, p99 91.8 to 93.9 ms; 2,994 of 3,000 under 100 ms, including all 2,986 in which no replica's loop stalled (see Failover tail) |
-| **Ten shards, one per machine**: 10 GitHub runners (4 vCPUs each, 10 runners of 5 CPU models), one shard and its load generator on each, binary protocol over loopback, every load generator started on one wall-clock instant | **9,964,045 orders/s** answered together in one 10.036 s window at 1M/s per shard, every shard log replayed identically. RTT p99 62.9 to 218.1 ms at that rate, against a predicted 2 ms (see Ten shards, one per runner). A scored rerun (2026-12-25) with every book reserved at 524,288 orders, on 10 runners of six CPU models: RTT p99 **MISSED** again, 113.2 ms on one runner against 0.26 to 1.38 ms on the other nine, where the claim needed every runner under 2 ms; no book grew |
-| Market-data fan-out to 1,000 subscribers over the shard's UDP multicast feed, pre-registered on 8 runners of four CPU models (4 vCPUs each; the subscribers share the shard's runner, loopback) | **p99 under 2 ms on all 8 runners**: 0.70 to 1.65 ms at 100 orders/s, every update delivered. On loopback the shard makes all 1,000 copies, where a network switch would make them, so its side is an upper bound; 2 of 12 unscored probes the same day missed (see the fan-out section) |
-| Market-data fan-out to 1,000 subscribers over the **websocket gateway**, pre-registered on 8 runners of five CPU models (4 vCPUs each; the shard, the gateway and the subscribers share one runner, loopback) | **MISSED**: the claim that every runner is under 2 ms was not held (forecast 0.02); under 2 ms on 0 of 8 runners. Runner p99 (worst of 3) 2.603 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763, at 100 orders/s, every update delivered (see the fan-out section) |
-| Auction service: the roadmap's target of 1M auctions/s through the service | **Not reachable over unary gRPC on a 4-CPU runner**: at most about 100,000/s by the cheapest measured CPU cost (one unscored run). On the 3 A/B runners the gRPC callback server's ceiling was 34,029 to 48,885/s, 1.44 to 1.66 times the sync server's 20,610 to 33,684/s in the same jobs; one unscored change arm on an EPYC 9V45 reached 72,044/s. **Restated** as 1M/s per core in process, **met** at 1,356,080 to 1,831,483/s on one CPU on 4 runners, plus the service's throughput per runner with its server CPU per auction, 24 to 35 µs at the ceiling on the 3 A/B runners ([ceiling run](bench/results/ceiling-auction-gha-49431811810-20261215.json), [callback A/B](bench/results/callback-auction-ab-gha-49619212732-20261215.json); see Auction service). Load generator sending in bursts of its thread count (`--schedule burst`) |
-| Auction service over binary entry: the same target, 2 shards and the load generator on one 4-vCPU runner | **Met** on 3 runners: 1,049,960 to 1,049,980 auctions/s answered at 1.05M/s offered, every answer equal to its shard's log; server CPU 1.061 to 1.789 µs per auction, 0.045 to 0.057 of the gRPC front end's in the same jobs. Bidders in process ([result](bench/results/eba1-auction-1m-gha-50266799034-50266822357-50266846485-20261218.json), `bench/predictions/2026-12-17-auction-1m.md`, 7 of 7 claims held; see Auction service). The gRPC comparison's load generator sent in bursts of its thread count (`--schedule burst`) |
-| Auction service under bidder faults: a 7-day week through the gRPC exchange at 2,000 auctions/s, with one healthy, one flaky (5% of calls dropped), one hung then killed and one always-slow (80 ms) remote bidder; pre-registered, on three runners of three CPU models (4 vCPUs each, loopback) | **11 of 11 claims held on all 3 runners**: budget pacing within 1% of each day's target on 49 of 49 advertiser-days per runner (worst 0.280%, none overspent), read from the exchange's log; a bidder hang cost 136 to 141 timeouts and a bidder kill 69 to 78 errors over each 40 s fault (the breaker open for nearly all of it), and the healthy bidder never failed; every auction answered and the log replayed identically ([score](bench/results/faults-week-auction-score-gha-51284793698-51289663917-51294615086.json), `bench/predictions/2026-12-23-auction-faults.md`). A day here is 400,000 auctions, not 24 hours |
-| Cost on GKE Autopilot per million new orders: an estimate from measured CPU, not a GKE run, against the roadmap's under $0.50 | **$0.0137 to $0.0141** for one shard at 50,000 messages/s, **$0.0181 to $0.0207** for 3 Raft replicas at 25,000/s, **$0.094 to $0.129** for the whole competition venue at 897 to 940 messages/s (every run: the shard and replica runs on Actions runners of six CPU models, the competition days on runners whose model was not recorded; each range runs from CPU requested at 1x the CPU used (Pods 100% busy, its low end) to 2x (Pods at 50% CPU, its high end), and the cost table below shows the 2x end; list prices retrieved 2026-12-16; clients excluded, the venue's client traffic not priced) |
-| Raft log files, v2 against v1, on NVMe runners: a pre-registered A/B on 3 runners of two CPU models (two AMD EPYC 9V74, one Intel Xeon Platinum 8573C), 3 Raft replicas with fsync, one client call in flight | **Net win met: v2 is the default since #173** (`--raft-files v1` keeps the old files). v2 acknowledged 1.55 to 1.60 times v1's orders under steady load and 1.39 to 1.46 times in a log-rewrite stress phase, with every slow-pass count no worse and every block safe. 10 of 11 claims held: the failover-median band missed low, v2 faster than predicted. The prediction had said the net win would miss on one slow-pass count; it did not ([score](bench/results/raft-files-ab-score-gha-51518343797-51521586800-51524956481.json), `bench/predictions/2026-12-23-raft-files-ab.md`) |
+| **Ten shards, one per machine**: 10 GitHub runners (4 vCPUs each, 10 runners of 5 CPU models), one shard and its load generator on each, binary protocol over loopback, every load generator started on one wall-clock instant | **9,964,045 orders/s** answered together in one 10.036 s window at 1M/s per shard, every shard log replayed identically. RTT p99 63.0 to 218.2 ms at that rate, against a predicted 2 ms (see Ten shards, one per runner). A scored rerun (2026-12-25) with every book reserved at 524,288 orders, on 10 runners of six CPU models: RTT p99 **MISSED** again, 113.3 ms on one runner against 0.27 to 1.38 ms on the other nine, where the claim needed every runner under 2 ms; no book grew |
+| Market-data fan-out to 1,000 subscribers over the shard's UDP multicast feed, pre-registered on 8 runners of four CPU models (4 vCPUs each; the subscribers share the shard's runner, loopback) | **p99 under 2 ms on all 8 runners**: 0.70 to 1.66 ms at 100 orders/s, every update delivered. On loopback the shard makes all 1,000 copies, where a network switch would make them, so its side is an upper bound; 2 of 12 unscored probes the same day missed (see the fan-out section) |
+| Market-data fan-out to 1,000 subscribers over the **websocket gateway**, pre-registered on 8 runners of five CPU models (4 vCPUs each; the shard, the gateway and the subscribers share one runner, loopback) | **MISSED**: the claim that every runner is under 2 ms was not held (forecast 0.02); under 2 ms on 0 of 8 runners. Runner p99 (worst of 3) 2.604 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763, at 100 orders/s, every update delivered (see the fan-out section) |
+| Auction service: the roadmap's target of 1M auctions/s through the service | **Not reachable over unary gRPC on a 4-CPU runner**: at most about 100,000/s by the cheapest measured CPU cost (one unscored run). On the 3 A/B runners the gRPC callback server's ceiling was 34,029 to 48,885/s, 1.43 to 1.66 times the sync server's 20,610 to 33,684/s in the same jobs; one unscored change arm on an EPYC 9V45 reached 72,043/s. **Restated** as 1M/s per core in process, **met** at 1,356,079 to 1,831,483/s on one CPU on 4 runners, plus the service's throughput per runner with its server CPU per auction, 24 to 35 µs at the ceiling on the 3 A/B runners ([ceiling run](bench/results/ceiling-auction-gha-49431811810-20261215.json), [callback A/B](bench/results/callback-auction-ab-gha-49619212732-20261215.json); see Auction service). Load generator sending in bursts of its thread count (`--schedule burst`) |
+| Auction service over binary entry: the same target, 2 shards and the load generator on one 4-vCPU runner | **Met** on 3 runners: 1,049,960 to 1,049,980 auctions/s answered at 1.05M/s offered, every answer equal to its shard's log; server CPU 1.061 to 1.789 µs per auction, 0.046 to 0.058 of the gRPC front end's in the same jobs. Bidders in process ([result](bench/results/eba1-auction-1m-gha-50266799034-50266822357-50266846485-20261218.json), `bench/predictions/2026-12-17-auction-1m.md`, 7 of 7 claims held; see Auction service). The gRPC comparison's load generator sent in bursts of its thread count (`--schedule burst`) |
+| Auction service under bidder faults: a 7-day week through the gRPC exchange at 2,000 auctions/s, with one healthy, one flaky (5% of calls dropped), one hung then killed and one always-slow (80 ms) remote bidder; pre-registered, on three runners of three CPU models (4 vCPUs each, loopback) | **11 of 11 claims held on all 3 runners**: budget pacing within 1% of each day's target on 49 of 49 advertiser-days per runner (worst 0.281%, none overspent), read from the exchange's log; a bidder hang cost 136 to 141 timeouts and a bidder kill 69 to 78 errors over each 40 s fault (the breaker open for nearly all of it), and the healthy bidder never failed; every auction answered and the log replayed identically ([score](bench/results/faults-week-auction-score-gha-51284793698-51289663917-51294615086.json), `bench/predictions/2026-12-23-auction-faults.md`). A day here is 400,000 auctions, not 24 hours |
+| Cost on GKE Autopilot per million new orders: an estimate from measured CPU, not a GKE run, against the roadmap's under $0.50 | **$0.0137 to $0.0142** for one shard at 50,000 messages/s, **$0.0182 to $0.0208** for 3 Raft replicas at 25,000/s, **$0.095 to $0.129** for the whole competition venue at 897 to 940 messages/s (every run: the shard and replica runs on Actions runners of six CPU models, the competition days on runners whose model was not recorded; each range runs from CPU requested at 1x the CPU used (Pods 100% busy, its low end) to 2x (Pods at 50% CPU, its high end), and the cost table below shows the 2x end; list prices retrieved 2026-12-16; clients excluded, the venue's client traffic not priced) |
+| Raft log files, v2 against v1, on NVMe runners: a pre-registered A/B on 3 runners of two CPU models (two AMD EPYC 9V74, one Intel Xeon Platinum 8573C), 3 Raft replicas with fsync, one client call in flight | **Net win met: v2 is the default since #173** (`--raft-files v1` keeps the old files). v2 acknowledged 1.54 to 1.60 times v1's orders under steady load and 1.39 to 1.45 times in a log-rewrite stress phase, with every slow-pass count no worse and every block safe. 10 of 11 claims held: the failover-median band missed low, v2 faster than predicted. The prediction had said the net win would miss on one slow-pass count; it did not ([score](bench/results/raft-files-ab-score-gha-51518343797-51521586800-51524956481.json), `bench/predictions/2026-12-23-raft-files-ab.md`) |
 
 Each number comes from committed JSON in `bench/results/`, shown in full under
 [Results](#results) with its machine, load and commit. [Limits](#limits) says
@@ -142,7 +142,7 @@ then 6 ABBA rounds of 4 passes; every pass lossless.
   them privately before then, to check that the bands were not fitted, and passed
   nothing on. Claim 3's p99 ratio read 133.1 to 208.1 in all three attempts: over the
   band's 30 in all four runs, with the scored one. The inline loopback p99 read 5.23 to
-  6.85 ms over all three EPYC 7763 runs (the two attempts and the scored run); the one
+  6.86 ms over all three EPYC 7763 runs (the two attempts and the scored run); the one
   EPYC 9V45 attempt (void for a warm-up loss) read 0.19 to 0.25 ms. The cause is not
   established: one VM per run does not separate the CPU model from the host, the
   hypervisor or the neighbours. Figures in the addendum of
@@ -150,7 +150,7 @@ then 6 ABBA rounds of 4 passes; every pass lossless.
 - **Why claim 3 missed: a reading from the pooled sub-stamps, not a claim, not tested
   here.** The ring arm's wait from the book update to the strategy's decision is p50
   316 and 309 ns, p90 12,998 and 12,843 ns, p99 72,020 and 71,954 ns; the strategy
-  thread's send call is p50 5.93 and 5.92 µs; the ring was never full (0 full-ring
+  thread's send call is p50 5.94 and 5.93 µs; the ring was never full (0 full-ring
   spins in every pass). One reading: when a packet moves the touch several times,
   later signals wait behind earlier sends. The cause is not established. Follow-ups
   that would test it, not taken: batching the strategy's sends, or a send thread
@@ -192,7 +192,7 @@ the pin `itch-t2t-3-pin`, scored under the frozen rules: 6 of the 7 claims held.
   the blocking send. The send thread parks after 50 µs with nothing to send. The inline
   arm, the input and the passes are prediction 2's.
 - **Claim 5, the send queue (from the order encoded to the send thread taking it)**: p50
-  10.34 and 10.41 µs, p99 2.34 and 2.25 ms: over the 300 µs edge, so missed. The edge
+  10.34 and 10.42 µs, p99 2.34 and 2.25 ms: over the 300 µs edge, so missed. The edge
   was narrowed from 5 ms to 300 µs before the pin, on Control's ruling (the prediction's
   addenda). Against the queue model's sweep,
   a reading and not a cause: the send thread's send call had p50 7,885 and 7,905 ns, and
@@ -205,10 +205,10 @@ the pin `itch-t2t-3-pin`, scored under the frozen rules: 6 of the 7 claims held.
   orders found it parked and paid the wake. The prediction's estimate from the packet
   spacing was about half.
 - **Claim 6, loopback (the feed packet's send to the order's arrival)**: p99 2.47 and
-  2.69 ms against inline's 5.53 and 5.49 ms in the same run: held. The p50 moved the other
-  way: 42.41 and 49.18 µs against inline's 31.20 and 31.26 µs.
+  2.70 ms against inline's 5.53 and 5.50 ms in the same run: held. The p50 moved the other
+  way: 42.41 and 49.19 µs against inline's 31.20 and 31.26 µs.
 - **Claim 3's band on the changed arm; holds largely by construction**: start to encoded
-  now ends before the send; its p99 is 5.33 and 5.39 µs, 10.43 and 10.35 times inline's,
+  now ends before the send; its p99 is 5.34 and 5.40 µs, 10.44 and 10.36 times inline's,
   inside the band of 1 to 30. This is not prediction 2's claim 3, which stays missed.
 - **Claim 7, secondary**: inline's feed wait p99 is 5.50 and 5.46 ms, at least 0.6 of
   inline's loopback p99: held.
@@ -248,11 +248,11 @@ at 1 s, 17,513 for queue_none at 60 s.
 
 | age | queue_none | queue_power2 | queue_prorata | queue_all |
 |---|---|---|---|---|
-| 1 s | 0.001 (0.9) | 0.011 (10.4) | 0.017 (10.6) | 0.023 (15.6) |
-| 5 s | 0.005 (4.8) | 0.037 (52.6) | 0.051 (55.4) | 0.069 (80.5) |
-| 10 s | 0.008 (8.1) | 0.056 (91.9) | 0.075 (99.1) | 0.098 (140.3) |
-| 30 s | 0.016 (19.1) | 0.079 (186.9) | 0.096 (207.1) | 0.123 (283.1) |
-| 60 s | 0.020 (28.5) | 0.084 (208.9) | 0.098 (239.2) | 0.124 (306.4) |
+| 1 s | 0.002 (0.9) | 0.011 (10.5) | 0.018 (10.7) | 0.024 (15.6) |
+| 5 s | 0.005 (4.8) | 0.038 (52.6) | 0.052 (55.5) | 0.070 (80.5) |
+| 10 s | 0.009 (8.1) | 0.056 (92.0) | 0.076 (99.1) | 0.099 (140.3) |
+| 30 s | 0.017 (19.2) | 0.079 (187.0) | 0.097 (207.2) | 0.123 (283.1) |
+| 60 s | 0.021 (28.5) | 0.085 (208.9) | 0.099 (239.3) | 0.124 (306.4) |
 
 **P&L error, ticks per order at 60 s** (an estimator's mean value minus truth's, over
 every placement; a positive error overstates P&L), with the 95% interval from 10,000
@@ -262,16 +262,16 @@ is stated as a multiple of QV (D28). For scale, the mean half-spread is 7.31 tic
 | estimator | P&L error | 95% interval | fill rate minus truth's |
 |---|---|---|---|
 | on_touch | 0.088 | [−0.006, 0.219] | 0.123 |
-| on_through | −0.066 | [−0.166, −0.011] | −0.085 |
-| queue_none | −0.026 | [−0.071, −0.003] | −0.015 |
-| queue_power2 | −0.006 | [−0.035, 0.010] | 0.040 |
-| queue_prorata | −0.002 | [−0.031, 0.015] | 0.045 |
-| queue_all | 0.006 | [−0.023, 0.024] | 0.048 |
-| l3_fifo | 0.0004 | [−0.0004, 0.0013] | −0.0005 |
+| on_through | −0.066 | [−0.166, −0.010] | −0.085 |
+| queue_none | −0.026 | [−0.071, −0.002] | −0.015 |
+| queue_power2 | −0.007 | [−0.035, 0.011] | 0.041 |
+| queue_prorata | −0.003 | [−0.031, 0.016] | 0.045 |
+| queue_all | 0.006 | [−0.024, 0.024] | 0.048 |
+| l3_fifo | 0.0004 | [−0.0005, 0.0014] | −0.0005 |
 
 **queue_none is closest to the true queue position yet the most pessimistic queue model
-in P&L.** Its 60 s position error is 0.020 of the level, and its P&L error is −0.026
-ticks (95% interval [−0.071, −0.003]), the only queue model whose interval lies below 0.
+in P&L.** Its 60 s position error is 0.021 of the level, and its P&L error is −0.026
+ticks (95% interval [−0.071, −0.002]), the only queue model whose interval lies below 0.
 This run does not say why.
 
 **Claim 1 (primary): NOT HELD (undefined).** It predicted that a fill-on-touch backtest
@@ -281,8 +281,8 @@ counts undefined as not held. on_touch's P&L error equals QV here. That is by
 construction, not a finding: on_touch's rule is close to the front order's, which the
 prediction's addendum said before the run.
 
-QV's interval also reaches 0 at the shorter markouts: at 1 s ([−0.037, 0.224]) and 10 s
-([−0.030, 0.211]).
+QV's interval also reaches 0 at the shorter markouts: at 1 s ([−0.038, 0.225]) and 10 s
+([−0.031, 0.212]).
 
 **Why QV is near 0 here: a hypothesis, not tested.** The mean half-spread is 7.31 ticks
 and only 3 of the 50 stocks are large-tick, so queue position may be cheap on this day.
@@ -290,15 +290,15 @@ Testing that needs a large-tick venue or day; this run does not.
 
 The other claims, as scored:
 
-- Claim 2 held: on_through's fill rate minus truth's is −0.085 (95% interval [−0.117,
-  −0.056]), and it fills at 0.0009 of truth's rate. The prediction's reason, stated
+- Claim 2 held: on_through's fill rate minus truth's is −0.085 (95% interval [−0.118,
+  −0.056]), and it fills at 0.0010 of truth's rate. The prediction's reason, stated
   before the run: it fills only on a print past p, which a regular order at the best
   sees only when a sweep goes through its level.
-- Claim 3 missed: queue_all's interval [−0.023, 0.024] includes 0; and the largest
+- Claim 3 missed: queue_all's interval [−0.024, 0.024] includes 0; and the largest
   absolute P&L error of the four queue models is queue_none's (−0.026), not queue_all's
   (0.006).
 - Claim 4 not held (undefined, because QV's interval reaches 0). Observed: l3_fifo's
-  precision against truth is 0.993 and its recall 0.988.
+  precision against truth is 0.993 and its recall 0.987.
 - Claim 5 held: 0 orders were filled first by a hidden trade while a displayed order was
   still at their price. 105 truth fills came first from a hidden trade, each in the
   nanosecond its level emptied.
@@ -309,7 +309,7 @@ Context:
   one-second samples of the stock-selection window); 15 have under 10 truth fills and 5
   have none.
 - Reported, not scored, n = 3: in the large-tick group QV's 60 s interval lies above 0
-  ([0.091, 0.204] ticks), on_touch's multiple of QV is 1.0 and queue_all's 0.29.
+  ([0.091, 0.205] ticks), on_touch's multiple of QV is 1.0 and queue_all's 0.30.
 - One run on one machine (AMD EPYC 9V74, 4 vCPUs, Ubuntu 26.04.1) over one day of one
   venue. BX's own mid stands in for the NBBO, and no fees or rebates are modelled.
 - Prediction (claims, bands, void rules, the addendum before the pin and the outcome
@@ -330,8 +330,8 @@ is that one day's, for those 50 stocks and 100,000 orders.
 
 **Claim 1 (primary): NOT HELD.** QV at 60 s was −0.0587 ticks, 95% CI [−0.0995, −0.0242],
 wholly below 0. The claim predicted that a fill-on-touch backtest overstates P&L by at
-least 0.5 of QV. On this day on_touch understated P&L (error −0.058, 95% interval
-[−0.099, −0.024]). The frozen rule scores it undefined, which counts as not held, because no
+least 0.5 of QV. On this day on_touch understated P&L (error −0.059, 95% interval
+[−0.100, −0.024]). The frozen rule scores it undefined, which counts as not held, because no
 multiple of QV is formed when QV's interval does not lie above 0. The "is QV clearly
 positive?" line is missed: the interval lies below 0.
 
@@ -348,26 +348,26 @@ close to QV by construction, as on BX: its rule is close to the front order's.
 
 | estimator | P&L error | 95% interval | fill rate minus truth's |
 |---|---|---|---|
-| on_touch | −0.058 | [−0.099, −0.024] | 0.189 |
-| on_through | 0.078 | [0.056, 0.103] | −0.182 |
-| queue_none | 0.014 | [0.007, 0.021] | −0.040 |
-| queue_power2 | −0.012 | [−0.020, −0.004] | 0.057 |
-| queue_prorata | −0.006 | [−0.014, 0.002] | 0.063 |
-| queue_all | 0.003 | [−0.007, 0.012] | 0.070 |
-| l3_fifo | 0.011 | [0.001, 0.021] | 0.0009 |
+| on_touch | −0.059 | [−0.100, −0.024] | 0.190 |
+| on_through | 0.079 | [0.055, 0.104] | −0.182 |
+| queue_none | 0.015 | [0.006, 0.022] | −0.041 |
+| queue_power2 | −0.013 | [−0.021, −0.004] | 0.058 |
+| queue_prorata | −0.006 | [−0.015, 0.003] | 0.064 |
+| queue_all | 0.003 | [−0.007, 0.013] | 0.070 |
+| l3_fifo | 0.012 | [0.001, 0.022] | 0.0010 |
 
 The other claims, as scored:
 
 - Claim 2 held: on_through's fill rate minus truth's is −0.182 (95% interval [−0.219,
-  −0.147]), and it fills at 0.058 of truth's rate.
-- Claim 3 missed: queue_all's interval [−0.007, 0.012] includes 0; and the largest absolute
-  P&L error of the four queue models is queue_none's (0.014), not queue_all's (0.003).
+  −0.146]), and it fills at 0.058 of truth's rate.
+- Claim 3 missed: queue_all's interval [−0.007, 0.013] includes 0; and the largest absolute
+  P&L error of the four queue models is queue_none's (0.015), not queue_all's (0.003).
 - Claim 4 not held (undefined, because QV's interval does not lie above 0). Observed:
-  l3_fifo's precision against truth is 0.939 and its recall 0.944.
+  l3_fifo's precision against truth is 0.938 and its recall 0.943.
 - Claim 5 missed: 36 regular orders were filled first by a hidden trade while a displayed
   order was still at their price. With rule (c) off, as the frozen text then requires for
   the headline metrics, QV at 60 s is −0.0557 (95% interval [−0.0948, −0.0228]) and
-  on_touch's P&L error at 60 s is −0.055 (95% interval [−0.094, −0.022]).
+  on_touch's P&L error at 60 s is −0.056 (95% interval [−0.095, −0.022]).
 
 **Dispatches.** Two, both from the pinned commit (tag `fill-grade-nasdaq-pin`), at most
 three allowed. The first (52025178772) has no result: lane B cancelled it during the
@@ -388,9 +388,9 @@ Context, each figure reported, not scored:
 
 | figure, this day | value |
 |---|---|
-| QV at 1 s (95% interval) | 0.0071 [−0.0195, 0.0384], spans 0 |
-| QV at 10 s (95% interval) | −0.0649 [−0.1051, −0.0302] |
-| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0290, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013 |
+| QV at 1 s (95% interval) | 0.0071 [−0.0196, 0.0384], spans 0 |
+| QV at 10 s (95% interval) | −0.0649 [−0.1051, −0.0301] |
+| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0291, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013 |
 | peak live orders in the book | 1,924,078 |
 | tool peak RSS / lowest MemAvailable, KB | 376,888 / 14,524,848 |
 
@@ -404,11 +404,11 @@ fills) does not apply to this day.
 | messages read | 29,156,757 | 268,744,780 |
 | hypothetical orders | 99,904 | 100,000 |
 | QV at 60 s (95% interval) | 0.088 [−0.0058, 0.219] | −0.0587 [−0.0995, −0.0242] |
-| on_touch P&L error at 60 s | 0.088 | −0.058 |
+| on_touch P&L error at 60 s | 0.088 | −0.059 |
 | regular / front fill rate | 0.085 / 0.208 | 0.193 / 0.382 |
 | mean half-spread, ticks | 7.31 | 2.40 |
 | stocks with under 10 truth fills | 15 | 0 |
-| l3_fifo precision / recall | 0.993 / 0.988 | 0.939 / 0.944 |
+| l3_fifo precision / recall | 0.993 / 0.987 | 0.938 / 0.943 |
 | claims 1 / 2 / 3 / 4 / 5 | not held (undefined) / held / missed / not held (undefined) / held | not held (undefined) / held / missed / not held (undefined) / missed |
 | tool peak RSS, KB | 1,531,256 (file read whole) | 376,888 (file streamed) |
 
@@ -439,19 +439,19 @@ at most 1.5 busy cores; the reading just before launch was 0.5 to 4.6.
   as order mixes. One real-day run stalled once and its p99.9 was 4,864 ns.
 - **End to end**, 3 shards at 150,000 orders/s in total, binary order entry, the client
   on the same machine, `loadgen --pace file` (the day's own order of messages at one
-  rate): the real day's RTT p50 was 20.5 to 22.5 µs, p99 63.5 to 360.4 µs and p99.9
-  0.28 to 2.75 ms in 3 runs, and every shard log replayed identically. Synthetic flow's
-  p99 was 81.9 to 426.0 µs, a 5.2x spread between runs of one input, so this does not
+  rate): the real day's RTT p50 was 20.5 to 22.6 µs, p99 63.5 to 360.5 µs and p99.9
+  0.28 to 2.76 ms in 3 runs, and every shard log replayed identically. Synthetic flow's
+  p99 was 82.0 to 426.0 µs, a 5.2x spread between runs of one input, so this does not
   tell the two inputs apart.
 - **What the tail follows** (read after the runs, not predicted): the 5 runs whose
   cool-down ended at 0.5 to 0.8 busy cores (0.5 to 1.1 just before launch) had p99
-  57.3 to 81.9 µs, and the 7 whose cool-down ended at 1.4 to 1.5 (1.4 to 4.6 before
-  launch) had 155.6 to 426.0 µs, with both inputs and both arms in each group.
+  57.4 to 82.0 µs, and the 7 whose cool-down ended at 1.4 to 1.5 (1.4 to 4.6 before
+  launch) had 155.7 to 426.0 µs, with both inputs and both arms in each group.
 - **On a quiet machine** (a second prediction, after the first): the same cell with
   every run started after a cool-down reading of at most 0.5 busy cores (0.2 to 0.8
   just before launch; 0.2 to 0.3 for the real day's runs). The real day's RTT p50 was
-  21.5 to 22.5 µs, p99 69.6 to 73.7 µs and p99.9 155.6 to 229.4 µs in 3 runs, every
-  shard log replayed identically. The synthetic engine runs now spread 1.09x (94.2 to
+  21.6 to 22.6 µs, p99 69.7 to 73.8 µs and p99.9 155.7 to 229.4 µs in 3 runs, every
+  shard log replayed identically. The synthetic engine runs now spread 1.09x (94.3 to
   102.4 µs), so the inputs can be told apart: the real day's p99 was 0.71 to 0.78 of
   synthetic's with matching and 0.76 to 0.81 without (the echo arm). Most of the gap
   is there without matching, so it is mostly outside the engine; this run does not
@@ -490,13 +490,13 @@ symbols could share a slot). DESIGN.md section 12 has the details.
 
 The table is the engine with the order id history on at its default size
 (DESIGN.md section 14.2: a New or Replace reusing a recent id is a duplicate).
-On this machine (an Apple M4) the history costs about 4% on the fast book and 3% on the map
+On this machine (an Apple M4) the history costs about 4% on the fast book and 4% on the map
 book: in the same slot, 20 interleaved rounds put this commit at 0.961 (fast)
 and 0.966 (map) of the commit before it, with main against itself at 1.000, and
 12 alternating bench invocations in a second slot agree at 0.952 and 0.963
 (`bench/results/ab-idhist-m4-20261205T2117Z.json`). On the x86 Actions runners
-the same history costs 10 to 21% (paired runs, both books, ids in order: 18%
-and 21% on the fast book, 10% and 12% on the map book, one figure per runner;
+the same history costs 10 to 21% (paired runs, both books, ids in order: 19%
+and 21% on the fast book, 10% and 13% on the map book, one figure per runner;
 Actions run 47563810271 at head `8c4cc83`, whose matching code is unchanged
 since, with the nine runs before it in
 `bench/results/idhist-ab-actions-20261205.json`), so the 4% here is this
@@ -565,14 +565,14 @@ The run the paragraph above asks for: one shard per machine, on 10 GitHub runner
 |---:|---:|---:|
 | 1 | 999,418 | 99.94% |
 | 2 | 1,998,611 | 99.93% |
-| 4 | 3,982,882 | 99.57% |
+| 4 | 3,982,881 | 99.57% |
 | 10 | 9,964,045 | 99.64% |
 
 Every shard-round at 1M/s, on all 10 runners of 5 CPU models, answered every message, and every shard log replayed to the same events. Past 1M/s, 7 of the 10 shards kept up at 1.25M/s and one at 1.5M/s; the two on EPYC 7763 runners answered 0.976 of 1.25M/s.
 
-Latency missed its prediction by far: RTT p99 at 1M/s per shard was 62.9 to 218.1 ms over the 17 shard-rounds on the 10 runners of 5 CPU models, against a predicted 2 ms, while p50 was 90 to 1,311 µs. The load generator was never more than 1.3 ms behind its schedule, so the wait is after the send (the shard, its log writes or the reader); this run does not say which.
+Latency missed its prediction by far: RTT p99 at 1M/s per shard was 63.0 to 218.2 ms over the 17 shard-rounds on the 10 runners of 5 CPU models, against a predicted 2 ms, while p50 was 91 to 1,311 µs. The load generator was never more than 1.3 ms behind its schedule, so the wait is after the send (the shard, its log writes or the reader); this run does not say which.
 
-**Where that wait is: an exploratory diagnosis (2026-12-25, unscored).** Six single-runner jobs replayed the same input at 1M/s, one shard each, on six runners of five CPU models: three for the planned rounds and three for two separation arms. The plan was written and frozen first (`bench/predictions/2026-12-24-tenshard-diag.md`). Base p99 was 57 to 116 ms. All three plan jobs put the tail in the queue in front of the shard's worker, with the worker on CPU (wait_in 0.976 to 0.986 of the tail). The longest single applies, 13.4 to 17.9 ms, came at the input positions where every book's order pool and id map double. Under the plan's rule 7 (an arm at most 0.5x the same job's p99 is "implicated"), reserving each book at 524,288 orders and 1,048,576 id slots was implicated in all three arm jobs: p99 0.32, 0.37 and 1.17 ms, 0.4% to 1.2% of each job's own base. A 1 MiB log buffer was not (0.965x to 1.055x). No two jobs of a set shared a CPU model, so this is agreement across models only. These limits apply:
+**Where that wait is: an exploratory diagnosis (2026-12-25, unscored).** Six single-runner jobs replayed the same input at 1M/s, one shard each, on six runners of five CPU models: three for the planned rounds and three for two separation arms. The plan was written and frozen first (`bench/predictions/2026-12-24-tenshard-diag.md`). Base p99 was 56 to 116 ms. All three plan jobs put the tail in the queue in front of the shard's worker, with the worker on CPU (wait_in 0.976 to 0.986 of the tail). The longest single applies, 13.4 to 17.9 ms, came at the input positions where every book's order pool and id map double. Under the plan's rule 7 (an arm at most 0.5x the same job's p99 is "implicated"), reserving each book at 524,288 orders and 1,048,576 id slots was implicated in all three arm jobs: p99 0.32, 0.38 and 1.17 ms, 0.4% to 1.2% of each job's own base. A 1 MiB log buffer was not (0.965x to 1.055x). No two jobs of a set shared a CPU model, so this is agreement across models only. These limits apply:
 - the 10 s rounds end with about 401,000 orders per book, under the larger reserve, so the reserve keeps growth out of the round; it does not make growth free, and a run past about 13M messages would double again;
 - the copy-and-rehash mechanism is inferred from timing and position: the trace records no resize;
 - the larger reserve costs about 320 MiB per shard, 3.2 GiB across ten (arithmetic, not measured);
@@ -588,9 +588,9 @@ Outcome: [`bench/results/tenshard-diag-outcome.json`](bench/results/tenshard-dia
 3_peak_rss_under_1gib_every_shard: held
 ```
 
-**Claim 1 MISSED.** It needed RTT p99 at or under 1,900,544 ns in every cell. Cell 0's p99 was 113.2 ms, against 0.26 to 1.38 ms in the other nine cells (the run's 10 runners of six CPU models). Cell 0 is the only cell over the bound: p50 0.88 ms, p90 46.1 ms, p99 113.2 ms, p99.9 125.8 ms, max 131.8 ms. Its runner was an Intel Xeon Platinum 8370C. The two cells on CPU models the plan banded, a Xeon 6973P-C and a Xeon 6975P-C, were inside its 0.25 to 1.25 ms band, at 0.59 and 0.26 ms. Outside the plan's evidence, as the plan defines it: eight cells, on four models none of the diagnosis's three reserve-arm jobs ran on, had no band, and the plan scored them against 2 ms like every cell. They are cell 0 (Intel Xeon Platinum 8370C), cells 1, 4, 6 and 9 (Intel Xeon Platinum 8573C), cells 3 and 8 (AMD EPYC 7763) and cell 5 (AMD EPYC 9V45). Cells 2 and 7 were the only banded cells.
+**Claim 1 MISSED.** It needed RTT p99 at or under 1,900,544 ns in every cell. Cell 0's p99 was 113.3 ms, against 0.27 to 1.38 ms in the other nine cells (the run's 10 runners of six CPU models). Cell 0 is the only cell over the bound: p50 0.89 ms, p90 46.2 ms, p99 113.3 ms, p99.9 125.9 ms, max 131.9 ms. Its runner was an Intel Xeon Platinum 8370C. The two cells on CPU models the plan banded, a Xeon 6973P-C and a Xeon 6975P-C, were inside its 0.25 to 1.25 ms band, at 0.59 and 0.27 ms. Outside the plan's evidence, as the plan defines it: eight cells, on four models none of the diagnosis's three reserve-arm jobs ran on, had no band, and the plan scored them against 2 ms like every cell. They are cell 0 (Intel Xeon Platinum 8370C), cells 1, 4, 6 and 9 (Intel Xeon Platinum 8573C), cells 3 and 8 (AMD EPYC 7763) and cell 5 (AMD EPYC 9V45). Cells 2 and 7 were the only banded cells.
 
-**Cell 0's tail is unexplained by any recorded field.** Cell 0 against the other nine (10 runners of six CPU models): server CPU 10.03 s over the round (10.00 to 10.01 s); load generator CPU 11.03 s (11.61 to 12.92 s); busy cores 2.14 (2.18 to 2.33); MemAvailable at the shard's start 15,061,076 kB (14,899,940 to 15,064,928 kB); start-up 0.1026 s (0.1016 to 0.1021 s); answered 999,260/s (999,212 to 999,727/s); ready 67.6 s before the start instant (254.7 to 383.1 s); load average 1.05 when the cell was ready (1.05 to 1.20); NTP System time offset 0.9 µs (0.1 to 22.6 µs); replay of the shard's input after the round 2.48M msgs/s (3.25M to 4.07M msgs/s). Cell 0 is outside the other nine's range on six of these: server CPU (above), load generator CPU (below), busy cores (below), start-up (above), how long before the start instant it was ready (below) and the replay rate (below, the slowest of the ten). No recorded field establishes a cause, and the scored cells were not traced.
+**Cell 0's tail is unexplained by any recorded field.** Cell 0 against the other nine (10 runners of six CPU models): server CPU 10.03 s over the round (10.00 to 10.01 s); load generator CPU 11.04 s (11.62 to 12.92 s); busy cores 2.14 (2.19 to 2.33); MemAvailable at the shard's start 15,061,076 kB (14,899,940 to 15,064,928 kB); start-up 0.1026 s (0.1016 to 0.1021 s); answered 999,259/s (999,212 to 999,726/s); ready 67.5 s before the start instant (254.6 to 383.0 s); load average 1.05 when the cell was ready (1.05 to 1.20); NTP System time offset 0.9 µs (0.1 to 22.6 µs); replay of the shard's input after the round 2.48M msgs/s (3.25M to 4.07M msgs/s). Cell 0 is outside the other nine's range on six of these: server CPU (above), load generator CPU (below), busy cores (below), start-up (above), how long before the start instant it was ready (below) and the replay rate (below, the slowest of the ten). No recorded field establishes a cause, and the scored cells were not traced.
 
 **Claim 2 held: the reserve kept growth out of the round.** In all 80 books (8 in each of the 10 cells, on 10 runners of six CPU models), pool capacity stayed at 524,288 orders and id slots at 1,048,576, the sizes each book was built with, so no book's pool or id map grew. The largest peak was 401,724 resting orders, under 524,288; every cell gets the same input, and the peak was the same in all ten. **Claim 3 held:** the largest shard peak RSS (VmHWM) was 335,444 kB, under 1 GiB (1,048,576 kB).
 
@@ -598,7 +598,7 @@ The ten-shard p99 row stays missed: the 2026-12-18 miss above stands, and this r
 
 Limits: each load generator shares its runner's 4 vCPUs with its shard and reaches it over loopback, so no network sits between client and shard. Shards share nothing, so this shows that the 10 runners of 5 CPU models the pool handed out keep the rate at the same time, not a contended resource.
 
-**Near-linear at capacity, pre-registered: held.** The rounds above offered each shard 1M/s, below its ceiling, so they scale by construction. A second run, on 10 runners of four CPU models, offered every shard 2.5M/s, more than it can answer. It ran at six shard counts from one to ten, each twice (up, then down), so each shard's answered rate is its capacity on its runner: 1.19 to 1.86M/s. The rule was written before the run: scaling is near-linear only if no shard's rate with all 10 running falls below 0.95 of its own rate at its smallest shard count. That compares each runner with itself, so a mix of fast and slow runners can neither fake nor hide the result. It held. The ratios were 0.99 to 1.07 for the 8 shards that also ran at a smaller count, every round was complete, and every shard was saturated. Each shard runs on its own runner and shares nothing on the order path, so ratios near 1.0 show that shards do not interfere with each other, not that a coordinated system scales. No cross-shard path was exercised: each load generator sent straight to its own unreplicated shard, with no FIX or websocket gateway (both route across shards), no market-data subscriber and no Raft replication, and the venue has no cross-shard sequencer. At 10 shards the aggregate was 12.0 to 12.9M/s, with every answer counted in one window from the common start to the last answer on any runner. The slowest shard set that window, because each shard had the same 10M messages. The sum of the shards' own rates, each over its own window, was 15.1M/s. One of the four claims held by construction and tested nothing: the start-skew check reads the load generator's scheduled start, which a late generator never records, because it fails the run instead. The limits above still apply: shards that share nothing, loopback, and one draw of runners. The plot and a per-count table with each count's CPU models are on the results site. Prediction and outcome: `bench/predictions/2026-12-21-scaling.md`; result: [`bench/results/scaling-score-50857947570.json`](bench/results/scaling-score-50857947570.json).
+**Near-linear at capacity, pre-registered: held.** The rounds above offered each shard 1M/s, below its ceiling, so they scale by construction. A second run, on 10 runners of four CPU models, offered every shard 2.5M/s, more than it can answer. It ran at six shard counts from one to ten, each twice (up, then down), so each shard's answered rate is its capacity on its runner: 1.19 to 1.86M/s. The rule was written before the run: scaling is near-linear only if no shard's rate with all 10 running falls below 0.95 of its own rate at its smallest shard count. That compares each runner with itself, so a mix of fast and slow runners can neither fake nor hide the result. It held. The ratios were 0.99 to 1.07 for the 8 shards that also ran at a smaller count, every round was complete, and every shard was saturated. Each shard runs on its own runner and shares nothing on the order path, so ratios near 1.0 show that shards do not interfere with each other, not that a coordinated system scales. No cross-shard path was exercised: each load generator sent straight to its own unreplicated shard, with no FIX or websocket gateway (both route across shards), no market-data subscriber and no Raft replication, and the venue has no cross-shard sequencer. At 10 shards the aggregate was 12.0 to 12.8M/s, with every answer counted in one window from the common start to the last answer on any runner. The slowest shard set that window, because each shard had the same 10M messages. The sum of the shards' own rates, each over its own window, was 15.1M/s. One of the four claims held by construction and tested nothing: the start-skew check reads the load generator's scheduled start, which a late generator never records, because it fails the run instead. The limits above still apply: shards that share nothing, loopback, and one draw of runners. The plot and a per-count table with each count's CPU models are on the results site. Prediction and outcome: `bench/predictions/2026-12-21-scaling.md`; result: [`bench/results/scaling-score-50857947570.json`](bench/results/scaling-score-50857947570.json).
 
 ### Three shards over gRPC, one per runner
 
@@ -607,7 +607,7 @@ The roadmap's gRPC row on the ten-shard harness: 3 GitHub runners of 4 vCPUs eac
 | 15 shard-rounds at 50,000/s, 3 EPYC 9V45 runners | Range |
 |---|---:|
 | Answered per shard | 49,739.4 to 49,739.8 orders/s |
-| RTT p50 | 98.3 to 106.5 µs |
+| RTT p50 | 98.4 to 106.5 µs |
 | RTT p99 | 221.2 to 524.3 µs |
 | RTT p99.9 | 426.0 µs to 2.36 ms |
 | Response p99, from the intended send | 327.7 to 720.9 µs |
@@ -615,9 +615,9 @@ The roadmap's gRPC row on the ten-shard harness: 3 GitHub runners of 4 vCPUs eac
 | Busy cores of 4 | 2.47 to 2.56 |
 | Shard CPU per message | 23.65 to 24.58 µs |
 
-Every shard-round answered every message with no error and every shard log replayed to the same events. The answered rate is set by the input, not the shard: each symbol is paced at an eighth of the rate, and the busiest symbol's last order of a round is due at 20.104 s. Above the target, reported and not predicted: at 75,000/s per shard every message was still answered, with RTT p99 0.72, 1.25 and 2.62 ms on the 3 EPYC 9V45 runners; at 100,000/s they answered 97,952.6 to 99,696.2/s with RTT p99 39.8 to 436.2 ms, so on this CPU the queue builds between those two rates.
+Every shard-round answered every message with no error and every shard log replayed to the same events. The answered rate is set by the input, not the shard: each symbol is paced at an eighth of the rate, and the busiest symbol's last order of a round is due at 20.104 s. Above the target, reported and not predicted: at 75,000/s per shard every message was still answered, with RTT p99 0.73, 1.25 and 2.63 ms on the 3 EPYC 9V45 runners; at 100,000/s they answered 97,952.6 to 99,696.2/s with RTT p99 39.9 to 436.3 ms, so on this CPU the queue builds between those two rates.
 
-On an AMD EPYC 7763 runner the row is not met: a one-runner smoke of the same cell answered 49,393 orders/s at 50,000 offered with RTT p99 209.7 ms ([`bench/results/grpc-shards-smoke-offload-50599062712.json`](bench/results/grpc-shards-smoke-offload-50599062712.json)). The scored run drew no such runner.
+On an AMD EPYC 7763 runner the row is not met: a one-runner smoke of the same cell answered 49,393 orders/s at 50,000 offered with RTT p99 209.8 ms ([`bench/results/grpc-shards-smoke-offload-50599062712.json`](bench/results/grpc-shards-smoke-offload-50599062712.json)). The scored run drew no such runner.
 
 Limits: every load generator ran on its shard's own runner, sharing its 4 vCPUs, and reached the shard over loopback, so no network sits between client and shard; this is not 3 shards behind one client, and not in a cluster. All 3 runners were one CPU model.
 
@@ -646,15 +646,15 @@ is saturated: the engine and the echo server both top out just under the
 offered rate, so its p99 is queueing in front of the client, not service time.
 Below saturation the p99 is under a millisecond, but not at the target's rate:
 at 50,000 msgs/s offered across 3 shards (16,667 per shard, a third of the
-per-shard target rate) the RTT p99 was 475 µs with matching (the median of three
-runs at 557 µs, 475 µs and 459 µs) and 442 µs for echo, so matching, risk and the log
+per-shard target rate) the RTT p99 was 476 µs with matching (the median of three
+runs at 558 µs, 476 µs and 459 µs) and 443 µs for echo, so matching, risk and the log
 append add tens of microseconds and gRPC over loopback is the rest
 (`bench/results/e2e-2026-12-04T025234+0000.json`). At the target's rate the p99
-is the 125.8 ms in the block above (the stream client on a quiet machine), and
+is the 125.9 ms in the block above (the stream client on a quiet machine), and
 the echo row's 104.9 ms at the same rate shows that most of it is the gRPC and
 load-generator path, not matching. The unary client had a lower RTT p99 at that
 offered rate, 1.2 ms, but it achieved only 52,157 msgs/s, so requests waited
-before they were sent (response p99 7.2 s,
+before they were sent (response p99 7.3 s,
 `bench/results/e2e-2026-12-04T022105+0000.json`); the stream client is the
 headline because it is the only one that carries the target rate. The per-shard target of 50k msgs/s at p99
 under 1 ms is therefore missed at the target rate, not merely undemonstrated.
@@ -667,11 +667,11 @@ synchronous unary client is concurrency-bound (one request in flight per symbol
 thread).
 
 **Three shards over gRPC with a callback client.** This run suggests that most of
-the 125.8 ms above was the load generator, not the venue; that run had other input
+the 125.9 ms above was the load generator, not the venue; that run had other input
 and an older server, so the measured comparison is the one within this run's blocks
 below. The stream client (`--stream-client sync`, the
 default and every stream result before 2026-12-17) runs a sender and a reader
-thread per symbol: 62 threads for 24 symbols, which used 5.38 to 5.62 of the M4's
+thread per symbol: 62 threads for 24 symbols, which used 5.38 to 5.63 of the M4's
 10 cores at this rate, beside the three shards. loadgen's second stream client
 uses gRPC's callback API (`--stream-client callback`): pacer threads start each
 write at its intended time, one write in flight per stream, and gRPC's own threads
@@ -680,7 +680,7 @@ was measured on 2026-12-17 with four clients, 3 engine and 3 echo runs each in
 rotated blocks, the clients and the shards on one Apple M4 over loopback
 ([prediction and outcome](bench/predictions/2026-12-17-grpc-stream-client-m4.md),
 `bench/results/m4-3shard-grpc-clients-20261217.json`).
-- **Engine RTT p99 fell from 184.5 to 209.7 ms to 1.05 to 1.25 ms.** The first is
+- **Engine RTT p99 fell from 184.6 to 209.8 ms to 1.05 to 1.25 ms.** The first is
   the sync client, the second the callback client with one connection per shard
   (`--stream-channels per-target`), 3 runs each in the same blocks. That client's
   RTT p50 was 245.8 to 254.0 µs and its response p99 1.97 to 2.10 ms. With one
@@ -693,13 +693,13 @@ rotated blocks, the clients and the shards on one Apple M4 over loopback
   and client (callback API, one connection per shard), rerun on the M4 under the
   bench lock ([prediction and outcome](bench/predictions/2026-12-24-m4-grpc-quiet.md),
   `bench/results/m4-3shard-grpc-quiet-20261224.json`). Engine RTT p99 was 1.05 to
-  1.18 ms in its 3 runs, every one over 1 ms; with the echo server, 0.79 to 0.85 ms.
+  1.18 ms in its 3 runs, every one over 1 ms; with the echo server, 0.79 to 0.86 ms.
   All 12 runs were sound. In one of the 3 engine runs a system indexing process used 0.30 cores, over
   the prediction's 0.25 limit, so its target claims are not decided. That run was the
-  lowest of the three (1.05 ms); the two quiet engine runs read 1.11 and 1.18 ms. So
+  lowest of the three (1.05 ms); the two quiet engine runs read 1.12 and 1.18 ms. So
   the miss above was not the indexing process's core, nor other processes' CPU (0.31 and 0.35
   cores in the two quiet engine runs; the record is CPU only). The cell itself uses
-  8.3 to 8.5 of the M4's 10 cores in the engine runs of both clients, so the Mac is still near saturation by the cell's own work, and
+  8.4 to 8.5 of the M4's 10 cores in the engine runs of both clients, so the Mac is still near saturation by the cell's own work, and
   this run does not separate where that time goes. Another session's Python job
   (about 0.05 cores) ran through the window; it is inside the foreign CPU record.
 - **Sleep-paced client on a quiet M4, 2026-12-27: not decided.** A separate client
@@ -714,11 +714,11 @@ rotated blocks, the clients and the shards on one Apple M4 over loopback
   window was taken. Reported, not scored (the prediction's reading without the quiet
   claim, not the verdict): read without the quiet claim, the sleep-paced client's
   engine response p99 was under the 950,272 ns bound in 3 of 3 runs, 819.2, 852.0 and
-  819.2 µs, and its RTT p99 688.1, 688.1 and 655.4 µs; with the echo server, response
+  819.2 µs, and its RTT p99 688.2, 688.2 and 655.4 µs; with the echo server, response
   p99 655.4, 655.4 and 720.9 µs. The spinning client's engine runs in the same blocks
-  read response p99 over the bound in 3 of 3 (1.70, 1.84 and 1.57 ms) and RTT p99
-  over, over and undecided (1.05, 1.05 and 0.98 ms; 983,040 ns straddles 1 ms). The
-  sleep-paced client used 0.74 to 0.79 times the spinning client's loadgen cores in
+  read response p99 over the bound in 3 of 3 (1.71, 1.84 and 1.58 ms) and RTT p99
+  over, over and undecided (1.05, 1.05 and 0.99 ms; 983,040 ns straddles 1 ms). The
+  sleep-paced client used 0.75 to 0.79 times the spinning client's loadgen cores in
   every block and arm.
 - **A new attempt under a frozen void-and-replace quiet rule, 2026-12-29: not met.**
   The sleep-paced client again (callback API, one connection per shard,
@@ -726,27 +726,28 @@ rotated blocks, the clients and the shards on one Apple M4 over loopback
   a rule new to this attempt: a sound run that is not quiet is void, and its cell runs
   once more after the first 12, at most 3 times in the window
   ([prediction and outcome](bench/predictions/2026-12-29-m4-grpc-submsec.md),
-  `bench/results/m4-3shard-grpc-submsec-20261229.json`). Not met with the sleep-paced
-  client on runs the frozen quiet rule kept: RTT p99 688.1 to 917.5 µs is under 1 ms,
-  but response p99 from the intended send is 0.85 to 1.11 ms. Its engine response p99
-  read 852.0 µs (under the 950,272 ns bound), 983.0 µs (undecided: 983,040 ns straddles
-  1 ms) and 1.11 ms (over); with the echo server, 688.1, 688.1 and 950.3 µs, all under.
+  `bench/results/m4-3shard-grpc-submsec-20261229.json`). The frozen outcome reads: "Not
+  met with the sleep-paced client on runs the frozen quiet rule kept: RTT p99 688.1 to
+  917.5 µs is under 1 ms, but response p99 from the intended send is 0.85 to 1.11 ms."
+  Its engine response p99
+  read 852.0 µs (under the 950,272 ns bound), 983.1 µs (undecided: 983,040 ns straddles
+  1 ms) and 1.12 ms (over); with the echo server, 688.2, 688.2 and 950.3 µs, all under.
   1 run voided as unquiet and replaced under the frozen rule: the spinning client's
   engine run in block 1, response p99 2.23 ms and RTT p99 1.25 ms, both over the bound.
   In that run a system indexing process used 0.35 cores, over the 0.25 limit, at the
   same block and position as in both earlier windows; no recorded field explains why.
   The spinning client's kept engine runs read response p99 1.77 to 3.28 ms and RTT p99
-  1.11 to 1.51 ms, all over the bound. All 13 runs were sound and the 12 kept runs were
+  1.12 to 1.51 ms, all over the bound. All 13 runs were sound and the 12 kept runs were
   quiet. The sleep-paced client's response p99 was at most the spinning client's in
   every block and arm, and it used 0.73 to 0.78 times the spinning client's loadgen cores.
 - **Sound:** all 24 runs had 0 errors and achieved 99.33% to 99.62% of the offered
   rate, and every engine run's shard logs replayed to the same events.
-- **Client CPU:** the callback clients used 3.25 to 4.07 cores in 17 to 21 threads.
+- **Client CPU:** the callback clients used 3.26 to 4.08 cores in 17 to 21 threads.
 - **Not explained:** the shards used more CPU per message with the callback
-  clients, 25.94 to 30.35 µs against 16.88 to 18.25 µs with the sync client, for
+  clients, 25.95 to 30.36 µs against 16.88 to 18.25 µs with the sync client, for
   the same messages.
 - **Prediction:** 6 of 7 claims held. The one that failed: one connection per shard
-  was predicted to cost the shards less CPU than one per stream, and it cost 1.01
+  was predicted to cost the shards less CPU than one per stream, and it cost 1.02
   to 1.06 times as much. Its latency, the lowest of the four clients, was not
   predicted.
 - **Limits:** one machine over loopback, unreplicated. A system indexing process
@@ -766,7 +767,7 @@ client and the shards on one machine over loopback.
   to 139.3 µs in 3 runs between them.
 - **Sound:** every run achieved 99.62% of offered with 0 errors, and every shard log
   replayed to the same events.
-- **Over gRPC it is not met:** this run did not remeasure it. It was 125.8 ms with
+- **Over gRPC it is not met:** this run did not remeasure it. It was 125.9 ms with
   the earlier stream client and is 1.05 to 1.25 ms with the callback client (the
   section above).
 - **The client was saturated** by the prediction's own test: its one sender thread
@@ -792,7 +793,7 @@ machine over loopback.
 - **Rates:** stream and unary clients at 10,000 to 75,000 orders/s, 3 repeats
   per rate.
 - **At 25,000 orders/s it meets the 1 ms bar:** stream RTT p99 590 µs.
-- **At 50,000 it misses by about 10x:** RTT p99 9.96 ms, with 99.2% of the
+- **At 50,000 it misses by about 10x:** RTT p99 9.97 ms, with 99.2% of the
   offered rate achieved.
 - **The tail is not matching:** the echo server, which skips matching, risk and
   the log, had a p99 of 9.44 ms at the same rate. By elimination, the tail is in
@@ -811,7 +812,7 @@ client, 3 repeats per cell) records each thread's CPU and its wait for a CPU,
 in the server and the load generator. It found two causes.
 - **The load generator's own wait.** It spun before each send, and at 50,000
   orders/s its 8 sender threads never slept. Waiting by sleeping instead
-  (`loadgen --wait sleep`) cut RTT p99 from 31.5 ms to 6.55 ms, still over the
+  (`loadgen --wait sleep`) cut RTT p99 from 31.5 ms to 6.56 ms, still over the
   1 ms target.
 - **CPU.** Even with the client asleep between sends, 3.95 of the 4 cores were
   busy. The sync gRPC path costs about 37 µs of server CPU and about 42 µs of
@@ -832,7 +833,7 @@ It ran 6 pairs per rate, half of them base first.
 - **Server CPU per order** fell from 37.3 to 35.1 µs at 50,000 orders/s and from
   65.4 to 57.0 µs at 25,000. The predicted fall of 3 µs at 50,000 was missed in
   both run orders.
-- **RTT p99 at 50,000** fell from 1,180 µs to 918 µs, lower in all 6 pairs.
+- **RTT p99 at 50,000** fell from 1,179 µs to 918 µs, lower in all 6 pairs.
 - **That is under the 1 ms target** on this runner, pinned, with the sleeping
   client. Response time, from the intended send, had a median p99 of 1.03 ms.
   None of this was predicted, so a confirmatory run comes before the target is
@@ -850,9 +851,9 @@ server pinned to one physical core, the sleeping stream client on the other
 two vCPUs, loopback, no market-data subscriber, 5 runs each. Median RTT p99 per
 runner:
 - **AMD EPYC 9V74:** 885 µs on its one runner, every run under 1 ms. **Met.**
-- **Intel Xeon 6975P-C:** 213 and 262 µs on its two runners. **Met.** That
+- **Intel Xeon 6975P-C:** 213 and 263 µs on its two runners. **Met.** That
   model was not predicted.
-- **AMD EPYC 7763:** 2,490 to 4,063 µs on its three runners, with 3.9 of 4
+- **AMD EPYC 7763:** 2,491 to 4,064 µs on its three runners, with 3.9 of 4
   cores busy. **Missed.**
 - All 30 runs had 0 errors, reproduced their logs and achieved 99.2% of
   offered. The 3-shard cluster at 50,000 orders/s per shard was measured later, on
@@ -871,13 +872,13 @@ binary in both arms, 6 pairs per rate, half base first, pinned as above, on two
 runners:
 - **Intel Xeon 6975P-C:** server CPU per order 28.0 → 25.3 µs at 50,000
   orders/s and 29.3 → 24.8 µs at 25,000. Voluntary context switches per order
-  3.4 → 1.4. RTT p99 at 50,000: 197 → 176 µs.
+  3.4 → 1.4. RTT p99 at 50,000: 196 → 177 µs.
 - **Intel Xeon Platinum 8573C:** 30.9 → 28.5 µs at 50,000 and 47.0 → 36.7 µs at
   25,000. Switches per order 2.4 → 0.8. RTT p99 at 50,000: 639 → 500 µs.
 - **AMD EPYC 7763,** the model that misses the per-shard target, in a second A/B
   predicted for it: 37.6 → 36.1 µs and 37.7 → 36.1 µs per order on its two
   runners. That saving is under the 2 µs predicted. RTT p99 at 50,000 went
-  2,556 → 2,032 µs and 2,621 → 2,097 µs. **The target is still missed,** with
+  2,555 → 2,032 µs and 2,621 → 2,098 µs. **The target is still missed,** with
   3.9 of 4 cores busy: this saving is too small there to close it.
 - **Every pair** at 50,000, on all 8 runners of both A/Bs (4 CPU models), was
   cheaper on the callback path. There were 0 errors in 120 runs. Replicated
@@ -908,7 +909,7 @@ is that runner's (AMD EPYC 9V45, Intel Xeon 6975P-C):
 - **Cost:** server CPU per order at 50,000 orders/s (pinned, stream mode) showed
   no measurable cost: pooled change − base was −0.06 µs on the EPYC and −0.01 µs
   on the Xeon (median of 6 pairs; per pair −0.44 to 0.33 µs over both runners), and −0.2 and
-  −0.06 µs at 25,000. RTT p99 at 50,000 went 606 → 623 µs and 164 → 156 µs; each
+  −0.06 µs at 25,000. RTT p99 at 50,000 went 606 → 623 µs and 163 → 156 µs; each
   figure is that runner's.
 - **Breaking:** `--submit-stream` is gone, and exchange_server no longer serves
   gRPC reflection (nothing here used it).
@@ -918,11 +919,11 @@ is that runner's (AMD EPYC 9V45, Intel Xeon 6975P-C):
 
 **Where the EPYC 7763's CPU goes.** perf call stacks on an AMD EPYC 7763 runner
 at 50,000 orders/s, pinned as above, on the callback path, split the server's
-34.6 µs of CPU per order (36.1 µs in the runs without perf):
-- **Kernel:** 18.5 µs. Of that, 15.1 µs is the network path; on loopback the
+34.7 µs of CPU per order (36.1 µs in the runs without perf):
+- **Kernel:** 18.5 µs. Of that, 15.2 µs is the network path; on loopback the
   server's sends also pay the kernel's receive work for them.
-- **gRPC and protobuf:** 13.7 µs.
-- **Our code:** 2.1 µs in all, for matching, risk, market data and the server
+- **gRPC and protobuf:** 13.8 µs.
+- **Our code:** 2.2 µs in all, for matching, risk, market data and the server
   glue. In process, `replay --md` takes 285 ns per message on the same runner.
 - **So the 7763 miss is transport cost on a 4-vCPU box, not engine cost:** the
   kernel and gRPC are 93% of the server's CPU per order there, and the engine
@@ -933,7 +934,7 @@ at 50,000 orders/s, pinned as above, on the callback path, split the server's
   `bench/predictions/2026-12-10-server-cpu-7763.md`. Result:
   `bench/results/cpubreakdown-gha-48662866680-20261210.json`.
 
-**Binary order entry beside gRPC cut server CPU per order to 0.27 to 0.37× gRPC's,
+**Binary order entry beside gRPC cut server CPU per order to 0.28 to 0.38× gRPC's,
 on three runners of two CPU models.**
 `exchange_server --binary-port` (DESIGN.md section 17) takes 64-byte requests
 over plain TCP and answers each with the event log's own 48-byte events. The A/B
@@ -942,20 +943,20 @@ ran one server with both listeners open, gRPC SubmitStream against
 symbol, the only binary client then), 6 pairs per rate, half base first, pinned as above, and
 a ratio counts only if it holds in both first-arm groups:
 - **Server CPU per order fell on three runners of two CPU models:** to 0.27 to
-  0.28× gRPC's on both Intel Xeon 6975P-C runners (25.1 to 25.7 µs against 6.6 to 7.2 µs
-  at 50,000/s), and to 0.36 to 0.37× on the AMD EPYC 7763 (35.9 to 36.2 µs against
-  12.6 to 13.7 µs); 0.24 to 0.31× at 25,000/s.
-- **On the EPYC 7763, binary RTT p99 at 50,000/s was 139 to 524 µs in five runs
-  of six and 1,114 µs in the sixth**, against 1,966 to 2,228 µs over gRPC on the
-  same runner, with 1.8 to 1.9 cores busy instead of 3.8 to 3.9. The prediction
+  0.28× gRPC's on both Intel Xeon 6975P-C runners (25.0 to 25.6 µs against 6.7 to 7.2 µs
+  at 50,000/s), and to 0.36 to 0.38× on the AMD EPYC 7763 (35.8 to 36.1 µs against
+  12.7 to 13.8 µs); 0.24 to 0.32× at 25,000/s.
+- **On the EPYC 7763, binary RTT p99 at 50,000/s was 140 to 525 µs in five runs
+  of six and 1,115 µs in the sixth**, against 1,966 to 2,228 µs over gRPC on the
+  same runner, with 1.8 to 1.9 cores busy instead of 3.8 to 3.8. The prediction
   required every run under 1 ms, so the target is still **missed** there, by
   one run.
-- **On the Xeons, binary's RTT p99 was higher than gRPC's:** 229 to 328 µs
-  against 147 to 205 µs (1.48 to 1.62×). Its p50 was half (33 to 37 µs against
-  70 to 74 µs) and its p99.9 a fraction (344 to 475 µs against 885 to 2,490 µs).
+- **On the Xeons, binary's RTT p99 was higher than gRPC's:** 230 to 328 µs
+  against 147 to 204 µs (1.48 to 1.62×). Its p50 was half (33 to 37 µs against
+  69 to 73 µs) and its p99.9 a fraction (345 to 476 µs against 884 to 2,490 µs).
   Both transports are well under 1 ms there.
-- **The client is the next suspect on the EPYC 7763:** its threads spent 2.0 to
-  2.3 cores waiting in the run queue on the vCPUs left to them (6.5 over gRPC),
+- **The client is the next suspect on the EPYC 7763:** its threads spent 2.1 to
+  2.4 cores waiting in the run queue on the vCPUs left to them (6.5 over gRPC),
   and its CPU per order fell only to 0.59 to 0.61× of gRPC's.
 - Prediction (on three runners of two CPU models: 4 of 6 held on the EPYC 7763,
   5 of 6 on each Xeon) and outcome:
@@ -969,13 +970,13 @@ connections on the same schedule, with the same timestamps, from one sender and
 one poll() reader; DESIGN.md section 17.1 has the method and the pinning facts.
 Both arms kept the offered rate, and the shared client's response-time p99
 never rose:
-- **The client's run-queue wait fell from 1.1 to 2.1 cores to at most 0.01**
+- **The client's run-queue wait fell from 1.1 to 2.0 cores to at most 0.01**
   on one runner each of three CPU models, and the pinned RTT p99 at 50,000/s
   fell to 0.53 to 0.56× on the AMD EPYC 7763 (131 to 147 µs against 70 to 82 µs),
-  0.85× on the Intel Xeon 6973P-C and 0.21 to 0.78× on the AMD EPYC 9V45.
+  0.85× on the Intel Xeon 6973P-C and 0.21 to 0.79× on the AMD EPYC 9V45.
 - **On this EPYC 7763 runner both clients met p99 under 1 ms in every
-  50,000/s run.** The per-symbol client did so with 2.0 to 2.1 cores of
-  run-queue wait, against 2.0 to 2.3 on the runner where one run in six missed. The client's
+  50,000/s run.** The per-symbol client did so with 2.0 to 2.0 cores of
+  run-queue wait, against 2.1 to 2.4 on the runner where one run in six missed. The client's
   queueing roughly doubles the tail there, but it does not explain that miss,
   which stays a difference between runners.
 - Prediction (7 of 7 held on each runner) and outcome:
@@ -998,19 +999,19 @@ blocks of remote and local, engine and echo. Before and after each remote row, 1
 ping-pongs of 48 bytes measured the tunnel itself.
 
 **Across hosts (EPYC 7763 shards, EPYC 9V74 client), the shards keep up.** 148,776 to
-148,795 orders/s, 99.2% of the offered rate, in all 6 remote rows, with 0 errors; all 9
+148,794 orders/s, 99.1% of the offered rate, in all 6 remote rows, with 0 errors; all 9
 shard logs of the remote engine rows replayed identically. The round trip is the
-network's: RTT p50 35.65 to 37.75 ms against the tunnel's own ping-pong p50 of 36.84 to
+network's: RTT p50 35.66 to 37.75 ms against the tunnel's own ping-pong p50 of 36.84 to
 37.18 ms. loadgen's histogram reports a quantile as its bucket's lower bound, and buckets
 at this RTT are 2.10 ms wide, so the p50 cannot say what the venue adds within a
 millisecond, and engine and echo rows are not told apart by it. The tail adds more: RTT
-p99 41.94 to 52.43 ms, 3.28 to 12.63 ms above the tunnel's p99. These are lower bounds
+p99 41.95 to 52.43 ms, 3.28 to 12.64 ms above the tunnel's p99. These are lower bounds
 too, each up to 2.10 ms more, so at least 3 of 6 rows went over the predicted at most 5
 ms and the other 3 cannot be decided.
 
 **On the EPYC 9V74 client runner alone (local rows), the client fell behind.** 134,470
-to 136,127 orders/s, 89.6 to 90.8% of the offered rate. There the 3 shards and the load
-generator shared 4 vCPUs, and the load generator ran 1.35 to 1.54 s behind its schedule;
+to 136,127 orders/s, 89.6 to 90.7% of the offered rate. There the 3 shards and the load
+generator shared 4 vCPUs, and the load generator ran 1.36 to 1.54 s behind its schedule;
 its own CPU was not recorded, so what set the limit is not established. RTT p99 stayed at 0.119 to 0.328 ms, measured from each order's actual send.
 
 - Limits: one pair of runners in one run; the public internet between two Azure
@@ -1025,17 +1026,17 @@ an Intel Xeon Platinum 8573C runner in southcentralus, the client on an EPYC 9V7
 in westus2, tunnel ping-pong p50 53.62 to 53.70 ms. That is a different pair from the run
 above, so the two runs' p99s are not one comparison. loadgen wrote every order's send and
 receive times (`--trace`), so the quantiles are exact, and a probe sent 1,000 pings/s
-through the tunnel during each row. 148,596 to 148,612 orders/s in all 6 rows, 0 errors,
-every shard log replayed identically. RTT p99 70.10 to 86.54 ms, 13.4 to 31.4 ms over the
+through the tunnel during each row. 148,596 to 148,611 orders/s in all 6 rows, 0 errors,
+every shard log replayed identically. RTT p99 70.10 to 86.54 ms, 13.5 to 31.4 ms over the
 tunnel's own p99 (the run above's idle reference), so the predicted at most 5 ms was not
 met in 6 of 6. From 2 s on, against the probe measured at the same time, the excess was
-from 0.19 ms under to 2.09 ms over in five rows and 11.90 ms over in one, so it was not
+from 0.18 ms under to 2.10 ms over in five rows and 11.90 ms over in one, so it was not
 met there either. That row was still sending the client's start backlog in second 2: it sent
-205,098 orders in that second against the offered 150,000 per second, at a p99 of 72.0
-ms. Its other steady seconds over 70 ms, seconds 3 and 7 (99.9 and 108.1 ms), were sent
+205,098 orders in that second against the offered 150,000 per second, at a p99 of 72.1
+ms. Its other steady seconds over 70 ms, seconds 3 and 7 (100.0 and 108.2 ms), were sent
 at the rate, and their cause is not established. The aggregates cannot say what that
 row's excess from 2 s on would be without second 2. The load generator opens its 24
-connections one after another before its first send, so on this pair it started about 1 s
+connections one after another before its first send, so on this pair it started 1.01 to 1.02 s
 behind schedule; the figures over the whole run carry that backlog in every row, and the
 figures from 2 s on carry it in that row and slightly in one other.
 
@@ -1047,8 +1048,8 @@ figures from 2 s on carry it in that row and slightly in one other.
 
 **Third run, all connections opened before the start stamp, 2026-12-25: B1 MISSED.** The
 primary claim, B1, needed RTT p99 at most 5 ms over the tunnel's own p99 (the larger of the
-100 ping-pongs before and after the row) in every row. It was 4.62 to 7.66 ms over: block 0
-engine 6.04 ms, block 0 echo 4.62 ms, block 1 echo 6.71 ms, block 1 engine 7.66 ms, block 2
+100 ping-pongs before and after the row) in every row. It was 4.62 to 7.67 ms over: block 0
+engine 6.04 ms, block 0 echo 4.62 ms, block 1 echo 6.71 ms, block 1 engine 7.67 ms, block 2
 engine 6.38 ms, block 2 echo 6.14 ms. The prediction gave B1 about 30% (25 to 35%). The run
 drew a third pair, so its figures are not one comparison with either run above: the client
 on an AMD EPYC 9V74 runner in Azure northcentralus, EPYC 9V45 shards in Azure eastus, both
@@ -1072,17 +1073,19 @@ about 80%): 149,014 to 149,020 orders/s in all 6 rows, 0 errors, all 2,000,000 o
 in each, and every engine row's 3 shard logs replayed identically. **B2 and B3 met**
 (forecasts about 35% and about 55%). They are a different reference and a different window,
 not the target: RTT p99 minus the probe's p99 over the same run was from 4.41 ms under to
-0.71 ms over, and from 2 s on, against the probe over the same window, from 1.35 ms under to
+0.72 ms over, and from 2 s on, against the probe over the same window, from 1.34 ms under to
 0.73 ms over. **Claim 5, the connect fix, MISSED on part a** (forecast about 55%): loadgen's
-time behind its schedule had to stay at most 50 ms in every row, and it reached 30.9 to
-159.4 ms, over 50 ms in 4 of 6 rows (block 0 engine 61.4 ms, block 0 echo 124.1 ms, block 2
-engine 159.4 ms, block 2 echo 55.5 ms). Parts b and c held: in the first 2 s the orders' p99
-was from 21.91 ms under to 0.63 ms over the probe's, with at least 1,999 probe samples, and
+time behind its schedule had to stay at most 50 ms in every row, and it reached 31.0 to
+159.5 ms, over 50 ms in 4 of 6 rows (block 0 engine 61.4 ms, block 0 echo 124.1 ms, block 2
+engine 159.5 ms, block 2 echo 55.5 ms). Parts b and c held: in the first 2 s the orders' p99
+was from 21.90 ms under to 0.63 ms over the probe's, with at least 1,999 probe samples, and
 every whole second sent within 5% of the offered rate. The prediction set this reading for a
 claim 5 miss, quoted as written: "the connect fix did not remove the start backlog on this
-pair, and B1 and B2 still carry it." On this run's figures B2 was met in every row, and B1's
-two largest excesses (7.66 and 6.71 ms) were in the two rows least behind schedule (31.4 and
-30.9 ms), so the second half of that reading is not borne out here.
+pair, and B1 and B2 still carry it." The outcome note in the
+[prediction](bench/predictions/2026-12-25-multihost-connect-first.md) reads: "On this run's
+figures B2 was met in every row, and B1's two largest excesses (7.66 and 6.71 ms) were in the
+two rows least behind schedule (31.4 and 30.9 ms), so the second half of that reading is not
+borne out here."
 
 **Claim 6, the diagnostic, void** (forecast 30% void). After the 6 scored rows were written,
 the client timed out waiting for the shard runner's reply to the first diagnostic row's stop:
@@ -1127,22 +1130,22 @@ in flight per producer, the shape of an asynchronous completion-queue thread.
 
 | handoff | producers | M orders/s | RTT p50 µs | RTT p99 µs | RTT p99.9 µs | RTT max µs |
 |---|---|---|---|---|---|---|
-| mutex (today) | 1 | 2.89 (2.84 to 3.05) | 0.22 | 1.4 (1.3 to 1.5) | 2.7 | 67 |
-| mutex (today) | 2 | 1.44 (1.38 to 1.77) | 0.43 | 9.7 (8.7 to 11.3) | 17.4 | 251 |
-| mutex (today) | 4 | 1.13 (1.12 to 1.17) | 1.60 | 19.5 (18.4 to 19.5) | 30.7 | 827 |
-| mutex (today) | 8 | 1.21 (1.19 to 1.26) | 1.66 | 36.9 (36.9 to 38.9) | 90.1 | 4,137 |
-| ring, spin | 1 | 0.84 (0.83 to 0.88) | 1.02 | 2.4 (2.3 to 2.4) | 9.7 | 126 |
-| ring, spin | 2 | 1.43 (1.40 to 1.48) | 0.99 | 2.6 (2.6 to 2.6) | 9.7 | 435 |
-| ring, spin | 4 | 1.41 (1.33 to 1.88) | 1.34 | 3.1 (2.7 to 3.2) | 11.8 | 6,014 |
-| ring, spin | 8 | 0.90 (0.80 to 1.24) | 1.41 | 3.2 (3.1 to 3.2) | 1,966.1 | 15,011 |
-| ring, spin then yield | 1 | 0.84 (0.82 to 0.88) | 1.02 | 2.3 (2.3 to 2.4) | 9.2 | 291 |
-| ring, spin then yield | 2 | 1.47 (1.45 to 1.49) | 0.99 | 2.4 (2.4 to 2.6) | 9.7 | 272 |
-| ring, spin then yield | 4 | 1.72 (1.68 to 1.90) | 1.41 | 3.2 (2.9 to 3.2) | 11.8 | 3,059 |
-| ring, spin then yield | 8 | 1.89 (1.78 to 1.95) | 1.28 | 2.9 (2.8 to 3.1) | 14.3 | 6,023 |
-| ring, spin then yield, window 8 | 1 | 2.35 (2.25 to 2.61) | 2.82 | 5.4 (4.6 to 5.6) | 13.3 | 165 |
-| ring, spin then yield, window 8 | 2 | 2.44 (2.14 to 2.55) | 3.20 | 19.5 (18.4 to 21.5) | 28.7 | 414 |
-| ring, spin then yield, window 8 | 4 | 2.24 (2.05 to 2.29) | 3.58 | 49.2 (47.1 to 55.3) | 61.4 | 3,002 |
-| ring, spin then yield, window 8 | 8 | 2.31 (2.06 to 2.55) | 3.46 | 86.0 (73.7 to 98.3) | 2,883.6 | 4,041 |
+| mutex (today) | 1 | 2.88 (2.84 to 3.05) | 0.22 | 1.5 (1.4 to 1.5) | 2.7 | 67 |
+| mutex (today) | 2 | 1.44 (1.38 to 1.76) | 0.44 | 9.8 (8.8 to 11.3) | 17.5 | 252 |
+| mutex (today) | 4 | 1.13 (1.11 to 1.16) | 1.60 | 19.5 (18.5 to 19.5) | 30.8 | 828 |
+| mutex (today) | 8 | 1.21 (1.18 to 1.25) | 1.67 | 36.9 (36.9 to 39.0) | 90.2 | 4,137 |
+| ring, spin | 1 | 0.83 (0.82 to 0.87) | 1.03 | 2.5 (2.4 to 2.5) | 9.8 | 127 |
+| ring, spin | 2 | 1.43 (1.39 to 1.47) | 1.00 | 2.6 (2.6 to 2.6) | 9.8 | 435 |
+| ring, spin | 4 | 1.41 (1.32 to 1.88) | 1.35 | 3.1 (2.7 to 3.2) | 11.8 | 6,015 |
+| ring, spin | 8 | 0.89 (0.79 to 1.24) | 1.41 | 3.2 (3.1 to 3.2) | 1,966.1 | 15,011 |
+| ring, spin then yield | 1 | 0.83 (0.81 to 0.88) | 1.03 | 2.4 (2.4 to 2.5) | 9.3 | 291 |
+| ring, spin then yield | 2 | 1.46 (1.44 to 1.49) | 1.00 | 2.5 (2.5 to 2.6) | 9.8 | 273 |
+| ring, spin then yield | 4 | 1.71 (1.67 to 1.90) | 1.41 | 3.2 (3.0 to 3.2) | 11.8 | 3,060 |
+| ring, spin then yield | 8 | 1.88 (1.77 to 1.94) | 1.28 | 3.0 (2.9 to 3.1) | 14.4 | 6,023 |
+| ring, spin then yield, window 8 | 1 | 2.34 (2.25 to 2.60) | 2.82 | 5.4 (4.7 to 5.7) | 13.4 | 165 |
+| ring, spin then yield, window 8 | 2 | 2.43 (2.14 to 2.54) | 3.20 | 19.5 (18.5 to 21.6) | 28.7 | 415 |
+| ring, spin then yield, window 8 | 4 | 2.24 (2.04 to 2.29) | 3.59 | 49.2 (47.2 to 55.3) | 61.5 | 3,002 |
+| ring, spin then yield, window 8 | 8 | 2.30 (2.05 to 2.54) | 3.46 | 86.1 (73.8 to 98.4) | 2,883.6 | 4,042 |
 
 Open loop: message i of the file is due at start + i / rate, whichever producer
 owns it, and the response time runs from that due time, so it includes waiting
@@ -1151,83 +1154,83 @@ behind a producer that fell behind. At a rate the gRPC front end carries:
 | handoff | producers | achieved M orders/s | response p50 µs | response p99 µs | response p99.9 µs | response max µs |
 |---|---|---|---|---|---|---|
 | mutex (today) | 1 | 0.100 (0.100 to 0.100) | 0.40 | 5.9 (1.8 to 7.2) | 8.2 | 275 |
-| mutex (today) | 2 | 0.100 (0.100 to 0.100) | 0.50 | 6.4 (2.9 to 7.9) | 9.7 | 611 |
-| mutex (today) | 4 | 0.100 (0.100 to 0.100) | 0.61 | 4.9 (4.1 to 5.4) | 294.9 | 1,738 |
-| mutex (today) | 8 | 0.100 (0.100 to 0.100) | 1.28 | 5.6 (4.9 to 7.7) | 376.8 | 4,103 |
-| ring, spin | 1 | 0.100 (0.100 to 0.100) | 1.02 | 6.7 (3.7 to 9.2) | 9.7 | 351 |
-| ring, spin | 2 | 0.100 (0.100 to 0.100) | 1.02 | 4.4 (3.6 to 7.4) | 11.8 | 643 |
-| ring, spin | 4 | 0.100 (0.099 to 0.100) | 1.28 | 130,023.4 (2,883.6 to 243,269.6) | 167,772.2 | 182,081 |
-| ring, spin | 8 | 0.099 (0.097 to 0.099) | 3,801.09 | 805,306.4 (503,316.5 to 973,078.5) | 1,006,633.0 | 1,046,767 |
-| ring, spin then yield | 1 | 0.100 (0.100 to 0.100) | 1.28 | 5.6 (3.6 to 7.4) | 8.7 | 143 |
-| ring, spin then yield | 2 | 0.100 (0.100 to 0.100) | 1.15 | 7.4 (6.1 to 8.7) | 10.8 | 445 |
-| ring, spin then yield | 4 | 0.100 (0.100 to 0.100) | 1.66 | 16.4 (15.9 to 17.4) | 139.3 | 1,700 |
-| ring, spin then yield | 8 | 0.100 (0.100 to 0.100) | 3.46 | 32.8 (30.7 to 32.8) | 409.6 | 1,905 |
+| mutex (today) | 2 | 0.100 (0.100 to 0.100) | 0.50 | 6.4 (3.0 to 8.0) | 9.8 | 611 |
+| mutex (today) | 4 | 0.100 (0.100 to 0.100) | 0.61 | 4.9 (4.1 to 5.4) | 295.0 | 1,739 |
+| mutex (today) | 8 | 0.099 (0.099 to 0.100) | 1.28 | 5.7 (4.9 to 7.7) | 376.9 | 4,104 |
+| ring, spin | 1 | 0.100 (0.100 to 0.100) | 1.03 | 6.7 (3.8 to 9.3) | 9.8 | 352 |
+| ring, spin | 2 | 0.100 (0.100 to 0.100) | 1.03 | 4.4 (3.6 to 7.5) | 11.8 | 644 |
+| ring, spin | 4 | 0.099 (0.099 to 0.099) | 1.28 | 130,023.5 (2,883.6 to 243,269.7) | 167,772.2 | 182,082 |
+| ring, spin | 8 | 0.098 (0.096 to 0.099) | 3,801.09 | 805,306.4 (503,316.5 to 973,078.6) | 1,006,633.0 | 1,046,768 |
+| ring, spin then yield | 1 | 0.100 (0.100 to 0.100) | 1.28 | 5.7 (3.6 to 7.5) | 8.8 | 143 |
+| ring, spin then yield | 2 | 0.100 (0.100 to 0.100) | 1.16 | 7.5 (6.2 to 8.8) | 10.8 | 445 |
+| ring, spin then yield | 4 | 0.099 (0.099 to 0.099) | 1.67 | 16.4 (15.9 to 17.5) | 139.3 | 1,700 |
+| ring, spin then yield | 8 | 0.099 (0.099 to 0.099) | 3.46 | 32.8 (30.8 to 32.8) | 409.6 | 1,906 |
 
 At ten times that rate:
 
 | handoff | producers | achieved M orders/s | response p50 µs | response p99 µs | response p99.9 µs | response max µs |
 |---|---|---|---|---|---|---|
-| mutex (today) | 1 | 1.000 (1.000 to 1.000) | 0.27 | 4.0 (3.7 to 4.4) | 36.9 | 135 |
-| mutex (today) | 2 | 1.000 (1.000 to 1.000) | 0.43 | 16.4 (15.4 to 18.4) | 131.1 | 331 |
-| mutex (today) | 4 | 1.000 (1.000 to 1.000) | 0.70 | 38.9 (30.7 to 61.4) | 852.0 | 1,770 |
-| mutex (today) | 8 | 1.000 (1.000 to 1.000) | 12.29 | 102.4 (90.1 to 475.1) | 950.3 | 1,884 |
-| ring, spin | 1 | 0.855 (0.848 to 0.871) | 71,303.17 | 159,383.6 (142,606.3 to 176,160.8) | 167,772.2 | 169,475 |
-| ring, spin | 2 | 1.000 (1.000 to 1.000) | 1.09 | 11.3 (10.2 to 11.3) | 98.3 | 306 |
-| ring, spin | 4 | 0.973 (0.908 to 0.999) | 851.97 | 150,994.9 (44,040.2 to 335,544.3) | 150,994.9 | 159,939 |
-| ring, spin | 8 | 0.804 (0.693 to 0.878) | 159,383.55 | 1,006,633.0 (570,425.3 to 1,073,741.8) | 1,006,633.0 | 1,040,374 |
-| ring, spin then yield | 1 | 0.839 (0.816 to 0.904) | 88,080.38 | 184,549.4 (100,663.3 to 218,103.8) | 184,549.4 | 192,358 |
-| ring, spin then yield | 2 | 1.000 (1.000 to 1.000) | 1.09 | 11.3 (8.7 to 426.0) | 655.4 | 953 |
-| ring, spin then yield | 4 | 0.976 (0.968 to 0.997) | 1.60 | 109,051.9 (79,691.8 to 134,217.7) | 121,634.8 | 127,526 |
-| ring, spin then yield | 8 | 0.981 (0.970 to 0.994) | 34.82 | 301,989.9 (268,435.5 to 419,430.4) | 335,544.3 | 357,850 |
+| mutex (today) | 1 | 1.000 (1.000 to 1.000) | 0.28 | 4.0 (3.8 to 4.4) | 36.9 | 136 |
+| mutex (today) | 2 | 1.000 (1.000 to 1.000) | 0.44 | 16.4 (15.4 to 18.5) | 131.1 | 332 |
+| mutex (today) | 4 | 0.999 (0.999 to 0.999) | 0.71 | 39.0 (30.8 to 61.5) | 852.0 | 1,770 |
+| mutex (today) | 8 | 0.999 (0.999 to 0.999) | 12.29 | 102.4 (90.2 to 475.2) | 950.3 | 1,885 |
+| ring, spin | 1 | 0.855 (0.847 to 0.870) | 71,303.17 | 159,383.6 (142,606.4 to 176,160.8) | 167,772.2 | 169,476 |
+| ring, spin | 2 | 1.000 (1.000 to 1.000) | 1.09 | 11.3 (10.3 to 11.3) | 98.4 | 307 |
+| ring, spin | 4 | 0.972 (0.907 to 0.999) | 851.97 | 150,995.0 (44,040.2 to 335,544.4) | 150,995.0 | 159,940 |
+| ring, spin | 8 | 0.803 (0.692 to 0.878) | 159,383.56 | 1,006,633.0 (570,425.4 to 1,073,741.9) | 1,006,633.0 | 1,040,375 |
+| ring, spin then yield | 1 | 0.838 (0.815 to 0.904) | 88,080.39 | 184,549.4 (100,663.3 to 218,103.9) | 184,549.4 | 192,358 |
+| ring, spin then yield | 2 | 1.000 (0.999 to 1.000) | 1.09 | 11.3 (8.8 to 426.0) | 655.4 | 954 |
+| ring, spin then yield | 4 | 0.976 (0.967 to 0.997) | 1.60 | 109,052.0 (79,691.8 to 134,217.8) | 121,634.9 | 127,527 |
+| ring, spin then yield | 8 | 0.980 (0.969 to 0.994) | 34.82 | 301,989.9 (268,435.5 to 419,430.4) | 335,544.4 | 357,851 |
 
 Time the mutex's producers spent waiting for the lock:
 
 | load | producers | share of producer time waiting for the lock, % | orders that found the lock taken, % | lock wait p99 µs |
 |---|---|---|---|---|
 | closed loop | 1 | 0.0 (0.0 to 0.0) | 0.0 (0.0 to 0.0) | 0.0 (0.0 to 0.0) |
-| closed loop | 2 | 48.4 (48.1 to 49.2) | 23.1 (19.7 to 25.7) | 8.2 (7.7 to 9.7) |
-| closed loop | 4 | 66.1 (64.9 to 66.3) | 48.6 (47.9 to 50.2) | 17.4 (17.4 to 18.4) |
-| closed loop | 8 | 65.4 (64.6 to 67.4) | 39.3 (38.1 to 40.4) | 32.8 (32.8 to 36.9) |
+| closed loop | 2 | 48.4 (48.1 to 49.3) | 23.1 (19.8 to 25.7) | 8.2 (7.7 to 9.8) |
+| closed loop | 4 | 66.2 (64.9 to 66.3) | 48.6 (48.0 to 50.3) | 17.5 (17.5 to 18.5) |
+| closed loop | 8 | 65.4 (64.7 to 67.5) | 39.3 (38.2 to 40.5) | 32.8 (32.8 to 36.9) |
 | 100,000/s | 1 | 0.0 (0.0 to 0.0) | 0.0 (0.0 to 0.0) | 0.0 (0.0 to 0.0) |
-| 100,000/s | 2 | 0.0 (0.0 to 0.1) | 0.0 (0.0 to 0.1) | 0.0 (0.0 to 0.0) |
-| 100,000/s | 4 | 0.0 (0.0 to 0.0) | 0.0 (0.0 to 0.0) | 0.0 (0.0 to 0.0) |
-| 100,000/s | 8 | 0.0 (0.0 to 0.0) | 0.0 (0.0 to 0.1) | 0.0 (0.0 to 0.0) |
+| 100,000/s | 2 | 0.1 (0.1 to 0.1) | 0.1 (0.1 to 0.1) | 0.0 (0.0 to 0.0) |
+| 100,000/s | 4 | 0.1 (0.1 to 0.1) | 0.1 (0.1 to 0.1) | 0.0 (0.0 to 0.0) |
+| 100,000/s | 8 | 0.1 (0.1 to 0.1) | 0.1 (0.1 to 0.2) | 0.0 (0.0 to 0.0) |
 | 1,000,000/s | 1 | 0.0 (0.0 to 0.0) | 0.0 (0.0 to 0.0) | 0.0 (0.0 to 0.0) |
-| 1,000,000/s | 2 | 7.4 (6.7 to 7.9) | 5.2 (5.1 to 5.3) | 3.8 (3.8 to 4.0) |
-| 1,000,000/s | 4 | 18.0 (15.4 to 20.8) | 20.3 (18.4 to 22.1) | 9.2 (8.7 to 10.2) |
-| 1,000,000/s | 8 | 34.8 (33.9 to 49.7) | 39.1 (38.3 to 46.7) | 26.6 (26.6 to 32.8) |
+| 1,000,000/s | 2 | 7.4 (6.8 to 8.0) | 5.3 (5.1 to 5.4) | 3.9 (3.9 to 4.0) |
+| 1,000,000/s | 4 | 18.1 (15.4 to 20.8) | 20.4 (18.5 to 22.2) | 9.3 (8.8 to 10.3) |
+| 1,000,000/s | 8 | 34.8 (34.0 to 49.8) | 39.1 (38.4 to 46.8) | 26.7 (26.7 to 32.8) |
 
 What it shows:
 
 - With one producer the mutex is the faster handoff. An uncontended lock costs
-  less than moving a request and its answer between two cores: 2.89 against
-  0.84 million orders/s, RTT p50 0.22 µs against 1.02 µs.
+  less than moving a request and its answer between two cores: 2.88 against
+  0.83 million orders/s, RTT p50 0.22 µs against 1.03 µs.
 - Saturated, the mutex stops scaling: from 2 to 8 producers it delivers 1.13 to
-  1.44 million orders/s, and producers spend 48 to 66% of their time waiting for
-  the lock. The spin-then-yield ring keeps rising, to 1.89 million at 8
+  1.44 million orders/s, and producers spend 49 to 67% of their time waiting for
+  the lock. The spin-then-yield ring keeps rising, to 1.88 million at 8
   producers, with an RTT p99 near 3 µs. Busy-spinning breaks down with more
-  threads than cores: at 8 producers its RTT p99.9 is 1,966 µs.
+  threads than cores: at 8 producers its RTT p99.9 is 1,967 µs.
 - At 100,000 orders/s the mutex's response p99 is 4.9 to 6.4 µs at every
   producer count, and the median share of time its producers wait for the lock
   is at most 0.02%. The ring is no better there, and worse at 4 and 8 producers: 16.4 and
-  32.8 µs with spin then yield, 130 and 805 ms with busy-spin, whose producers
+  32.8 µs with spin then yield, 131 and 806 ms with busy-spin, whose producers
   spin through their idle time and starve the matching thread.
-- At 1,000,000 orders/s every mutex cell keeps up (response p99 102 µs at 8
+- At 1,000,000 orders/s every mutex cell keeps up (response p99 103 µs at 8
   producers). A ring with one synchronous producer cannot: its round trip caps
-  it below that rate, so its queue grows (response p99 159 ms).
+  it below that rate, so its queue grows (response p99 160 ms).
 
 So the ring is not worth building into the server now. At a rate gRPC can feed,
-the mutex handoff costs single-digit microseconds at p99, against the 442 µs
+the mutex handoff costs single-digit microseconds at p99, against the 443 µs
 gRPC p99 of the echo server at 50,000 msgs/s offered in the section above (measured on the Mac, not on this runner). The
-ring wins in two places: in the closed loop its RTT p99 is 2.4 to 3.2 µs at 2 to
-8 producers against the mutex's 9.7 to 36.9 µs, and at 1,000,000 orders/s with 2
+ring wins in two places: in the closed loop its RTT p99 is 2.5 to 3.2 µs at 2 to
+8 producers against the mutex's 9.8 to 36.9 µs, and at 1,000,000 orders/s with 2
 producers its response p99 is 11.3 µs against the mutex's 16.4 µs. At 1,000,000
-orders/s with 4 and 8 producers it falls behind instead (response p99 109 ms and
-302 ms with spin then yield, against the mutex's 38.9 µs and 102 µs), likely
+orders/s with 4 and 8 producers it falls behind instead (response p99 110 ms and
+302 ms with spin then yield, against the mutex's 39.0 µs and 103 µs), likely
 because five or more busy threads share 4 vCPUs; no cell isolates that cause.
 Those loads are far beyond what the gRPC front end delivers to
-one shard, and the ring keeps a core busy waiting (2.0 cores busy with one
-producer against 1.0 for the mutex).
+one shard, and the ring keeps a core busy waiting (2.1 cores busy with one
+producer against 1.1 for the mutex).
 
 Limits of this measurement: one runner and one CPU model; the bench's critical
 section is smaller than the server's (no log append, market data or execution
@@ -1249,7 +1252,7 @@ through NodePorts, and a deleted pod is replaced (`k8s/podkill.sh` times it by
 waiting for a new pod uid; a plain `kubectl wait` can return while the old pod
 is still terminating). Measured on kind on one 4-vCPU GitHub Actions runner, not GKE
 (`bench/results/podkill-kind-48079425233.json`): 30 kills of a shard pod were
-replaced and Ready in a median 2.74 s and at most 7.11 s, so the roadmap target
+replaced and Ready in a median 2.75 s and at most 7.11 s, so the roadmap target
 of every pod kill under 5 s was missed by 1 of 30 kills (the first). The restarted shard starts with an empty book, so
 cancels for its old orders are rejected afterwards: expected until persistence
 and replication land. kind on macOS routes through the Docker Desktop VM, so
@@ -1264,18 +1267,18 @@ on a self-pipe instead of a 200 ms timer and probes readiness every 1 s instead 
 kills took 5 s or more (at most 6.04 s), and 5 of the base's (at most 7.33 s). Every one
 of them was the first kill on a fresh node: none of the 464 later kills reached 5 s (at
 most 4.27 s), and the first kill was the slowest of its block in 16 of 16 blocks. The
-change recovers in a median 1.96 s against 2.89 s, and its old container is seen stopped
-at a median 0.20 s against 0.42 s.
+change recovers in a median 1.97 s against 2.88 s, and its old container is seen stopped
+at a median 0.20 s against 0.41 s.
 
 The warm-node run (`bench/results/podkill-warm-score-50795854026.json`, against
 `bench/predictions/2026-12-21-podkill-warm.md`) is the same design, with each block's first
 kill 30 s after its rollout, on 4 runners of four CPU models. **The target holds under 5 s
 after a 30 s node warm-up:** all 480 kills recovered in under 5 s, the change's at most
-4.14 s and the base's at most 4.28 s. Cold, on a node that had just come up, the first kills
+4.15 s and the base's at most 4.28 s. Cold, on a node that had just come up, the first kills
 took 3.53 to 7.33 s (the scored rerun above). The warm-up removed most of that penalty, not
-all of it: the change's first kills took 1.86 to 4.14 s, and the median first kill was 0.45 s
-above the median later kill. The change recovers in a median 1.93 s against 2.62 s. 4 of 5
-claims held; the one missed was every change first kill under 3.5 s (4.14 s on an AMD EPYC
+all of it: the change's first kills took 1.86 to 4.15 s, and the median first kill was 0.45 s
+above the median later kill. The change recovers in a median 1.94 s against 2.61 s. 4 of 5
+claims held; the one missed was every change first kill under 3.5 s (4.15 s on an AMD EPYC
 9V74).
 
 The per-shard Deployments run (2026-12-25; `bench/results/podkill-variant-score-51713681072.json`,
@@ -1336,8 +1339,8 @@ each: the two survivors elected a leader in 5 of 5 cycles, and the replacement
 stayed Pending in 5 of 5 cycles until
 the uncordon (the scheduler cites the cordon and the replica's volume, which is
 pinned to that node), then was Ready a median 1.6 s after it. The client's longest
-stretch without a successful call while the zone was down was between 61 and 90 ms in
-three cycles and 1.9 s and 8.1 s in the other two. 1 of 13,352 calls failed
+stretch without a successful call while the zone was down was between 62 and 91 ms in
+three cycles and 2.0 s and 8.2 s in the other two. 1 of 13,352 calls failed
 after the client's 5 s retry budget, and that is not a per-request failure
 rate: the client is closed-loop (one call at a time, no catching up), so in a
 silence it stops sending. It made 1,271 calls in the window with the longest
@@ -1355,13 +1358,13 @@ runner (`bench/results/zoneloss-kind-*-r*.json` with the run ids in the names),
 polled every replica until all commit indexes agreed, and every returning replica
 caught up. With the code unchanged it took a median 0.524 s and 2.26 s after Ready
 in two jobs of 10 cycles at 5 s settle (the harness default then; those two
-files predate its settle_s field), up to 8.5 s, and a median 8.46 s in a job at
+files predate its settle_s field), up to 8.6 s, and a median 8.46 s in a job at
 40 s settle. The cause was the leader's gRPC channel to the returning replica: while
 the pod was Pending its name did not resolve, and gRPC 1.51 looks a name up at most
 every 30 s and waits 1 s growing 1.6 times after a failed lookup (no channel
 argument sets that wait), so the leader learned the new address seconds after Ready.
 Bounding lookups and connects at 1 s ended the long election stalls but left
-catch-up at a median 5.8 s and 5.9 s. The fix that stands has each replica replace a
+catch-up at a median 5.9 s and 6.0 s. The fix that stands has each replica replace a
 peer's channel, and with it the resolver, after 1 s of failed sends to that peer:
 catch-up was then a median 0.514 s and 0.482 s (max 0.702 s) at 5 s settle and 0.446
 s (max 0.454 s) at 40 s settle, and the survivors had a new leader a median 0.17 s
@@ -1370,8 +1373,8 @@ resolution, not a duration: its first poll lands 0.19 to 0.45 s after Ready and 
 polls every 0.25 s, and all 30 cycles after the fix had caught up by the second
 poll, so they are upper bounds. The baseline job with a median of 0.524 s sat at
 that floor too (6 of its 10 cycles on the second poll); the fix shows in the tail
-(8.5 s to 0.702 s) and in the other two medians (2.26 and 8.46 s to 0.482 and 0.446
-s). At 5 s settle the client still went 1.2 to 2.8 s without a success in 4 of 20
+(8.6 s to 0.702 s) and in the other two medians (2.26 and 8.46 s to 0.482 and 0.446
+s). At 5 s settle the client still went 1.2 to 2.9 s without a success in 4 of 20
 cycles. All 4 came when the new leader had itself been replaced one cycle earlier,
 as did 3 more cycles whose longest silence was 63 ms, 85 ms and 628 ms; every other cycle
 stayed under 205 ms. At 40 s settle no such stretch passed 145 ms with
@@ -1450,11 +1453,11 @@ The core alone, at 2,365,811 auctions/s in one process on the Mac, clears the
 roadmap's target of 1M auctions/s aggregate (a target for late 2027). The service over
 gRPC does not, and on a small machine it cannot. On 4-CPU GitHub runners
 ([result](bench/results/ceiling-auction-gha-49431811810-20261215.json), from
-`scripts/auction_ceiling.py`), one process of the core ran 1,356,080 to
+`scripts/auction_ceiling.py`), one process of the core ran 1,356,079 to
 1,831,483 auctions/s (on the 4 sweep runners). The gRPC service, then a sync gRPC server, levelled off
-at 21,994 to 35,579/s across 9 runners, with no errors. At that ceiling each auction cost 52 to 86 µs
-of server CPU and 31 to 59 µs of load-generator CPU, while the core's own share
-is 0.54 to 0.73 µs. The limit sits in the gRPC layer, one unary call per
+at 21,995 to 35,580/s across 9 runners, with no errors. At that ceiling each auction cost 52 to 85 µs
+of server CPU and 30 to 59 µs of load-generator CPU, while the core's own share
+is 0.55 to 0.74 µs. The limit sits in the gRPC layer, one unary call per
 auction, not in the engine. At the cheapest cost measured, all 4 CPUs would
 carry about 48,000 auctions/s, so 1M/s over unary gRPC is out of reach here by
 construction; the roadmap number holds for the core in process. The profile is
@@ -1468,10 +1471,10 @@ to remote bidders under load
 ([A/B](bench/results/callback-auction-ab-gha-49619212732-20261215.json),
 `bench/predictions/2026-12-15-auction-callback.md`). On 3 A/B runners (EPYC 7763
 and two Xeon 6975P-C), each against the sync server in the same job with the
-run order alternated, server CPU per auction at 20,000/s fell to 0.55 to 0.65 of
-the sync server's, and the ceiling rose 1.44 to 1.66 times, to 34,029 to
-48,885/s. RTT p99 at 20,000/s fell to 0.37 to 0.68 of the sync server's. The
-sync server's thread churn (0.26 to 0.43 threads created per auction) went to at
+run order alternated, server CPU per auction at 20,000/s fell to 0.55 to 0.66 of
+the sync server's, and the ceiling rose 1.43 to 1.66 times, to 34,029 to
+48,885/s. RTT p99 at 20,000/s fell to 0.38 to 0.68 of the sync server's. The
+sync server's thread churn (0.25 to 0.42 threads created per auction) went to at
 most 0.001, and every log replay was identical. In both arms the load generator sent in
 bursts of its 64 threads (`--schedule burst`).
 
@@ -1480,14 +1483,14 @@ cores, with about one CPU of the 4 idle. Doubling the load generator's 64
 threads twice raised the rate at most 8% while RTT p50 more than tripled, so a
 stage that does not use more CPU sets the limit. It is either gRPC's two
 callback threads or the one-channel load generator, not yet told apart. One
-unscored run on an EPYC 9V45 reached 72,044/s (one change arm, change first).
+unscored run on an EPYC 9V45 reached 72,043/s (one change arm, change first).
 At that run's cheapest round (38.9 µs of server and client CPU per auction),
 4 CPUs carry about 100,000/s. On the 3 A/B runners the whole machine's CPU per
 auction at the ceiling puts 4 CPUs at about 64,000/s. Either way 1M/s through
 the service is a fleet number. DESIGN.md section 11.2. These runs, too, sent in bursts of the
 thread count (`--schedule burst`), with 64 threads, 128 threads and 256 threads.
 
-**1M auctions/s over binary entry.** EBA1 is a fixed-size binary auction request and answer on the loop that binary order entry uses, with bidders in process. Two `auction_server` shards and one `auction_loadgen` shared one 4-vCPU runner, auctions alternating between the shards. On 3 runners of two CPU models (one AMD, two Intel), every round at 1.05M/s offered answered 1,049,960 to 1,049,980 auctions/s with response p99 0.377 to 1.049 ms, and every answer matched its shard's log ([result](bench/results/eba1-auction-1m-gha-50266799034-50266822357-50266846485-20261218.json), `bench/predictions/2026-12-17-auction-1m.md`, 7 of 7 claims held). The two shards used 1.061 to 1.789 µs of server CPU per auction, 0.045 to 0.057 of the gRPC front end's in the same jobs. At 1.5M/s offered every round kept up (1,484,180 to 1,499,960/s), but the AMD runner's p99 there was 60.8 to 121.6 ms. One shard alone topped out at 750k/s (AMD) and 1.05M/s (Intel), 0.51 to 0.53 of two shards' ceiling. This is not the gRPC service: bidders are in process, ids are integers, and the client shares the runner with the shards. DESIGN.md section 11.3. The binary client
+**1M auctions/s over binary entry.** EBA1 is a fixed-size binary auction request and answer on the loop that binary order entry uses, with bidders in process. Two `auction_server` shards and one `auction_loadgen` shared one 4-vCPU runner, auctions alternating between the shards. On 3 runners of two CPU models (one AMD, two Intel), every round at 1.05M/s offered answered 1,049,960 to 1,049,980 auctions/s with response p99 0.377 to 1.049 ms, and every answer matched its shard's log ([result](bench/results/eba1-auction-1m-gha-50266799034-50266822357-50266846485-20261218.json), `bench/predictions/2026-12-17-auction-1m.md`, 7 of 7 claims held). The two shards used 1.061 to 1.789 µs of server CPU per auction, 0.046 to 0.058 of the gRPC front end's in the same jobs. At 1.5M/s offered every round kept up (1,484,180 to 1,499,960/s), but the AMD runner's p99 there was 60.9 to 121.7 ms. One shard alone topped out at 750k/s (AMD) and 1.05M/s (Intel), 0.50 to 0.53 of two shards' ceiling. This is not the gRPC service: bidders are in process, ids are integers, and the client shares the runner with the shards. DESIGN.md section 11.3. The binary client
 does not send in bursts of a thread count: one sender thread writes whatever is due every
 tick (`--tick-us 50`). The gRPC rows of those jobs did: bursts of 64 calls (`--schedule burst`).
 
@@ -1545,15 +1548,15 @@ DESIGN.md section 18 has the method.
 
 | Workload (the shard and replica runs on Actions runners of six CPU models; competition days' model not recorded) | Runs | CPU per message (µs) | $ per million messages, Pods 100% busy | $ per million messages, Pods at 50% CPU | $ per million new orders, Pods at 50% CPU | Compute's share at 50% CPU | Fixed costs' share at 50% CPU | Data transfer's share at 50% CPU |
 |---|---|---|---|---|---|---|---|---|
-| One shard, binary entry, 50,000/s offered | 18 | 7.6 to 15.2 | $0.0100 to $0.0101 | $0.0101 to $0.0103 | $0.0139 to $0.0141 | 3 to 5% | 7% | 86 to 87% |
-| 3 Raft replicas over TCP, binary entry, 25,000/s offered | 72 | 41.8 to 91.2 | $0.0132 to $0.0139 | $0.0138 to $0.0151 | $0.0188 to $0.0207 | 9 to 17% | 9 to 10% | 64 to 71% |
-| Competition venue (3 shards, FIX and websocket gateways), one row per day | 7 | 790 to 1,373 | $0.060 to $0.067 | $0.070 to $0.082 | $0.110 to $0.129 | 44 to 52% | 47 to 55% | not priced |
+| One shard, binary entry, 50,000/s offered | 18 | 7.6 to 15.2 | $0.0100 to $0.0102 | $0.0102 to $0.0104 | $0.0139 to $0.0142 | 3 to 5% | 6% | 85 to 87% |
+| 3 Raft replicas over TCP, binary entry, 25,000/s offered | 72 | 41.8 to 91.2 | $0.0133 to $0.0139 | $0.0138 to $0.0152 | $0.0189 to $0.0208 | 10 to 18% | 9 to 10% | 64 to 70% |
+| Competition venue (3 shards, FIX and websocket gateways), one row per day | 7 | 791 to 1,374 | $0.060 to $0.068 | $0.070 to $0.082 | $0.111 to $0.129 | 45 to 52% | 47 to 54% | not priced |
 
 Every run, on runners of six CPU models (shard and replica runs) or of unrecorded model (competition days),
 is under the roadmap's $0.50 per million new orders at both ends of its range; the worst, a competition day
 with Pods at 50% CPU, is $0.129. What the cost is made of differs by workload. In the binary
 runs most of it is data transfer, mainly the responses' internet transfer out. At the competition's
-rate the cluster fee and forwarding rule are 47 to 55% of it with Pods at 50% CPU and 58 to 64% with
+rate the cluster fee and forwarding rule are 47 to 54% of it with Pods at 50% CPU and 57 to 64% with
 Pods 100% busy, and they alone pass $0.50 per million messages below about 69 messages/s: what a quiet venue costs per order depends mostly on how busy it is, not on the engine.
 
 What this estimate leaves out:
@@ -1613,7 +1616,7 @@ reports gaps and reorders on the UDP feed.
 
 **Status of the fan-out target: over UDP multicast, met on all 8 runners of a pre-registered
 8-runner run, on loopback; not met over gRPC or the websocket gateway** (UDP on 8 runners of
-four CPU models: runner p99 0.70 to 1.65 ms, with the shard making every subscriber's copy
+four CPU models: runner p99 0.70 to 1.66 ms, with the shard making every subscriber's copy
 on one host, where a network switch would make them; the first scored UDP run missed on an
 AMD EPYC 9V45, and 2 of 12 unscored probes earlier the same day missed. UDP and websocket:
 the last paragraphs of this section. gRPC: see the end of this section: in the timing trace the
@@ -1626,20 +1629,20 @@ gRPC fan-out misses the roadmap target (1,000 subscribers at p99 under 2 ms) by
 far. On one 4-vCPU GitHub Actions runner holding the shard, the order sender and
 every subscriber (`uv run mdfanout`, `.github/workflows/fanout.yml`), with
 1,000 orders/s offered for 20 s, 3 repeats on the same runner:
-100 subscribers each received all 30,000 updates, at p99 12.3 to 12.9 s across repeats
+100 subscribers each received all 30,000 updates, at p99 12.4 to 12.9 s across repeats
 (a percentile is reported as the lower edge of its histogram bucket, and these two
 values are adjacent buckets, so the spread across repeats is one bucket).
 With 1,000 subscribers the server dropped 2,387 subscriber streams over the 3 repeats
 as too slow, and p99 was 56 to 129 s. Latency counts from each order's intended send
-time, and the single synchronous order sender already fell behind at 100 subscribers (20 s of orders took 33 s to send), so those
-cells are sender-saturated and their latencies are the sender's backlog: at 100 subscribers the largest, 13.41 s, is how late
+time, and the single synchronous order sender already fell behind at 100 subscribers (20 s of orders took 34 s to send), so those
+cells are sender-saturated and their latencies are the sender's backlog: at 100 subscribers the largest, 13.42 s, is how late
 the sender finished. With an order round trip of 1.64 ms at p50 one synchronous sender
 tops out near 610 orders/s; it reached 599 to 609 orders/s at 100 subscribers and 136 to
 269 orders/s at 1,000, never the rate offered. The figure the backlog does not touch, the
 spread between the first and the last subscriber to receive the same update, already
-misses the target at 100 subscribers: p99 2.9 to 3.0 ms. The runner was saturated: over
+misses the target at 100 subscribers: p99 2.9 to 3.1 ms. The runner was saturated: over
 the last 20 s of each drive, in every repeat
-at 1,000 subscribers 3.99 of 4 cores were busy (server 3.2, the subscriber process 0.7).
+at 1,000 subscribers 3.99 of 4 cores were busy (server 3.3, the subscriber process 0.8).
 Both result files here took CPU over that tail window, not the whole drive; mdfanout now
 averages over the drive itself, from start and end stamps md_fanout writes.
 Result: `bench/results/mdfanout-gha-48081522418-20261208T142911Z.json`.
@@ -1650,33 +1653,33 @@ and 1,000 orders/s. The change is `MdLog`
 (`src/exchange/md_log.h`): the engine appends each message's updates once to a shared
 log instead of once per subscriber, and a stream that wakes late writes everything it
 missed as one batch. No offered rate meets the target at 1,000 subscribers with either
-server. At 10 orders/s, where nothing queues, p99 at 1,000 subscribers is 19.9 to 21.0 ms
+server. At 10 orders/s, where nothing queues, p99 at 1,000 subscribers is 20.0 to 21.0 ms
 before and 14.2 to 14.7 ms after: one update written to 1,000 streams on this runner
 already takes longer than the target. Where the runner is overloaded the change keeps every
 update flowing. Most of the seconds-long figures below come from sender-saturated cells, where the
 order sender also fell behind the offered rate, so they are mostly its backlog. At 300 orders/s and 1,000 subscribers p99 fell from 30 to 77 s, with updates
 still undelivered 1 s after the last order in two of the three repeats, to 2.3 to 3.1 s with every update delivered;
-at 1,000 orders/s it fell from 43 to 133 s with 2,362 streams dropped to 14.5 to 15.0 s
+at 1,000 orders/s it fell from 42 to 133 s with 2,362 streams dropped to 14.5 to 15.1 s
 with none dropped. At 100 subscribers the change meets the target at 100 and 300 orders/s
-(p99 1.8 to 1.9 and 1.7 to 1.8 ms) and the base only at 300 orders/s, one histogram bucket
+(p99 1.9 to 2.0 and 1.8 to 1.9 ms) and the base only at 300 orders/s, one histogram bucket
 under it, and neither meets it at 10 orders/s (p99 2.4 to 2.9 ms). With 1 subscriber both
-meet it at every rate (p99 at most 0.62 ms) and the sender keeps the offered 1,000 orders/s,
+meet it at every rate (p99 at most 0.63 ms) and the sender keeps the offered 1,000 orders/s,
 so its backlog in the rows above comes from the fan-out load on the shared runner.
 Result: `bench/results/mdfanout-gha-48103898727-20261208T161833Z.json`.
 
-The server's side of the fan-out, measured the same way on another runner (run `48473394482`; base `44cc668`, change `fc738e0`, alternating): `SubscribeMarketData` moved from one thread per stream to the gRPC callback API, with 2 sender threads that each encode an update once and write the shared bytes to their streams (`src/server/md_publisher.h`). At 1,000 subscribers p99 went from 11.5 to 13.6 ms to 4.5 to 6.6 ms at 10 orders/s, from 7.6 to 50.3 ms to 4.5 to 5.0 ms at 100 orders/s, from 2.4 to 4.3 s to 7.9 to 8.9 ms at 300 orders/s, and from 9.1 to 45.1 s to 30 to 38 ms at 1,000 orders/s. That still misses the target at every rate. The base's seconds-long figures come from sender-saturated cells: at 1,000 orders/s every repeat's sender fell behind the offered rate, so those are its backlog; at 300 orders/s two of three did, and in the third it kept the rate and p99 was still 2.55 s. The 1,000 orders/s figure holds only on a runner fast enough to keep that rate: on the slower runner of the next paragraph the same server, with 1,000 subscribers, let the order sender reach only 608 to 637 orders/s, and p99, counted from each order's intended send time, was that backlog, 11.3 to 12.3 s. Every repeat within each run agreed, so the cell is not bimodal on one machine; it sits at the edge of what a 4-vCPU runner can do, and which side it lands on depends on the runner type. Server CPU per delivered update at 1,000 subscribers fell 2.9 to 4.7 times at 10 and 100 orders/s (repeats paired), short of the 4 times predicted. With 100 subscribers the change meets the target at all four rates; the base missed it at the highest. Every subscriber got every update in all 72 runs. A single subscriber pays for it: its p99 rose in most cells, by up to 3.1 times in one repeat, though never past 0.88 ms, and its server CPU per delivery rose by 8 to 48% from 100 orders/s up, likely because both senders encode every update. Predicted before the run, with what the prediction got wrong: `bench/predictions/2026-12-10-md-fanout-callback.md`. Result: `bench/results/mdfanout-gha-48473394482-20261210T043839Z.json`.
+The server's side of the fan-out, measured the same way on another runner (run `48473394482`; base `44cc668`, change `fc738e0`, alternating): `SubscribeMarketData` moved from one thread per stream to the gRPC callback API, with 2 sender threads that each encode an update once and write the shared bytes to their streams (`src/server/md_publisher.h`). At 1,000 subscribers p99 went from 11.5 to 13.6 ms to 4.5 to 6.6 ms at 10 orders/s, from 7.6 to 50.3 ms to 4.5 to 5.0 ms at 100 orders/s, from 2.4 to 4.2 s to 7.9 to 9.0 ms at 300 orders/s, and from 9.1 to 45.0 s to 31 to 38 ms at 1,000 orders/s. That still misses the target at every rate. The base's seconds-long figures come from sender-saturated cells: at 1,000 orders/s every repeat's sender fell behind the offered rate, so those are its backlog; at 300 orders/s two of three did, and in the third it kept the rate and p99 was still 2.56 s. The 1,000 orders/s figure holds only on a runner fast enough to keep that rate: on the slower runner of the next paragraph the same server, with 1,000 subscribers, let the order sender reach only 608 to 637 orders/s, and p99, counted from each order's intended send time, was that backlog, 11.3 to 12.4 s. Every repeat within each run agreed, so the cell is not bimodal on one machine; it sits at the edge of what a 4-vCPU runner can do, and which side it lands on depends on the runner type. Server CPU per delivered update at 1,000 subscribers fell 2.9 to 4.7 times at 10 and 100 orders/s (repeats paired), short of the 4 times predicted. With 100 subscribers the change meets the target at all four rates; the base missed it at the highest. Every subscriber got every update in all 72 runs. A single subscriber pays for it: its p99 rose in most cells, by up to 3.1 times in one repeat, though never past 0.89 ms, and its server CPU per delivery rose by 8 to 48% from 100 orders/s up, likely because both senders encode every update. Predicted before the run, with what the prediction got wrong: `bench/predictions/2026-12-10-md-fanout-callback.md`. Result: `bench/results/mdfanout-gha-48473394482-20261210T043839Z.json`.
 
-One encoder for the senders, the same A/B on a slower runner (run `48492233500`; base `0c9a6a3`, change `9557f6e`, alternating): one sender thread alone reads the log and encodes each update once, and the others write its bytes. At one subscriber it took back less than predicted: server CPU per delivery fell 2 to 8% at 1,000 orders/s, not the 15% predicted, because at one subscriber that figure is mostly the order's own handling. Where the runner saturates it mattered: at 1,000 subscribers and 1,000 orders/s p99 fell from 11.3 to 12.3 s to 1.7 to 5.6 s, mostly the order sender's backlog: sender-saturated with both servers, which kept 780 to 922 orders/s with the change against 608 to 637 with the base. Elsewhere it was neutral within the noise, and every subscriber got every update in all 72 runs. Predicted before the run, with what it got wrong: `bench/predictions/2026-12-10-md-fanout-encode-once.md`. Result: `bench/results/mdfanout-gha-48492233500-20261210T070326Z.json`.
+One encoder for the senders, the same A/B on a slower runner (run `48492233500`; base `0c9a6a3`, change `9557f6e`, alternating): one sender thread alone reads the log and encodes each update once, and the others write its bytes. At one subscriber it took back less than predicted: server CPU per delivery fell 2 to 8% at 1,000 orders/s, not the 15% predicted, because at one subscriber that figure is mostly the order's own handling. Where the runner saturates it mattered: at 1,000 subscribers and 1,000 orders/s p99 fell from 11.2 to 12.3 s to 1.7 to 5.7 s, mostly the order sender's backlog: sender-saturated with both servers, which kept 780 to 922 orders/s with the change against 608 to 637 with the base. Elsewhere it was neutral within the noise, and every subscriber got every update in all 72 runs. Predicted before the run, with what it got wrong: `bench/predictions/2026-12-10-md-fanout-encode-once.md`. Result: `bench/results/mdfanout-gha-48492233500-20261210T070326Z.json`.
 
-Where the remaining time goes, from a timing trace on both sides on the same clock (`scripts/md_trace_profile.sh`, offload run `48491078010`, the publisher above at 1,000 subscribers and 10 orders/s, 2 repeats, medians over 200 orders): the order takes 0.55 to 0.60 ms from its intended send to the market-data log, which every subscriber pays; waking the senders takes 36 to 41 µs and encoding 10 µs; the largest stage is the write pass, 4.7 to 4.9 ms for each sender to start the writes to its 500 streams; and the last subscriber has the update 6.7 to 7.0 ms after the intended send. The burst is CPU-bound, and the benchmark's clients are the larger half of it: they use 7.2 to 7.6 µs of CPU per delivery, so one update to 1,000 of them takes 1.8 to 1.9 ms of the whole 4-core runner. With the order path that is about 2.4 ms before the server does anything. That is an estimate, not a bound: the average includes a fixed part, and the client's marginal cost between 100 and 1,000 subscribers is 6.5 to 7.0 µs per delivery, still 1.6 to 1.7 ms of the runner per update; and it assumes the client's work spreads perfectly over the cores and all comes before the last receipt. By that estimate the 2 ms target is unlikely to be met with the clients on the server's runner, whatever the server does. Four senders halve the write pass (2.7 to 2.8 ms) but move the last receipt only to 6.5 ms, because the clients then get the CPU later; pinning the server and the clients to 2 cores each makes it worse (p99 12.9 to 13.2 ms). Showing the target needs a much cheaper client, or clients on other machines. Study and reasoning: `bench/predictions/2026-12-10-md-fanout-encode-once.md`. Result: `bench/results/mdtrace-gha-48491078010-20261210.json`.
+Where the remaining time goes, from a timing trace on both sides on the same clock (`scripts/md_trace_profile.sh`, offload run `48491078010`, the publisher above at 1,000 subscribers and 10 orders/s, 2 repeats, medians over 200 orders): the order takes 0.56 to 0.60 ms from its intended send to the market-data log, which every subscriber pays; waking the senders takes 36 to 42 µs and encoding 11 µs; the largest stage is the write pass, 4.8 to 4.9 ms for each sender to start the writes to its 500 streams; and the last subscriber has the update 6.8 to 7.1 ms after the intended send. The burst is CPU-bound, and the benchmark's clients are the larger half of it: they use 7.3 to 7.7 µs of CPU per delivery, so one update to 1,000 of them takes 1.8 to 1.9 ms of the whole 4-core runner. With the order path that is about 2.4 ms before the server does anything. That is an estimate, not a bound: the average includes a fixed part, and the client's marginal cost between 100 and 1,000 subscribers is 6.5 to 7.0 µs per delivery, still 1.6 to 1.7 ms of the runner per update; and it assumes the client's work spreads perfectly over the cores and all comes before the last receipt. By that estimate the 2 ms target is unlikely to be met with the clients on the server's runner, whatever the server does. Four senders halve the write pass (2.7 to 2.9 ms) but move the last receipt only to 6.5 ms, because the clients then get the CPU later; pinning the server and the clients to 2 cores each makes it worse (p99 12.9 to 13.2 ms). Showing the target needs a much cheaper client, or clients on other machines. Study and reasoning: `bench/predictions/2026-12-10-md-fanout-encode-once.md`. Result: `bench/results/mdtrace-gha-48491078010-20261210.json`.
 
-A cheaper client, tested (offload run `48526312120`, the runner type of the trace above, 1,000 subscribers at 10 and 100 orders/s, 3 repeats, three clients alternating against one server): `md_fanout --client cq` reads the streams through completion queues on its own threads instead of the callback API's. With one thread it costs 4.1 to 4.2 µs of CPU per delivery at 10 orders/s against 6.4 to 6.9 µs for the callback client, and 2.2 to 2.3 µs against 4.5 to 5.0 µs at 100 orders/s; the server, sharing the runner, also spends less (4.3 to 4.4 µs per delivery against 5.3 to 5.8 µs at 100 orders/s). At 100 orders/s that lowered p99 from 5.0 to 5.2 ms to 4.1 to 4.2 ms. At 10 orders/s one thread reading every stream in turn makes the last receipt later instead (p99 7.1 ms against 6.3 to 6.8 ms), and two threads gave 5.8 to 6.0 ms. So at 100 orders/s a client at about half the cost buys about a millisecond, which is about what halving the estimate's client share predicts (an inference), and the best p99 is still twice the target. In the 10 orders/s trace with the callback client, the write pass (4.7 to 4.9 ms) was the largest stage; the cq client and 100 orders/s are not traced. The default client stays the callback one, so earlier results stay comparable. Prediction (written first; the cost cut was larger than predicted) and outcome: `bench/predictions/2026-12-10-md-fanout-cq-client.md`. Result: `bench/results/mdfanout-cq-gha-48526312120-20261210T104124Z.json`.
+A cheaper client, tested (offload run `48526312120`, the runner type of the trace above, 1,000 subscribers at 10 and 100 orders/s, 3 repeats, three clients alternating against one server): `md_fanout --client cq` reads the streams through completion queues on its own threads instead of the callback API's. With one thread it costs 4.2 to 4.3 µs of CPU per delivery at 10 orders/s against 6.5 to 6.9 µs for the callback client, and 2.2 to 2.3 µs against 4.6 to 5.0 µs at 100 orders/s; the server, sharing the runner, also spends less (4.3 to 4.4 µs per delivery against 5.3 to 5.8 µs at 100 orders/s). At 100 orders/s that lowered p99 from 5.0 to 5.3 ms to 4.1 to 4.2 ms. At 10 orders/s one thread reading every stream in turn makes the last receipt later instead (p99 7.1 ms against 6.3 to 6.9 ms), and two threads gave 5.8 to 6.1 ms. So at 100 orders/s a client at about half the cost buys about a millisecond, which is about what halving the estimate's client share predicts (an inference), and the best p99 is still twice the target. In the 10 orders/s trace with the callback client, the write pass (4.8 to 4.9 ms) was the largest stage; the cq client and 100 orders/s are not traced. The default client stays the callback one, so earlier results stay comparable. Prediction (written first; the cost cut was larger than predicted) and outcome: `bench/predictions/2026-12-10-md-fanout-cq-client.md`. Result: `bench/results/mdfanout-cq-gha-48526312120-20261210T104124Z.json`.
 
-The same trace with both clients at both rates, on the code that is on main (offload run `48548253102`, the same runner type, 1,000 subscribers, 3 repeats, medians per order): with the cq client at 100 orders/s the last subscriber has an update 3.40 to 3.50 ms after its intended send, and the write pass is still the largest stage at 1.66 to 2.10 ms, 0.49 to 0.61 of the whole. After it come the client's reads (0.57 to 0.69 ms), gRPC completing the writes (0.29 to 0.50 ms) and the order path (0.30 to 0.33 ms). The cheaper client shortened the write pass itself: the callback client's runs took 3.15 to 3.41 ms at 100 orders/s and 3.58 to 3.80 ms at 10 orders/s, the cq client's 1.66 to 2.10 and 1.92 to 2.56 ms. That points to the server sharing the runner's cores with the client, but the server also used less CPU per delivery beside the cq client (the A/B above), and how the shortening divides between waiting for a core and doing less work was not measured. This trace's callback runs are faster than the trace above (a last receipt of 5.30 to 5.55 ms at 10 orders/s) for a reason not isolated: the code differs (one encoder for every sender instead of one per sender, which saves a few microseconds of encoding per update) and so does the runner instance. At 100 orders/s with the cq client the write pass alone is about the 2 ms target. Prediction (written first; 4 of 7 held) and outcome: `bench/predictions/2026-12-10-md-trace-cq100.md`. Result: `bench/results/mdtrace-clientrate-gha-48548253102-20261210.json`.
+The same trace with both clients at both rates, on the code that is on main (offload run `48548253102`, the same runner type, 1,000 subscribers, 3 repeats, medians per order): with the cq client at 100 orders/s the last subscriber has an update 3.40 to 3.51 ms after its intended send, and the write pass is still the largest stage at 1.67 to 2.10 ms, 0.49 to 0.61 of the whole. After it come the client's reads (0.58 to 0.69 ms), gRPC completing the writes (0.29 to 0.51 ms) and the order path (0.30 to 0.33 ms). The cheaper client shortened the write pass itself: the callback client's runs took 3.16 to 3.41 ms at 100 orders/s and 3.58 to 3.81 ms at 10 orders/s, the cq client's 1.67 to 2.10 and 1.93 to 2.57 ms. That points to the server sharing the runner's cores with the client, but the server also used less CPU per delivery beside the cq client (the A/B above), and how the shortening divides between waiting for a core and doing less work was not measured. This trace's callback runs are faster than the trace above (a last receipt of 5.30 to 5.55 ms at 10 orders/s) for a reason not isolated: the code differs (one encoder for every sender instead of one per sender, which saves a few microseconds of encoding per update) and so does the runner instance. At 100 orders/s with the cq client the write pass alone is about the 2 ms target. Prediction (written first; 4 of 7 held) and outcome: `bench/predictions/2026-12-10-md-trace-cq100.md`. Result: `bench/results/mdtrace-clientrate-gha-48548253102-20261210.json`.
 
-The write pass is mostly the server's own work. The trace now also records each sender thread's CPU over its pass (offload runs `48551364404` and `48553597656`, the same runner type, 1,000 subscribers at 100 orders/s, 3 repeats each). With the cq client the thread is on a CPU for 1.21 to 1.58 ms of a 1.70 to 2.26 ms pass, 2.4 to 3.2 µs per stream written; with the callback client for 2.41 to 2.85 ms, 4.8 to 5.7 µs per stream written, for the same 500 writes. Pinning the server and the client to separate physical cores narrowed that difference on the medians, but the three repeats split, so whether sharing a core explains it is not settled. Pinned by core, the sender thread was still off a CPU for about a third of the pass. Predictions (written first; 2 of 5 held, then 2 of 3 for the core-pinned arm, one of them on the median only) and outcome: `bench/predictions/2026-12-10-md-write-pass-baseline.md`. Results: `bench/results/mdtrace-pinned-gha-48551364404-20261210.json`, `bench/results/mdtrace-corepinned-gha-48553597656-20261210.json`.
+The write pass is mostly the server's own work. The trace now also records each sender thread's CPU over its pass (offload runs `48551364404` and `48553597656`, the same runner type, 1,000 subscribers at 100 orders/s, 3 repeats each). With the cq client the thread is on a CPU for 1.22 to 1.58 ms of a 1.71 to 2.27 ms pass, 2.5 to 3.2 µs per stream written; with the callback client for 2.42 to 2.85 ms, 4.9 to 5.7 µs per stream written, for the same 500 writes. Pinning the server and the client to separate physical cores narrowed that difference on the medians, but the three repeats split, so whether sharing a core explains it is not settled. Pinned by core, the sender thread was still off a CPU for about a third of the pass. Predictions (written first; 2 of 5 held, then 2 of 3 for the core-pinned arm, one of them on the median only) and outcome: `bench/predictions/2026-12-10-md-write-pass-baseline.md`. Results: `bench/results/mdtrace-pinned-gha-48551364404-20261210.json`, `bench/results/mdtrace-corepinned-gha-48553597656-20261210.json`.
 
-**Where the fan-out stands.** At 1,000 gRPC streams the 2 ms target is not met. The largest stage, the write pass, is now mostly gRPC's per-stream send path plus the loopback TCP path, both run on the sender thread. A profile of the sender threads (`scripts/md_write_profile.sh`, offload run `48556839080`) counted 0.20 to 0.82 sendmsg calls per stream written. Every write goes through gRPC's per-call send path, and writes share a sendmsg only when the transport is already busy. Loopback also charges each receive to the sending thread. This sender loop cannot batch writes across streams through gRPC 1.51's public API, by its source: the write-buffer hint neither marks a stream writable nor gets flushed by another stream's write. The one change left inside the sender loop, a per-sender copy of the ring so a pass takes the shared lock once instead of once per stream, missed the 20% bar set before its run (offload run `48560713462`, 5 repeats per configuration alternating; `bench/predictions/2026-12-10-md-ring-copy.md`). CPU per stream written was 13.9% lower with the cq client and 9.8% lower with the callback client at the median, all of it in the two repeats with the run order reversed. In the other three the new build was not lower, so this A/B cannot separate the change from run order. The profile ran on an AMD EPYC runner and the A/B on a Xeon one; each figure is that machine's. Untested here: issuing writes from gRPC's own threads, where writes in one transport pass can be batched; a newer gRPC; and a rig where the subscribers do not share the server's runner. The bench also flatters batching: it carries 1,000 subscribers on 10 channels, while 1,000 real subscribers are 1,000 connections, and TCP needs at least one send per connection per update. Feeds this wide are built another way: one UDP multicast packet per update reaches every subscriber, sequence numbers expose gaps, and a TCP recovery service replays a missed range or sends a snapshot. The `--md-udp` feed above is the first half, framed with gap detection. The recovery service and a multicast network are a separate project.
+**Where the fan-out stands.** At 1,000 gRPC streams the 2 ms target is not met. The largest stage, the write pass, is now mostly gRPC's per-stream send path plus the loopback TCP path, both run on the sender thread. A profile of the sender threads (`scripts/md_write_profile.sh`, offload run `48556839080`) counted 0.21 to 0.82 sendmsg calls per stream written. Every write goes through gRPC's per-call send path, and writes share a sendmsg only when the transport is already busy. Loopback also charges each receive to the sending thread. This sender loop cannot batch writes across streams through gRPC 1.51's public API, by its source: the write-buffer hint neither marks a stream writable nor gets flushed by another stream's write. The one change left inside the sender loop, a per-sender copy of the ring so a pass takes the shared lock once instead of once per stream, missed the 20% bar set before its run (offload run `48560713462`, 5 repeats per configuration alternating; `bench/predictions/2026-12-10-md-ring-copy.md`). CPU per stream written was 13.8% lower with the cq client and 9.8% lower with the callback client at the median, all of it in the two repeats with the run order reversed. In the other three the new build was not lower, so this A/B cannot separate the change from run order. The profile ran on an AMD EPYC runner and the A/B on a Xeon one; each figure is that machine's. Untested here: issuing writes from gRPC's own threads, where writes in one transport pass can be batched; a newer gRPC; and a rig where the subscribers do not share the server's runner. The bench also flatters batching: it carries 1,000 subscribers on 10 channels, while 1,000 real subscribers are 1,000 connections, and TCP needs at least one send per connection per update. Feeds this wide are built another way: one UDP multicast packet per update reaches every subscriber, sequence numbers expose gaps, and a TCP recovery service replays a missed range or sends a snapshot. The `--md-udp` feed above is the first half, framed with gap detection. The recovery service and a multicast network are a separate project.
 
 **Over UDP multicast, on one runner.** The shard's `--md-udp` feed read by 1,000
 sockets in one process (`md_fanout --client udp`, 3 reader threads on epoll;
@@ -1705,10 +1708,10 @@ reader threads on epoll, 100 orders/s for 20 s, 3 repeats. It ran on 8 runners o
 four CPU models, dispatched together, and every runner counted. The rule was
 written before the run: the row is met only if every runner's p99 is under 2 ms.
 A runner's p99 is the worst of its 3 repeats, computed exactly over every delivery,
-not from histogram buckets. All 8 were under: runner p99 was 0.70 to 1.65 ms, the
+not from histogram buckets. All 8 were under: runner p99 was 0.70 to 1.66 ms, the
 slowest on an AMD EPYC 9V74. In all 24 runs every subscriber received all 3,000
 updates, and the sender kept the offered rate. The tail past p99 is not under 2 ms
-everywhere: p99.9 reached 3.17 ms on the slowest runner. This is a sample, not a
+everywhere: p99.9 reached 3.18 ms on the slowest runner. This is a sample, not a
 guarantee for every host. Earlier the same day, 2 of 12 unscored probes missed,
 at up to 2.36 ms on an AMD EPYC 7763. On loopback the shard's `sendto` makes all
 1,000 copies, where on a network the switch would make them, so the shard's side
@@ -1765,9 +1768,9 @@ runner. The target is not met over websocket: p99 4.46 ms on an Intel Xeon
 EPYC 9V74, every update delivered. That is above the gRPC client on the same
 runners (4.06 to 7.08 ms) and far above UDP (0.98 to 1.38 ms). The gateway's one
 writer thread is the limit: the gateway process used 0.95 to 1.01 cores on the
-EPYCs (0.43 on the Xeon), and the spread from the first subscriber to the last
+EPYCs (0.44 on the Xeon), and the spread from the first subscriber to the last
 grew about tenfold from 100 to 1,000 connections. The order path does not pay:
-order RTT p50 was 0.13 to 0.22 ms, against 0.66 to 1.05 ms beside UDP. Limits:
+order RTT p50 was 0.14 to 0.23 ms, against 0.66 to 1.05 ms beside UDP. Limits:
 one runner's loopback with no network hop, and the clients' reader threads share
 the runner's 4 vCPUs with the gateway. Several writer threads in the gateway:
 the next paragraph. Prediction (6 of 7 held on every runner; websocket beating gRPC
@@ -1782,16 +1785,16 @@ reader frames each update once and queues it to every writer. Same bench as abov
 client reader threads), 4 repeats, with the variant order reversed on every other
 repeat. With 3 client reader threads, two writers cut p99 from 23.07 to 24.12 ms to
 6.03 to 6.29 ms on an AMD EPYC 7763 (0.255 to 0.261× in the two run orders), and
-from 4.19 to 4.72 ms to 2.88 to 3.41 ms on two Intel Xeon 6975P-C runners (0.68 to
-0.71×). Four writers were 0.94 to 1.00× two writers' p99 on every runner: the curve
+from 4.19 to 4.72 ms to 2.88 to 3.41 ms on two Intel Xeon 6975P-C runners (0.69 to
+0.72×). Four writers were 0.94 to 1.00× two writers' p99 on every runner: the curve
 flattens at two. The target is still not met: the lowest p99 in any repeat was
 2.75 ms on a Xeon and 5.51 ms on the EPYC 7763, with every update delivered and the order
 sender never saturated. The gateway did not do less work (its CPU with four writers
-was 0.89 to 0.96× one writer's); what shrank was the spread from the first
-subscriber to the last (skew p50 0.43 to 0.59×). With one client reader thread, more
+was 0.89 to 0.97× one writer's); what shrank was the spread from the first
+subscriber to the last (skew p50 0.43 to 0.60×). With one client reader thread, more
 writers changed little (3.67 to 4.46 ms on the Xeons, 7.86 to 9.44 ms on the EPYC 7763):
 the client was the limit there. At 1,000 orders/s every variant missed, the gateway
-used up to 2.85 cores with four writers, and the runner reached 3.99 busy cores of
+used up to 2.86 cores with four writers, and the runner reached 3.99 busy cores of
 its 4 vCPUs. So the single writer was one limit on this bench, not the only one; the
 next is the clients and the gateway sharing one runner. Prediction (7 of 7 held on
 the EPYC 7763, 6 of 7 on each Xeon: two writers missed the predicted 0.7× in at least one
@@ -1800,7 +1803,7 @@ run order there) and outcome: `bench/predictions/2026-12-12-ws-writers.md`. Resu
 
 **Websocket fan-out on 8 runners, pre-registered (2026-12-25): MISSED.** The claim that every
 runner is under 2 ms was not held: under 2 ms on 0 of 8 runners (forecast 0.02). The best
-runner was a Xeon 6973P-C at 2.603 ms and the worst an EPYC 7763 at 6.101 ms. The bench is
+runner was a Xeon 6973P-C at 2.604 ms and the worst an EPYC 7763 at 6.101 ms. The bench is
 the one above (1,000 connections at 100 orders/s for 20 s, 3 client reader threads) with 4
 gateway writers, and two writer paths alternating, 3 repeats each per runner: the original
 (poll, a copy of each frame per connection) and the opt-in path added on 2026-12-25 (epoll,
@@ -1808,25 +1811,25 @@ one writev per connection per batch from the shared frames). A runner's p99 is t
 its 3 exact p99s on the new path. The 8 jobs ran one at a time at one commit, on 8 runners of
 five CPU models, and every job counted. The other four claims held. No runner was under 2 ms,
 with all 8 whole (forecast 0.70). The new path's p99 was no worse than the original's, at a
-median paired ratio of 0.975 and 0.966 in the two run orders (forecast 0.35). Its gateway CPU
-per delivery was at least 0.90× the original's, at a median paired ratio of 0.959 and 0.963
+median paired ratio of 0.976 and 0.967 in the two run orders (forecast 0.35). Its gateway CPU
+per delivery was at least 0.90× the original's, at a median paired ratio of 0.960 and 0.964
 (forecast 0.80). Every runner returned 3 whole runs of each path (forecast 0.85).
 
 | Dispatch | CPU (8 runners of five CPU models) | New path p99 | Original p99 |
 | -------- | ---------------------------------- | ------------ | ------------ |
-| 1        | Xeon Platinum 8573C                | 4.320 ms     | 4.360 ms     |
+| 1        | Xeon Platinum 8573C                | 4.321 ms     | 4.359 ms     |
 | 2        | Xeon 6975P-C                       | 3.297 ms     | 3.444 ms     |
-| 3        | Xeon 6973P-C                       | 2.603 ms     | 2.889 ms     |
-| 4        | EPYC 7763                          | 6.101 ms     | 5.752 ms     |
+| 3        | Xeon 6973P-C                       | 2.604 ms     | 2.889 ms     |
+| 4        | EPYC 7763                          | 6.101 ms     | 5.751 ms     |
 | 5        | EPYC 9V45                          | 4.697 ms     | 4.793 ms     |
-| 6        | EPYC 9V45                          | 4.249 ms     | 4.194 ms     |
-| 7        | Xeon Platinum 8573C                | 3.613 ms     | 3.741 ms     |
-| 8        | EPYC 9V45                          | 4.546 ms     | 4.128 ms     |
+| 6        | EPYC 9V45                          | 4.249 ms     | 4.193 ms     |
+| 7        | Xeon Platinum 8573C                | 3.614 ms     | 3.741 ms     |
+| 8        | EPYC 9V45                          | 4.546 ms     | 4.127 ms     |
 
 Expected figures (not scored): the prediction's bands held where it gave them, 2.8 to 3.6
 ms on the Xeon 6975P-C and 5.5 to 6.9 ms on the EPYC 7763. Also seen, not scored, on the 8
 runners of five CPU models: the new path's p99 was higher than the original's on 3 of them,
-and 2 of the 24 paired CPU ratios were below 0.90 (0.889 and 0.896); claim 4 is scored on
+and 2 of the 24 paired CPU ratios were below 0.90 (0.889 and 0.897); claim 4 is scored on
 the median of each run order.
 No cause is claimed for any difference between runners. Limits, as the prediction lists
 them: loopback, one runner (the shard, the gateway, the order sender and the 1,000
@@ -1919,10 +1922,10 @@ fan-out is not where the CPU goes: the 3 shards used 0.31 cores between them for
 their work, out of the 1.24 cores the harness measured per process. At a fixed 300
 orders/s on one shard (run `48158018505`,
 `bench/results/mdfanout-gha-48158018505-20261208T204917Z.json`), server CPU grew in
-proportion to subscribers, from 0.27 cores at 25 to 1.61 at 200, about 18 µs per
+proportion to subscribers, from 0.28 cores at 25 to 1.62 at 200, about 18 µs per
 delivered update, while a compete day has 17 to 24 market-data streams per shard.
 Nor does fan-out explain the load. In that run the load stayed near its starting
-2.08 at 25 and 50 subscribers (11,251 and 22,501 updates/s). A compete day delivers
+2.08 at 25 and 50 subscribers (11,250 and 22,501 updates/s). A compete day delivers
 an estimated 8,500 to 24,000 updates/s, inside that range. The load reached 19 to 27
 at 200 subscribers with 2 cores busy. The one-minute load counts runnable threads,
 not busy CPU, so splitting the population across runners comes before cutting
@@ -1949,7 +1952,7 @@ per day, think times of 150 ms (market makers, noise, vanishing clients), 225 ms
 new orders; the rest were cancels, replaces and other order messages. The roadmap's
 target counts new orders (100M), so the week is partly met: the message count passed
 100M, the new-order count did not. Every day ended
-by its message target in 15,200 to 15,926 s, at 897 to 940 messages/s, with a
+by its message target in 15,201 to 15,926 s, at 897 to 940 messages/s, with a
 busy-CPU median of 1.99 to 3.07 of 4. Every shard log replayed identically, and
 1,288 account-days reconciled. All 56 malformed-FIX health checks got a clean
 session's order answered, in 0 to 82 ms against a 1.5 s deadline. The first
@@ -2112,7 +2115,7 @@ loop cannot remove when three replicas share one disk, and it scores only runner
 sees stalls under load. Three scored dispatches drew nine runners of four CPU models. Three were
 informative: two Xeon 6973P-C with the MSFT NVMe Accelerator disk and one Xeon Platinum 8573C
 (Virtual Disk), with 66, 68 and 61 syncs of 20 ms or more in the gate's 135 s, where the other
-six saw 0. F, the floor (async arm, pooled): held, 8 slow kills against μ_lo / 1.5 of 5.76. The
+six saw 0. F, the floor (async arm, pooled): held, 8 slow kills against μ_lo / 1.5 of 5.77. The
 README row is still NOT MET in all three arms: sync 1, async 8 and short 6 slow kills of 100 ms
 or more among 3,055, 3,058 and 3,054 scored kills, with 28.0, 0.0 and 16.0 spurious elections
 an hour in 15 kill-free minutes per arm. Sync against async: no difference shown. Async against
@@ -2132,7 +2135,7 @@ both drove that, and its JSON names only the log. The second
 (`bench/results/aborted-chaos-20261204T151603Z.json`) had snapshots and stopped
 itself at kill 221 when no leader was elected in time: the resting book had
 grown to millions of orders per replica, peak resident memory reached 1.7 to
-2.5 GB per replica, swap 7.8 GB and the 1-minute load 47. Snapshots bound the
+2.6 GB per replica, swap 7.8 GB and the 1-minute load 47. Snapshots bound the
 Raft log, not state the workload keeps adding. The passing run uses a corrected
 flow (the `flow` field in its JSON): orders on both sides of both symbols at
 nearby prices, each cancelled 64 acknowledgements later, so the book stays
@@ -2158,7 +2161,7 @@ add up across runners rather than one cluster's wall time. Status:
 |---|---|
 | `chaos48`: 48 h of faults as 10 segments of 4.8 h, on commit `c27cddb` | FAILED: segment 8 made about 2.56M client calls and 1 order was accepted twice. `c27cddb` predates the order id history (#13): a retried New whose first copy had already filled was accepted again. `History.ANewReusingAFilledCancelledIocOrReplacedAwayIdIsDuplicate` and `test_duplicate_resend.py` show current code rejects it. The segment's own order id was not recorded. Result: `bench/results/soaks-chaos48-47559915624.json` (from the job logs). |
 | `soak24`: 24 h of steady load at 2,000 orders/s, on commit `94f502b` | correctness passed, memory grows: shard resident memory rose roughly linearly in every segment, from about 140 MB to 917 to 929 MB (largest shard) per 4.8 h segment. That is consistent with the resting book, not a leak (the resting counts come from replaying the flow through the reference book, since the engine does not report its own, and a local heap diff tracks resting orders): each pass of the looped flow sends fresh ids and never cancels what earlier passes left resting, so the book gains 0.316 resting orders per message, and each costs about 212 bytes (Linux RSS growth per message over resting orders per message; a heap diff shows one node in each of two per-order maps per resting order). The order id history stays within its bound (at most 1,519,663 of 1,572,864 entries). Write-up: `bench/results/soak24-memory-attribution-20261207.md`. Correctness, as 5 segments of 4.8 h (configured; the job printed 4.9 h): 174,000,000 orders sent and answered and 174,000,000 in the shards' input logs, 0 client errors, all 15 shard logs reproduced by replay, 1,973 to 1,983 orders/s achieved. Limit: the check compares totals, so a dropped and a duplicated order in one segment would cancel; an order logged twice is named by id only after a mismatch, and a dropped one is only counted (loadgen records how many sends were answered, not which). Result: `bench/results/soaks-soak24-47667912661.json` (from the job logs). |
-| `soak1h-flatten`: 1 h of steady load at 2,000 orders/s on a bounded book, on commit `28d46de` (configured; the job printed 1.1 h, with samples to 3,600 s) | passed; memory grows about 120 times slower than in `soak24`, and a slow residual growth is not excluded. The flow now ends with a cancel for every order still resting (`gen-flow --flatten`, 793,681 messages per pass), so each of the 10 passes starts from an empty book. Largest-shard resident memory went from 139.9 MB to 165.1 MB, nearly all of it in the first half hour. From 1,800 s to 3,600 s the 3 shards grew by 1.0, 0.2 and 0.9 MB: 0.56 bytes per message summed over the shards, against 67.0 for `soak24`. Two of the three grew by more than the largest spread between the shards at one sample in that window (0.6 MB), so the run does not show memory flat; the 24 h run on this flow, not run yet, will settle it. 7,936,810 orders sent and answered and 7,936,810 in the shards' input logs, 0 client errors, all 3 shard logs reproduced by replay, 1,962 orders/s achieved. Result: `bench/results/soaks-soak1h-flatten-47890088050.json` (from the job logs). |
+| `soak1h-flatten`: 1 h of steady load at 2,000 orders/s on a bounded book, on commit `28d46de` (configured; the job printed 1.1 h, with samples to 3,600 s) | passed; memory grows about 119 times slower than in `soak24`, and a slow residual growth is not excluded. The flow now ends with a cancel for every order still resting (`gen-flow --flatten`, 793,681 messages per pass), so each of the 10 passes starts from an empty book. Largest-shard resident memory went from 139.9 MB to 165.1 MB, nearly all of it in the first half hour. From 1,800 s to 3,600 s the 3 shards grew by 1.0, 0.2 and 0.9 MB: 0.56 bytes per message summed over the shards, against 67.0 for `soak24`. Two of the three grew by more than the largest spread between the shards at one sample in that window (0.6 MB), so the run does not show memory flat; the 24 h run on this flow, not run yet, will settle it. 7,936,810 orders sent and answered and 7,936,810 in the shards' input logs, 0 client errors, all 3 shard logs reproduced by replay, 1,962 orders/s achieved. Result: `bench/results/soaks-soak1h-flatten-47890088050.json` (from the job logs). |
 | `chaos48` again, on commit `0e0aaa3` (with the order id history and the anomaly printer) | passed: 48.02 h of faults summed over 10 parallel segments, 26,701 faults (5,320 of them leader kills); 0 acknowledged orders lost, 0 accepted twice, replica logs identical and replaying; availability 0.999809, longest outage 6.552 s. Result: `bench/results/soaks-chaos48-47665219474.json` (from the job logs). |
 | `kills1000`: the 1,000-kill run, repeated on Actions, on commit `0e0aaa3` | done, fsync off: over the 3 runs, 0 acknowledged orders lost and 0 accepted twice; failover median 96.6 to 97.7 ms, maximum 219.7 to 474.9 ms, 678 to 702 of each 1,000 under 100 ms. Results: `bench/results/soaks-kills1000-47665221722.json` (summary) and its three runs `-0` to `-2`, rebuilt from the job logs. |
 | `chaos-ab`: fsync on the Raft loop against fsync off it (`--raft-fsync-async`), on commit `58303b5`: 10 runners, each with 0.4 h of faults each way in one job | with fsync on the loop, 758 elections that no fault caused, on 5 of the 10 runners, and 2 down windows in 14,430; with fsync off the loop, on the same runners, 0 such elections and 0 down windows in 14,441. One runner had 701 of the 758. Its disk probe took over 50 ms for 622 fsyncs in that half and for 683 in its other half, which had no election, so the disk was as slow both times. 0 acknowledged orders lost and 0 accepted twice in the 20 halves; the two halves of a runner acknowledged at most 1.24% apart. Predicted before the run (`bench/predictions/2026-12-08-fsync-off-loop.md`, with what the prediction got wrong). Limits: one runner carries most of the effect. 14,441 windows with none down would bound availability above 99.979% at 95% if windows were independent; they are not (down windows cluster by runner), so the real bound is lower, and the windows alone do not separate the two modes: the result rests on the elections. The long soak was re-run with fsync off the loop afterwards (next row). Result: `bench/results/soaks-chaos-ab-48079182533.json`. |
@@ -2198,13 +2201,13 @@ per batch of answers (6 of 6 held). Predictions and outcomes:
 **Latency, replicated, on one 4-vCPU runner (each range is from one runner).** At
 25,000 orders/s with a 50 ms Raft tick, binary RTT p50 was:
 - 0.56 to 0.66 ms on an EPYC 9V45;
-- 1.31 to 1.38 ms on an EPYC 7763, which was CPU-starved (3.62 of 4 cores busy).
+- 1.32 to 1.38 ms on an EPYC 7763, which was CPU-starved (3.62 of 4 cores busy).
 
-Every p99 missed the 1 ms target: 71 to 419 ms on the EPYC 7763, 92 to 336 ms on the EPYC 9V45. The leader serialized a snapshot image on its
+Every p99 missed the 1 ms target: 72 to 420 ms on the EPYC 7763, 93 to 336 ms on the EPYC 9V45. The leader serialized a snapshot image on its
 loop every 100,000 entries, and a lagging follower installed it; that set the tail.
 Replicated gRPC SubmitStream carried only 2,145 orders/s (EPYC 7763) to 8,353 (EPYC
-9V45) of the 25,000 offered. So the per-order CPU ratios against gRPC (binary 0.16 to 0.17x
-on the EPYC 7763, 0.35 to 0.39x on the EPYC 9V45) compare against an arm that fell behind.
+9V45) of the 25,000 offered. So the per-order CPU ratios against gRPC (binary 0.17 to 0.18x
+on the EPYC 7763, 0.36 to 0.39x on the EPYC 9V45) compare against an arm that fell behind.
 
 **The snapshot tail, removed (each range is one runner's 6 runs).** State images now
 come off the Raft loop. An image thread keeps a second copy of the state machine,
@@ -2214,28 +2217,28 @@ the old path in the same runs, at 25,000 orders/s on three 4-vCPU runners, binar
 p99 went:
 - from 62.9 to 142.6 ms down to 1.25 to 1.44 ms on a Xeon 6975P-C;
 - from 75.5 to 142.6 ms down to 1.31 to 1.51 ms on a second Xeon 6975P-C;
-- from 109.1 to 209.7 ms down to 2.03 to 2.36 ms on a Xeon Platinum 8370C.
+- from 109.0 to 209.7 ms down to 2.03 to 2.36 ms on a Xeon Platinum 8370C.
 
 Over the three runners (each ratio is within one runner), the Raft loop's longest stop
-for one image fell from 84.2 to 123.9 ms to 3.5 to 8.6 ms. The costs: p50 rose by 1.033 to 1.103 times, the replicas' CPU per order by 1.013 to
+for one image fell from 84.1 to 123.8 ms to 3.6 to 8.6 ms. The costs: p50 rose by 1.033 to 1.103 times, the replicas' CPU per order by 1.013 to
 1.027 times, and each replica holds its state twice. No p99 reaches the 1 ms target
 yet.
 
 Three more runners, run after the outcome and not scored against it, show the limit.
 Two more Xeon 6975P-C runners gave a p99 of 1.25 to 1.57 ms over their twelve runs
 each of the new path. A Xeon Platinum 8573C
-with a slow disk gave 2.2 to 369.1 ms over its twelve runs of the new path: 2.2 to
-37.7 ms in the main A/B and 3.15 to 369.1 ms in the stagger A/B's staggered arm, which
+with a slow disk gave 2.3 to 369.1 ms over its twelve runs of the new path: 2.3 to
+37.8 ms in the main A/B and 3.15 to 369.1 ms in the stagger A/B's staggered arm, which
 is the same configuration run again (old path, its sound runs: 318.8 to 536.9 ms).
 There the loop's own log rewrite still took up to 93.2 ms and its log appends up to
-93.5 ms, waiting on the disk.
+93.6 ms, waiting on the disk.
 
 Review then found one fault, fixed before the merge: the image was stored before the
 server's own logs were flushed, so a replica killed in between lost its input and
 event history before the image (DESIGN.md 17.3; replicated state was not affected).
 The same command ran again on the fixed commit, unscored, twelve runs of the new path
 per runner: a Xeon 6975P-C gave 1.31 to 1.57 ms, an EPYC 7763 3.41 to 4.19 ms (old
-path: 104.9 to 268.4 ms) and an EPYC 9V74 2.36 to 48.2 ms (old path, its sound runs:
+path: 104.8 to 268.4 ms) and an EPYC 9V74 2.36 to 48.3 ms (old path, its sound runs:
 209.7 to 486.5 ms). A fourth runner, an EPYC 9V45, ended early, after
 four pairs: its log shows 2.1, 58.7, 92.3 and 100.7 ms on the new path beside 130.0 to
 453.0 ms on the old one. So a tail of tens of milliseconds remained on some machines.
@@ -2285,7 +2288,7 @@ held on each runner. The prediction also named a Xeon Platinum 8573C, the runner
 last change missed on; none of the eight runners that ran the A/B (six scored,
 one lost, one single-pair smoke run) was one, so that case is open.
 At 50,000 orders/s the new path kept 99.2% of the offered rate in every run, with an
-RTT p99 of 0.688 to 2.753 ms, where the previous path fell to as little as 31.9% of
+RTT p99 of 0.688 to 2.753 ms, where the previous path fell to as little as 32.0% of
 it. The cost: a message lost with a broken stream is noticed from the rejection of the
 next one rather than from a failed call, and the consensus path has a second mode
 (`--raft-stop-and-wait` keeps the first). Prediction and outcome:
@@ -2302,10 +2305,10 @@ Upgrading a running group from an older build needs `--raft-transport grpc` on t
 replicas until all of them run it: older builds have no TCP listener. Against the gRPC
 stream in the same runs, at 25,000 orders/s on 4-vCPU runners, binary RTT p99 went:
 - from 0.254 to 0.311 ms down to 0.172 to 0.197 ms on six Xeon 6975P-C runners;
-- from 0.377 to 1.016 ms down to 0.229 to 0.279 ms on two Xeon Platinum 8573C runners;
-- from 0.655 to 0.852 ms down to 0.262 to 0.311 ms on two EPYC 9V74 runners;
-- from 1.311 to 1.573 ms down to 0.688 to 0.852 ms on an EPYC 7763;
-- from 0.721 to 1.114 ms to 0.328 to 1.049 ms on an EPYC 9V45.
+- from 0.376 to 1.015 ms down to 0.230 to 0.279 ms on two Xeon Platinum 8573C runners;
+- from 0.655 to 0.852 ms down to 0.263 to 0.312 ms on two EPYC 9V74 runners;
+- from 1.310 to 1.572 ms down to 0.689 to 0.852 ms on an EPYC 7763;
+- from 0.720 to 1.114 ms to 0.328 to 1.049 ms on an EPYC 9V45.
 
 So the 0.5 ms p99 target now holds in every run on three of the five CPU models, and
 not on the EPYC 7763 or the 9V45. Across all twelve runners, of five CPU models, the
@@ -2423,7 +2426,7 @@ Kubernetes on kind: see [k8s/README.md](k8s/README.md).
   fdatasync is fsync.
 - The default switch to v2 rests on 3 scored runners, two of them AMD EPYC 9V74. The
   one scored runner that was not an AMD EPYC 9V74, an Intel Xeon Platinum 8573C, gained
-  less: 1.26 and 1.22 times v1's orders in the rewrite phase, and its v2-first
+  less: 1.25 and 1.21 times v1's orders in the rewrite phase, and its v2-first
   rewrite-phase count of append-dominated slow passes (19 against v1's 10) would fail
   the count rule alone (limit 15). These figures are descriptions (`by_cpu` in the score),
   not verdicts. One runner is that runner's figures, not a finding about its CPU model, and
@@ -2451,7 +2454,7 @@ Kubernetes on kind: see [k8s/README.md](k8s/README.md).
   models across six runners). The gRPC transport may lose messages the same way, more
   mildly (two short exploratory runs suggest it, nothing more); the fix does
   not cover it.
-- Each resting order now costs 75.9 bytes of shard memory, down from 208.9 (64%
+- Each resting order now costs 76.0 bytes of shard memory, down from 208.8 (63%
   less). The server's per-order ownership map and the market-data builder's
   per-order map copied fields the book already holds; both now read the book's
   per-event owner data instead (DESIGN.md, "Per-order copies folded into the

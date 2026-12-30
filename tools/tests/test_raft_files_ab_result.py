@@ -18,6 +18,8 @@ import re
 import sys
 from pathlib import Path
 
+from exchange_tools.rounding import fmt
+
 REPO = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location(
     "raft_files_ab_score", REPO / "scripts" / "raft_files_ab_score.py"
@@ -125,8 +127,9 @@ def test_the_readme_row_and_note():
     ) in README
     s, r = F["steady_orders"], F["rewrite_orders"]
     assert (
-        f"v2 acknowledged {min(s.values()):.2f} to {max(s.values()):.2f} times v1's orders "
-        f"under steady load and {min(r.values()):.2f} to {max(r.values()):.2f} times in a "
+        f"v2 acknowledged {fmt(min(s.values()), 2, 'high')} to {fmt(max(s.values()), 2, 'high')} "
+        f"times v1's orders under steady load and {fmt(min(r.values()), 2, 'high')} to "
+        f"{fmt(max(r.values()), 2, 'high')} times in a "
         "log-rewrite stress phase"
     ) in README
     lo = min(F["failover_median"].values()) < sc.FAILOVER_MEDIAN[0]
@@ -426,7 +429,8 @@ def test_the_default_switch_prose():
     assert (
         f"The default switch to v2 rests on {len(D['scored'])} scored runners, two of them "
         "AMD EPYC 9V74. The one scored runner that was not an AMD EPYC 9V74, an Intel Xeon "
-        f"Platinum 8573C, gained less: {pair(x['rewrite_orders'], '{:.2f}', ' and ')} times "
+        f"Platinum 8573C, gained less: "
+        f"{' and '.join(fmt(x['rewrite_orders'][o], 2, 'high') for o in ORDERS)} times "
         "v1's orders in the rewrite phase, and its v2-first rewrite-phase count of "
         f"append-dominated slow passes ({xa['v2']} against v1's {xa['v1']}) would fail the "
         f"count rule alone (limit {limit(xa['v1'])})."

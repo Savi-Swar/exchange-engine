@@ -485,8 +485,8 @@ def test_the_readme_gives_the_scored_runs_verdict_and_readings():
     text = " ".join((REPO / "README.md").read_text().split())
     assert text.count(VERDICT_1227) == 2  # the row and the bullet
     reference = (
-        "over the bound in 3 of 3 (1.70, 1.84 and 1.57 ms) and RTT p99 over, over and "
-        "undecided (1.05, 1.05 and 0.98 ms; 983,040 ns straddles 1 ms)"
+        "over the bound in 3 of 3 (1.71, 1.84 and 1.58 ms) and RTT p99 over, over and "
+        "undecided (1.05, 1.05 and 0.99 ms; 983,040 ns straddles 1 ms)"
     )
     assert text.count(reference) == 2
     assert "under the 950,272 ns bound in 3 of 3 runs, 819.2, 852.0 and 819.2 µs" in text
