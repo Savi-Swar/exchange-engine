@@ -11,6 +11,20 @@ to the engine, so a printed number never flatters it:
 - ``none``: not the engine's result (the network's own ping, machine load, wall
   clock, properties of the data): round to nearest, as Python's ``round`` does.
 
+Which tag a figure takes is decided by the statement it backs, rounded against that
+statement:
+
+- A baseline the engine is compared against (an earlier path, gRPC, the std::map
+  book) takes the opposite tag to its metric.
+- A figure a held claim or a stated conclusion rests on rounds against it, even
+  when it is not the engine's own result; a signed effect that supports a held
+  claim rounds toward zero.
+- An echo-arm figure is the control only where the README sets it against the
+  engine (matching = engine - echo, "the tail is not matching"): then its latency
+  rounds down and its rate up. Where a frozen prediction scores the echo row
+  itself against a bound, it is a measured row and rounds against that claim
+  (latency up). Ranges that mix engine and echo runs take the engine's tags.
+
 readme-check, the README block renderers and the results site all round through
 this module.
 """

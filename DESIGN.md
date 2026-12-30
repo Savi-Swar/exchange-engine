@@ -2881,7 +2881,8 @@ change: all 9 claims held on each of six 4-vCPU runners at 25,000 orders/s, base
 | EPYC 9V45           | 2.49–7.078 ms  | 0.655–2.228 ms | 0.200–0.201 | 0.770–0.777   |
 | Xeon Platinum 8370C | 2.621–3.67 ms  | 0.754–1.016 ms | 0.257–0.263 | 0.824–0.826   |
 
-- The last two columns are ratios, change over base, within each runner.
+- The last two columns are ratios, change over base, within each runner: medians over
+  the runner's pairs that ran the same arm first, not single pairs.
 - The leader copied 2.0 entries per order and sent 2.0 in every change run. The base
   arm copied 28.4 to 59.6 and sent 4.8 to 7.8.
 - At 50,000 orders/s the change arm kept 99.2% of the offered rate in every run. The

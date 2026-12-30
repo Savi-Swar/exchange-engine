@@ -29,6 +29,7 @@ import tempfile
 from pathlib import Path
 
 from exchange_tools.bench import git_commit, machine_info, sha256
+from exchange_tools.rounding import fmt, scaled
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -88,7 +89,8 @@ def markdown(d: dict) -> str:
         eff = r["aggregate_msgs_per_sec"] / (r["shards"] * one)
         noise = max(x["noise_pct"] for x in r["per_shard"])
         lines.append(
-            f"| {r['shards']} | {r['aggregate_msgs_per_sec']:,} | {100 * eff:.0f}% "
+            f"| {r['shards']} | {r['aggregate_msgs_per_sec']:,} "
+            f"| {fmt(scaled(eff, 100), 0, 'high')}% "
             f"| {r['slowest_shard']:,} | {r['fastest_shard']:,} | ±{noise}% |"
         )
     return "\n".join(lines)

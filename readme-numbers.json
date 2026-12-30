@@ -178,9 +178,9 @@
    "scale": 0.001
   },
   {
-   "context": "and 443 µs for echo",
-   "number": "443",
-   "favourable": "low",
+   "context": "and 442 µs for echo",
+   "number": "442",
+   "favourable": "high",
    "file": "bench/results/e2e-2026-12-04T025234+0000.json",
    "path": "echo_summary.rtt_p99_ns",
    "scale": 0.001
@@ -479,9 +479,9 @@
    "path": "books.fast.p50_ns_median"
   },
   {
-   "context": "the echo row's 104.9 ms at the same rate",
-   "number": "104.9",
-   "favourable": "low",
+   "context": "the echo row's 104.8 ms at the same rate",
+   "number": "104.8",
+   "favourable": "high",
    "file": "bench/results/e2e-2026-12-04T025610+0000.json",
    "path": "echo_summary.rtt_p99_ns",
    "scale": 1e-06
@@ -983,9 +983,9 @@
    "scale": 0.002
   },
   {
-   "context": "p99 of 9.44 ms at the same rate",
-   "number": "9.44",
-   "favourable": "low",
+   "context": "p99 of 9.43 ms at the same rate",
+   "number": "9.43",
+   "favourable": "high",
    "file": "bench/results/e2eladder-gha-48606489503-20261210.json",
    "path": "rows.1.echo_summary.rtt_p99_ns",
    "scale": 1e-06
@@ -6895,15 +6895,15 @@
    "scale": 1e-06
   },
   {
-   "context": "the 443 µs gRPC p99 of the echo server at 50,000 msgs/s offered",
-   "number": "443",
-   "favourable": "low",
+   "context": "the 442 µs gRPC p99 of the echo server at 50,000 msgs/s offered",
+   "number": "442",
+   "favourable": "high",
    "file": "bench/results/e2e-2026-12-04T025234+0000.json",
    "path": "echo_summary.rtt_p99_ns",
    "scale": 0.001
   },
   {
-   "context": "the 443 µs gRPC p99 of the echo server at 50,000 msgs/s offered",
+   "context": "the 442 µs gRPC p99 of the echo server at 50,000 msgs/s offered",
    "number": "50,000",
    "file": "bench/results/e2e-2026-12-04T025234+0000.json",
    "path": "rate"
@@ -11178,17 +11178,17 @@
    "path": "scored.median_rtt_p99_us.cb1conn.engine"
   },
   {
-   "context": "runs were under 1 ms, 0.82 to 1.25 ms; with matching, none were",
-   "number": "0.82",
-   "favourable": "low",
+   "context": "runs were under 1 ms, 0.81 to 1.24 ms; with matching, none were",
+   "number": "0.81",
+   "favourable": "high",
    "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
    "path": "scored.ranges.cb1conn.echo.rtt_p99_us.0",
    "scale": 0.001
   },
   {
-   "context": "runs were under 1 ms, 0.82 to 1.25 ms; with matching, none were",
-   "number": "1.25",
-   "favourable": "low",
+   "context": "runs were under 1 ms, 0.81 to 1.24 ms; with matching, none were",
+   "number": "1.24",
+   "favourable": "high",
    "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
    "path": "scored.ranges.cb1conn.echo.rtt_p99_us.1",
    "scale": 0.001
@@ -16285,15 +16285,15 @@
    "scale": -1.0
   },
   {
-   "context": "| queue_none | −0.026 | [−0.071, −0.002] | −0.015 |",
-   "number": "0.026",
-   "favourable": "small",
+   "context": "| queue_none | −0.025 | [−0.071, −0.002] | −0.015 |",
+   "number": "0.025",
+   "favourable": "high",
    "file": "bench/results/fill-grade-bx-20261226.json",
    "path": "outcome.report.all.estimators.queue_none.pnl_error_h60.value",
    "scale": -1.0
   },
   {
-   "context": "| queue_none | −0.026 | [−0.071, −0.002] | −0.015 |",
+   "context": "| queue_none | −0.025 | [−0.071, −0.002] | −0.015 |",
    "number": "0.071",
    "favourable": "low",
    "file": "bench/results/fill-grade-bx-20261226.json",
@@ -16301,7 +16301,7 @@
    "scale": -1.0
   },
   {
-   "context": "| queue_none | −0.026 | [−0.071, −0.002] | −0.015 |",
+   "context": "| queue_none | −0.025 | [−0.071, −0.002] | −0.015 |",
    "number": "0.002",
    "favourable": "high",
    "file": "bench/results/fill-grade-bx-20261226.json",
@@ -16309,7 +16309,7 @@
    "scale": -1.0
   },
   {
-   "context": "| queue_none | −0.026 | [−0.071, −0.002] | −0.015 |",
+   "context": "| queue_none | −0.025 | [−0.071, −0.002] | −0.015 |",
    "number": "0.015",
    "favourable": "small",
    "file": "bench/results/fill-grade-bx-20261226.json",
@@ -16436,22 +16436,22 @@
    "scale": -1.0
   },
   {
-   "context": "**queue_none is closest to the true queue position yet the most pessimistic queue model in P&L.** Its 60 s position error is 0.021 of the level, and its P&L error is −0.026 ticks (95% interval [−0.071, −0.002]), the only queue model whose interval lies below 0. This run does not say why.",
+   "context": "**queue_none is closest to the true queue position yet the most pessimistic queue model in P&L.** Its 60 s position error is 0.021 of the level, and its P&L error is −0.025 ticks (95% interval [−0.071, −0.002]), the only queue model whose interval lies below 0. This run does not say why.",
    "number": "0.021",
    "favourable": "small",
    "file": "bench/results/fill-grade-bx-20261226.json",
    "path": "artifacts.fillgrade.json.groups.all.queue_error.queue_none.age_60s.fraction_mean_abs"
   },
   {
-   "context": "**queue_none is closest to the true queue position yet the most pessimistic queue model in P&L.** Its 60 s position error is 0.021 of the level, and its P&L error is −0.026 ticks (95% interval [−0.071, −0.002]), the only queue model whose interval lies below 0. This run does not say why.",
-   "number": "0.026",
-   "favourable": "small",
+   "context": "**queue_none is closest to the true queue position yet the most pessimistic queue model in P&L.** Its 60 s position error is 0.021 of the level, and its P&L error is −0.025 ticks (95% interval [−0.071, −0.002]), the only queue model whose interval lies below 0. This run does not say why.",
+   "number": "0.025",
+   "favourable": "high",
    "file": "bench/results/fill-grade-bx-20261226.json",
    "path": "outcome.report.all.estimators.queue_none.pnl_error_h60.value",
    "scale": -1.0
   },
   {
-   "context": "**queue_none is closest to the true queue position yet the most pessimistic queue model in P&L.** Its 60 s position error is 0.021 of the level, and its P&L error is −0.026 ticks (95% interval [−0.071, −0.002]), the only queue model whose interval lies below 0. This run does not say why.",
+   "context": "**queue_none is closest to the true queue position yet the most pessimistic queue model in P&L.** Its 60 s position error is 0.021 of the level, and its P&L error is −0.025 ticks (95% interval [−0.071, −0.002]), the only queue model whose interval lies below 0. This run does not say why.",
    "number": "0.071",
    "favourable": "low",
    "file": "bench/results/fill-grade-bx-20261226.json",
@@ -16459,7 +16459,7 @@
    "scale": -1.0
   },
   {
-   "context": "**queue_none is closest to the true queue position yet the most pessimistic queue model in P&L.** Its 60 s position error is 0.021 of the level, and its P&L error is −0.026 ticks (95% interval [−0.071, −0.002]), the only queue model whose interval lies below 0. This run does not say why.",
+   "context": "**queue_none is closest to the true queue position yet the most pessimistic queue model in P&L.** Its 60 s position error is 0.021 of the level, and its P&L error is −0.025 ticks (95% interval [−0.071, −0.002]), the only queue model whose interval lies below 0. This run does not say why.",
    "number": "0.002",
    "favourable": "high",
    "file": "bench/results/fill-grade-bx-20261226.json",
@@ -16565,7 +16565,7 @@
    "path": "outcome.claims.c2_on_through_pessimistic.fill_share_of_truth"
   },
   {
-   "context": "Claim 3 missed: queue_all's interval [−0.024, 0.024] includes 0; and the largest absolute P&L error of the four queue models is queue_none's (−0.026), not queue_all's (0.006).",
+   "context": "Claim 3 missed: queue_all's interval [−0.024, 0.024] includes 0; and the largest absolute P&L error of the four queue models is queue_none's (−0.025), not queue_all's (0.006).",
    "number": "0.024",
    "favourable": "low",
    "file": "bench/results/fill-grade-bx-20261226.json",
@@ -16573,22 +16573,22 @@
    "scale": -1.0
   },
   {
-   "context": "Claim 3 missed: queue_all's interval [−0.024, 0.024] includes 0; and the largest absolute P&L error of the four queue models is queue_none's (−0.026), not queue_all's (0.006).",
+   "context": "Claim 3 missed: queue_all's interval [−0.024, 0.024] includes 0; and the largest absolute P&L error of the four queue models is queue_none's (−0.025), not queue_all's (0.006).",
    "number": "0.024",
    "favourable": "low",
    "file": "bench/results/fill-grade-bx-20261226.json",
    "path": "outcome.claims.c3_queue_all_most_optimistic.queue_all_ci95.1"
   },
   {
-   "context": "Claim 3 missed: queue_all's interval [−0.024, 0.024] includes 0; and the largest absolute P&L error of the four queue models is queue_none's (−0.026), not queue_all's (0.006).",
-   "number": "0.026",
-   "favourable": "small",
+   "context": "Claim 3 missed: queue_all's interval [−0.024, 0.024] includes 0; and the largest absolute P&L error of the four queue models is queue_none's (−0.025), not queue_all's (0.006).",
+   "number": "0.025",
+   "favourable": "high",
    "file": "bench/results/fill-grade-bx-20261226.json",
    "path": "outcome.claims.c3_queue_all_most_optimistic.pnl_error_ticks.queue_none",
    "scale": -1.0
   },
   {
-   "context": "Claim 3 missed: queue_all's interval [−0.024, 0.024] includes 0; and the largest absolute P&L error of the four queue models is queue_none's (−0.026), not queue_all's (0.006).",
+   "context": "Claim 3 missed: queue_all's interval [−0.024, 0.024] includes 0; and the largest absolute P&L error of the four queue models is queue_none's (−0.025), not queue_all's (0.006).",
    "number": "0.006",
    "favourable": "small",
    "file": "bench/results/fill-grade-bx-20261226.json",
@@ -16843,28 +16843,28 @@
    "scale": -1.0
   },
   {
-   "context": "| queue_none | 0.015 | [0.006, 0.022] | −0.041 |",
-   "number": "0.015",
-   "favourable": "small",
+   "context": "| queue_none | 0.014 | [0.006, 0.022] | −0.041 |",
+   "number": "0.014",
+   "favourable": "high",
    "file": "bench/results/fill-grade-nasdaq-20261226.json",
    "path": "outcome.report.all.estimators.queue_none.pnl_error_h60.value"
   },
   {
-   "context": "| queue_none | 0.015 | [0.006, 0.022] | −0.041 |",
+   "context": "| queue_none | 0.014 | [0.006, 0.022] | −0.041 |",
    "number": "0.006",
    "favourable": "high",
    "file": "bench/results/fill-grade-nasdaq-20261226.json",
    "path": "outcome.report.all.estimators.queue_none.pnl_error_h60.ci95.0"
   },
   {
-   "context": "| queue_none | 0.015 | [0.006, 0.022] | −0.041 |",
+   "context": "| queue_none | 0.014 | [0.006, 0.022] | −0.041 |",
    "number": "0.022",
    "favourable": "low",
    "file": "bench/results/fill-grade-nasdaq-20261226.json",
    "path": "outcome.report.all.estimators.queue_none.pnl_error_h60.ci95.1"
   },
   {
-   "context": "| queue_none | 0.015 | [0.006, 0.022] | −0.041 |",
+   "context": "| queue_none | 0.014 | [0.006, 0.022] | −0.041 |",
    "number": "0.041",
    "favourable": "small",
    "file": "bench/results/fill-grade-nasdaq-20261226.json",
@@ -17021,7 +17021,7 @@
    "path": "outcome.claims.c2_on_through_pessimistic.fill_share_of_truth"
   },
   {
-   "context": "- Claim 3 missed: queue_all's interval [−0.007, 0.013] includes 0; and the largest absolute P&L error of the four queue models is queue_none's (0.015), not queue_all's (0.003).",
+   "context": "- Claim 3 missed: queue_all's interval [−0.007, 0.013] includes 0; and the largest absolute P&L error of the four queue models is queue_none's (0.014), not queue_all's (0.003).",
    "number": "0.007",
    "favourable": "low",
    "file": "bench/results/fill-grade-nasdaq-20261226.json",
@@ -17029,21 +17029,21 @@
    "scale": -1.0
   },
   {
-   "context": "- Claim 3 missed: queue_all's interval [−0.007, 0.013] includes 0; and the largest absolute P&L error of the four queue models is queue_none's (0.015), not queue_all's (0.003).",
+   "context": "- Claim 3 missed: queue_all's interval [−0.007, 0.013] includes 0; and the largest absolute P&L error of the four queue models is queue_none's (0.014), not queue_all's (0.003).",
    "number": "0.013",
    "favourable": "low",
    "file": "bench/results/fill-grade-nasdaq-20261226.json",
    "path": "outcome.claims.c3_queue_all_most_optimistic.queue_all_ci95.1"
   },
   {
-   "context": "- Claim 3 missed: queue_all's interval [−0.007, 0.013] includes 0; and the largest absolute P&L error of the four queue models is queue_none's (0.015), not queue_all's (0.003).",
-   "number": "0.015",
-   "favourable": "small",
+   "context": "- Claim 3 missed: queue_all's interval [−0.007, 0.013] includes 0; and the largest absolute P&L error of the four queue models is queue_none's (0.014), not queue_all's (0.003).",
+   "number": "0.014",
+   "favourable": "high",
    "file": "bench/results/fill-grade-nasdaq-20261226.json",
    "path": "outcome.claims.c3_queue_all_most_optimistic.pnl_error_ticks.queue_none"
   },
   {
-   "context": "- Claim 3 missed: queue_all's interval [−0.007, 0.013] includes 0; and the largest absolute P&L error of the four queue models is queue_none's (0.015), not queue_all's (0.003).",
+   "context": "- Claim 3 missed: queue_all's interval [−0.007, 0.013] includes 0; and the largest absolute P&L error of the four queue models is queue_none's (0.014), not queue_all's (0.003).",
    "number": "0.003",
    "favourable": "small",
    "file": "bench/results/fill-grade-nasdaq-20261226.json",
@@ -18455,7 +18455,7 @@
    "reason": "the echo runs per client in this run"
   },
   {
-   "context": "runs were under 1 ms, 0.82 to 1.25 ms; with matching, none were",
+   "context": "runs were under 1 ms, 0.81 to 1.24 ms; with matching, none were",
    "number": "1",
    "reason": "the roadmap's 1 ms RTT p99 target"
   },
@@ -23318,17 +23318,17 @@
    "reason": "the confidence level of the bootstrap intervals (95%)"
   },
   {
-   "context": "**queue_none is closest to the true queue position yet the most pessimistic queue model in P&L.** Its 60 s position error is 0.021 of the level, and its P&L error is −0.026 ticks (95% interval [−0.071, −0.002]), the only queue model whose interval lies below 0. This run does not say why.",
+   "context": "**queue_none is closest to the true queue position yet the most pessimistic queue model in P&L.** Its 60 s position error is 0.021 of the level, and its P&L error is −0.025 ticks (95% interval [−0.071, −0.002]), the only queue model whose interval lies below 0. This run does not say why.",
    "number": "60",
    "reason": "a queue-sample age in seconds (prediction choice 6)"
   },
   {
-   "context": "**queue_none is closest to the true queue position yet the most pessimistic queue model in P&L.** Its 60 s position error is 0.021 of the level, and its P&L error is −0.026 ticks (95% interval [−0.071, −0.002]), the only queue model whose interval lies below 0. This run does not say why.",
+   "context": "**queue_none is closest to the true queue position yet the most pessimistic queue model in P&L.** Its 60 s position error is 0.021 of the level, and its P&L error is −0.025 ticks (95% interval [−0.071, −0.002]), the only queue model whose interval lies below 0. This run does not say why.",
    "number": "95",
    "reason": "the confidence level of the bootstrap intervals (95%)"
   },
   {
-   "context": "**queue_none is closest to the true queue position yet the most pessimistic queue model in P&L.** Its 60 s position error is 0.021 of the level, and its P&L error is −0.026 ticks (95% interval [−0.071, −0.002]), the only queue model whose interval lies below 0. This run does not say why.",
+   "context": "**queue_none is closest to the true queue position yet the most pessimistic queue model in P&L.** Its 60 s position error is 0.021 of the level, and its P&L error is −0.025 ticks (95% interval [−0.071, −0.002]), the only queue model whose interval lies below 0. This run does not say why.",
    "number": "0",
    "reason": "zero, the bound an interval is tested against (frozen prediction)"
   },
@@ -23393,12 +23393,12 @@
    "reason": "the confidence level of the bootstrap intervals (95%)"
   },
   {
-   "context": "Claim 3 missed: queue_all's interval [−0.024, 0.024] includes 0; and the largest absolute P&L error of the four queue models is queue_none's (−0.026), not queue_all's (0.006).",
+   "context": "Claim 3 missed: queue_all's interval [−0.024, 0.024] includes 0; and the largest absolute P&L error of the four queue models is queue_none's (−0.025), not queue_all's (0.006).",
    "number": "3",
    "reason": "claim number in the prediction"
   },
   {
-   "context": "Claim 3 missed: queue_all's interval [−0.024, 0.024] includes 0; and the largest absolute P&L error of the four queue models is queue_none's (−0.026), not queue_all's (0.006).",
+   "context": "Claim 3 missed: queue_all's interval [−0.024, 0.024] includes 0; and the largest absolute P&L error of the four queue models is queue_none's (−0.025), not queue_all's (0.006).",
    "number": "0",
    "reason": "zero, the bound an interval is tested against (frozen prediction)"
   },
@@ -23543,12 +23543,12 @@
    "reason": "the 95% bootstrap interval, the prediction's interval level (D28)"
   },
   {
-   "context": "- Claim 3 missed: queue_all's interval [−0.007, 0.013] includes 0; and the largest absolute P&L error of the four queue models is queue_none's (0.015), not queue_all's (0.003).",
+   "context": "- Claim 3 missed: queue_all's interval [−0.007, 0.013] includes 0; and the largest absolute P&L error of the four queue models is queue_none's (0.014), not queue_all's (0.003).",
    "number": "3",
    "reason": "claim 3, a claim number in the prediction"
   },
   {
-   "context": "- Claim 3 missed: queue_all's interval [−0.007, 0.013] includes 0; and the largest absolute P&L error of the four queue models is queue_none's (0.015), not queue_all's (0.003).",
+   "context": "- Claim 3 missed: queue_all's interval [−0.007, 0.013] includes 0; and the largest absolute P&L error of the four queue models is queue_none's (0.014), not queue_all's (0.003).",
    "number": "0",
    "reason": "zero, the bound the frozen rule compares the interval with"
   },

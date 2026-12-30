@@ -29,7 +29,7 @@ Misses stay in the table, marked in their rows: 5 rows say **not met**, one says
 | Matching, one shard in process (Apple M4, 1M synthetic messages) | **20,363,675 messages/s**, p99 208 ns per message |
 | Replay | byte-identical trade log, checked in CI on every push |
 | Real order flow: Nasdaq BX's day of 2019-12-30 for 24 stocks (4,811,565 records), 3 shards at 150,000 orders/s in total, **binary protocol, single host**: the shards and the client share one Apple M4 over loopback | RTT p50 **20.5 to 22.6 µs**, p99 **63.5 to 360.5 µs** in 3 runs, every shard log replayed identically; in process the day runs at 11.6 million messages/s, p99 208 ns per message (see [A real day](#a-real-day-nasdaq-bx-2019-12-30)). With every run started after a cool-down reading of at most 0.5 busy cores (the BX runs read 0.2 to 0.3 just before launch): RTT p99 **69.7 to 73.8 µs**, p99.9 155.7 to 229.4 µs in 3 runs |
-| Replicated order entry, 3 Raft replicas and the client on one 4 vCPU Actions runner, binary protocol, 25,000 orders/s, the replicas on one gRPC stream per peer (the path before Raft over TCP became the default in #119; see Raft over plain TCP) | RTT p99 **0.254 to 2.228 ms** on all six scored runners, of three CPU models: 0.254 to 0.328 ms on four Xeon 6975P-C, 0.655 to 2.228 ms on an EPYC 9V45 and 0.754 to 1.016 ms on a Xeon Platinum 8370C; 0.174 to 0.302 of the previous replication path's in the same runs (see Pipelined replication) |
+| Replicated order entry, 3 Raft replicas and the client on one 4 vCPU Actions runner, binary protocol, 25,000 orders/s, the replicas on one gRPC stream per peer (the path before Raft over TCP became the default in #119; see Raft over plain TCP) | RTT p99 **0.254 to 2.228 ms** on all six scored runners, of three CPU models: 0.254 to 0.328 ms on four Xeon 6975P-C, 0.655 to 2.228 ms on an EPYC 9V45 and 0.754 to 1.016 ms on a Xeon Platinum 8370C; 0.174 to 0.302 of the previous replication path's in the same runs, as medians: each runner's median over its pairs that ran the same arm first (see Pipelined replication) |
 | 1,000 leader kills, 3 Raft replicas, fsync off | **0 of 4,068,021** acknowledged orders lost, none accepted twice within the 6 s retry window |
 | Unreplicated order entry, 3 shards at 50,000 orders/s each, **binary protocol, single host**: the shards and the client share one Apple M4 over loopback | RTT p99 **131.1 to 155.6 µs** in all 3 runs, every shard log replayed identically. Under 1 ms for binary on a single host only: the roadmap's target names gRPC, where the same cell is 1.05 to 1.25 ms with the callback client (next row), not met. The client's sender thread used a full core in every run (see Three shards over binary order entry) |
 | The same 3-shard cell over **gRPC streams**, single host: load generator on gRPC's callback API with one connection per shard, the client and the shards on one Apple M4 over loopback | RTT p99 **1.05 to 1.25 ms** in 3 runs, every shard log replayed identically; the earlier thread-per-symbol client measured 184.6 to 209.8 ms in the same run, which suggests most of the 125.9 ms recorded on 2026-12-04 was the load generator (that run had other input and an older server, so it is not one comparison). The roadmap's 1 ms is narrowly not met. A system indexing process used most of a core through the run (see Three shards over gRPC with a callback client). Rerun on 2026-12-24 with the M4 otherwise quiet: still not met, engine RTT p99 1.05 to 1.18 ms in 3 runs (one of them with a system indexing process at 0.30 cores, over the 0.25 limit), so the miss was not the indexing process's core, nor other processes' CPU (0.31 and 0.35 cores in the two quiet engine runs; the record is CPU only); the cell itself uses 8.4 to 8.5 of the 10 cores in the engine runs of both clients |
@@ -263,14 +263,14 @@ is stated as a multiple of QV (D28). For scale, the mean half-spread is 7.31 tic
 |---|---|---|---|
 | on_touch | 0.088 | [−0.006, 0.219] | 0.123 |
 | on_through | −0.066 | [−0.166, −0.010] | −0.085 |
-| queue_none | −0.026 | [−0.071, −0.002] | −0.015 |
+| queue_none | −0.025 | [−0.071, −0.002] | −0.015 |
 | queue_power2 | −0.007 | [−0.035, 0.011] | 0.041 |
 | queue_prorata | −0.003 | [−0.031, 0.016] | 0.045 |
 | queue_all | 0.006 | [−0.024, 0.024] | 0.048 |
 | l3_fifo | 0.0004 | [−0.0005, 0.0014] | −0.0005 |
 
 **queue_none is closest to the true queue position yet the most pessimistic queue model
-in P&L.** Its 60 s position error is 0.021 of the level, and its P&L error is −0.026
+in P&L.** Its 60 s position error is 0.021 of the level, and its P&L error is −0.025
 ticks (95% interval [−0.071, −0.002]), the only queue model whose interval lies below 0.
 This run does not say why.
 
@@ -295,7 +295,7 @@ The other claims, as scored:
   before the run: it fills only on a print past p, which a regular order at the best
   sees only when a sweep goes through its level.
 - Claim 3 missed: queue_all's interval [−0.024, 0.024] includes 0; and the largest
-  absolute P&L error of the four queue models is queue_none's (−0.026), not queue_all's
+  absolute P&L error of the four queue models is queue_none's (−0.025), not queue_all's
   (0.006).
 - Claim 4 not held (undefined, because QV's interval reaches 0). Observed: l3_fifo's
   precision against truth is 0.993 and its recall 0.987.
@@ -350,7 +350,7 @@ close to QV by construction, as on BX: its rule is close to the front order's.
 |---|---|---|---|
 | on_touch | −0.059 | [−0.100, −0.024] | 0.190 |
 | on_through | 0.079 | [0.055, 0.104] | −0.182 |
-| queue_none | 0.015 | [0.006, 0.022] | −0.041 |
+| queue_none | 0.014 | [0.006, 0.022] | −0.041 |
 | queue_power2 | −0.013 | [−0.021, −0.004] | 0.058 |
 | queue_prorata | −0.006 | [−0.015, 0.003] | 0.064 |
 | queue_all | 0.003 | [−0.007, 0.013] | 0.070 |
@@ -361,7 +361,7 @@ The other claims, as scored:
 - Claim 2 held: on_through's fill rate minus truth's is −0.182 (95% interval [−0.219,
   −0.146]), and it fills at 0.058 of truth's rate.
 - Claim 3 missed: queue_all's interval [−0.007, 0.013] includes 0; and the largest absolute
-  P&L error of the four queue models is queue_none's (0.015), not queue_all's (0.003).
+  P&L error of the four queue models is queue_none's (0.014), not queue_all's (0.003).
 - Claim 4 not held (undefined, because QV's interval does not lie above 0). Observed:
   l3_fifo's precision against truth is 0.938 and its recall 0.943.
 - Claim 5 missed: 36 regular orders were filled first by a hidden trade while a displayed
@@ -520,8 +520,8 @@ Input: `flow_1m_4sym.bin`, 1,000,000 messages over 4 symbol(s), **synthetic Pois
 
 | Book | Throughput (msgs/s) | Noise floor | mean | p50 | p99 | p99.9 | max | Trades/run | Replay identical |
 |---|---|---|---|---|---|---|---|---|---|
-| fast | 20,363,675 | ±1.5% (20,089,314 to 20,709,918) | 49 ns | 42 ns | 208 ns | 288 ns | 608.65 µs | 152,346 | yes (`bc404ce9c6a5`) |
-| map | 15,358,442 | ±1.0% (15,155,776 to 15,469,194) | 65 ns | 42 ns | 208 ns | 288 ns | 598.62 µs | 152,346 | yes (`bc404ce9c6a5`) |
+| fast | 20,363,675 | ±1.6% (20,089,314 to 20,709,918) | 50 ns | 42 ns | 208 ns | 288 ns | 608.65 µs | 152,346 | yes (`bc404ce9c6a5`) |
+| map | 15,358,442 | ±1.1% (15,155,777 to 15,469,194) | 65 ns | 42 ns | 208 ns | 288 ns | 598.62 µs | 152,346 | yes (`bc404ce9c6a5`) |
 
 Mean is total run time divided by messages (no per-message timer). The percentiles are `steady_clock` around each `apply()` call in the same process, from separate runs so the timer does not slow the throughput loop. \* The clock ticks every 41 ns on this machine, so a p50 at or below one tick means the median message is faster than the clock can resolve; p99 and above are well over one tick and are real. Histogram resolution is 6.25% (16 sub-buckets per power of two). The max is scheduler preemption: macOS, no core isolation.
 <!-- bench:end -->
@@ -544,8 +544,8 @@ Input `flow_1m_4sym.bin` (1,000,000 messages per shard), fast book, 5 runs per s
 | 2 | 32,374,748 | 76% | 16,187,374 | 16,345,311 | ±1.1% |
 | 4 | 43,414,124 | 51% | 10,853,531 | 10,932,327 | ±3.9% |
 | 6 | 49,621,260 | 39% | 8,270,210 | 8,499,357 | ±5.3% |
-| 8 | 54,165,008 | 32% | 6,770,626 | 7,002,405 | ±6.6% |
-| 10 | 56,839,620 | 27% | 5,683,962 | 6,737,680 | ±39.6% |
+| 8 | 54,165,008 | 31% | 6,770,626 | 7,002,405 | ±6.6% |
+| 10 | 56,839,620 | 26% | 5,683,962 | 6,737,680 | ±39.6% |
 <!-- scale:end -->
 
 Scaling is sublinear on this machine: two shards already lose about a quarter,
@@ -635,8 +635,8 @@ Measured 2026-12-04 at commit `aa1c7e3` on Apple M4 (10 cores), macOS-27.2.1-arm
 
 | Server | Shards | Offered (msgs/s) | Achieved | RTT p50 | RTT p99 | RTT p99.9 | RTT max | Response p99 | Errors | Rejects | Shard logs reproduced by replay |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| matching engine | 3 | 150,000 | 146,529 | 3538.94 µs | 125829.12 µs | 192937.98 µs | 294462.71 µs | 301989.89 µs | 0 | 0 | 9/9 |
-| echo (gRPC only, no matching) | 3 | 150,000 | 146,925 | 2097.15 µs | 104857.60 µs | 142606.34 µs | 315709.29 µs | 301989.89 µs | 0 | 0 | n/a |
+| matching engine | 3 | 150,000 | 146,529 | 3538.95 µs | 125829.12 µs | 192937.99 µs | 294462.71 µs | 301989.89 µs | 0 | 0 | 9/9 |
+| echo (gRPC only, no matching) | 3 | 150,000 | 146,925 | 2097.15 µs | 104857.60 µs | 142606.33 µs | 315709.29 µs | 301989.88 µs | 0 | 0 | n/a |
 
 The echo row is the same server with `--echo`: the request is acknowledged without touching the engine or the logs, so it is the cost of gRPC, TCP loopback and the client threads alone. The difference between the rows is what matching plus the mutex plus the log append cost end to end.
 <!-- e2e:end -->
@@ -647,11 +647,11 @@ offered rate, so its p99 is queueing in front of the client, not service time.
 Below saturation the p99 is under a millisecond, but not at the target's rate:
 at 50,000 msgs/s offered across 3 shards (16,667 per shard, a third of the
 per-shard target rate) the RTT p99 was 476 µs with matching (the median of three
-runs at 558 µs, 476 µs and 459 µs) and 443 µs for echo, so matching, risk and the log
+runs at 558 µs, 476 µs and 459 µs) and 442 µs for echo, so matching, risk and the log
 append add tens of microseconds and gRPC over loopback is the rest
 (`bench/results/e2e-2026-12-04T025234+0000.json`). At the target's rate the p99
 is the 125.9 ms in the block above (the stream client on a quiet machine), and
-the echo row's 104.9 ms at the same rate shows that most of it is the gRPC and
+the echo row's 104.8 ms at the same rate shows that most of it is the gRPC and
 load-generator path, not matching. The unary client had a lower RTT p99 at that
 offered rate, 1.2 ms, but it achieved only 52,157 msgs/s, so requests waited
 before they were sent (response p99 7.3 s,
@@ -688,7 +688,7 @@ rotated blocks, the clients and the shards on one Apple M4 over loopback
   spinning pacers and 2.23 to 4.72 ms with sleeping ones (`--wait sleep`).
 - **The roadmap's 1 ms is still not met over gRPC,** narrowly: the best client's
   median engine run was 1,179.6 µs. Without matching (the echo server) 2 of its 3
-  runs were under 1 ms, 0.82 to 1.25 ms; with matching, none were.
+  runs were under 1 ms, 0.81 to 1.24 ms; with matching, none were.
 - **Rerun with the Mac otherwise quiet, 2026-12-24: still not met.** The same cell
   and client (callback API, one connection per shard), rerun on the M4 under the
   bench lock ([prediction and outcome](bench/predictions/2026-12-24-m4-grpc-quiet.md),
@@ -796,7 +796,7 @@ machine over loopback.
 - **At 50,000 it misses by about 10x:** RTT p99 9.97 ms, with 99.2% of the
   offered rate achieved.
 - **The tail is not matching:** the echo server, which skips matching, risk and
-  the log, had a p99 of 9.44 ms at the same rate. By elimination, the tail is in
+  the log, had a p99 of 9.43 ms at the same rate. By elimination, the tail is in
   what the echo run shares: gRPC's stream path, the client, and the CPUs that
   client and server share.
 - **The client fell up to 14.6 ms behind its own schedule** in that cell. This
@@ -1220,7 +1220,7 @@ What it shows:
   it below that rate, so its queue grows (response p99 160 ms).
 
 So the ring is not worth building into the server now. At a rate gRPC can feed,
-the mutex handoff costs single-digit microseconds at p99, against the 443 µs
+the mutex handoff costs single-digit microseconds at p99, against the 442 µs
 gRPC p99 of the echo server at 50,000 msgs/s offered in the section above (measured on the Mac, not on this runner). The
 ring wins in two places: in the closed loop its RTT p99 is 2.5 to 3.2 µs at 2 to
 8 producers against the mutex's 9.8 to 36.9 µs, and at 1,000,000 orders/s with 2
@@ -1397,10 +1397,10 @@ the daily budget on every advertiser-day.
 <!-- pacing:start -->
 | Advertisers | Seed | Days x auctions | Interval | Advertiser-days within 1% | Worst | Mean abs | Overspent | Load |
 |---|---|---|---|---|---|---|---|---|
-| 100 | 3 | 7 x 1,000,000 | 1000 | 700/700 (100%) | 0.46% | 0.03% | 0 | 3.5 |
-| 20 | 1 | 7 x 1,000,000 | 1000 | 140/140 (100%) | 0.05% | 0.01% | 0 | 3.9 |
+| 100 | 3 | 7 x 1,000,000 | 1000 | 700/700 (100%) | 0.47% | 0.03% | 0 | 3.5 |
+| 20 | 1 | 7 x 1,000,000 | 1000 | 140/140 (100%) | 0.06% | 0.01% | 0 | 3.9 |
 | 20 | 2 | 7 x 1,000,000 | 1000 | 140/140 (100%) | 0.19% | 0.01% | 0 | 3.8 |
-| 20 | 3 | 7 x 1,000,000 | 1000 | 140/140 (100%) | 0.08% | 0.01% | 0 | 3.9 |
+| 20 | 3 | 7 x 1,000,000 | 1000 | 140/140 (100%) | 0.08% | 0.02% | 0 | 3.9 |
 <!-- pacing:end -->
 
 An earlier bang-bang controller (fixed nudges of the bid multiplier) missed
@@ -1439,10 +1439,10 @@ Exchange over gRPC: one `auction_server`, `auction_loadgen` with 64 synchronous 
 | Bidders | Offered/s | Achieved/s | RTT p50 | RTT p99 | Response p99 | Bidder timeouts | Errors | Log replay |
 |---|---:|---:|---:|---:|---:|---:|---:|---|
 | 8 in process | 5,000 | 5,002 | 1376 µs | 2883 µs | 6815 µs | 0 | 0 | identical |
-| 8 in process | 20,000 | 20,001 | 1179 µs | 2752 µs | 4718 µs | 0 | 0 | identical |
-| 8 in process | 50,000 | 49,996 | 950 µs | 1703 µs | 29360 µs | 0 | 0 | identical |
-| 4 bidder_sim over gRPC | 2,000 | 1,999 | 2752 µs | 7340 µs | 14155 µs | 0 | 0 | identical |
-| 4 bidder_sim over gRPC | 10,000 | 9,998 | 2621 µs | 4194 µs | 5242 µs | 0 | 0 | identical |
+| 8 in process | 20,000 | 20,000 | 1179 µs | 2752 µs | 4718 µs | 0 | 0 | identical |
+| 8 in process | 50,000 | 49,995 | 950 µs | 1703 µs | 29360 µs | 0 | 0 | identical |
+| 4 bidder_sim over gRPC | 2,000 | 1,998 | 2752 µs | 7340 µs | 14155 µs | 0 | 0 | identical |
+| 4 bidder_sim over gRPC | 10,000 | 9,997 | 2621 µs | 4194 µs | 5242 µs | 0 | 0 | identical |
 <!-- auction:end -->
 
 Load schedule of the gRPC rows above: `auction_loadgen` ran its default `--schedule burst`,
@@ -2280,8 +2280,8 @@ in the same runs, at 25,000 orders/s on 4-vCPU runners, binary RTT p99 went:
 - from 2.49 to 7.078 ms down to 0.655 to 2.228 ms on an EPYC 9V45;
 - from 2.621 to 3.67 ms down to 0.754 to 1.016 ms on a Xeon Platinum 8370C.
 
-Each ratio here is within one runner; the ranges are over the six runners, of three
-CPU models. The leader's mean commit time fell to 0.200 to 0.307 of the previous
+Each ratio here is a median within one runner, over its pairs that ran the same arm
+first; the ranges are over the six runners, of three CPU models. The leader's mean commit time fell to 0.200 to 0.307 of the previous
 path's, and the replicas' CPU per order to 0.588 to 0.826: the copies and repeated
 sends had cost CPU on machines that three replicas and the client share. All 9 claims
 held on each runner. The prediction also named a Xeon Platinum 8573C, the runner the

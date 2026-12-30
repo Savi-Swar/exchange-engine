@@ -1348,3 +1348,61 @@ def test_the_rows_the_intro_does_not_count_say_why():
     for key, why in NOT_A_CLAIM_MISS.items():
         hits = [res for lab, res in rows if key in lab]
         assert len(hits) == 1 and "unscored probes" in hits[0] and "missed" in hits[0], why
+
+
+PIPE = "pipeline-ab-gha-49334040036-20261214.json"
+
+
+def _pipe_ratios() -> tuple[list[float], dict[str, list[float]]]:
+    """Each scored runner's two RTT p99 medians (by first arm), and every single pair's
+    change / base RTT p99 by CPU model, both from the result file."""
+    medians, pairs = [], {}
+    for r in j(R + PIPE)["runners"]:
+        if not r.get("scored"):
+            continue
+        medians += [r["scored"]["ratios_by_first_arm"][a]["rtt_p99_25"] for a in ("base", "change")]
+        by: dict[int, dict] = {}
+        for x in r["result"]["rows"]:
+            if x["cell"] == "sleep-engine-25000":
+                by.setdefault(x["pair"], {})[x["arm"]] = x["loadgen"]["rtt"]["p99_ns"]
+        pairs.setdefault(r["cpu_model"], []).extend(
+            v["change"] / v["base"] for v in by.values() if len(v) == 2
+        )
+    return medians, pairs
+
+
+def test_the_pipeline_ratio_is_labelled_as_medians():
+    """Row 31's 0.174 to 0.302 is a range of per-runner medians, while the RTT range
+    beside it spans single runs, and single pairs reach 0.3148 (an EPYC 9V45): the
+    README must say medians wherever it gives that ratio (Control via the resume
+    session, 12-30)."""
+    medians, pairs = _pipe_ratios()
+    lo, hi = f"{min(medians):.3f}", f"{max(medians):.3f}"
+    worst = max(p for ps in pairs.values() for p in ps)
+    assert (lo, hi) == ("0.174", "0.302") and worst > max(medians)  # the label matters
+    flat = " ".join((REPO / "README.md").read_text().split())
+    assert (
+        f"{lo} to {hi} of the previous replication path's in the same runs, as medians: "
+        "each runner's median over its pairs that ran the same arm first" in flat
+    )
+    assert (
+        "Each ratio here is a median within one runner, over its pairs that ran the same arm "
+        "first; the ranges are over the six runners" in flat
+    )
+    design = " ".join((REPO / "DESIGN.md").read_text().split())
+    assert "medians over the runner's pairs that ran the same arm first, not single pairs" in design
+
+
+def test_no_single_6975p_c_pipeline_gain_above_the_worst_pair():
+    """The resume's 4.4x is the worst single Xeon 6975P-C pair (change at 0.2237 of base,
+    4.47x). The README's pipelined section gives the 6975P-C's single runs only as RTT
+    ranges, labelled as runs, and states no speedup above that."""
+    _, pairs = _pipe_ratios()
+    xeon = [p for m, ps in pairs.items() if "6975P-C" in m for p in ps]
+    assert len(xeon) == 24 and f"{1 / max(xeon):.2f}" == "4.47"
+    text = (REPO / "README.md").read_text()
+    sec = text[text.index("**Pipelined replication") : text.index("**Raft over plain TCP")]
+    assert sec.startswith("**Pipelined replication (each range is one runner's 6 runs).**")
+    flat = " ".join(sec.split())
+    for m in re.finditer(r"(\d+(?:\.\d+)?)(?:x| times)\b", flat):
+        assert float(m.group(1)) <= 1 / max(xeon), m.group(0)

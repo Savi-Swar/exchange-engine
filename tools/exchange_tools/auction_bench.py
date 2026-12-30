@@ -34,6 +34,7 @@ from exchange_sdk.machine import machine_state
 from exchange_sdk.ports import free_port
 
 from exchange_tools.bench import git_commit, machine_info
+from exchange_tools.rounding import fmt
 
 REPO = Path(__file__).resolve().parents[2]
 SEED = 7
@@ -208,8 +209,9 @@ def service_runs(
     return rows
 
 
-def fmt_int(x: float) -> str:
-    return f"{round(x):,}"
+def fmt_int(x: float, favourable: str = "high") -> str:
+    """Auctions per second, rounded down (exchange_tools.rounding); whole values print as is."""
+    return fmt(x, 0, favourable, grouping=True)
 
 
 def markdown(d: dict) -> str:
@@ -221,7 +223,8 @@ def markdown(d: dict) -> str:
         "other process(es) above half a core or 1 GB.",
         "",
         f"Core alone: second-price auctions with reserve and pacing, {d['core_bidders']} bidders, "
-        f"{fmt_int(d['core_count'])} auctions per process, median of {d['repeat']} runs; the "
+        f"{fmt_int(d['core_count'], 'none')} auctions per process, median of {d['repeat']} "
+        "runs; the "
         "noise floor is half the spread of those runs.",
         "",
         "| Processes | Aggregate auctions/s | Noise floor | Per process (median run) |",
@@ -246,7 +249,7 @@ def markdown(d: dict) -> str:
     for r in d["service"]:
         who = f"{r['bidders']} {'in process' if r['kind'] == 'local' else 'bidder_sim over gRPC'}"
         lines.append(
-            f"| {who} | {fmt_int(r['offered_rate'])} | {fmt_int(r['auctions_per_s'])} "
+            f"| {who} | {fmt_int(r['offered_rate'], 'none')} | {fmt_int(r['auctions_per_s'])} "
             f"| {r['rtt_us']['p50']} µs | {r['rtt_us']['p99']} µs | {r['response_us']['p99']} µs "
             f"| {r['timeouts']} | {r['errors']} "
             f"| {'identical' if r['log_replay_identical'] else 'DIFFERENT'} |"

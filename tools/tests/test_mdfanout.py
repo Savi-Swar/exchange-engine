@@ -42,9 +42,9 @@ def test_markdown_has_one_row_per_subscriber_count():
     md = markdown(result())
     assert "commit `abcdef0`" in md and "0 other process(es)" in md
     assert (
-        "| 1,000 | 26,000,000 | 410 µs | 1,830 µs | 2,600 µs | 9,100 µs | 1,500 µs | 0 | 0 |" in md
+        "| 1,000 | 26,000,000 | 411 µs | 1,831 µs | 2,600 µs | 9,100 µs | 1,500 µs | 0 | 0 |" in md
     )
-    assert "| 100 | 26,000,000 | 410 µs | 85.2 µs |" in md
+    assert "| 100 | 26,000,000 | 411 µs | 85.3 µs |" in md  # latencies round up (410.2, 85.25)
 
 
 def _run(variant: str, n: int, p99: float, complete: bool = True, rate: int = 1000) -> dict:
@@ -336,7 +336,9 @@ def test_a_sender_short_of_the_offered_rate_is_saturated_not_a_latency_result():
     assert summarize([kept])[0]["meets_target"]
     d = result()
     d["summary"] = [s]
-    assert "| sender-saturated |" in markdown(d) and "637 to 1,000" in markdown(d)
+    assert "| sender-saturated |" in markdown(d) and "636 to 1,000" in markdown(
+        d
+    )  # sent rate rounds down
 
 
 def test_saturation_starts_below_95_percent_of_the_offered_rate():

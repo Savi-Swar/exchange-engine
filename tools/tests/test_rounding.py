@@ -154,6 +154,12 @@ def _tag_rule(e: dict) -> str | None:
         # held claim 2's effect is negative, printed as a magnitude (scale -1): toward zero;
         # its 95% interval stays widened
         return "high"
+    queue_none = ("queue_none.pnl_error_h60.value", "pnl_error_ticks.queue_none")
+    if "fill-grade" in f and p.endswith(queue_none):
+        # "queue_none is ... the most pessimistic queue model in P&L" and claim 3's "the largest
+        # absolute P&L error ... is queue_none's": its P&L error rounds toward zero, against both
+        # (claim 3's miss rests on queue_all's interval including 0, not on this point)
+        return "high"
     if p.endswith(("fill_share_of_truth", "mu_lo_over_model_error", "inproc_p99_share_of_rtt_p99")):
         return "low"
     return None
@@ -164,7 +170,7 @@ def test_claim_backing_figures_round_against_the_claim():
     effect that supports a held claim rounds toward zero, never away from it."""
     m = json.loads((REPO / "readme-numbers.json").read_text())
     ruled = [(e, _tag_rule(e)) for e in m["measured"] if _tag_rule(e)]
-    assert len(ruled) == 27
+    assert len(ruled) == 32
     wrong = [
         (e["number"], e["path"], e.get("favourable")) for e, t in ruled if e.get("favourable") != t
     ]
@@ -173,3 +179,84 @@ def test_claim_backing_figures_round_against_the_claim():
     assert "on_through's fill rate minus truth's is −0.085" in flat  # -0.0853, toward zero
     assert "on_through's fill rate minus truth's is −0.182" in flat  # -0.18219
     assert "it fills at 0.0010 of truth's rate" in flat  # 0.00094, against the claim
+    assert "its P&L error is −0.025 ticks" in flat  # BX queue_none -0.02594, toward zero
+    assert "the four queue models is queue_none's (−0.025), not queue_all's (0.006)" in flat
+    assert (
+        "the four queue models is queue_none's (0.014), not queue_all's (0.003)" in flat
+    )  # 0.01409
+
+
+# Every echo-only figure in the README, by class (rounding.py's docstring states the rule):
+# "control" where the README sets it against the engine (matching = engine - echo, "the tail
+# is not matching"): it rounds the other way to the engine's, latency down; "scored" where a
+# frozen prediction scores the echo row itself against a bound: a measured row, latency up.
+# Key: (file name prefix, JSON path, a piece of the entry's context).
+ECHO_FIGURES = {
+    ("e2e-2026-12-04T025234", "echo_summary.rtt_p99_ns", "for echo"): "control",
+    ("e2e-2026-12-04T025234", "echo_summary.rtt_p99_ns", "of the echo server"): "control",
+    ("e2e-2026-12-04T025610", "echo_summary.rtt_p99_ns", "the echo row's"): "control",
+    ("e2eladder-gha-48606489503", "rows.1.echo_summary.rtt_p99_ns", "p99 of 9."): "control",
+    ("m4-3shard-grpc-clients", "scored.ranges.cb1conn.echo.rtt_p99_us.0", "under 1 ms"): "control",
+    ("m4-3shard-grpc-clients", "scored.ranges.cb1conn.echo.rtt_p99_us.1", "under 1 ms"): "control",
+    # quiet 12-24 claim 4: every echo RTT p99 under 1 ms
+    ("m4-3shard-grpc-quiet", "scored.ranges.cb1conn.echo.rtt_p99_ns.0", "echo server"): "scored",
+    ("m4-3shard-grpc-quiet", "scored.ranges.cb1conn.echo.rtt_p99_ns.1", "echo server"): "scored",
+    # sleep 12-27 and sub-ms 12-29 claim 5: every echo response p99 under the bound
+    ("m4-3shard-grpc-sleep", "scored.runs.2.response_p99_ns", "echo server"): "scored",
+    ("m4-3shard-grpc-sleep", "scored.runs.10.response_p99_ns", "echo server"): "scored",
+    ("m4-3shard-grpc-submsec", "scored.runs.2.response_p99_ns", "echo server"): "scored",
+    ("m4-3shard-grpc-submsec", "scored.runs.10.response_p99_ns", "echo server"): "scored",
+    # multihost trace 12-24 B3, every row
+    ("multihost-trace-gha", "scored.rows.5.added_ms.b3_steady", "over in one"): "scored",
+    ("multihost-trace-gha", "scored.rows.5.added_ms.b3_steady", "in the run at"): "scored",
+    ("multihost-trace-gha", "rows.5.trace.per_second.2.p99_ns", "p99 of 72"): "scored",
+    ("multihost-trace-gha", "rows.5.trace.per_second.3.p99_ns", "seconds 3 and 7"): "scored",
+    ("multihost-trace-gha", "rows.5.trace.per_second.7.p99_ns", "seconds 3 and 7"): "scored",
+    # multihost connect 12-25 B1 and 5a, every row
+    ("multihost-connect-gha", "scored.rows.1.added_ms.b1_idle100", "block 0 echo"): "scored",
+    ("multihost-connect-gha", "scored.rows.2.added_ms.b1_idle100", "block 1 echo"): "scored",
+    ("multihost-connect-gha", "scored.rows.5.added_ms.b1_idle100", "block 2 echo"): "scored",
+    ("multihost-connect-gha", "scored.rows.1.added_ms.b1_idle100", "in the 3 echo runs"): "scored",
+    ("multihost-connect-gha", "scored.rows.2.added_ms.b1_idle100", "in the 3 echo runs"): "scored",
+    ("multihost-connect-gha", "scored.rows.1.max_behind_ms", "block 0 echo"): "scored",
+    ("multihost-connect-gha", "scored.rows.5.max_behind_ms", "block 2 echo"): "scored",
+}
+ECHO_TAG = {"control": "high", "scored": "low"}
+
+
+def test_each_echo_figure_rounds_by_its_class():
+    """Verifier 3 on PR 244, rounds 1 and 2: an echo-only figure set against the engine is
+    the control and rounds latency down; an echo row a frozen prediction scores against a
+    bound is a measured row and rounds against that claim, latency up."""
+    m = json.loads((REPO / "readme-numbers.json").read_text())["measured"]
+    found, wrong = {}, []
+    for e in m:
+        name = e["file"].split("/")[-1]
+        for (f, path, ctx), cls in ECHO_FIGURES.items():
+            if name.startswith(f) and e["path"] == path and ctx in e["context"]:
+                found[(f, path, ctx)] = found.get((f, path, ctx), 0) + 1
+                if e.get("favourable") != ECHO_TAG[cls]:
+                    wrong.append((cls, e["number"], e["path"], e["context"][:40]))
+    assert not wrong, wrong
+    assert found == dict.fromkeys(ECHO_FIGURES, 1), set(ECHO_FIGURES) ^ set(found)
+    flat = " ".join((REPO / "README.md").read_text().split())
+    for s in (  # controls, rounded down
+        "and 442 µs for echo, so matching, risk and the log append add tens of microseconds",
+        "against the 442 µs gRPC p99 of the echo server",
+        "the echo row's 104.8 ms at the same rate",
+        "had a p99 of 9.43 ms at the same rate",
+        "Without matching (the echo server) 2 of its 3 runs were under 1 ms, 0.81 to 1.24 ms",
+    ):
+        assert s in flat, s
+    for s in (  # scored rows, rounded up, as their frozen outcomes print them
+        "every one over 1 ms; with the echo server, 0.79 to 0.86 ms",
+        "with the echo server, response p99 655.4, 655.4 and 720.9 µs",
+        "with the echo server, 688.2, 688.2 and 950.3 µs, all under",
+        "and 4.62 to 6.71 ms in the 3 echo runs",
+        "block 0 echo 4.62 ms, block 1 echo 6.71 ms",
+        "block 2 echo 6.14 ms",
+        "block 0 echo 124.1 ms",
+        "block 2 echo 55.5 ms",
+        "and 11.90 ms over in one, an echo run",
+    ):
+        assert s in flat, s
