@@ -418,7 +418,7 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "950,272",
-        "(under, undecided and over the 950,272 ns bound in its 3 runs; 983,040 ns straddles 1 ms)",
+        "(under, undecided and over the 950,272 ns bound in its 3 runs; the bucket from 983,040 ns straddles 1 ms)",
         [
             (
                 "TARGET",
@@ -428,8 +428,18 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "1",
-        "(under, undecided and over the 950,272 ns bound in its 3 runs; 983,040 ns straddles 1 ms)",
+        "(under, undecided and over the 950,272 ns bound in its 3 runs; the bucket from 983,040 ns straddles 1 ms)",
         [("TARGET", "the roadmap's 1 ms target; the reading rule says 983,040 ns straddles it")],
+    ),
+    (
+        "1",
+        "every kept RTT bucket ends under 1 ms",
+        [
+            (
+                "TARGET",
+                "the roadmap's 1 ms target; the highest kept RTT bucket's upper edge is 950,272 ns",
+            )
+        ],
     ),
     (
         "1,",
@@ -768,7 +778,7 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "2",
-        "RTT p99 63.0 to 218.2 ms at that rate, against a predicted 2 ms",
+        "RTT p99 63.0 to 218.2 ms at that rate (bucket lower edges), against a predicted 2 ms",
         [("TARGET", "claim 3's bound in bench/predictions/2026-12-18-ten-shards.md")],
     ),
     (
@@ -793,7 +803,7 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "2",
-        "RTT p99 **MISSED** again, 113.3 ms on one runner against 0.27 to 1.38 ms on the other nine, where the claim needed every runner under 2 ms",
+        "RTT p99 **MISSED** again, 113.3 ms on one runner (a bucket lower edge) against 0.28 to 1.45 ms on the other nine (bucket upper edges), where the claim needed every runner under 2 ms",
         [
             (
                 "CONFIG",
@@ -1437,3 +1447,40 @@ def test_no_single_6975p_c_pipeline_gain_above_the_worst_pair():
     flat = " ".join(sec.split())
     for m in re.finditer(r"(\d+(?:\.\d+)?)(?:x| times)\b", flat):
         assert float(m.group(1)) <= 1 / max(xeon), m.group(0)
+
+
+def test_headline_histogram_figures_are_printed_from_bucket_edges():
+    """B3b: every headline figure read from a histogram field is printed from its
+    bucket's edge (lower_edge / upper_edge), so the table needs no resolution
+    sentence. The one exception is the tick-to-trade handler's per-message
+    percentiles: the record keeps them in ns converted from TSC ticks, not the tick
+    edges, so their row states the resolution in place."""
+    from exchange_tools.readme_check import (
+        PERCENTILE,
+        RESOLUTION,
+        EdgeRead,
+        entry_reads,
+        instrument_of,
+    )
+
+    manifest = json.loads((REPO / "readme-numbers.json").read_text())
+    decls = manifest["instruments"]
+    body, span = _table()
+    table = body[span[0] : span[1]]
+    cache: dict = {}
+    bare, ticks = [], []
+    for e in manifest["measured"] + manifest["computed"]:
+        if prose(e["context"]) not in table:
+            continue
+        for r in entry_reads(e, REPO, cache):
+            d = instrument_of(decls, r[0], r[1])
+            if d is None or isinstance(r, EdgeRead) or not PERCENTILE.search(r[1]):
+                continue
+            if d["instrument"] == "histogram":
+                bare.append((e["number"], e["context"][:50], r[1]))
+            elif d["instrument"] == "histogram-ticks":
+                ticks.append(e["number"])
+    assert not bare, bare
+    assert sorted(set(ticks)) == ["150", "419"]
+    assert table.count(RESOLUTION) == 1
+    assert "per message**, which " + RESOLUTION in table
