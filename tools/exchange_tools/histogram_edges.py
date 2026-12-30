@@ -75,3 +75,21 @@ def tick_edges(ns: int, ticks_per_ns: float, half: float = TPN_HALF_STEP) -> tup
         )
     b = found[0]
     return lower_bound(b) / fast, lower_bound(b + 1) / slow
+
+
+def width(v: float) -> int:
+    """Width in ns of the LatencyHistogram bucket that holds v."""
+    b = bucket(int(v))
+    return lower_bound(b + 1) - lower_bound(b)
+
+
+def median_edge(median: float, largest: float, favourable: str) -> float:
+    """A median over runs of a histogram percentile (each run's value a bucket lower
+    edge), printed at the edge that rounds against the engine. For our own latency
+    (favourable low) the median plus the bucket width at the runs' largest value: at
+    least the median of the runs' upper edges, since widths only grow with the value,
+    and equal to it when every run reads the same bucket. For a baseline (high) the
+    median itself, a median of lower edges, so at or below the true median."""
+    if favourable == "high":
+        return median
+    return median + width(largest)

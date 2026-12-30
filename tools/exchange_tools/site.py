@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from exchange_tools.bench import book_tags
+from exchange_tools.bench import book_tags, edge
 from exchange_tools.rounding import fmt, rounded, scaled
 
 try:
@@ -243,6 +243,14 @@ def load_flag(load: float | None, cores: int | None) -> str:
     return f'<span class="{cls}">load {fmt(load, 1, "none")}{note}</span>'
 
 
+def lat_cell(b: dict, key: str, favourable: str) -> str:
+    """A book's median percentile at its edge (bench.edge); a dash where the record lacks
+    the median or the largest run's value the edge needs."""
+    if key + "_median" not in b or key + "_max" not in b:
+        return "-"
+    return fmt_ns(edge(b, key, favourable), favourable)
+
+
 def section_bench(results: Path) -> str:
     d = newest(results, "bench")
     if d is None:
@@ -254,8 +262,8 @@ def section_bench(results: Path) -> str:
         rate, lat = book_tags(book)  # the map book is the baseline: the opposite tags
         rows.append(
             f"<tr><td>{esc(book)}</td><td>{fmt_int(b['msgs_per_sec_median'], rate)}</td>"
-            f"<td>±{fmt(b['msgs_per_sec_spread_pct'] / 2, 1, 'low')}%</td><td>{fmt_ns(b.get('p50_ns_median', 0), lat)}</td>"
-            f"<td>{fmt_ns(b.get('p99_ns_median', 0), lat)}</td><td>{fmt_ns(b.get('p999_ns_median', 0), lat)}</td>"
+            f"<td>±{fmt(b['msgs_per_sec_spread_pct'] / 2, 1, 'low')}%</td><td>{lat_cell(b, 'p50_ns', lat)}</td>"
+            f"<td>{lat_cell(b, 'p99_ns', lat)}</td><td>{lat_cell(b, 'p999_ns', lat)}</td>"
             f"<td>{'yes' if det.get('identical') else 'no'}</td></tr>"
         )
     inp = d.get("input", {})
@@ -264,6 +272,8 @@ def section_bench(results: Path) -> str:
         f"{esc(m.get('cpu', ''))} ({m.get('cores', '?')} cores), {load_flag(m.get('load_avg_1m'), m.get('cores'))}. "
         f"Input {esc(inp.get('name', ''))}: {fmt_int(inp.get('messages', 0))} messages, {esc(inp.get('kind', ''))}. "
         f"Median of {d.get('repeat', '?')} runs; the noise column is half the max-min spread. "
+        "The fast book's p50, p99 and p99.9 are histogram bucket upper edges, the map "
+        "baseline's bucket lower edges. "
         f"Source {src(d, 'bench')}.</p>"
         "<table><tr><th>Book</th><th>msgs/s (median)</th><th>Noise</th><th>p50</th><th>p99</th><th>p99.9</th><th>Replay identical</th></tr>"
         + "".join(rows)

@@ -14,7 +14,9 @@ from exchange_tools.histogram_edges import (
     bucket,
     edges,
     lower_bound,
+    median_edge,
     tick_edges,
+    width,
 )
 
 REPO = Path(__file__).resolve().parents[2]
@@ -151,3 +153,36 @@ def test_tick_edges_refuses_what_it_cannot_place():
         tick_edges(3, 2.445388)  # buckets narrower than a nanosecond: several fit
     with pytest.raises(ValueError, match="whole number"):
         tick_edges(150.5, 2.445388)
+
+
+def test_a_median_over_runs_prints_at_least_the_median_of_upper_edges():
+    """median_edge for our latency is median + width(largest run): never below the median
+    of the runs' upper edges, equal when every run reads one bucket; for a baseline it is
+    the median of lower edges, never above the median of lower edges."""
+    import itertools
+    import statistics
+
+    assert (width(208), width(288), width(4864), width(42)) == (8, 16, 256, 2)
+    assert median_edge(208, 208, "low") == 216 and median_edge(208, 208, "high") == 208
+    grid = [lower_bound(b) for b in range(40, 120, 7)]
+    for runs in itertools.combinations_with_replacement(grid, 4):  # even counts: averages
+        med = statistics.median(runs)
+        ours = median_edge(med, max(runs), "low")
+        assert ours >= statistics.median(edges(v)[1] for v in runs)
+        if len(set(runs)) == 1:
+            assert ours == edges(runs[0])[1]
+        assert median_edge(med, max(runs), "high") == med
+
+
+def test_tick_edges_reads_to_ns_as_llround_half_up():
+    """A tick lower edge that converts to exactly k + 0.5 ns belongs to k + 1, as llround
+    rounds halves away from zero. At 4 ticks/ns with no rate slack, the buckets from 34,
+    36 and 38 ticks are 8.5, 9.0 and 9.5 ns, so 9 ns fits exactly two (34 and 36): 8.5
+    rounds up into it and 9.5 rounds up out of it. Reading a half as rounding down, at
+    either end, gives one or three."""
+    assert [lower_bound(bucket(v)) for v in (34, 36, 38)] == [34, 36, 38]
+    assert (_to_ns(34, 4.0), _to_ns(36, 4.0), _to_ns(38, 4.0)) == (9, 9, 10)
+    with pytest.raises(ValueError, match="fits 2 tick buckets"):
+        tick_edges(9, 4.0, half=0.0)
+    with pytest.raises(ValueError, match="fits 2 tick buckets"):
+        tick_edges(16, 2.0, half=0.0)  # 31 ticks is 15.5 ns, so 31 and 32 both give 16

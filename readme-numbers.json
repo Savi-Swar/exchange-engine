@@ -11424,42 +11424,6 @@
    "scale": 1e-06
   },
   {
-   "context": "Per message, p99 208 ns and p99.9 448 ns (medians of 9 runs), against 416 and 704 ns",
-   "number": "208",
-   "file": "bench/results/bx-replay-score-20261217.json",
-   "path": "inproc_summary.latency_median_ns.bx.p99_ns"
-  },
-  {
-   "context": "Per message, p99 208 ns and p99.9 448 ns (medians of 9 runs), against 416 and 704 ns",
-   "number": "448",
-   "file": "bench/results/bx-replay-score-20261217.json",
-   "path": "inproc_summary.latency_median_ns.bx.p999_ns"
-  },
-  {
-   "context": "Per message, p99 208 ns and p99.9 448 ns (medians of 9 runs), against 416 and 704 ns",
-   "number": "9",
-   "file": "bench/results/bx-replay-score-20261217.json",
-   "path": "inproc_summary.latency_runs.bx"
-  },
-  {
-   "context": "Per message, p99 208 ns and p99.9 448 ns (medians of 9 runs), against 416 and 704 ns",
-   "number": "416",
-   "file": "bench/results/bx-replay-score-20261217.json",
-   "path": "inproc_summary.latency_median_ns.synthetic.p99_ns"
-  },
-  {
-   "context": "Per message, p99 208 ns and p99.9 448 ns (medians of 9 runs), against 416 and 704 ns",
-   "number": "704",
-   "file": "bench/results/bx-replay-score-20261217.json",
-   "path": "inproc_summary.latency_median_ns.synthetic.p999_ns"
-  },
-  {
-   "context": "One real-day run stalled once and its p99.9 was 4,864 ns",
-   "number": "4,864",
-   "file": "bench/results/bx-replay-score-20261217.json",
-   "path": "inproc_summary.latency_ns.bx.p999_ns.1"
-  },
-  {
    "context": "**End to end**, 3 shards at 150,000 orders/s in total",
    "number": "150,000",
    "file": "bench/results/bx-replay-score-20261217.json",
@@ -18829,6 +18793,12 @@
   "number": "9",
   "file": "bench/results/bx-replay-score-20261217.json",
   "path": "inproc_summary.latency_runs.bx"
+ },
+ {
+  "context": "Per message, p99 216 ns and p99.9 464 ns (bucket upper edges of the medians of 9 runs), against 432 and 736 ns for synthetic flow",
+  "number": "9",
+  "file": "bench/results/bx-replay-score-20261217.json",
+  "path": "inproc_summary.latency_runs.bx"
  }
  ],
  "literal": [
@@ -25241,22 +25211,28 @@
   "kind": "target"
  },
  {
-  "context": "RTT p50 37.75 ms in each engine run (37.75 to 39.85 ms with the echo runs; an echo run gives the top end) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms, which lies inside the engine runs' p50 bucket: the round trip is the network's. RTT p99 46.14 to 48.24 ms in the 3 engine runs, 8.67 to 10.00 ms above the tunnel's p99; with the 3 echo runs, which give both ends, 44.05 to 54.53 ms and 6.63 to 16.97 ms; all of these and the p50s before them are bucket upper edges, and each added p99 is over the lower of the tunnel's two p99s (before and after the run): loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs, 1 of them an engine run, by the scorer's count from lower edges, and at upper edges no run met it (see",
+  "context": "RTT p50 37.75 ms in each engine run (37.75 to 39.85 ms with the echo runs; an echo run gives the top end) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms, which lies inside the engine runs' p50 bucket: the round trip is the network's. RTT p99 46.14 to 48.24 ms in the 3 engine runs, 8.67 to 10.00 ms above the tunnel's p99; with the 3 echo runs, which give both ends, 44.05 to 54.53 ms and 6.63 to 16.97 ms; all of these and the p50s before them are bucket upper edges, and each added p99 is over the lower of the tunnel's two p99s (before and after the run): loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs, 1 of them an engine run (the scored verdict, from lower edges); at upper edges every run is over 5 ms, so none is shown to have met it (see",
   "number": "3",
   "reason": "remote engine rows in the multihost result (rows 0, 7 and 10: one per block)",
   "kind": "unsourced"
  },
  {
-  "context": "RTT p50 37.75 ms in each engine run (37.75 to 39.85 ms with the echo runs; an echo run gives the top end) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms, which lies inside the engine runs' p50 bucket: the round trip is the network's. RTT p99 46.14 to 48.24 ms in the 3 engine runs, 8.67 to 10.00 ms above the tunnel's p99; with the 3 echo runs, which give both ends, 44.05 to 54.53 ms and 6.63 to 16.97 ms; all of these and the p50s before them are bucket upper edges, and each added p99 is over the lower of the tunnel's two p99s (before and after the run): loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs, 1 of them an engine run, by the scorer's count from lower edges, and at upper edges no run met it (see",
+  "context": "RTT p50 37.75 ms in each engine run (37.75 to 39.85 ms with the echo runs; an echo run gives the top end) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms, which lies inside the engine runs' p50 bucket: the round trip is the network's. RTT p99 46.14 to 48.24 ms in the 3 engine runs, 8.67 to 10.00 ms above the tunnel's p99; with the 3 echo runs, which give both ends, 44.05 to 54.53 ms and 6.63 to 16.97 ms; all of these and the p50s before them are bucket upper edges, and each added p99 is over the lower of the tunnel's two p99s (before and after the run): loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs, 1 of them an engine run (the scored verdict, from lower edges); at upper edges every run is over 5 ms, so none is shown to have met it (see",
   "number": "3",
   "reason": "remote echo rows in the multihost result (rows 2, 5 and 8: one per block)",
   "kind": "unsourced"
  },
  {
-  "context": "client measured 184.5 to 209.7 ms in the same run (bucket lower edges, as for any comparator), which suggests most of the 125.8 ms (a bucket lower edge) recorded on 2026-12-04 was",
+  "context": "client measured 184.5 to 209.7 ms in the same run (bucket lower edges, as for any comparator), which suggests most of the 130.1 ms (a bucket upper edge) recorded on 2026-12-04 was",
   "number": "2026",
   "reason": "a date",
   "kind": "date"
+ },
+ {
+  "context": "at upper edges every run is over 5 ms",
+  "number": "5",
+  "reason": "claim 4's bound in bench/predictions/2026-12-17-multihost-cell.md",
+  "kind": "target"
  }
  ],
  "computed": [
@@ -31879,348 +31855,6 @@
   "favourable": "low"
  },
  {
-  "context": "RTT p50 37.75 ms in each engine run (37.75 to 39.85 ms with the echo runs; an echo run gives the top end) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms, which lies inside the engine runs' p50 bucket: the round trip is the network's. RTT p99 46.14 to 48.24 ms in the 3 engine runs, 8.67 to 10.00 ms above the tunnel's p99; with the 3 echo runs, which give both ends, 44.05 to 54.53 ms and 6.63 to 16.97 ms; all of these and the p50s before them are bucket upper edges, and each added p99 is over the lower of the tunnel's two p99s (before and after the run): loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs, 1 of them an engine run, by the scorer's count from lower edges, and at upper edges no run met it (see",
-  "number": "37.75",
-  "compute": {
-   "op": "upper_edge",
-   "args": [
-    {
-     "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
-     "path": "rows.0.loadgen.rtt.p50_ns"
-    }
-   ]
-  },
-  "scale": 1e-06,
-  "favourable": "low"
- },
- {
-  "context": "RTT p50 37.75 ms in each engine run (37.75 to 39.85 ms with the echo runs; an echo run gives the top end) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms, which lies inside the engine runs' p50 bucket: the round trip is the network's. RTT p99 46.14 to 48.24 ms in the 3 engine runs, 8.67 to 10.00 ms above the tunnel's p99; with the 3 echo runs, which give both ends, 44.05 to 54.53 ms and 6.63 to 16.97 ms; all of these and the p50s before them are bucket upper edges, and each added p99 is over the lower of the tunnel's two p99s (before and after the run): loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs, 1 of them an engine run, by the scorer's count from lower edges, and at upper edges no run met it (see",
-  "number": "39.85",
-  "compute": {
-   "op": "upper_edge",
-   "args": [
-    {
-     "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
-     "path": "rows.8.loadgen.rtt.p50_ns"
-    }
-   ]
-  },
-  "scale": 1e-06,
-  "favourable": "low"
- },
- {
-  "context": "RTT p50 37.75 ms in each engine run (37.75 to 39.85 ms with the echo runs; an echo run gives the top end) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms, which lies inside the engine runs' p50 bucket: the round trip is the network's. RTT p99 46.14 to 48.24 ms in the 3 engine runs, 8.67 to 10.00 ms above the tunnel's p99; with the 3 echo runs, which give both ends, 44.05 to 54.53 ms and 6.63 to 16.97 ms; all of these and the p50s before them are bucket upper edges, and each added p99 is over the lower of the tunnel's two p99s (before and after the run): loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs, 1 of them an engine run, by the scorer's count from lower edges, and at upper edges no run met it (see",
-  "number": "46.14",
-  "compute": {
-   "op": "upper_edge",
-   "args": [
-    {
-     "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
-     "path": "rows.7.loadgen.rtt.p99_ns"
-    }
-   ]
-  },
-  "scale": 1e-06,
-  "favourable": "low"
- },
- {
-  "context": "RTT p50 37.75 ms in each engine run (37.75 to 39.85 ms with the echo runs; an echo run gives the top end) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms, which lies inside the engine runs' p50 bucket: the round trip is the network's. RTT p99 46.14 to 48.24 ms in the 3 engine runs, 8.67 to 10.00 ms above the tunnel's p99; with the 3 echo runs, which give both ends, 44.05 to 54.53 ms and 6.63 to 16.97 ms; all of these and the p50s before them are bucket upper edges, and each added p99 is over the lower of the tunnel's two p99s (before and after the run): loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs, 1 of them an engine run, by the scorer's count from lower edges, and at upper edges no run met it (see",
-  "number": "48.24",
-  "compute": {
-   "op": "upper_edge",
-   "args": [
-    {
-     "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
-     "path": "rows.0.loadgen.rtt.p99_ns"
-    }
-   ]
-  },
-  "scale": 1e-06,
-  "favourable": "low"
- },
- {
-  "context": "RTT p50 37.75 ms in each engine run (37.75 to 39.85 ms with the echo runs; an echo run gives the top end) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms, which lies inside the engine runs' p50 bucket: the round trip is the network's. RTT p99 46.14 to 48.24 ms in the 3 engine runs, 8.67 to 10.00 ms above the tunnel's p99; with the 3 echo runs, which give both ends, 44.05 to 54.53 ms and 6.63 to 16.97 ms; all of these and the p50s before them are bucket upper edges, and each added p99 is over the lower of the tunnel's two p99s (before and after the run): loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs, 1 of them an engine run, by the scorer's count from lower edges, and at upper edges no run met it (see",
-  "number": "8.67",
-  "compute": {
-   "op": "min",
-   "args": [
-    {
-     "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
-     "path": "rows"
-    }
-   ],
-   "where": [
-    [
-     "where",
-     "==",
-     "remote"
-    ],
-    [
-     "arm",
-     "==",
-     "engine"
-    ]
-   ],
-   "each": {
-    "op": "sub",
-    "args": [
-     {
-      "op": "mul",
-      "args": [
-       {
-        "op": "upper_edge",
-        "args": [
-         {
-          "field": "loadgen.rtt.p99_ns"
-         }
-        ]
-       },
-       {
-        "const": 1e-06
-       }
-      ]
-     },
-     {
-      "op": "min",
-      "args": [
-       {
-        "field": "tunnel_before.p99_ms"
-       },
-       {
-        "field": "tunnel_after.p99_ms"
-       }
-      ]
-     }
-    ]
-   }
-  },
-  "favourable": "low"
- },
- {
-  "context": "RTT p50 37.75 ms in each engine run (37.75 to 39.85 ms with the echo runs; an echo run gives the top end) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms, which lies inside the engine runs' p50 bucket: the round trip is the network's. RTT p99 46.14 to 48.24 ms in the 3 engine runs, 8.67 to 10.00 ms above the tunnel's p99; with the 3 echo runs, which give both ends, 44.05 to 54.53 ms and 6.63 to 16.97 ms; all of these and the p50s before them are bucket upper edges, and each added p99 is over the lower of the tunnel's two p99s (before and after the run): loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs, 1 of them an engine run, by the scorer's count from lower edges, and at upper edges no run met it (see",
-  "number": "10.00",
-  "compute": {
-   "op": "max",
-   "args": [
-    {
-     "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
-     "path": "rows"
-    }
-   ],
-   "where": [
-    [
-     "where",
-     "==",
-     "remote"
-    ],
-    [
-     "arm",
-     "==",
-     "engine"
-    ]
-   ],
-   "each": {
-    "op": "sub",
-    "args": [
-     {
-      "op": "mul",
-      "args": [
-       {
-        "op": "upper_edge",
-        "args": [
-         {
-          "field": "loadgen.rtt.p99_ns"
-         }
-        ]
-       },
-       {
-        "const": 1e-06
-       }
-      ]
-     },
-     {
-      "op": "min",
-      "args": [
-       {
-        "field": "tunnel_before.p99_ms"
-       },
-       {
-        "field": "tunnel_after.p99_ms"
-       }
-      ]
-     }
-    ]
-   }
-  },
-  "favourable": "low"
- },
- {
-  "context": "RTT p50 37.75 ms in each engine run (37.75 to 39.85 ms with the echo runs; an echo run gives the top end) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms, which lies inside the engine runs' p50 bucket: the round trip is the network's. RTT p99 46.14 to 48.24 ms in the 3 engine runs, 8.67 to 10.00 ms above the tunnel's p99; with the 3 echo runs, which give both ends, 44.05 to 54.53 ms and 6.63 to 16.97 ms; all of these and the p50s before them are bucket upper edges, and each added p99 is over the lower of the tunnel's two p99s (before and after the run): loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs, 1 of them an engine run, by the scorer's count from lower edges, and at upper edges no run met it (see",
-  "number": "44.05",
-  "compute": {
-   "op": "upper_edge",
-   "args": [
-    {
-     "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
-     "path": "rows.2.loadgen.rtt.p99_ns"
-    }
-   ]
-  },
-  "scale": 1e-06,
-  "favourable": "low"
- },
- {
-  "context": "RTT p50 37.75 ms in each engine run (37.75 to 39.85 ms with the echo runs; an echo run gives the top end) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms, which lies inside the engine runs' p50 bucket: the round trip is the network's. RTT p99 46.14 to 48.24 ms in the 3 engine runs, 8.67 to 10.00 ms above the tunnel's p99; with the 3 echo runs, which give both ends, 44.05 to 54.53 ms and 6.63 to 16.97 ms; all of these and the p50s before them are bucket upper edges, and each added p99 is over the lower of the tunnel's two p99s (before and after the run): loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs, 1 of them an engine run, by the scorer's count from lower edges, and at upper edges no run met it (see",
-  "number": "54.53",
-  "compute": {
-   "op": "upper_edge",
-   "args": [
-    {
-     "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
-     "path": "rows.5.loadgen.rtt.p99_ns"
-    }
-   ]
-  },
-  "scale": 1e-06,
-  "favourable": "low"
- },
- {
-  "context": "RTT p50 37.75 ms in each engine run (37.75 to 39.85 ms with the echo runs; an echo run gives the top end) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms, which lies inside the engine runs' p50 bucket: the round trip is the network's. RTT p99 46.14 to 48.24 ms in the 3 engine runs, 8.67 to 10.00 ms above the tunnel's p99; with the 3 echo runs, which give both ends, 44.05 to 54.53 ms and 6.63 to 16.97 ms; all of these and the p50s before them are bucket upper edges, and each added p99 is over the lower of the tunnel's two p99s (before and after the run): loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs, 1 of them an engine run, by the scorer's count from lower edges, and at upper edges no run met it (see",
-  "number": "6.63",
-  "compute": {
-   "op": "min",
-   "args": [
-    {
-     "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
-     "path": "rows"
-    }
-   ],
-   "where": [
-    [
-     "where",
-     "==",
-     "remote"
-    ]
-   ],
-   "each": {
-    "op": "sub",
-    "args": [
-     {
-      "op": "mul",
-      "args": [
-       {
-        "op": "upper_edge",
-        "args": [
-         {
-          "field": "loadgen.rtt.p99_ns"
-         }
-        ]
-       },
-       {
-        "const": 1e-06
-       }
-      ]
-     },
-     {
-      "op": "min",
-      "args": [
-       {
-        "field": "tunnel_before.p99_ms"
-       },
-       {
-        "field": "tunnel_after.p99_ms"
-       }
-      ]
-     }
-    ]
-   }
-  },
-  "favourable": "low"
- },
- {
-  "context": "RTT p50 37.75 ms in each engine run (37.75 to 39.85 ms with the echo runs; an echo run gives the top end) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms, which lies inside the engine runs' p50 bucket: the round trip is the network's. RTT p99 46.14 to 48.24 ms in the 3 engine runs, 8.67 to 10.00 ms above the tunnel's p99; with the 3 echo runs, which give both ends, 44.05 to 54.53 ms and 6.63 to 16.97 ms; all of these and the p50s before them are bucket upper edges, and each added p99 is over the lower of the tunnel's two p99s (before and after the run): loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs, 1 of them an engine run, by the scorer's count from lower edges, and at upper edges no run met it (see",
-  "number": "16.97",
-  "compute": {
-   "op": "max",
-   "args": [
-    {
-     "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
-     "path": "rows"
-    }
-   ],
-   "where": [
-    [
-     "where",
-     "==",
-     "remote"
-    ]
-   ],
-   "each": {
-    "op": "sub",
-    "args": [
-     {
-      "op": "mul",
-      "args": [
-       {
-        "op": "upper_edge",
-        "args": [
-         {
-          "field": "loadgen.rtt.p99_ns"
-         }
-        ]
-       },
-       {
-        "const": 1e-06
-       }
-      ]
-     },
-     {
-      "op": "min",
-      "args": [
-       {
-        "field": "tunnel_before.p99_ms"
-       },
-       {
-        "field": "tunnel_after.p99_ms"
-       }
-      ]
-     }
-    ]
-   }
-  },
-  "favourable": "low"
- },
- {
-  "context": "RTT p99 65.1 to 226.5 ms at that rate (bucket upper edges), against a predicted 2 ms",
-  "number": "65.1",
-  "compute": {
-   "op": "upper_edge",
-   "args": [
-    {
-     "file": "bench/results/ten-shards-gha-50549981570.json",
-     "path": "raw.9.rounds.3.loadgen.rtt.p99_ns"
-    }
-   ]
-  },
-  "scale": 1e-06,
-  "favourable": "low"
- },
- {
-  "context": "RTT p99 65.1 to 226.5 ms at that rate (bucket upper edges), against a predicted 2 ms",
-  "number": "226.5",
-  "compute": {
-   "op": "upper_edge",
-   "args": [
-    {
-     "file": "bench/results/ten-shards-gha-50549981570.json",
-     "path": "raw.3.rounds.2.loadgen.rtt.p99_ns"
-    }
-   ]
-  },
-  "scale": 1e-06,
-  "favourable": "low"
- },
- {
   "context": "RTT p99 **MISSED** again, 117.5 ms on one runner against 0.28 to 1.45 ms on the other nine (bucket upper edges), where the claim needed every runner under 2 ms",
   "number": "117.5",
   "compute": {
@@ -32352,7 +31986,417 @@
   "favourable": "low"
  },
  {
-  "context": "client measured 184.5 to 209.7 ms in the same run (bucket lower edges, as for any comparator), which suggests most of the 125.8 ms (a bucket lower edge) recorded on 2026-12-04 was",
+  "context": "in process the day runs at 11.6 million messages/s, p99 216 ns and p99.9 464 ns per message (bucket upper edges, medians of 9 runs)",
+  "number": "216",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/bx-replay-score-20261217.json",
+     "path": "inproc_summary.latency_median_ns.bx.p99_ns"
+    }
+   ]
+  },
+  "favourable": "low"
+ },
+ {
+  "context": "in process the day runs at 11.6 million messages/s, p99 216 ns and p99.9 464 ns per message (bucket upper edges, medians of 9 runs)",
+  "number": "464",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/bx-replay-score-20261217.json",
+     "path": "inproc_summary.latency_median_ns.bx.p999_ns"
+    }
+   ]
+  },
+  "favourable": "low"
+ },
+ {
+  "context": "Per message, p99 216 ns and p99.9 464 ns (bucket upper edges of the medians of 9 runs), against 432 and 736 ns for synthetic flow",
+  "number": "216",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/bx-replay-score-20261217.json",
+     "path": "inproc_summary.latency_median_ns.bx.p99_ns"
+    }
+   ]
+  },
+  "favourable": "low"
+ },
+ {
+  "context": "Per message, p99 216 ns and p99.9 464 ns (bucket upper edges of the medians of 9 runs), against 432 and 736 ns for synthetic flow",
+  "number": "464",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/bx-replay-score-20261217.json",
+     "path": "inproc_summary.latency_median_ns.bx.p999_ns"
+    }
+   ]
+  },
+  "favourable": "low"
+ },
+ {
+  "context": "Per message, p99 216 ns and p99.9 464 ns (bucket upper edges of the medians of 9 runs), against 432 and 736 ns for synthetic flow",
+  "number": "432",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/bx-replay-score-20261217.json",
+     "path": "inproc_summary.latency_median_ns.synthetic.p99_ns"
+    }
+   ]
+  },
+  "favourable": "low"
+ },
+ {
+  "context": "Per message, p99 216 ns and p99.9 464 ns (bucket upper edges of the medians of 9 runs), against 432 and 736 ns for synthetic flow",
+  "number": "736",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/bx-replay-score-20261217.json",
+     "path": "inproc_summary.latency_median_ns.synthetic.p999_ns"
+    }
+   ]
+  },
+  "favourable": "low"
+ },
+ {
+  "context": "One real-day run stalled once and its p99.9 was 5,120 ns (a bucket upper edge)",
+  "number": "5,120",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/bx-replay-score-20261217.json",
+     "path": "inproc_summary.latency_ns.bx.p999_ns.1"
+    }
+   ]
+  },
+  "favourable": "low"
+ },
+ {
+  "context": "RTT p50 37.75 ms in each engine run (37.75 to 39.85 ms with the echo runs; an echo run gives the top end) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms, which lies inside the engine runs' p50 bucket: the round trip is the network's. RTT p99 46.14 to 48.24 ms in the 3 engine runs, 8.67 to 10.00 ms above the tunnel's p99; with the 3 echo runs, which give both ends, 44.05 to 54.53 ms and 6.63 to 16.97 ms; all of these and the p50s before them are bucket upper edges, and each added p99 is over the lower of the tunnel's two p99s (before and after the run): loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs, 1 of them an engine run (the scored verdict, from lower edges); at upper edges every run is over 5 ms, so none is shown to have met it (see",
+  "number": "37.75",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+     "path": "rows.0.loadgen.rtt.p50_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "RTT p50 37.75 ms in each engine run (37.75 to 39.85 ms with the echo runs; an echo run gives the top end) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms, which lies inside the engine runs' p50 bucket: the round trip is the network's. RTT p99 46.14 to 48.24 ms in the 3 engine runs, 8.67 to 10.00 ms above the tunnel's p99; with the 3 echo runs, which give both ends, 44.05 to 54.53 ms and 6.63 to 16.97 ms; all of these and the p50s before them are bucket upper edges, and each added p99 is over the lower of the tunnel's two p99s (before and after the run): loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs, 1 of them an engine run (the scored verdict, from lower edges); at upper edges every run is over 5 ms, so none is shown to have met it (see",
+  "number": "39.85",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+     "path": "rows.8.loadgen.rtt.p50_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "RTT p50 37.75 ms in each engine run (37.75 to 39.85 ms with the echo runs; an echo run gives the top end) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms, which lies inside the engine runs' p50 bucket: the round trip is the network's. RTT p99 46.14 to 48.24 ms in the 3 engine runs, 8.67 to 10.00 ms above the tunnel's p99; with the 3 echo runs, which give both ends, 44.05 to 54.53 ms and 6.63 to 16.97 ms; all of these and the p50s before them are bucket upper edges, and each added p99 is over the lower of the tunnel's two p99s (before and after the run): loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs, 1 of them an engine run (the scored verdict, from lower edges); at upper edges every run is over 5 ms, so none is shown to have met it (see",
+  "number": "46.14",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+     "path": "rows.7.loadgen.rtt.p99_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "RTT p50 37.75 ms in each engine run (37.75 to 39.85 ms with the echo runs; an echo run gives the top end) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms, which lies inside the engine runs' p50 bucket: the round trip is the network's. RTT p99 46.14 to 48.24 ms in the 3 engine runs, 8.67 to 10.00 ms above the tunnel's p99; with the 3 echo runs, which give both ends, 44.05 to 54.53 ms and 6.63 to 16.97 ms; all of these and the p50s before them are bucket upper edges, and each added p99 is over the lower of the tunnel's two p99s (before and after the run): loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs, 1 of them an engine run (the scored verdict, from lower edges); at upper edges every run is over 5 ms, so none is shown to have met it (see",
+  "number": "48.24",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+     "path": "rows.0.loadgen.rtt.p99_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "RTT p50 37.75 ms in each engine run (37.75 to 39.85 ms with the echo runs; an echo run gives the top end) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms, which lies inside the engine runs' p50 bucket: the round trip is the network's. RTT p99 46.14 to 48.24 ms in the 3 engine runs, 8.67 to 10.00 ms above the tunnel's p99; with the 3 echo runs, which give both ends, 44.05 to 54.53 ms and 6.63 to 16.97 ms; all of these and the p50s before them are bucket upper edges, and each added p99 is over the lower of the tunnel's two p99s (before and after the run): loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs, 1 of them an engine run (the scored verdict, from lower edges); at upper edges every run is over 5 ms, so none is shown to have met it (see",
+  "number": "8.67",
+  "compute": {
+   "op": "min",
+   "args": [
+    {
+     "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+     "path": "rows"
+    }
+   ],
+   "where": [
+    [
+     "where",
+     "==",
+     "remote"
+    ],
+    [
+     "arm",
+     "==",
+     "engine"
+    ]
+   ],
+   "each": {
+    "op": "sub",
+    "args": [
+     {
+      "op": "mul",
+      "args": [
+       {
+        "op": "upper_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       },
+       {
+        "const": 1e-06
+       }
+      ]
+     },
+     {
+      "op": "min",
+      "args": [
+       {
+        "field": "tunnel_before.p99_ms"
+       },
+       {
+        "field": "tunnel_after.p99_ms"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "favourable": "low"
+ },
+ {
+  "context": "RTT p50 37.75 ms in each engine run (37.75 to 39.85 ms with the echo runs; an echo run gives the top end) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms, which lies inside the engine runs' p50 bucket: the round trip is the network's. RTT p99 46.14 to 48.24 ms in the 3 engine runs, 8.67 to 10.00 ms above the tunnel's p99; with the 3 echo runs, which give both ends, 44.05 to 54.53 ms and 6.63 to 16.97 ms; all of these and the p50s before them are bucket upper edges, and each added p99 is over the lower of the tunnel's two p99s (before and after the run): loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs, 1 of them an engine run (the scored verdict, from lower edges); at upper edges every run is over 5 ms, so none is shown to have met it (see",
+  "number": "10.00",
+  "compute": {
+   "op": "max",
+   "args": [
+    {
+     "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+     "path": "rows"
+    }
+   ],
+   "where": [
+    [
+     "where",
+     "==",
+     "remote"
+    ],
+    [
+     "arm",
+     "==",
+     "engine"
+    ]
+   ],
+   "each": {
+    "op": "sub",
+    "args": [
+     {
+      "op": "mul",
+      "args": [
+       {
+        "op": "upper_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       },
+       {
+        "const": 1e-06
+       }
+      ]
+     },
+     {
+      "op": "min",
+      "args": [
+       {
+        "field": "tunnel_before.p99_ms"
+       },
+       {
+        "field": "tunnel_after.p99_ms"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "favourable": "low"
+ },
+ {
+  "context": "RTT p50 37.75 ms in each engine run (37.75 to 39.85 ms with the echo runs; an echo run gives the top end) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms, which lies inside the engine runs' p50 bucket: the round trip is the network's. RTT p99 46.14 to 48.24 ms in the 3 engine runs, 8.67 to 10.00 ms above the tunnel's p99; with the 3 echo runs, which give both ends, 44.05 to 54.53 ms and 6.63 to 16.97 ms; all of these and the p50s before them are bucket upper edges, and each added p99 is over the lower of the tunnel's two p99s (before and after the run): loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs, 1 of them an engine run (the scored verdict, from lower edges); at upper edges every run is over 5 ms, so none is shown to have met it (see",
+  "number": "44.05",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+     "path": "rows.2.loadgen.rtt.p99_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "RTT p50 37.75 ms in each engine run (37.75 to 39.85 ms with the echo runs; an echo run gives the top end) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms, which lies inside the engine runs' p50 bucket: the round trip is the network's. RTT p99 46.14 to 48.24 ms in the 3 engine runs, 8.67 to 10.00 ms above the tunnel's p99; with the 3 echo runs, which give both ends, 44.05 to 54.53 ms and 6.63 to 16.97 ms; all of these and the p50s before them are bucket upper edges, and each added p99 is over the lower of the tunnel's two p99s (before and after the run): loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs, 1 of them an engine run (the scored verdict, from lower edges); at upper edges every run is over 5 ms, so none is shown to have met it (see",
+  "number": "54.53",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+     "path": "rows.5.loadgen.rtt.p99_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "RTT p50 37.75 ms in each engine run (37.75 to 39.85 ms with the echo runs; an echo run gives the top end) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms, which lies inside the engine runs' p50 bucket: the round trip is the network's. RTT p99 46.14 to 48.24 ms in the 3 engine runs, 8.67 to 10.00 ms above the tunnel's p99; with the 3 echo runs, which give both ends, 44.05 to 54.53 ms and 6.63 to 16.97 ms; all of these and the p50s before them are bucket upper edges, and each added p99 is over the lower of the tunnel's two p99s (before and after the run): loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs, 1 of them an engine run (the scored verdict, from lower edges); at upper edges every run is over 5 ms, so none is shown to have met it (see",
+  "number": "6.63",
+  "compute": {
+   "op": "min",
+   "args": [
+    {
+     "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+     "path": "rows"
+    }
+   ],
+   "where": [
+    [
+     "where",
+     "==",
+     "remote"
+    ]
+   ],
+   "each": {
+    "op": "sub",
+    "args": [
+     {
+      "op": "mul",
+      "args": [
+       {
+        "op": "upper_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       },
+       {
+        "const": 1e-06
+       }
+      ]
+     },
+     {
+      "op": "min",
+      "args": [
+       {
+        "field": "tunnel_before.p99_ms"
+       },
+       {
+        "field": "tunnel_after.p99_ms"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "favourable": "low"
+ },
+ {
+  "context": "RTT p50 37.75 ms in each engine run (37.75 to 39.85 ms with the echo runs; an echo run gives the top end) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms, which lies inside the engine runs' p50 bucket: the round trip is the network's. RTT p99 46.14 to 48.24 ms in the 3 engine runs, 8.67 to 10.00 ms above the tunnel's p99; with the 3 echo runs, which give both ends, 44.05 to 54.53 ms and 6.63 to 16.97 ms; all of these and the p50s before them are bucket upper edges, and each added p99 is over the lower of the tunnel's two p99s (before and after the run): loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs, 1 of them an engine run (the scored verdict, from lower edges); at upper edges every run is over 5 ms, so none is shown to have met it (see",
+  "number": "16.97",
+  "compute": {
+   "op": "max",
+   "args": [
+    {
+     "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+     "path": "rows"
+    }
+   ],
+   "where": [
+    [
+     "where",
+     "==",
+     "remote"
+    ]
+   ],
+   "each": {
+    "op": "sub",
+    "args": [
+     {
+      "op": "mul",
+      "args": [
+       {
+        "op": "upper_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       },
+       {
+        "const": 1e-06
+       }
+      ]
+     },
+     {
+      "op": "min",
+      "args": [
+       {
+        "field": "tunnel_before.p99_ms"
+       },
+       {
+        "field": "tunnel_after.p99_ms"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "favourable": "low"
+ },
+ {
+  "context": "client measured 184.5 to 209.7 ms in the same run (bucket lower edges, as for any comparator), which suggests most of the 130.1 ms (a bucket upper edge) recorded on 2026-12-04 was",
   "number": "184.5",
   "compute": {
    "op": "min",
@@ -32387,7 +32431,7 @@
   "favourable": "high"
  },
  {
-  "context": "client measured 184.5 to 209.7 ms in the same run (bucket lower edges, as for any comparator), which suggests most of the 125.8 ms (a bucket lower edge) recorded on 2026-12-04 was",
+  "context": "client measured 184.5 to 209.7 ms in the same run (bucket lower edges, as for any comparator), which suggests most of the 130.1 ms (a bucket upper edge) recorded on 2026-12-04 was",
   "number": "209.7",
   "compute": {
    "op": "max",
@@ -32422,10 +32466,80 @@
   "favourable": "high"
  },
  {
-  "context": "client measured 184.5 to 209.7 ms in the same run (bucket lower edges, as for any comparator), which suggests most of the 125.8 ms (a bucket lower edge) recorded on 2026-12-04 was",
-  "number": "125.8",
+  "context": "RTT p99 65.1 to 226.5 ms at that rate (bucket upper edges), against a predicted 2 ms",
+  "number": "65.1",
   "compute": {
-   "op": "lower_edge",
+   "op": "min",
+   "args": [
+    {
+     "file": "bench/results/ten-shards-gha-50549981570.json",
+     "path": "raw.*.rounds.*"
+    }
+   ],
+   "where": [
+    [
+     "rate",
+     "==",
+     1000000
+    ],
+    [
+     "idle",
+     "==",
+     false
+    ]
+   ],
+   "each": {
+    "op": "upper_edge",
+    "args": [
+     {
+      "field": "loadgen.rtt.p99_ns"
+     }
+    ]
+   }
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "RTT p99 65.1 to 226.5 ms at that rate (bucket upper edges), against a predicted 2 ms",
+  "number": "226.5",
+  "compute": {
+   "op": "max",
+   "args": [
+    {
+     "file": "bench/results/ten-shards-gha-50549981570.json",
+     "path": "raw.*.rounds.*"
+    }
+   ],
+   "where": [
+    [
+     "rate",
+     "==",
+     1000000
+    ],
+    [
+     "idle",
+     "==",
+     false
+    ]
+   ],
+   "each": {
+    "op": "upper_edge",
+    "args": [
+     {
+      "field": "loadgen.rtt.p99_ns"
+     }
+    ]
+   }
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "client measured 184.5 to 209.7 ms in the same run (bucket lower edges, as for any comparator), which suggests most of the 130.1 ms (a bucket upper edge) recorded on 2026-12-04 was",
+  "number": "130.1",
+  "compute": {
+   "op": "upper_edge",
    "args": [
     {
      "file": "bench/results/e2e-2026-12-04T025610+0000.json",
@@ -32434,34 +32548,6 @@
    ]
   },
   "scale": 1e-06,
-  "favourable": "high"
- },
- {
-  "context": "in process the day runs at 11.6 million messages/s, p99 216 ns and p99.9 464 ns per message (bucket upper edges, medians of 9 runs)",
-  "number": "216",
-  "compute": {
-   "op": "upper_edge",
-   "args": [
-    {
-     "file": "bench/results/bx-replay-score-20261217.json",
-     "path": "inproc_summary.latency_median_ns.bx.p99_ns"
-    }
-   ]
-  },
-  "favourable": "low"
- },
- {
-  "context": "in process the day runs at 11.6 million messages/s, p99 216 ns and p99.9 464 ns per message (bucket upper edges, medians of 9 runs)",
-  "number": "464",
-  "compute": {
-   "op": "upper_edge",
-   "args": [
-    {
-     "file": "bench/results/bx-replay-score-20261217.json",
-     "path": "inproc_summary.latency_median_ns.bx.p999_ns"
-    }
-   ]
-  },
   "favourable": "low"
  }
  ],

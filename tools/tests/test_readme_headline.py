@@ -318,7 +318,7 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "2026",
-        "client measured 184.5 to 209.7 ms in the same run (bucket lower edges, as for any comparator), which suggests most of the 125.8 ms (a bucket lower edge) recorded on 2026-12-04 was",
+        "client measured 184.5 to 209.7 ms in the same run (bucket lower edges, as for any comparator), which suggests most of the 130.1 ms (a bucket upper edge) recorded on 2026-12-04 was",
         [("DATE", "date of the earlier gRPC run (e2e-2026-12-04T025610+0000.json)")],
     ),
     (
@@ -525,6 +525,11 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     (
         "5",
         "the predicted at most 5 ms was not met in at least 3 of 6 runs",
+        [("TARGET", "claim 4's bound in bench/predictions/2026-12-17-multihost-cell.md")],
+    ),
+    (
+        "5",
+        "at upper edges every run is over 5 ms",
         [("TARGET", "claim 4's bound in bench/predictions/2026-12-17-multihost-cell.md")],
     ),
     (
@@ -1493,7 +1498,6 @@ def test_headline_histogram_figures_are_printed_from_bucket_edges():
 LOWER_EDGE_ONLY = {
     "184.5": "the earlier thread-per-symbol client, a comparator",
     "209.7": "the earlier thread-per-symbol client, a comparator",
-    "125.8": "the 12-04 run with the earlier client and server, a comparator",
     "983,040": "the straddling bucket's own lower edge, stated as the bucket",
 }
 
@@ -1551,3 +1555,27 @@ def test_the_bx_day_in_process_tail_is_the_upper_edge_of_one_runs_bucket():
         "in process the day runs at 11.6 million messages/s, p99 216 ns and p99.9 464 ns "
         "per message (bucket upper edges, medians of 9 runs)" in table
     )
+
+
+def test_our_matching_latency_reads_the_same_everywhere_in_the_readme():
+    """One quantity, one figure (resume session, 12-30): the synthetic 1M p99 and the BX
+    day's in-process p99 and p99.9 print at bucket upper edges wherever they appear (the
+    headline rows, the results bullet and the generated bench table); 208 ns is left only
+    in the map baseline's row, a lower edge."""
+    text = (REPO / "README.md").read_text()
+    lines = text.splitlines()
+    assert (
+        "| Matching, one shard in process (Apple M4, 1M synthetic messages) | **20,363,675 messages/s**, p99 216 ns per message (a bucket upper edge) |"
+        in lines
+    )
+    assert "p99 216 ns and p99.9 464 ns per message (bucket upper edges, medians of 9 runs)" in text
+    flat = " ".join(text.split())
+    assert (
+        "Per message, p99 216 ns and p99.9 464 ns (bucket upper edges of the medians of 9 runs), against 432 and 736 ns for synthetic flow."
+        in flat
+    )
+    fast = next(ln for ln in lines if ln.startswith("| fast | 20,363,675 |"))
+    assert "| 44 ns | 216 ns | 304 ns |" in fast
+    with_208 = [ln for ln in lines if re.search(r"\b208 ns\b", ln)]
+    assert len(with_208) == 1 and with_208[0].startswith("| map |"), with_208
+    assert not re.search(r"\b448 ns\b", text)
