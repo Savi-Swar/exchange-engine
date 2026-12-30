@@ -42,7 +42,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from exchange_tools import auction_bench, bench, e2e, mdfanout, scale, soak, zones
-from exchange_tools.rounding import DIRECTIONS, is_exact, rounded
+from exchange_tools.rounding import DIRECTIONS, is_exact, rounded, scaled
 from exchange_tools.site import chaos_stats, fmt_int, load_all
 
 REPO = Path(__file__).resolve().parents[2]
@@ -258,7 +258,7 @@ def rounding_error(e: dict, value: float) -> str | None:
     if tag is not None and tag not in DIRECTIONS:
         return f"favourable {tag!r} is not one of {', '.join(DIRECTIONS)}"
     decimals = len(printed.split(".")[1]) if "." in printed else 0
-    x = float(value) * scale
+    x = scaled(value, scale)  # in decimal: float 100000 * 1e-6 would floor to 0.099
     exact = is_exact(x, decimals)
     if tag == "none" and not e.get("reason"):
         return "favourable 'none' needs a reason"
@@ -539,7 +539,7 @@ def favourable_table(manifest: dict, repo: Path) -> str:
             continue
         if e["file"] not in cache:
             cache[e["file"]] = json.loads((repo / e["file"]).read_text())
-        value = float(lookup(cache[e["file"]], e["path"])) * e.get("scale", 1.0)
+        value = scaled(lookup(cache[e["file"]], e["path"]), e.get("scale", 1.0))
         ctx = re.sub(r"\s+", " ", e["context"]).replace("|", "\\|")
         rows.append(
             (

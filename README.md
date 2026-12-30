@@ -206,7 +206,7 @@ the pin `itch-t2t-3-pin`, scored under the frozen rules: 6 of the 7 claims held.
   spacing was about half.
 - **Claim 6, loopback (the feed packet's send to the order's arrival)**: p99 2.47 and
   2.70 ms against inline's 5.53 and 5.50 ms in the same run: held. The p50 moved the other
-  way: 42.42 and 49.19 µs against inline's 31.20 and 31.26 µs.
+  way: 42.41 and 49.19 µs against inline's 31.20 and 31.26 µs.
 - **Claim 3's band on the changed arm; holds largely by construction**: start to encoded
   now ends before the send; its p99 is 5.34 and 5.40 µs, 10.44 and 10.36 times inline's,
   inside the band of 1 to 30. This is not prediction 2's claim 3, which stays missed.
@@ -1153,16 +1153,16 @@ behind a producer that fell behind. At a rate the gRPC front end carries:
 
 | handoff | producers | achieved M orders/s | response p50 µs | response p99 µs | response p99.9 µs | response max µs |
 |---|---|---|---|---|---|---|
-| mutex (today) | 1 | 0.099 (0.099 to 0.099) | 0.40 | 5.9 (1.8 to 7.2) | 8.2 | 275 |
-| mutex (today) | 2 | 0.099 (0.099 to 0.099) | 0.50 | 6.4 (3.0 to 8.0) | 9.8 | 611 |
-| mutex (today) | 4 | 0.099 (0.099 to 0.099) | 0.61 | 4.9 (4.1 to 5.4) | 295.0 | 1,739 |
-| mutex (today) | 8 | 0.099 (0.099 to 0.099) | 1.28 | 5.7 (4.9 to 7.7) | 376.9 | 4,104 |
-| ring, spin | 1 | 0.099 (0.099 to 0.099) | 1.03 | 6.7 (3.8 to 9.3) | 9.8 | 352 |
-| ring, spin | 2 | 0.099 (0.099 to 0.099) | 1.03 | 4.4 (3.6 to 7.5) | 11.8 | 644 |
+| mutex (today) | 1 | 0.100 (0.100 to 0.100) | 0.40 | 5.9 (1.8 to 7.2) | 8.2 | 275 |
+| mutex (today) | 2 | 0.100 (0.100 to 0.100) | 0.50 | 6.4 (3.0 to 8.0) | 9.8 | 611 |
+| mutex (today) | 4 | 0.100 (0.100 to 0.100) | 0.61 | 4.9 (4.1 to 5.4) | 295.0 | 1,739 |
+| mutex (today) | 8 | 0.099 (0.099 to 0.100) | 1.28 | 5.7 (4.9 to 7.7) | 376.9 | 4,104 |
+| ring, spin | 1 | 0.100 (0.100 to 0.100) | 1.03 | 6.7 (3.8 to 9.3) | 9.8 | 352 |
+| ring, spin | 2 | 0.100 (0.100 to 0.100) | 1.03 | 4.4 (3.6 to 7.5) | 11.8 | 644 |
 | ring, spin | 4 | 0.099 (0.099 to 0.099) | 1.28 | 130,023.5 (2,883.6 to 243,269.7) | 167,772.2 | 182,082 |
 | ring, spin | 8 | 0.098 (0.096 to 0.099) | 3,801.09 | 805,306.4 (503,316.5 to 973,078.6) | 1,006,633.0 | 1,046,768 |
-| ring, spin then yield | 1 | 0.099 (0.099 to 0.099) | 1.28 | 5.7 (3.6 to 7.5) | 8.8 | 143 |
-| ring, spin then yield | 2 | 0.099 (0.099 to 0.099) | 1.16 | 7.5 (6.2 to 8.8) | 10.8 | 445 |
+| ring, spin then yield | 1 | 0.100 (0.100 to 0.100) | 1.28 | 5.7 (3.6 to 7.5) | 8.8 | 143 |
+| ring, spin then yield | 2 | 0.100 (0.100 to 0.100) | 1.16 | 7.5 (6.2 to 8.8) | 10.8 | 445 |
 | ring, spin then yield | 4 | 0.099 (0.099 to 0.099) | 1.67 | 16.4 (15.9 to 17.5) | 139.3 | 1,700 |
 | ring, spin then yield | 8 | 0.099 (0.099 to 0.099) | 3.46 | 32.8 (30.8 to 32.8) | 409.6 | 1,906 |
 
@@ -1307,7 +1307,7 @@ Whether that overlap is acceptable is the proposal in DECISIONS.md (D19).
 
 All 6 primary claims held. The
 Deployments' first kills were faster than the default StatefulSet's in each run order
-(medians 1.5595 against 3.945 s, and 1.8495 against 5.666 s) and on each of the 8 runners of three CPU models;
+(medians 1.5595 against 3.946 s, and 1.8495 against 5.666 s) and on each of the 8 runners of three CPU models;
 in this draw one CPU model ran in both orders (one runner in one, two in the other), all
 three runners of a second model ran one order and both runners of the third the other, so
 the run cannot separate the two. Their first-kill median was 0.094 s above their later kills'. Their replacement's
@@ -1320,8 +1320,8 @@ The three arms, for description:
 
 | Arm, over the 8 runners of three CPU models | Kills | 5 s or more | Median | First kills: median / max | Later kills: median / max |
 |---|---:|---:|---:|---:|---:|
-| Default StatefulSet, 1 CPU request | 192 | 10 | 1.944 s | 4.3435 / 7.187 s | 1.9255 / 4.294 s |
-| StatefulSet, 500m request | 192 | 9 | 1.955 s | 4.238 / 6.289 s | 1.937 / 3.478 s |
+| Default StatefulSet, 1 CPU request | 192 | 10 | 1.945 s | 4.3435 / 7.187 s | 1.9255 / 4.294 s |
+| StatefulSet, 500m request | 192 | 9 | 1.954 s | 4.238 / 6.289 s | 1.937 / 3.478 s |
 | Per-shard Deployments, 500m request | 192 | 0 | 1.591 s | 1.679 / 2.322 s | 1.585 / 2.437 s |
 
 Claims 5 and 8 were secondary in this attempt (the prediction's addendum) and both held.
@@ -2304,7 +2304,7 @@ adding keepalive, a send timeout and a bounded name lookup (see the design notes
 Upgrading a running group from an older build needs `--raft-transport grpc` on the new
 replicas until all of them run it: older builds have no TCP listener. Against the gRPC
 stream in the same runs, at 25,000 orders/s on 4-vCPU runners, binary RTT p99 went:
-- from 0.254 to 0.311 ms down to 0.173 to 0.197 ms on six Xeon 6975P-C runners;
+- from 0.254 to 0.311 ms down to 0.172 to 0.197 ms on six Xeon 6975P-C runners;
 - from 0.376 to 1.015 ms down to 0.230 to 0.279 ms on two Xeon Platinum 8573C runners;
 - from 0.655 to 0.852 ms down to 0.263 to 0.312 ms on two EPYC 9V74 runners;
 - from 1.310 to 1.572 ms down to 0.689 to 0.852 ms on an EPYC 7763;

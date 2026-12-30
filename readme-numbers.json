@@ -3837,44 +3837,44 @@
    "scale": 0.001
   },
   {
-   "context": "| mutex (today) | 1 | 0.099 (0.099 to 0.099) | 0.40 | 5.9 (1.8 to 7.2) | 8.2 | 275 |",
+   "context": "| mutex (today) | 1 | 0.100 (0.100 to 0.100) | 0.40 | 5.9 (1.8 to 7.2) | 8.2 | 275 |",
    "number": "1",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
    "path": "summary.12.producers"
   },
   {
-   "context": "| mutex (today) | 1 | 0.099 (0.099 to 0.099) | 0.40 | 5.9 (1.8 to 7.2) | 8.2 | 275 |",
-   "number": "0.099",
+   "context": "| mutex (today) | 1 | 0.100 (0.100 to 0.100) | 0.40 | 5.9 (1.8 to 7.2) | 8.2 | 275 |",
+   "number": "0.100",
    "favourable": "high",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
    "path": "summary.12.orders_per_sec.median",
    "scale": 1e-06
   },
   {
-   "context": "| mutex (today) | 1 | 0.099 (0.099 to 0.099) | 0.40 | 5.9 (1.8 to 7.2) | 8.2 | 275 |",
-   "number": "0.099",
+   "context": "| mutex (today) | 1 | 0.100 (0.100 to 0.100) | 0.40 | 5.9 (1.8 to 7.2) | 8.2 | 275 |",
+   "number": "0.100",
    "favourable": "high",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
    "path": "summary.12.orders_per_sec.min",
    "scale": 1e-06
   },
   {
-   "context": "| mutex (today) | 1 | 0.099 (0.099 to 0.099) | 0.40 | 5.9 (1.8 to 7.2) | 8.2 | 275 |",
-   "number": "0.099",
+   "context": "| mutex (today) | 1 | 0.100 (0.100 to 0.100) | 0.40 | 5.9 (1.8 to 7.2) | 8.2 | 275 |",
+   "number": "0.100",
    "favourable": "high",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
    "path": "summary.12.orders_per_sec.max",
    "scale": 1e-06
   },
   {
-   "context": "| mutex (today) | 1 | 0.099 (0.099 to 0.099) | 0.40 | 5.9 (1.8 to 7.2) | 8.2 | 275 |",
+   "context": "| mutex (today) | 1 | 0.100 (0.100 to 0.100) | 0.40 | 5.9 (1.8 to 7.2) | 8.2 | 275 |",
    "number": "0.40",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
    "path": "summary.12.response_ns.p50.median",
    "scale": 0.001
   },
   {
-   "context": "| mutex (today) | 1 | 0.099 (0.099 to 0.099) | 0.40 | 5.9 (1.8 to 7.2) | 8.2 | 275 |",
+   "context": "| mutex (today) | 1 | 0.100 (0.100 to 0.100) | 0.40 | 5.9 (1.8 to 7.2) | 8.2 | 275 |",
    "number": "5.9",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -3882,7 +3882,7 @@
    "scale": 0.001
   },
   {
-   "context": "| mutex (today) | 1 | 0.099 (0.099 to 0.099) | 0.40 | 5.9 (1.8 to 7.2) | 8.2 | 275 |",
+   "context": "| mutex (today) | 1 | 0.100 (0.100 to 0.100) | 0.40 | 5.9 (1.8 to 7.2) | 8.2 | 275 |",
    "number": "1.8",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -3890,7 +3890,7 @@
    "scale": 0.001
   },
   {
-   "context": "| mutex (today) | 1 | 0.099 (0.099 to 0.099) | 0.40 | 5.9 (1.8 to 7.2) | 8.2 | 275 |",
+   "context": "| mutex (today) | 1 | 0.100 (0.100 to 0.100) | 0.40 | 5.9 (1.8 to 7.2) | 8.2 | 275 |",
    "number": "7.2",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -3898,7 +3898,7 @@
    "scale": 0.001
   },
   {
-   "context": "| mutex (today) | 1 | 0.099 (0.099 to 0.099) | 0.40 | 5.9 (1.8 to 7.2) | 8.2 | 275 |",
+   "context": "| mutex (today) | 1 | 0.100 (0.100 to 0.100) | 0.40 | 5.9 (1.8 to 7.2) | 8.2 | 275 |",
    "number": "8.2",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -3906,7 +3906,7 @@
    "scale": 0.001
   },
   {
-   "context": "| mutex (today) | 1 | 0.099 (0.099 to 0.099) | 0.40 | 5.9 (1.8 to 7.2) | 8.2 | 275 |",
+   "context": "| mutex (today) | 1 | 0.100 (0.100 to 0.100) | 0.40 | 5.9 (1.8 to 7.2) | 8.2 | 275 |",
    "number": "275",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -3914,37 +3914,37 @@
    "scale": 0.001
   },
   {
-   "context": "| mutex (today) | 2 | 0.099 (0.099 to 0.099) | 0.50 | 6.4 (3.0 to 8.0) | 9.8 | 611 |",
+   "context": "| mutex (today) | 2 | 0.100 (0.100 to 0.100) | 0.50 | 6.4 (3.0 to 8.0) | 9.8 | 611 |",
    "number": "2",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
    "path": "summary.13.producers"
   },
   {
-   "context": "| mutex (today) | 2 | 0.099 (0.099 to 0.099) | 0.50 | 6.4 (3.0 to 8.0) | 9.8 | 611 |",
-   "number": "0.099",
+   "context": "| mutex (today) | 2 | 0.100 (0.100 to 0.100) | 0.50 | 6.4 (3.0 to 8.0) | 9.8 | 611 |",
+   "number": "0.100",
    "favourable": "high",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
    "path": "summary.13.orders_per_sec.median",
    "scale": 1e-06
   },
   {
-   "context": "| mutex (today) | 2 | 0.099 (0.099 to 0.099) | 0.50 | 6.4 (3.0 to 8.0) | 9.8 | 611 |",
-   "number": "0.099",
+   "context": "| mutex (today) | 2 | 0.100 (0.100 to 0.100) | 0.50 | 6.4 (3.0 to 8.0) | 9.8 | 611 |",
+   "number": "0.100",
    "favourable": "high",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
    "path": "summary.13.orders_per_sec.min",
    "scale": 1e-06
   },
   {
-   "context": "| mutex (today) | 2 | 0.099 (0.099 to 0.099) | 0.50 | 6.4 (3.0 to 8.0) | 9.8 | 611 |",
-   "number": "0.099",
+   "context": "| mutex (today) | 2 | 0.100 (0.100 to 0.100) | 0.50 | 6.4 (3.0 to 8.0) | 9.8 | 611 |",
+   "number": "0.100",
    "favourable": "high",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
    "path": "summary.13.orders_per_sec.max",
    "scale": 1e-06
   },
   {
-   "context": "| mutex (today) | 2 | 0.099 (0.099 to 0.099) | 0.50 | 6.4 (3.0 to 8.0) | 9.8 | 611 |",
+   "context": "| mutex (today) | 2 | 0.100 (0.100 to 0.100) | 0.50 | 6.4 (3.0 to 8.0) | 9.8 | 611 |",
    "number": "0.50",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -3952,14 +3952,14 @@
    "scale": 0.001
   },
   {
-   "context": "| mutex (today) | 2 | 0.099 (0.099 to 0.099) | 0.50 | 6.4 (3.0 to 8.0) | 9.8 | 611 |",
+   "context": "| mutex (today) | 2 | 0.100 (0.100 to 0.100) | 0.50 | 6.4 (3.0 to 8.0) | 9.8 | 611 |",
    "number": "6.4",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
    "path": "summary.13.response_ns.p99.median",
    "scale": 0.001
   },
   {
-   "context": "| mutex (today) | 2 | 0.099 (0.099 to 0.099) | 0.50 | 6.4 (3.0 to 8.0) | 9.8 | 611 |",
+   "context": "| mutex (today) | 2 | 0.100 (0.100 to 0.100) | 0.50 | 6.4 (3.0 to 8.0) | 9.8 | 611 |",
    "number": "3.0",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -3967,7 +3967,7 @@
    "scale": 0.001
   },
   {
-   "context": "| mutex (today) | 2 | 0.099 (0.099 to 0.099) | 0.50 | 6.4 (3.0 to 8.0) | 9.8 | 611 |",
+   "context": "| mutex (today) | 2 | 0.100 (0.100 to 0.100) | 0.50 | 6.4 (3.0 to 8.0) | 9.8 | 611 |",
    "number": "8.0",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -3975,7 +3975,7 @@
    "scale": 0.001
   },
   {
-   "context": "| mutex (today) | 2 | 0.099 (0.099 to 0.099) | 0.50 | 6.4 (3.0 to 8.0) | 9.8 | 611 |",
+   "context": "| mutex (today) | 2 | 0.100 (0.100 to 0.100) | 0.50 | 6.4 (3.0 to 8.0) | 9.8 | 611 |",
    "number": "9.8",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -3983,7 +3983,7 @@
    "scale": 0.001
   },
   {
-   "context": "| mutex (today) | 2 | 0.099 (0.099 to 0.099) | 0.50 | 6.4 (3.0 to 8.0) | 9.8 | 611 |",
+   "context": "| mutex (today) | 2 | 0.100 (0.100 to 0.100) | 0.50 | 6.4 (3.0 to 8.0) | 9.8 | 611 |",
    "number": "611",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -3991,37 +3991,37 @@
    "scale": 0.001
   },
   {
-   "context": "| mutex (today) | 4 | 0.099 (0.099 to 0.099) | 0.61 | 4.9 (4.1 to 5.4) | 295.0 | 1,739 |",
+   "context": "| mutex (today) | 4 | 0.100 (0.100 to 0.100) | 0.61 | 4.9 (4.1 to 5.4) | 295.0 | 1,739 |",
    "number": "4",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
    "path": "summary.14.producers"
   },
   {
-   "context": "| mutex (today) | 4 | 0.099 (0.099 to 0.099) | 0.61 | 4.9 (4.1 to 5.4) | 295.0 | 1,739 |",
-   "number": "0.099",
+   "context": "| mutex (today) | 4 | 0.100 (0.100 to 0.100) | 0.61 | 4.9 (4.1 to 5.4) | 295.0 | 1,739 |",
+   "number": "0.100",
    "favourable": "high",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
    "path": "summary.14.orders_per_sec.median",
    "scale": 1e-06
   },
   {
-   "context": "| mutex (today) | 4 | 0.099 (0.099 to 0.099) | 0.61 | 4.9 (4.1 to 5.4) | 295.0 | 1,739 |",
-   "number": "0.099",
+   "context": "| mutex (today) | 4 | 0.100 (0.100 to 0.100) | 0.61 | 4.9 (4.1 to 5.4) | 295.0 | 1,739 |",
+   "number": "0.100",
    "favourable": "high",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
    "path": "summary.14.orders_per_sec.min",
    "scale": 1e-06
   },
   {
-   "context": "| mutex (today) | 4 | 0.099 (0.099 to 0.099) | 0.61 | 4.9 (4.1 to 5.4) | 295.0 | 1,739 |",
-   "number": "0.099",
+   "context": "| mutex (today) | 4 | 0.100 (0.100 to 0.100) | 0.61 | 4.9 (4.1 to 5.4) | 295.0 | 1,739 |",
+   "number": "0.100",
    "favourable": "high",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
    "path": "summary.14.orders_per_sec.max",
    "scale": 1e-06
   },
   {
-   "context": "| mutex (today) | 4 | 0.099 (0.099 to 0.099) | 0.61 | 4.9 (4.1 to 5.4) | 295.0 | 1,739 |",
+   "context": "| mutex (today) | 4 | 0.100 (0.100 to 0.100) | 0.61 | 4.9 (4.1 to 5.4) | 295.0 | 1,739 |",
    "number": "0.61",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -4029,7 +4029,7 @@
    "scale": 0.001
   },
   {
-   "context": "| mutex (today) | 4 | 0.099 (0.099 to 0.099) | 0.61 | 4.9 (4.1 to 5.4) | 295.0 | 1,739 |",
+   "context": "| mutex (today) | 4 | 0.100 (0.100 to 0.100) | 0.61 | 4.9 (4.1 to 5.4) | 295.0 | 1,739 |",
    "number": "4.9",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -4037,7 +4037,7 @@
    "scale": 0.001
   },
   {
-   "context": "| mutex (today) | 4 | 0.099 (0.099 to 0.099) | 0.61 | 4.9 (4.1 to 5.4) | 295.0 | 1,739 |",
+   "context": "| mutex (today) | 4 | 0.100 (0.100 to 0.100) | 0.61 | 4.9 (4.1 to 5.4) | 295.0 | 1,739 |",
    "number": "4.1",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -4045,7 +4045,7 @@
    "scale": 0.001
   },
   {
-   "context": "| mutex (today) | 4 | 0.099 (0.099 to 0.099) | 0.61 | 4.9 (4.1 to 5.4) | 295.0 | 1,739 |",
+   "context": "| mutex (today) | 4 | 0.100 (0.100 to 0.100) | 0.61 | 4.9 (4.1 to 5.4) | 295.0 | 1,739 |",
    "number": "5.4",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -4053,7 +4053,7 @@
    "scale": 0.001
   },
   {
-   "context": "| mutex (today) | 4 | 0.099 (0.099 to 0.099) | 0.61 | 4.9 (4.1 to 5.4) | 295.0 | 1,739 |",
+   "context": "| mutex (today) | 4 | 0.100 (0.100 to 0.100) | 0.61 | 4.9 (4.1 to 5.4) | 295.0 | 1,739 |",
    "number": "295.0",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -4061,7 +4061,7 @@
    "scale": 0.001
   },
   {
-   "context": "| mutex (today) | 4 | 0.099 (0.099 to 0.099) | 0.61 | 4.9 (4.1 to 5.4) | 295.0 | 1,739 |",
+   "context": "| mutex (today) | 4 | 0.100 (0.100 to 0.100) | 0.61 | 4.9 (4.1 to 5.4) | 295.0 | 1,739 |",
    "number": "1,739",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -4069,13 +4069,13 @@
    "scale": 0.001
   },
   {
-   "context": "| mutex (today) | 8 | 0.099 (0.099 to 0.099) | 1.28 | 5.7 (4.9 to 7.7) | 376.9 | 4,104 |",
+   "context": "| mutex (today) | 8 | 0.099 (0.099 to 0.100) | 1.28 | 5.7 (4.9 to 7.7) | 376.9 | 4,104 |",
    "number": "8",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
    "path": "summary.15.producers"
   },
   {
-   "context": "| mutex (today) | 8 | 0.099 (0.099 to 0.099) | 1.28 | 5.7 (4.9 to 7.7) | 376.9 | 4,104 |",
+   "context": "| mutex (today) | 8 | 0.099 (0.099 to 0.100) | 1.28 | 5.7 (4.9 to 7.7) | 376.9 | 4,104 |",
    "number": "0.099",
    "favourable": "high",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -4083,7 +4083,7 @@
    "scale": 1e-06
   },
   {
-   "context": "| mutex (today) | 8 | 0.099 (0.099 to 0.099) | 1.28 | 5.7 (4.9 to 7.7) | 376.9 | 4,104 |",
+   "context": "| mutex (today) | 8 | 0.099 (0.099 to 0.100) | 1.28 | 5.7 (4.9 to 7.7) | 376.9 | 4,104 |",
    "number": "0.099",
    "favourable": "high",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -4091,22 +4091,22 @@
    "scale": 1e-06
   },
   {
-   "context": "| mutex (today) | 8 | 0.099 (0.099 to 0.099) | 1.28 | 5.7 (4.9 to 7.7) | 376.9 | 4,104 |",
-   "number": "0.099",
+   "context": "| mutex (today) | 8 | 0.099 (0.099 to 0.100) | 1.28 | 5.7 (4.9 to 7.7) | 376.9 | 4,104 |",
+   "number": "0.100",
    "favourable": "high",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
    "path": "summary.15.orders_per_sec.max",
    "scale": 1e-06
   },
   {
-   "context": "| mutex (today) | 8 | 0.099 (0.099 to 0.099) | 1.28 | 5.7 (4.9 to 7.7) | 376.9 | 4,104 |",
+   "context": "| mutex (today) | 8 | 0.099 (0.099 to 0.100) | 1.28 | 5.7 (4.9 to 7.7) | 376.9 | 4,104 |",
    "number": "1.28",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
    "path": "summary.15.response_ns.p50.median",
    "scale": 0.001
   },
   {
-   "context": "| mutex (today) | 8 | 0.099 (0.099 to 0.099) | 1.28 | 5.7 (4.9 to 7.7) | 376.9 | 4,104 |",
+   "context": "| mutex (today) | 8 | 0.099 (0.099 to 0.100) | 1.28 | 5.7 (4.9 to 7.7) | 376.9 | 4,104 |",
    "number": "5.7",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -4114,7 +4114,7 @@
    "scale": 0.001
   },
   {
-   "context": "| mutex (today) | 8 | 0.099 (0.099 to 0.099) | 1.28 | 5.7 (4.9 to 7.7) | 376.9 | 4,104 |",
+   "context": "| mutex (today) | 8 | 0.099 (0.099 to 0.100) | 1.28 | 5.7 (4.9 to 7.7) | 376.9 | 4,104 |",
    "number": "4.9",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -4122,7 +4122,7 @@
    "scale": 0.001
   },
   {
-   "context": "| mutex (today) | 8 | 0.099 (0.099 to 0.099) | 1.28 | 5.7 (4.9 to 7.7) | 376.9 | 4,104 |",
+   "context": "| mutex (today) | 8 | 0.099 (0.099 to 0.100) | 1.28 | 5.7 (4.9 to 7.7) | 376.9 | 4,104 |",
    "number": "7.7",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -4130,7 +4130,7 @@
    "scale": 0.001
   },
   {
-   "context": "| mutex (today) | 8 | 0.099 (0.099 to 0.099) | 1.28 | 5.7 (4.9 to 7.7) | 376.9 | 4,104 |",
+   "context": "| mutex (today) | 8 | 0.099 (0.099 to 0.100) | 1.28 | 5.7 (4.9 to 7.7) | 376.9 | 4,104 |",
    "number": "376.9",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -4138,7 +4138,7 @@
    "scale": 0.001
   },
   {
-   "context": "| mutex (today) | 8 | 0.099 (0.099 to 0.099) | 1.28 | 5.7 (4.9 to 7.7) | 376.9 | 4,104 |",
+   "context": "| mutex (today) | 8 | 0.099 (0.099 to 0.100) | 1.28 | 5.7 (4.9 to 7.7) | 376.9 | 4,104 |",
    "number": "4,104",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -4146,37 +4146,37 @@
    "scale": 0.001
   },
   {
-   "context": "| ring, spin | 1 | 0.099 (0.099 to 0.099) | 1.03 | 6.7 (3.8 to 9.3) | 9.8 | 352 |",
+   "context": "| ring, spin | 1 | 0.100 (0.100 to 0.100) | 1.03 | 6.7 (3.8 to 9.3) | 9.8 | 352 |",
    "number": "1",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
    "path": "summary.16.producers"
   },
   {
-   "context": "| ring, spin | 1 | 0.099 (0.099 to 0.099) | 1.03 | 6.7 (3.8 to 9.3) | 9.8 | 352 |",
-   "number": "0.099",
+   "context": "| ring, spin | 1 | 0.100 (0.100 to 0.100) | 1.03 | 6.7 (3.8 to 9.3) | 9.8 | 352 |",
+   "number": "0.100",
    "favourable": "high",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
    "path": "summary.16.orders_per_sec.median",
    "scale": 1e-06
   },
   {
-   "context": "| ring, spin | 1 | 0.099 (0.099 to 0.099) | 1.03 | 6.7 (3.8 to 9.3) | 9.8 | 352 |",
-   "number": "0.099",
+   "context": "| ring, spin | 1 | 0.100 (0.100 to 0.100) | 1.03 | 6.7 (3.8 to 9.3) | 9.8 | 352 |",
+   "number": "0.100",
    "favourable": "high",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
    "path": "summary.16.orders_per_sec.min",
    "scale": 1e-06
   },
   {
-   "context": "| ring, spin | 1 | 0.099 (0.099 to 0.099) | 1.03 | 6.7 (3.8 to 9.3) | 9.8 | 352 |",
-   "number": "0.099",
+   "context": "| ring, spin | 1 | 0.100 (0.100 to 0.100) | 1.03 | 6.7 (3.8 to 9.3) | 9.8 | 352 |",
+   "number": "0.100",
    "favourable": "high",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
    "path": "summary.16.orders_per_sec.max",
    "scale": 1e-06
   },
   {
-   "context": "| ring, spin | 1 | 0.099 (0.099 to 0.099) | 1.03 | 6.7 (3.8 to 9.3) | 9.8 | 352 |",
+   "context": "| ring, spin | 1 | 0.100 (0.100 to 0.100) | 1.03 | 6.7 (3.8 to 9.3) | 9.8 | 352 |",
    "number": "1.03",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -4184,7 +4184,7 @@
    "scale": 0.001
   },
   {
-   "context": "| ring, spin | 1 | 0.099 (0.099 to 0.099) | 1.03 | 6.7 (3.8 to 9.3) | 9.8 | 352 |",
+   "context": "| ring, spin | 1 | 0.100 (0.100 to 0.100) | 1.03 | 6.7 (3.8 to 9.3) | 9.8 | 352 |",
    "number": "6.7",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -4192,7 +4192,7 @@
    "scale": 0.001
   },
   {
-   "context": "| ring, spin | 1 | 0.099 (0.099 to 0.099) | 1.03 | 6.7 (3.8 to 9.3) | 9.8 | 352 |",
+   "context": "| ring, spin | 1 | 0.100 (0.100 to 0.100) | 1.03 | 6.7 (3.8 to 9.3) | 9.8 | 352 |",
    "number": "3.8",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -4200,7 +4200,7 @@
    "scale": 0.001
   },
   {
-   "context": "| ring, spin | 1 | 0.099 (0.099 to 0.099) | 1.03 | 6.7 (3.8 to 9.3) | 9.8 | 352 |",
+   "context": "| ring, spin | 1 | 0.100 (0.100 to 0.100) | 1.03 | 6.7 (3.8 to 9.3) | 9.8 | 352 |",
    "number": "9.3",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -4208,7 +4208,7 @@
    "scale": 0.001
   },
   {
-   "context": "| ring, spin | 1 | 0.099 (0.099 to 0.099) | 1.03 | 6.7 (3.8 to 9.3) | 9.8 | 352 |",
+   "context": "| ring, spin | 1 | 0.100 (0.100 to 0.100) | 1.03 | 6.7 (3.8 to 9.3) | 9.8 | 352 |",
    "number": "9.8",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -4216,7 +4216,7 @@
    "scale": 0.001
   },
   {
-   "context": "| ring, spin | 1 | 0.099 (0.099 to 0.099) | 1.03 | 6.7 (3.8 to 9.3) | 9.8 | 352 |",
+   "context": "| ring, spin | 1 | 0.100 (0.100 to 0.100) | 1.03 | 6.7 (3.8 to 9.3) | 9.8 | 352 |",
    "number": "352",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -4224,37 +4224,37 @@
    "scale": 0.001
   },
   {
-   "context": "| ring, spin | 2 | 0.099 (0.099 to 0.099) | 1.03 | 4.4 (3.6 to 7.5) | 11.8 | 644 |",
+   "context": "| ring, spin | 2 | 0.100 (0.100 to 0.100) | 1.03 | 4.4 (3.6 to 7.5) | 11.8 | 644 |",
    "number": "2",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
    "path": "summary.17.producers"
   },
   {
-   "context": "| ring, spin | 2 | 0.099 (0.099 to 0.099) | 1.03 | 4.4 (3.6 to 7.5) | 11.8 | 644 |",
-   "number": "0.099",
+   "context": "| ring, spin | 2 | 0.100 (0.100 to 0.100) | 1.03 | 4.4 (3.6 to 7.5) | 11.8 | 644 |",
+   "number": "0.100",
    "favourable": "high",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
    "path": "summary.17.orders_per_sec.median",
    "scale": 1e-06
   },
   {
-   "context": "| ring, spin | 2 | 0.099 (0.099 to 0.099) | 1.03 | 4.4 (3.6 to 7.5) | 11.8 | 644 |",
-   "number": "0.099",
+   "context": "| ring, spin | 2 | 0.100 (0.100 to 0.100) | 1.03 | 4.4 (3.6 to 7.5) | 11.8 | 644 |",
+   "number": "0.100",
    "favourable": "high",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
    "path": "summary.17.orders_per_sec.min",
    "scale": 1e-06
   },
   {
-   "context": "| ring, spin | 2 | 0.099 (0.099 to 0.099) | 1.03 | 4.4 (3.6 to 7.5) | 11.8 | 644 |",
-   "number": "0.099",
+   "context": "| ring, spin | 2 | 0.100 (0.100 to 0.100) | 1.03 | 4.4 (3.6 to 7.5) | 11.8 | 644 |",
+   "number": "0.100",
    "favourable": "high",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
    "path": "summary.17.orders_per_sec.max",
    "scale": 1e-06
   },
   {
-   "context": "| ring, spin | 2 | 0.099 (0.099 to 0.099) | 1.03 | 4.4 (3.6 to 7.5) | 11.8 | 644 |",
+   "context": "| ring, spin | 2 | 0.100 (0.100 to 0.100) | 1.03 | 4.4 (3.6 to 7.5) | 11.8 | 644 |",
    "number": "1.03",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -4262,7 +4262,7 @@
    "scale": 0.001
   },
   {
-   "context": "| ring, spin | 2 | 0.099 (0.099 to 0.099) | 1.03 | 4.4 (3.6 to 7.5) | 11.8 | 644 |",
+   "context": "| ring, spin | 2 | 0.100 (0.100 to 0.100) | 1.03 | 4.4 (3.6 to 7.5) | 11.8 | 644 |",
    "number": "4.4",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -4270,7 +4270,7 @@
    "scale": 0.001
   },
   {
-   "context": "| ring, spin | 2 | 0.099 (0.099 to 0.099) | 1.03 | 4.4 (3.6 to 7.5) | 11.8 | 644 |",
+   "context": "| ring, spin | 2 | 0.100 (0.100 to 0.100) | 1.03 | 4.4 (3.6 to 7.5) | 11.8 | 644 |",
    "number": "3.6",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -4278,7 +4278,7 @@
    "scale": 0.001
   },
   {
-   "context": "| ring, spin | 2 | 0.099 (0.099 to 0.099) | 1.03 | 4.4 (3.6 to 7.5) | 11.8 | 644 |",
+   "context": "| ring, spin | 2 | 0.100 (0.100 to 0.100) | 1.03 | 4.4 (3.6 to 7.5) | 11.8 | 644 |",
    "number": "7.5",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -4286,7 +4286,7 @@
    "scale": 0.001
   },
   {
-   "context": "| ring, spin | 2 | 0.099 (0.099 to 0.099) | 1.03 | 4.4 (3.6 to 7.5) | 11.8 | 644 |",
+   "context": "| ring, spin | 2 | 0.100 (0.100 to 0.100) | 1.03 | 4.4 (3.6 to 7.5) | 11.8 | 644 |",
    "number": "11.8",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -4294,7 +4294,7 @@
    "scale": 0.001
   },
   {
-   "context": "| ring, spin | 2 | 0.099 (0.099 to 0.099) | 1.03 | 4.4 (3.6 to 7.5) | 11.8 | 644 |",
+   "context": "| ring, spin | 2 | 0.100 (0.100 to 0.100) | 1.03 | 4.4 (3.6 to 7.5) | 11.8 | 644 |",
    "number": "644",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -4457,44 +4457,44 @@
    "scale": 0.001
   },
   {
-   "context": "| ring, spin then yield | 1 | 0.099 (0.099 to 0.099) | 1.28 | 5.7 (3.6 to 7.5) | 8.8 | 143 |",
+   "context": "| ring, spin then yield | 1 | 0.100 (0.100 to 0.100) | 1.28 | 5.7 (3.6 to 7.5) | 8.8 | 143 |",
    "number": "1",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
    "path": "summary.20.producers"
   },
   {
-   "context": "| ring, spin then yield | 1 | 0.099 (0.099 to 0.099) | 1.28 | 5.7 (3.6 to 7.5) | 8.8 | 143 |",
-   "number": "0.099",
+   "context": "| ring, spin then yield | 1 | 0.100 (0.100 to 0.100) | 1.28 | 5.7 (3.6 to 7.5) | 8.8 | 143 |",
+   "number": "0.100",
    "favourable": "high",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
    "path": "summary.20.orders_per_sec.median",
    "scale": 1e-06
   },
   {
-   "context": "| ring, spin then yield | 1 | 0.099 (0.099 to 0.099) | 1.28 | 5.7 (3.6 to 7.5) | 8.8 | 143 |",
-   "number": "0.099",
+   "context": "| ring, spin then yield | 1 | 0.100 (0.100 to 0.100) | 1.28 | 5.7 (3.6 to 7.5) | 8.8 | 143 |",
+   "number": "0.100",
    "favourable": "high",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
    "path": "summary.20.orders_per_sec.min",
    "scale": 1e-06
   },
   {
-   "context": "| ring, spin then yield | 1 | 0.099 (0.099 to 0.099) | 1.28 | 5.7 (3.6 to 7.5) | 8.8 | 143 |",
-   "number": "0.099",
+   "context": "| ring, spin then yield | 1 | 0.100 (0.100 to 0.100) | 1.28 | 5.7 (3.6 to 7.5) | 8.8 | 143 |",
+   "number": "0.100",
    "favourable": "high",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
    "path": "summary.20.orders_per_sec.max",
    "scale": 1e-06
   },
   {
-   "context": "| ring, spin then yield | 1 | 0.099 (0.099 to 0.099) | 1.28 | 5.7 (3.6 to 7.5) | 8.8 | 143 |",
+   "context": "| ring, spin then yield | 1 | 0.100 (0.100 to 0.100) | 1.28 | 5.7 (3.6 to 7.5) | 8.8 | 143 |",
    "number": "1.28",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
    "path": "summary.20.response_ns.p50.median",
    "scale": 0.001
   },
   {
-   "context": "| ring, spin then yield | 1 | 0.099 (0.099 to 0.099) | 1.28 | 5.7 (3.6 to 7.5) | 8.8 | 143 |",
+   "context": "| ring, spin then yield | 1 | 0.100 (0.100 to 0.100) | 1.28 | 5.7 (3.6 to 7.5) | 8.8 | 143 |",
    "number": "5.7",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -4502,7 +4502,7 @@
    "scale": 0.001
   },
   {
-   "context": "| ring, spin then yield | 1 | 0.099 (0.099 to 0.099) | 1.28 | 5.7 (3.6 to 7.5) | 8.8 | 143 |",
+   "context": "| ring, spin then yield | 1 | 0.100 (0.100 to 0.100) | 1.28 | 5.7 (3.6 to 7.5) | 8.8 | 143 |",
    "number": "3.6",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -4510,7 +4510,7 @@
    "scale": 0.001
   },
   {
-   "context": "| ring, spin then yield | 1 | 0.099 (0.099 to 0.099) | 1.28 | 5.7 (3.6 to 7.5) | 8.8 | 143 |",
+   "context": "| ring, spin then yield | 1 | 0.100 (0.100 to 0.100) | 1.28 | 5.7 (3.6 to 7.5) | 8.8 | 143 |",
    "number": "7.5",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -4518,7 +4518,7 @@
    "scale": 0.001
   },
   {
-   "context": "| ring, spin then yield | 1 | 0.099 (0.099 to 0.099) | 1.28 | 5.7 (3.6 to 7.5) | 8.8 | 143 |",
+   "context": "| ring, spin then yield | 1 | 0.100 (0.100 to 0.100) | 1.28 | 5.7 (3.6 to 7.5) | 8.8 | 143 |",
    "number": "8.8",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -4526,7 +4526,7 @@
    "scale": 0.001
   },
   {
-   "context": "| ring, spin then yield | 1 | 0.099 (0.099 to 0.099) | 1.28 | 5.7 (3.6 to 7.5) | 8.8 | 143 |",
+   "context": "| ring, spin then yield | 1 | 0.100 (0.100 to 0.100) | 1.28 | 5.7 (3.6 to 7.5) | 8.8 | 143 |",
    "number": "143",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -4534,37 +4534,37 @@
    "scale": 0.001
   },
   {
-   "context": "| ring, spin then yield | 2 | 0.099 (0.099 to 0.099) | 1.16 | 7.5 (6.2 to 8.8) | 10.8 | 445 |",
+   "context": "| ring, spin then yield | 2 | 0.100 (0.100 to 0.100) | 1.16 | 7.5 (6.2 to 8.8) | 10.8 | 445 |",
    "number": "2",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
    "path": "summary.21.producers"
   },
   {
-   "context": "| ring, spin then yield | 2 | 0.099 (0.099 to 0.099) | 1.16 | 7.5 (6.2 to 8.8) | 10.8 | 445 |",
-   "number": "0.099",
+   "context": "| ring, spin then yield | 2 | 0.100 (0.100 to 0.100) | 1.16 | 7.5 (6.2 to 8.8) | 10.8 | 445 |",
+   "number": "0.100",
    "favourable": "high",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
    "path": "summary.21.orders_per_sec.median",
    "scale": 1e-06
   },
   {
-   "context": "| ring, spin then yield | 2 | 0.099 (0.099 to 0.099) | 1.16 | 7.5 (6.2 to 8.8) | 10.8 | 445 |",
-   "number": "0.099",
+   "context": "| ring, spin then yield | 2 | 0.100 (0.100 to 0.100) | 1.16 | 7.5 (6.2 to 8.8) | 10.8 | 445 |",
+   "number": "0.100",
    "favourable": "high",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
    "path": "summary.21.orders_per_sec.min",
    "scale": 1e-06
   },
   {
-   "context": "| ring, spin then yield | 2 | 0.099 (0.099 to 0.099) | 1.16 | 7.5 (6.2 to 8.8) | 10.8 | 445 |",
-   "number": "0.099",
+   "context": "| ring, spin then yield | 2 | 0.100 (0.100 to 0.100) | 1.16 | 7.5 (6.2 to 8.8) | 10.8 | 445 |",
+   "number": "0.100",
    "favourable": "high",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
    "path": "summary.21.orders_per_sec.max",
    "scale": 1e-06
   },
   {
-   "context": "| ring, spin then yield | 2 | 0.099 (0.099 to 0.099) | 1.16 | 7.5 (6.2 to 8.8) | 10.8 | 445 |",
+   "context": "| ring, spin then yield | 2 | 0.100 (0.100 to 0.100) | 1.16 | 7.5 (6.2 to 8.8) | 10.8 | 445 |",
    "number": "1.16",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -4572,7 +4572,7 @@
    "scale": 0.001
   },
   {
-   "context": "| ring, spin then yield | 2 | 0.099 (0.099 to 0.099) | 1.16 | 7.5 (6.2 to 8.8) | 10.8 | 445 |",
+   "context": "| ring, spin then yield | 2 | 0.100 (0.100 to 0.100) | 1.16 | 7.5 (6.2 to 8.8) | 10.8 | 445 |",
    "number": "7.5",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -4580,7 +4580,7 @@
    "scale": 0.001
   },
   {
-   "context": "| ring, spin then yield | 2 | 0.099 (0.099 to 0.099) | 1.16 | 7.5 (6.2 to 8.8) | 10.8 | 445 |",
+   "context": "| ring, spin then yield | 2 | 0.100 (0.100 to 0.100) | 1.16 | 7.5 (6.2 to 8.8) | 10.8 | 445 |",
    "number": "6.2",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -4588,7 +4588,7 @@
    "scale": 0.001
   },
   {
-   "context": "| ring, spin then yield | 2 | 0.099 (0.099 to 0.099) | 1.16 | 7.5 (6.2 to 8.8) | 10.8 | 445 |",
+   "context": "| ring, spin then yield | 2 | 0.100 (0.100 to 0.100) | 1.16 | 7.5 (6.2 to 8.8) | 10.8 | 445 |",
    "number": "8.8",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -4596,7 +4596,7 @@
    "scale": 0.001
   },
   {
-   "context": "| ring, spin then yield | 2 | 0.099 (0.099 to 0.099) | 1.16 | 7.5 (6.2 to 8.8) | 10.8 | 445 |",
+   "context": "| ring, spin then yield | 2 | 0.100 (0.100 to 0.100) | 1.16 | 7.5 (6.2 to 8.8) | 10.8 | 445 |",
    "number": "10.8",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -4604,7 +4604,7 @@
    "scale": 0.001
   },
   {
-   "context": "| ring, spin then yield | 2 | 0.099 (0.099 to 0.099) | 1.16 | 7.5 (6.2 to 8.8) | 10.8 | 445 |",
+   "context": "| ring, spin then yield | 2 | 0.100 (0.100 to 0.100) | 1.16 | 7.5 (6.2 to 8.8) | 10.8 | 445 |",
    "number": "445",
    "favourable": "low",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
@@ -10424,14 +10424,14 @@
    "path": "runners.0.arm_results.0.result.cpus"
   },
   {
-   "context": "from 0.254 to 0.311 ms down to 0.173 to 0.197 ms on six Xeon 6975P-C runners",
+   "context": "from 0.254 to 0.311 ms down to 0.172 to 0.197 ms on six Xeon 6975P-C runners",
    "number": "0.254",
    "file": "bench/results/rafttcp-ab-gha-49711686121-20261216.json",
    "path": "runners.5.scored.arms.base.rtt_p99_us.0",
    "scale": 0.001
   },
   {
-   "context": "from 0.254 to 0.311 ms down to 0.173 to 0.197 ms on six Xeon 6975P-C runners",
+   "context": "from 0.254 to 0.311 ms down to 0.172 to 0.197 ms on six Xeon 6975P-C runners",
    "number": "0.311",
    "favourable": "high",
    "file": "bench/results/rafttcp-ab-gha-49711686121-20261216.json",
@@ -10439,15 +10439,15 @@
    "scale": 0.001
   },
   {
-   "context": "from 0.254 to 0.311 ms down to 0.173 to 0.197 ms on six Xeon 6975P-C runners",
-   "number": "0.173",
+   "context": "from 0.254 to 0.311 ms down to 0.172 to 0.197 ms on six Xeon 6975P-C runners",
+   "number": "0.172",
    "favourable": "low",
    "file": "bench/results/rafttcp-ab-gha-49711686121-20261216.json",
    "path": "runners.5.scored.arms.change.rtt_p99_us.0",
    "scale": 0.001
   },
   {
-   "context": "from 0.254 to 0.311 ms down to 0.173 to 0.197 ms on six Xeon 6975P-C runners",
+   "context": "from 0.254 to 0.311 ms down to 0.172 to 0.197 ms on six Xeon 6975P-C runners",
    "number": "0.197",
    "favourable": "low",
    "file": "bench/results/rafttcp-ab-gha-49711686121-20261216.json",
@@ -14491,27 +14491,27 @@
    "path": "primary_held"
   },
   {
-   "context": "(medians 1.5595 against 3.945 s, and 1.8495 against 5.666 s)",
+   "context": "(medians 1.5595 against 3.946 s, and 1.8495 against 5.666 s)",
    "number": "1.5595",
    "favourable": "low",
    "file": "bench/results/podkill-variant-score-51713681072.json",
    "path": "claims.2_dep500_first_kills_beat_base_each_order_and_runner.orders.ABCBCACAB.dep500_first_median_s"
   },
   {
-   "context": "(medians 1.5595 against 3.945 s, and 1.8495 against 5.666 s)",
-   "number": "3.945",
+   "context": "(medians 1.5595 against 3.946 s, and 1.8495 against 5.666 s)",
+   "number": "3.946",
    "favourable": "high",
    "file": "bench/results/podkill-variant-score-51713681072.json",
    "path": "claims.2_dep500_first_kills_beat_base_each_order_and_runner.orders.ABCBCACAB.base_first_median_s"
   },
   {
-   "context": "(medians 1.5595 against 3.945 s, and 1.8495 against 5.666 s)",
+   "context": "(medians 1.5595 against 3.946 s, and 1.8495 against 5.666 s)",
    "number": "1.8495",
    "file": "bench/results/podkill-variant-score-51713681072.json",
    "path": "claims.2_dep500_first_kills_beat_base_each_order_and_runner.orders.ACBCBABAC.dep500_first_median_s"
   },
   {
-   "context": "(medians 1.5595 against 3.945 s, and 1.8495 against 5.666 s)",
+   "context": "(medians 1.5595 against 3.946 s, and 1.8495 against 5.666 s)",
    "number": "5.666",
    "file": "bench/results/podkill-variant-score-51713681072.json",
    "path": "claims.2_dep500_first_kills_beat_base_each_order_and_runner.orders.ACBCBABAC.base_first_median_s"
@@ -14608,66 +14608,66 @@
    "path": "arms.dep500.over_target"
   },
   {
-   "context": "| Default StatefulSet, 1 CPU request | 192 | 10 | 1.944 s | 4.3435 / 7.187 s | 1.9255 / 4.294 s |",
-   "number": "1.944",
+   "context": "| Default StatefulSet, 1 CPU request | 192 | 10 | 1.945 s | 4.3435 / 7.187 s | 1.9255 / 4.294 s |",
+   "number": "1.945",
    "favourable": "high",
    "file": "bench/results/podkill-variant-score-51713681072.json",
    "path": "arms.base.median_s"
   },
   {
-   "context": "| Default StatefulSet, 1 CPU request | 192 | 10 | 1.944 s | 4.3435 / 7.187 s | 1.9255 / 4.294 s |",
+   "context": "| Default StatefulSet, 1 CPU request | 192 | 10 | 1.945 s | 4.3435 / 7.187 s | 1.9255 / 4.294 s |",
    "number": "4.3435",
    "favourable": "high",
    "file": "bench/results/podkill-variant-score-51713681072.json",
    "path": "arms.base.first_kill_median_s"
   },
   {
-   "context": "| Default StatefulSet, 1 CPU request | 192 | 10 | 1.944 s | 4.3435 / 7.187 s | 1.9255 / 4.294 s |",
+   "context": "| Default StatefulSet, 1 CPU request | 192 | 10 | 1.945 s | 4.3435 / 7.187 s | 1.9255 / 4.294 s |",
    "number": "7.187",
    "file": "bench/results/podkill-variant-score-51713681072.json",
    "path": "arms.base.first_kill_max_s"
   },
   {
-   "context": "| Default StatefulSet, 1 CPU request | 192 | 10 | 1.944 s | 4.3435 / 7.187 s | 1.9255 / 4.294 s |",
+   "context": "| Default StatefulSet, 1 CPU request | 192 | 10 | 1.945 s | 4.3435 / 7.187 s | 1.9255 / 4.294 s |",
    "number": "1.9255",
    "file": "bench/results/podkill-variant-score-51713681072.json",
    "path": "arms.base.later_kill_median_s"
   },
   {
-   "context": "| Default StatefulSet, 1 CPU request | 192 | 10 | 1.944 s | 4.3435 / 7.187 s | 1.9255 / 4.294 s |",
+   "context": "| Default StatefulSet, 1 CPU request | 192 | 10 | 1.945 s | 4.3435 / 7.187 s | 1.9255 / 4.294 s |",
    "number": "4.294",
    "file": "bench/results/podkill-variant-score-51713681072.json",
    "path": "arms.base.later_kill_max_s"
   },
   {
-   "context": "| StatefulSet, 500m request | 192 | 9 | 1.955 s | 4.238 / 6.289 s | 1.937 / 3.478 s |",
-   "number": "1.955",
+   "context": "| StatefulSet, 500m request | 192 | 9 | 1.954 s | 4.238 / 6.289 s | 1.937 / 3.478 s |",
+   "number": "1.954",
    "favourable": "low",
    "file": "bench/results/podkill-variant-score-51713681072.json",
    "path": "arms.sts500.median_s"
   },
   {
-   "context": "| StatefulSet, 500m request | 192 | 9 | 1.955 s | 4.238 / 6.289 s | 1.937 / 3.478 s |",
+   "context": "| StatefulSet, 500m request | 192 | 9 | 1.954 s | 4.238 / 6.289 s | 1.937 / 3.478 s |",
    "number": "4.238",
    "favourable": "low",
    "file": "bench/results/podkill-variant-score-51713681072.json",
    "path": "arms.sts500.first_kill_median_s"
   },
   {
-   "context": "| StatefulSet, 500m request | 192 | 9 | 1.955 s | 4.238 / 6.289 s | 1.937 / 3.478 s |",
+   "context": "| StatefulSet, 500m request | 192 | 9 | 1.954 s | 4.238 / 6.289 s | 1.937 / 3.478 s |",
    "number": "6.289",
    "file": "bench/results/podkill-variant-score-51713681072.json",
    "path": "arms.sts500.first_kill_max_s"
   },
   {
-   "context": "| StatefulSet, 500m request | 192 | 9 | 1.955 s | 4.238 / 6.289 s | 1.937 / 3.478 s |",
+   "context": "| StatefulSet, 500m request | 192 | 9 | 1.954 s | 4.238 / 6.289 s | 1.937 / 3.478 s |",
    "number": "1.937",
    "favourable": "low",
    "file": "bench/results/podkill-variant-score-51713681072.json",
    "path": "arms.sts500.later_kill_median_s"
   },
   {
-   "context": "| StatefulSet, 500m request | 192 | 9 | 1.955 s | 4.238 / 6.289 s | 1.937 / 3.478 s |",
+   "context": "| StatefulSet, 500m request | 192 | 9 | 1.954 s | 4.238 / 6.289 s | 1.937 / 3.478 s |",
    "number": "3.478",
    "file": "bench/results/podkill-variant-score-51713681072.json",
    "path": "arms.sts500.later_kill_max_s"
@@ -17979,15 +17979,15 @@
    "scale": 0.000001
   },
   {
-   "context": "The p50 moved the other way: 42.42 and 49.19 µs against inline's 31.20 and 31.26 µs",
-   "number": "42.42",
+   "context": "The p50 moved the other way: 42.41 and 49.19 µs against inline's 31.20 and 31.26 µs",
+   "number": "42.41",
    "favourable": "low",
    "file": "bench/results/itch-t2t-bx-3-20261229.json",
    "path": "attempts.0.result.pooled.inline_first.ring_send.wire.p50",
    "scale": 0.001
   },
   {
-   "context": "The p50 moved the other way: 42.42 and 49.19 µs against inline's 31.20 and 31.26 µs",
+   "context": "The p50 moved the other way: 42.41 and 49.19 µs against inline's 31.20 and 31.26 µs",
    "number": "49.19",
    "favourable": "low",
    "file": "bench/results/itch-t2t-bx-3-20261229.json",
@@ -17995,7 +17995,7 @@
    "scale": 0.001
   },
   {
-   "context": "The p50 moved the other way: 42.42 and 49.19 µs against inline's 31.20 and 31.26 µs",
+   "context": "The p50 moved the other way: 42.41 and 49.19 µs against inline's 31.20 and 31.26 µs",
    "number": "31.20",
    "favourable": "low",
    "file": "bench/results/itch-t2t-bx-3-20261229.json",
@@ -18003,7 +18003,7 @@
    "scale": 0.001
   },
   {
-   "context": "The p50 moved the other way: 42.42 and 49.19 µs against inline's 31.20 and 31.26 µs",
+   "context": "The p50 moved the other way: 42.41 and 49.19 µs against inline's 31.20 and 31.26 µs",
    "number": "31.26",
    "favourable": "low",
    "file": "bench/results/itch-t2t-bx-3-20261229.json",
@@ -20618,7 +20618,7 @@
    "reason": "roadmap target (~/Projects/career/roadmap-2027.md section 2), not a measurement"
   },
   {
-   "context": "0.173 to 0.197 ms on six Xeon 6975P-C runners",
+   "context": "0.172 to 0.197 ms on six Xeon 6975P-C runners",
    "number": "6975",
    "reason": "part of the CPU model name"
   },

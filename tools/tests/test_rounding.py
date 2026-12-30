@@ -9,7 +9,7 @@ from decimal import Decimal
 import pytest
 
 from exchange_tools.readme_check import NUM, lookup, prose, rounding_error, run
-from exchange_tools.rounding import DIRECTIONS, fmt, is_exact, rounded
+from exchange_tools.rounding import DIRECTIONS, fmt, is_exact, rounded, scaled
 from tests.test_readme_check import REPO, SITE, copy_repo_docs
 
 
@@ -29,6 +29,22 @@ def test_short_decimals_are_not_pushed_off_by_binary_error():
     assert rounded(0.29, 2, "low") == Decimal("0.29")
     assert rounded(1.1, 1, "low") == Decimal("1.1")
     assert not is_exact(0.291, 2)
+
+
+def test_scaling_is_done_in_decimal():
+    """Verifier 3 on PR 243: float 100000 * 1e-6 is 0.09999999999999999, which floored to
+    0.099 on 24 handoff entries that are exactly 100,000 orders/s."""
+    assert 100000 * 1e-6 != 0.1  # the float trap itself
+    assert scaled(100000, 1e-6) == Decimal("0.1")
+    assert fmt(scaled(100000, 1e-6), 3, "high") == "0.100"
+    assert scaled(150000, 1 / 3) == 50000  # a scale with no exact decimal still lands on 50,000
+    assert scaled(172.0, 1e-3) == Decimal("0.172") and scaled(42410, 1e-3) == Decimal("42.41")
+    # a median stored with one ulp of float error is the decimal it was computed from
+    assert fmt(scaled(3.9459999999999997), 3, "high") == "3.946"
+    assert fmt(scaled(1.9540000000000002), 3, "low") == "1.954"
+    e = {"number": "0.100", "scale": 1e-06, "favourable": "high"}
+    assert rounding_error(e, 100000) is None
+    assert rounding_error(dict(e, number="0.099"), 100000) == "!="
 
 
 def test_fmt_prints_the_rounded_figure():
