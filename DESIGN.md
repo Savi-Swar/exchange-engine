@@ -1573,7 +1573,7 @@ load-generator threads.
   and 72,044/s at 128, over the 50,000/s the prediction expected as a ceiling
   (pinned on the scored runners, where it held).
 - **The 1M/s target.** The cheapest server plus load-generator CPU per auction
-  measured was 38.9 µs, in the unscored EPYC 9V45 run (49620531214), so 4 CPUs
+  measured was 39.0 µs (38.935, rounded up), in the unscored EPYC 9V45 run (49620531214), so 4 CPUs
   carry about 100,000/s at most. On the 3 scored runners the whole machine's
   CPU per auction at the change's ceiling was at least 62.0 µs, about
   64,000/s on 4 CPUs. The restatement in section 11.1 stands.

@@ -13,9 +13,16 @@ check enforces that split:
    link targets) must be covered by an entry in readme-numbers.json: either
    `measured`, which names a committed JSON file and a path whose value must
    match the number as printed (with `count_below`, the number of items in the
-   list at that path whose field is below a bound), or `literal`, which says why the number is not
-   a measurement (a target, a section number, a protocol version, a config
-   value written in the command next to it).
+   list at that path whose field is below a bound), `computed`, a figure
+   derived from committed files (a count, sum, min, max, median or arithmetic
+   over paths; see `evaluate`), `quoted`, a constant whose text is in a
+   committed file (a frozen prediction, a script, a config), or `literal`,
+   which says why the number is not a measurement (a target, a section number,
+   a protocol version, a config value written in the command next to it).
+   Every literal carries a `kind`: date, name, label, target or config (not a
+   measurement), or unsourced (a derived figure with no committed source yet).
+   The unsourced count must equal `unsourced_literal_ceiling`: it may only go
+   down, and each change lowers the ceiling with it.
    A measured number that is rounded rounds against the engine. Its entry says which
    way is favourable in `favourable`: `high` (more is better for the engine: the
    printed value must be the floor), `low` (less is better: the ceiling), `small`
@@ -37,6 +44,7 @@ import contextlib
 import json
 import re
 import statistics
+import subprocess
 import sys
 from decimal import Decimal
 from pathlib import Path
@@ -248,6 +256,171 @@ def lookup(d, path: str):
     return d
 
 
+def load(path: Path):
+    """A committed result: JSON, or JSON Lines (a list of records) for .jsonl files."""
+    text = path.read_text()
+    if path.suffix == ".jsonl":
+        return [json.loads(ln) for ln in text.splitlines() if ln.strip()]
+    return json.loads(text)
+
+
+def resolve(d, path: str) -> list[tuple[str, object]]:
+    """(concrete path, value) pairs at `path`. A `*` part stands for every item of a
+    list (or every value of an object, by key), so "rows.*.errors" is one pair per row;
+    `*[field=value]` keeps only the items whose `field` prints as `value`
+    ("blocks.*[arm=v2].kills" is the kills of the v2 blocks). Other parts are walked
+    as `lookup` walks them (negative list indexes allowed)."""
+    segments = path.split("*")
+    pairs: list[tuple[str, object]] = [("", d)]
+    for k, seg in enumerate(segments):
+        if k > 0:
+            keep = None
+            if seg.startswith("["):
+                cond, seg = seg[1:].split("]", 1)
+                field, want = cond.split("=", 1)
+                keep = (field, want)
+            expanded = []
+            for p, v in pairs:
+                if not isinstance(v, list | dict):
+                    raise TypeError(
+                        f"`*` after {p or 'the top'} needs a list or an object, not {v!r}"
+                    )
+                items = enumerate(v) if isinstance(v, list) else v.items()
+                for key, x in items:
+                    if keep and not _prints_as(x, *keep):
+                        continue
+                    expanded.append((f"{p}.{key}" if p else str(key), x))
+            pairs = expanded
+        seg = seg.strip(".")
+        if seg:
+            pairs = [(f"{p}.{seg}" if p else seg, lookup(v, seg)) for p, v in pairs]
+    return pairs
+
+
+def _prints_as(item, field: str, want: str) -> bool:
+    try:
+        v = lookup(item, field)
+    except (KeyError, IndexError, TypeError):
+        return False
+    shown = str(v).lower() if isinstance(v, bool) else str(v)
+    return shown == want
+
+
+COMPARE = {
+    "<": lambda a, b: a < b,
+    "<=": lambda a, b: a <= b,
+    ">": lambda a, b: a > b,
+    ">=": lambda a, b: a >= b,
+    "==": lambda a, b: a == b,
+    "!=": lambda a, b: a != b,
+}
+AGGREGATES = ("count", "sum", "min", "max", "median")
+ARITHMETIC = {
+    "add": lambda a, b: a + b,
+    "sub": lambda a, b: a - b,
+    "mul": lambda a, b: a * b,
+    "div": lambda a, b: a / b,
+}
+
+
+class Items(list):
+    """The (file, concrete path, value) items a `*` path (or a list) gives an aggregate."""
+
+
+def _has(item, field: str) -> bool:
+    try:
+        return lookup(item, field) is not None
+    except (KeyError, IndexError, TypeError):
+        return False
+
+
+def _keep(item, where: list) -> bool:
+    for field, cmp, bound in where:
+        if cmp not in COMPARE:
+            raise ValueError(
+                f"where {field!r} {cmp!r}: the comparison is not one of {', '.join(COMPARE)}"
+            )
+        try:
+            v = lookup(item, field) if field else item
+        except (KeyError, IndexError, TypeError):
+            return False
+        if v is None or not COMPARE[cmp](v, bound):
+            return False
+    return True
+
+
+def evaluate(node: dict, repo: Path, cache: dict | None = None) -> tuple[object, list]:
+    """The value of a `computed` entry's tree, with the (file, concrete path) of every
+    committed value it read. A node is one of:
+
+    - {"file": F, "path": P}: the value at P in committed file F (a list when P has `*`);
+    - {"const": x}: a constant written in the entry;
+    - {"op": count|sum|min|max|median, "args": [...], "where": [[field, cmp, value]],
+      "field": f}: over the items of every arg (lists are flattened one level), keep
+      those whose `where` fields compare true (a missing field drops the item), take
+      `field` of each (a list of fields: their sum; an item missing one is dropped),
+      then count them or aggregate the values;
+    - {"op": add|sub|mul|div, "args": [...]}: arithmetic on scalar args, left to right.
+    """
+    cache = {} if cache is None else cache
+    if "const" in node:
+        return node["const"], []
+    if "file" in node:
+        f = node["file"]
+        if f not in cache:
+            cache[f] = load(repo / f)
+        pairs = resolve(cache[f], node["path"])
+        reads = [(f, p) for p, _ in pairs]
+        if "*" in node["path"]:
+            return Items((f, p, v) for p, v in pairs), reads
+        p, v = pairs[0]
+        if isinstance(v, list):  # a list at a plain path: its items, as with a final `*`
+            return Items((f, f"{p}.{i}", x) for i, x in enumerate(v)), reads
+        return v, reads
+    op = node.get("op")
+    vals, reads, scalar_reads = [], [], []
+    for a in node.get("args", []):
+        v, r = evaluate(a, repo, cache)
+        vals.append(v)
+        reads += r
+        if not isinstance(v, Items):
+            scalar_reads += r
+    if op in AGGREGATES:
+        items = []  # (file, path, value); a scalar arg is an item with no path of its own
+        for v in vals:
+            items += v if isinstance(v, Items) else [(None, None, v)]
+        kept = [it for it in items if _keep(it[2], node.get("where", []))]
+        field = node.get("field")
+        if field:
+            names = field if isinstance(field, list) else [field]
+            kept = [(f, p, v) for f, p, v in kept if all(_has(v, n) for n in names)]
+            reads = [(f, f"{p}.{n}") for f, p, _ in kept if f is not None for n in names]
+            kept = [(f, p, sum(lookup(v, n) for n in names)) for f, p, v in kept]
+        else:
+            reads = [(f, p) for f, p, _ in kept if f is not None]
+        reads += scalar_reads
+        xs = [v for _, _, v in kept]
+        if op == "count":
+            return len(xs), reads
+        if not xs:
+            raise ValueError(f"{op} over no values")
+        if op == "sum":
+            return sum(xs), reads
+        if op == "min":
+            return min(xs), reads
+        if op == "max":
+            return max(xs), reads
+        return statistics.median(xs), reads
+    if op in ARITHMETIC:
+        if any(isinstance(v, Items) for v in vals) or not vals:
+            raise ValueError(f"{op} needs scalar args")
+        out = vals[0]
+        for v in vals[1:]:
+            out = ARITHMETIC[op](out, v)
+        return out, reads
+    raise ValueError(f"unknown op {op!r}")
+
+
 def matches(printed: str, value: float, scale: float = 1.0) -> bool:
     shown = float(printed.replace(",", ""))
     decimals = len(printed.split(".")[1]) if "." in printed else 0
@@ -259,11 +432,20 @@ def rounding_error(e: dict, value: float) -> str | None:
     printed, scale, tag = e["number"], e.get("scale", 1.0), e.get("favourable")
     if tag is not None and tag not in DIRECTIONS:
         return f"favourable {tag!r} is not one of {', '.join(DIRECTIONS)}"
+    if isinstance(value, str):  # a number written as text in the result ("0.5", a run id)
+        try:
+            value = float(value) if "." in value else int(value)
+        except ValueError:
+            return f"is not a number: {value!r}"
+    if isinstance(value, bool) or not isinstance(value, int | float | Decimal):
+        return f"is not a number: {value!r}"
+    if tag == "none" and not e.get("reason"):
+        return "favourable 'none' needs a reason"
+    if "step" in e:  # printed to a round step (102,8xx as "about 100,000"): whole steps
+        return step_error(e, value)
     decimals = len(printed.split(".")[1]) if "." in printed else 0
     x = scaled(value, scale)  # in decimal: float 100000 * 1e-6 would floor to 0.099
     exact = is_exact(x, decimals)
-    if tag == "none" and not e.get("reason"):
-        return "favourable 'none' needs a reason"
     if exact or tag == "none":
         return None if matches(printed, value, scale) else "!="
     shown = Decimal(printed.replace(",", ""))
@@ -277,11 +459,115 @@ def rounding_error(e: dict, value: float) -> str | None:
     return None
 
 
+def step_error(e: dict, value) -> str | None:
+    """A figure printed to a whole number of `step`s, rounded against the engine like
+    any other: `high` floors to the step, `low` ceils, `none` takes the nearest."""
+    printed, tag = e["number"].rstrip(","), e.get("favourable")
+    step = Decimal(str(e["step"]))
+    shown = Decimal(printed.replace(",", ""))
+    if step <= 0 or shown % step:
+        return f"step {e['step']}: {printed} is not a whole number of steps"
+    x = scaled(value, e.get("scale", 1.0)) / step
+    if is_exact(x, 0) or tag == "none":
+        want = rounded(x, 0, "none" if tag == "none" else "high") * step
+        return None if want == shown else "!="
+    if shown / step not in (rounded(x, 0, "high"), rounded(x, 0, "low")):
+        return "!="
+    if tag is None:
+        return f"is rounded to a step ({value}): tag it favourable high, low, small or none"
+    want = rounded(x, 0, tag) * step
+    return None if want == shown else f"rounds the engine's way: favourable {tag} prints {want}"
+
+
+LITERAL_KINDS = ("date", "name", "label", "target", "config", "unsourced")
+CEILING = "unsourced_literal_ceiling"
+
+
+def tracked_files(repo: Path) -> set[str]:
+    """The files git tracks in `repo` (its index), relative paths. Empty outside git."""
+    key = str(repo.resolve())
+    if key not in _TRACKED:
+        r = subprocess.run(
+            ["git", "-C", key, "ls-files", "-z"], capture_output=True, text=True, check=False
+        )
+        _TRACKED[key] = set(r.stdout.split("\0")) - {""} if r.returncode == 0 else set()
+    return _TRACKED[key]
+
+
+_TRACKED: dict[str, set[str]] = {}  # per run: run() clears it
+
+
+def quoted_error(e: dict, repo: Path) -> str | None:
+    """None when the quote is in the committed file and holds the printed number (times
+    `scale`, when the file writes it in other units: 1050000 for "1.05" M/s)."""
+    if not e.get("reason"):
+        return "needs a reason"
+    rel = e.get("file") or ""
+    path = (repo / rel).resolve()
+    if not rel or Path(rel).is_absolute() or ".." in Path(rel).parts:
+        return f"file {rel!r} must be a path inside the repo"
+    if not path.is_relative_to(repo.resolve()):
+        return f"file {rel!r} resolves outside the repo"
+    if not path.is_file() or rel not in tracked_files(repo):
+        return f"file {rel!r} is not a committed file (git ls-files does not list it)"
+    flat = " ".join(path.read_text().split())
+    quote = " ".join(e.get("quote", "").split())
+    if not quote or quote not in flat:
+        return f"quote {quote!r} is not in {e['file']}"
+    want = Decimal(e["number"].rstrip(",").replace(",", ""))
+    scale = Decimal(str(e.get("scale", 1)))
+    for m in re.finditer(r"\d[\d,_]*(?:\.\d+)?", quote):
+        tok = m.group(0).rstrip(",_").replace(",", "").replace("_", "")
+        if tok and Decimal(tok) * scale == want:
+            return None
+    return f"quote {quote!r} does not hold {e['number']}"
+
+
+def unsourced(manifest: dict) -> int:
+    """Literal entries with no committed source: kind unsourced, or no kind at all."""
+    return sum(1 for e in manifest.get("literal", []) if e.get("kind", "unsourced") == "unsourced")
+
+
+def check_ratchet(manifest: dict) -> list[str]:
+    errs = [
+        f"literal {e['number']!r} in {e['context']!r}: kind {e['kind']!r} is not one of "
+        f"{', '.join(LITERAL_KINDS)}"
+        for e in manifest.get("literal", [])
+        if "kind" in e and e["kind"] not in LITERAL_KINDS
+    ]
+    n, ceiling = unsourced(manifest), manifest.get(CEILING)
+    if not isinstance(ceiling, int) or isinstance(ceiling, bool):
+        errs.append(f"{CEILING} is missing: set it to the unsourced literal count, {n}")
+    elif n > ceiling:
+        errs.append(f"unsourced literal entries rose to {n}, above {CEILING} {ceiling}")
+    elif n < ceiling:
+        errs.append(f"unsourced literal entries fell to {n}: lower {CEILING} from {ceiling} to {n}")
+    return errs
+
+
+# what a wrong path, file, op or operand raises while a figure is computed
+COMPUTE_ERRORS = (KeyError, IndexError, TypeError, ValueError, ArithmeticError, OSError)
+
+
+def entry_value(e: dict, repo: Path, cache: dict):
+    """The committed value a measured or computed entry is compared with."""
+    if "compute" in e:
+        return evaluate(e["compute"], repo, cache)[0]
+    if e["file"] not in cache:
+        cache[e["file"]] = load(repo / e["file"])
+    value = lookup(cache[e["file"]], e["path"])
+    if "count_below" in e:  # how many items of the list at path are below a bound
+        f, bound = e["count_below"]["field"], e["count_below"]["value"]
+        value = sum(1 for x in value if x.get(f) is not None and x[f] < bound)
+    return value
+
+
 def check_numbers(text: str, manifest: dict, repo: Path) -> list[str]:
     body = prose(text)
     covered: set[int] = set()
     errs = []
-    for kind in ("measured", "literal"):
+    cache: dict = {}
+    for kind in ("measured", "computed", "quoted", "literal"):
         for e in manifest.get(kind, []):
             ctx = re.sub(r"\s+", " ", e["context"])
             starts = [m.start() for m in re.finditer(re.escape(ctx), body)]
@@ -297,18 +583,23 @@ def check_numbers(text: str, manifest: dict, repo: Path) -> list[str]:
             if not hits:
                 errs.append(f"{kind} entry: {e['number']!r} is not a number in {ctx!r}")
                 continue
-            if kind == "measured":
-                value = lookup(json.loads((repo / e["file"]).read_text()), e["path"])
-                if "count_below" in e:  # how many items of the list at path are below a bound
-                    f, bound = e["count_below"]["field"], e["count_below"]["value"]
-                    value = sum(1 for x in value if x.get(f) is not None and x[f] < bound)
+            if kind in ("measured", "computed"):
+                try:
+                    value = entry_value(e, repo, cache)
+                except COMPUTE_ERRORS as x:
+                    errs.append(f"{kind} {e['number']!r} in {ctx!r}: cannot compute: {x!r}")
+                    covered.update(hits)
+                    continue
                 why = rounding_error(e, value)
+                where = f"{e['file']}:{e['path']}" if kind == "measured" else "its compute"
                 if why == "!=":
-                    errs.append(
-                        f"measured {e['number']!r} in {ctx!r} != {e['file']}:{e['path']} = {value}"
-                    )
+                    errs.append(f"{kind} {e['number']!r} in {ctx!r} != {where} = {value}")
                 elif why:
-                    errs.append(f"measured {e['number']!r} in {ctx!r} {why}")
+                    errs.append(f"{kind} {e['number']!r} in {ctx!r} {why}")
+            elif kind == "quoted":
+                why = quoted_error(e, repo)
+                if why:
+                    errs.append(f"quoted {e['number']!r} in {ctx!r}: {why}")
             elif not e.get("reason"):
                 errs.append(f"literal {e['number']!r} in {ctx!r} needs a reason")
             covered.update(hits)
@@ -371,7 +662,7 @@ def all_cpus(x) -> set[str]:
     return set()
 
 
-def cpu_models_at(d: dict, path: str) -> set[str]:
+def cpu_models_at(d: dict | list, path: str) -> set[str]:
     """The CPU model(s) behind the number at `path`: the nearest CPU recorded on the
     path, from the number outwards; else, for a summary naming its run ("run": id),
     the CPUs of that run; else every CPU in the file (a file holding results from
@@ -386,7 +677,7 @@ def cpu_models_at(d: dict, path: str) -> set[str]:
         else:
             break
         nodes.append(node)
-    runs = d.get("runs")
+    runs = d.get("runs") if isinstance(d, dict) else None  # a .jsonl file is a list
     for n in reversed(nodes):
         m = own_cpu(n)
         if m:
@@ -436,6 +727,18 @@ def paragraphs(text: str) -> list[str]:
     return [prose(i) for i in items if i.strip()]
 
 
+def entry_reads(e: dict, repo: Path, cache: dict) -> list[tuple[str, str]]:
+    """The (file, concrete path) of every committed value an entry reads: a computed
+    entry's operands, each item a `*` path and its filters kept, so the CPU and
+    saturation rules see every value a derived figure rests on."""
+    if "compute" not in e:
+        return [(e["file"], e["path"])]
+    try:
+        return evaluate(e["compute"], repo, cache)[1]
+    except COMPUTE_ERRORS:
+        return []  # check_numbers reports it
+
+
 def check_machines(text: str, manifest: dict, repo: Path) -> list[str]:
     """Per README paragraph: numbers from results measured on different CPU models need
     a visible label (a `cross_machine` entry whose label is in the paragraph), and a
@@ -457,17 +760,18 @@ def check_machines(text: str, manifest: dict, repo: Path) -> list[str]:
     for para in paragraphs(text):
         models: dict[str, set[str]] = {}
         saturated: list[str] = []
-        for e in manifest.get("measured", []):
+        for e in manifest.get("measured", []) + manifest.get("computed", []):
             ctx = re.sub(r"\s+", " ", e["context"])
             if ctx not in para:
                 continue
-            if e["file"] not in cache:
-                cache[e["file"]] = json.loads((repo / e["file"]).read_text())
-            d = cache[e["file"]]
-            for m in cpu_models_at(d, e["path"]):
-                models.setdefault(m, set()).add(e["file"])
-            if saturated_cell(d, e["path"]):
-                saturated.append(f"{e['number']!r} ({e['file']}:{e['path']})")
+            for f, p in entry_reads(e, repo, cache):
+                if f not in cache:
+                    cache[f] = load(repo / f)
+                d = cache[f]
+                for m in cpu_models_at(d, p):
+                    models.setdefault(m, set()).add(f)
+                if saturated_cell(d, p):
+                    saturated.append(f"{e['number']!r} ({f}:{p})")
         if len(models) > 1:
             here = [e for e in labels if e.get("label") and e["label"] in para]
             used.update(e["label"] for e in here)
@@ -521,11 +825,13 @@ def check_site(source: str, manifest: dict) -> list[str]:
 
 
 def run(readme: Path, results: Path, manifest_path: Path, site_py: Path) -> list[str]:
+    _TRACKED.clear()  # git's index is read once per run
     text = readme.read_text()
     manifest = json.loads(manifest_path.read_text())
     return (
         check_blocks(text, results)
         + check_numbers(text, manifest, manifest_path.parent)
+        + check_ratchet(manifest)
         + check_machines(text, manifest, manifest_path.parent)
         + check_site(site_py.read_text(), manifest)
     )
@@ -566,6 +872,60 @@ def favourable_table(manifest: dict, repo: Path) -> str:
     return "\n".join(out)
 
 
+def numbers_in(x, out: set | None = None) -> set:
+    """Every number (not a bool) anywhere in a committed result, and every number text."""
+    out = set() if out is None else out
+    if isinstance(x, dict):
+        for v in x.values():
+            numbers_in(v, out)
+    elif isinstance(x, list):
+        for v in x:
+            numbers_in(v, out)
+    elif isinstance(x, int | float) and not isinstance(x, bool):
+        out.add(Decimal(repr(x)) if isinstance(x, float) else Decimal(x))
+    elif isinstance(x, str):
+        with contextlib.suppress(ArithmeticError, ValueError):
+            out.add(Decimal(x))
+    return out
+
+
+def literal_table(text: str, manifest: dict, repo: Path) -> str:
+    """Markdown table of every literal entry and its kind, for review. A literal of a
+    kind other than unsourced is flagged "possible derived" when its number is a value in
+    a committed result that a measured or computed entry of the same paragraph reads:
+    those are the first to sample for a derived figure tagged as a non-measurement."""
+    cache: dict = {}
+    values: dict[str, set] = {}
+    paras = paragraphs(text)
+    sourced = manifest.get("measured", []) + manifest.get("computed", [])
+    rows = [
+        "| # | kind | number | possible derived | reason | context |",
+        "|---|---|---|---|---|---|",
+    ]
+    for i, e in enumerate(manifest.get("literal", [])):
+        kind = e.get("kind", "unsourced")
+        ctx = re.sub(r"\s+", " ", e["context"])
+        flag = ""
+        if kind != "unsourced":
+            n = Decimal(e["number"].rstrip(",").replace(",", ""))
+            files: list[str] = []
+            for para in (p for p in paras if ctx in p):
+                for x in sourced:
+                    if re.sub(r"\s+", " ", x["context"]) in para:
+                        files += [f for f, _ in entry_reads(x, repo, cache)]
+            for f in dict.fromkeys(files):
+                if f not in values:
+                    if f not in cache:
+                        cache[f] = load(repo / f)
+                    values[f] = numbers_in(cache[f])
+                if n in values[f]:
+                    flag = f"yes ({f.split('/')[-1]})"
+                    break
+        cells = [str(i), kind, e["number"], flag, e.get("reason", ""), ctx]
+        rows.append("| " + " | ".join(c.replace("|", "\\|") for c in cells) + " |")
+    return "\n".join(rows)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -584,7 +944,15 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="print every tagged measured entry (tag, printed, value, source, reason) and exit",
     )
+    ap.add_argument(
+        "--literal-table",
+        action="store_true",
+        help="print every literal entry (kind, number, possible derived, reason) and exit",
+    )
     a = ap.parse_args(argv)
+    if a.literal_table:
+        print(literal_table(a.readme.read_text(), json.loads(a.manifest.read_text()), REPO))
+        return 0
     if a.favourable_table:
         print(favourable_table(json.loads(a.manifest.read_text()), REPO))
         return 0
