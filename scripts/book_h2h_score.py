@@ -55,39 +55,66 @@ PHASE_SEGMENTS = {
     "match": 3,
 }  # make_phases(): seed (2) is untimed
 TSC_RESIDUAL_MAX = 0.002
-NIVCSW_PASS_CAP = 50  # involuntary switches in one wall pass above which the pass is "hit"
+# A wall pass is "hit" when it was preempted more than NIVCSW_RATE_CAP times per second of
+# its own wall time (a rate: a long pass collects switches from its length alone; the blind
+# dry run's Liquibook flow passes had about 124 each).
+NIVCSW_RATE_CAP = 200.0
 NIVCSW_HIT_MAX = 4  # hit passes allowed per stream per arm (of 4 processes x 5 passes)
 EXPECTED_OPS = {  # ops per timed pass, from the blind dry run (stream shape, not timing)
-    "bx": None,
-    "flow": None,
+    "bx": 4_839_295,
+    "flow": 1_012_310,
     "phases": 450_000,
     "ptlike": 1_000_000,
 }
 
-# Claims (DRAFT until the prediction is pushed; the prediction's numbers are these).
+# Claims. Each is a ratio ours / Liquibook from one job. "lo": one-sided, held when the
+# ratio and each order group's ratio are >= lo. "two_sided": held when the ratio and each
+# group's ratio lie in [lo, hi]. "band" on a one-sided claim is a second, narrower range,
+# reported as in_band and never part of "held". Probabilities are the prediction's.
 CLAIMS = {
-    "1_bx_blended": {"stream": "bx", "fig": "blended", "lo": 1.5, "band": (1.5, 6.0)},
+    # BX day blended: a near-tie expected (shallow books, Liquibook's find walks 1.9 orders).
+    "1_bx_blended": {"stream": "bx", "fig": "blended", "kind": "two_sided", "lo": 0.6, "hi": 1.6},
+    # Synthetic flow, a deep-book stress case (about 20k orders a side, the walk 879 orders).
     "2_flow_blended": {
         "stream": "flow",
         "fig": "blended",
-        "lo": 3.0,
-        "band": (3.0, 30.0),
+        "kind": "lo",
+        "lo": 10.0,
+        "band": (30.0, 300.0),
     },
-    "3a_phase_add": {"stream": "phases", "fig": "phase_add", "lo": 2.0, "band": None},
-    "3b_phase_cancel": {
+    "3a_phase_cancel": {
         "stream": "phases",
         "fig": "phase_cancel",
+        "kind": "lo",
         "lo": 5.0,
-        "band": None,
+        "band": (8.0, 60.0),
     },
-    "3c_phase_match": {
-        "stream": "phases",
-        "fig": "phase_match",
-        "lo": 1.5,
-        "band": None,
+    "3b_phase_add": {"stream": "phases", "fig": "phase_add", "kind": "lo", "lo": 1.5},
+    "3c_phase_match": {"stream": "phases", "fig": "phase_match", "kind": "lo", "lo": 1.0},
+    # BX ops/s per op type, from the per-op passes (stamp cost taken out): two-sided each.
+    "4a_bx_add": {
+        "stream": "bx",
+        "fig": ("class_rate", "add"),
+        "kind": "two_sided",
+        "lo": 0.5,
+        "hi": 2.0,
+    },
+    "4b_bx_cancel": {
+        "stream": "bx",
+        "fig": ("class_rate", "cancel"),
+        "kind": "two_sided",
+        "lo": 0.5,
+        "hi": 2.0,
+    },
+    "4c_bx_match": {
+        "stream": "bx",
+        "fig": ("class_rate", "match"),
+        "kind": "two_sided",
+        "lo": 0.5,
+        "hi": 2.0,
     },
 }
-PRIMARY = "1_bx_blended"
+PRIMARY = "1_bx_blended"  # the real day, two-sided (Control, 2026-12-30)
 
 
 # ---------------------------------------------------------------- rounding against us
@@ -200,11 +227,12 @@ def void_reasons(D: dict, commit: str) -> list[str]:
                 for i, a in enumerate(ORDER)
                 if a == arm
                 for w in (time_file(D, s, i) or {}).get("wall", [])
-                if w.get("rusage", {}).get("nivcsw", 0) > NIVCSW_PASS_CAP
+                if w.get("ns")
+                and w.get("rusage", {}).get("nivcsw", 0) * 1e9 / w["ns"] > NIVCSW_RATE_CAP
             )
             if hit > NIVCSW_HIT_MAX:
                 r.append(
-                    f"{hit} wall passes over {NIVCSW_PASS_CAP} involuntary switches: {s} {arm}"
+                    f"{hit} wall passes over {NIVCSW_RATE_CAP:g} involuntary switches/s: {s} {arm}"
                 )
     if len(builds) > 1:
         r.append("compiler flags differ between processes")
@@ -227,11 +255,19 @@ def proc_phase_rate(t: dict, seg: str) -> float | None:
 
 
 def proc_class_rate(t: dict, c: str) -> float | None:
+    """Ops/s of one class from the per-op passes: n over the class's summed time, less the
+    two stamps' own cost per op (the median of 1M empty stamp pairs, stamp_overhead_ticks)."""
+    tpn = t.get("tsc", {}).get("ticks_per_ns")
+    over = t.get("stamp_overhead_ticks")
+    if not tpn or over is None:
+        return None
     vals = []
     for lp in t.get("latency", []):
         q = lp["classes"].get(c, {})
         if q.get("n") and q.get("sum_ns"):
-            vals.append(q["n"] * 1e9 / q["sum_ns"])
+            net = q["sum_ns"] - q["n"] * over / tpn
+            if net > 0:
+                vals.append(q["n"] * 1e9 / net)
     return med(vals)
 
 
@@ -296,25 +332,53 @@ def figures(D: dict) -> dict:
 def claims(F: dict) -> dict:
     out = {}
     for name, c in CLAIMS.items():
-        e = F[c["stream"]][c["fig"]]
-        r = e["ratio"]
-        held = (
-            r is not None
-            and r >= c["lo"]
-            and all(g is not None and g >= c["lo"] for g in e["groups"].values())
-        )
-        band = None
-        if c["band"]:
-            band = r is not None and c["band"][0] <= r <= c["band"][1]
+        e = F[c["stream"]]
+        for k in c["fig"] if isinstance(c["fig"], tuple) else (c["fig"],):
+            e = e[k]
+        vals = [e["ratio"], *e["groups"].values()]
+        if any(v is None for v in vals):
+            held = False
+        elif c["kind"] == "two_sided":
+            held = all(c["lo"] <= v <= c["hi"] for v in vals)
+        else:
+            held = all(v >= c["lo"] for v in vals)
+        band = c.get("band")
+        in_band = None if band is None or e["ratio"] is None else band[0] <= e["ratio"] <= band[1]
         out[name] = {
-            "ratio": r,
+            "ratio": e["ratio"],
             "groups": e["groups"],
+            "kind": c["kind"],
             "lo": c["lo"],
+            "hi": c.get("hi"),
             "held": held,
-            "band": c["band"],
-            "in_band": band,
+            "band": band,
+            "in_band": in_band,
         }
     return out
+
+
+# Frozen README wording for the primary, by where the BX ratio (ours / Liquibook, unrounded)
+# lands against the band; the figure printed in it rounds against this repo.
+WORDING = {
+    "below": "Liquibook is faster than this repo's book on a real day (BX, 2019-12-30): "
+    "ours/Liquibook {r}",
+    "inside": "about as fast as Liquibook on a real day (BX, 2019-12-30): ours/Liquibook {r}",
+    "above": "faster than Liquibook on a real day (BX, 2019-12-30): ours/Liquibook {r}",
+}
+FLOW_LABEL = "deep-book stress case (synthetic flow, about 20,000 orders a side)"
+CLASS_BELOW = "Liquibook is faster on {op} on the real day"
+PREDICTION = REPO / "bench" / "predictions" / "2026-12-30-book-h2h.md"
+
+
+def wording(claim: dict) -> str | None:
+    r = claim["ratio"]
+    if r is None:
+        return None
+    case = "below" if r < claim["lo"] else "above" if r > claim["hi"] else "inside"
+    text = WORDING[case].format(r=against_us(r, "ratio"))
+    if not claim["held"] and case == "inside":
+        text += " (not inside the band in every order group)"
+    return text
 
 
 def score(D: dict, commit: str) -> dict:
@@ -326,6 +390,12 @@ def score(D: dict, commit: str) -> dict:
     res["figures"] = F
     res["claims"] = claims(F)
     res["primary_held"] = res["claims"][PRIMARY]["held"]
+    res["primary_wording"] = wording(res["claims"][PRIMARY])
+    res["class_wording"] = {}
+    for op, claim in (("add", "4a_bx_add"), ("cancel", "4b_bx_cancel"), ("match", "4c_bx_match")):
+        r = res["claims"][claim]["ratio"]
+        if r is not None and r < 1:
+            res["class_wording"][op] = CLASS_BELOW.format(op=op)
     return res
 
 
@@ -335,9 +405,10 @@ def text(res: dict) -> list[str]:
     lines = []
     for name, c in res["claims"].items():
         g = ", ".join(f"{k} {against_us(x, 'ratio')}" for k, x in c["groups"].items())
+        need = f"in [{c['lo']}, {c['hi']}]" if c["kind"] == "two_sided" else f">= {c['lo']}"
         lines.append(
             f"{name}: ours/Liquibook {against_us(c['ratio'], 'ratio')} ({g}); "
-            f"needs >= {c['lo']}: {'held' if c['held'] else 'NOT held'}"
+            f"needs {need}: {'held' if c['held'] else 'NOT held'}"
         )
     for s in STREAMS:
         f = res["figures"][s]
