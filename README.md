@@ -520,8 +520,8 @@ Input: `flow_1m_4sym.bin`, 1,000,000 messages over 4 symbol(s), **synthetic Pois
 
 | Book | Throughput (msgs/s) | Noise floor | mean | p50 | p99 | p99.9 | max | Trades/run | Replay identical |
 |---|---|---|---|---|---|---|---|---|---|
-| fast | 20,363,675 | ±1.5% (20,089,314 to 20,709,918) | 49 ns | 42 ns | 208 ns | 288 ns | 608.65 µs | 152,346 | yes (`bc404ce9c6a5`) |
-| map | 15,358,442 | ±1.0% (15,155,776 to 15,469,194) | 65 ns | 42 ns | 208 ns | 288 ns | 598.62 µs | 152,346 | yes (`bc404ce9c6a5`) |
+| fast | 20,363,675 | ±1.6% (20,089,314 to 20,709,918) | 50 ns | 42 ns | 208 ns | 288 ns | 608.65 µs | 152,346 | yes (`bc404ce9c6a5`) |
+| map | 15,358,442 | ±1.1% (15,155,776 to 15,469,193) | 66 ns | 42 ns | 208 ns | 288 ns | 598.63 µs | 152,346 | yes (`bc404ce9c6a5`) |
 
 Mean is total run time divided by messages (no per-message timer). The percentiles are `steady_clock` around each `apply()` call in the same process, from separate runs so the timer does not slow the throughput loop. \* The clock ticks every 41 ns on this machine, so a p50 at or below one tick means the median message is faster than the clock can resolve; p99 and above are well over one tick and are real. Histogram resolution is 6.25% (16 sub-buckets per power of two). The max is scheduler preemption: macOS, no core isolation.
 <!-- bench:end -->
@@ -544,8 +544,8 @@ Input `flow_1m_4sym.bin` (1,000,000 messages per shard), fast book, 5 runs per s
 | 2 | 32,374,748 | 76% | 16,187,374 | 16,345,311 | ±1.1% |
 | 4 | 43,414,124 | 51% | 10,853,531 | 10,932,327 | ±3.9% |
 | 6 | 49,621,260 | 39% | 8,270,210 | 8,499,357 | ±5.3% |
-| 8 | 54,165,008 | 32% | 6,770,626 | 7,002,405 | ±6.6% |
-| 10 | 56,839,620 | 27% | 5,683,962 | 6,737,680 | ±39.6% |
+| 8 | 54,165,008 | 31% | 6,770,626 | 7,002,405 | ±6.6% |
+| 10 | 56,839,620 | 26% | 5,683,962 | 6,737,680 | ±39.6% |
 <!-- scale:end -->
 
 Scaling is sublinear on this machine: two shards already lose about a quarter,
@@ -635,8 +635,8 @@ Measured 2026-12-04 at commit `aa1c7e3` on Apple M4 (10 cores), macOS-27.2.1-arm
 
 | Server | Shards | Offered (msgs/s) | Achieved | RTT p50 | RTT p99 | RTT p99.9 | RTT max | Response p99 | Errors | Rejects | Shard logs reproduced by replay |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| matching engine | 3 | 150,000 | 146,529 | 3538.94 µs | 125829.12 µs | 192937.98 µs | 294462.71 µs | 301989.89 µs | 0 | 0 | 9/9 |
-| echo (gRPC only, no matching) | 3 | 150,000 | 146,925 | 2097.15 µs | 104857.60 µs | 142606.34 µs | 315709.29 µs | 301989.89 µs | 0 | 0 | n/a |
+| matching engine | 3 | 150,000 | 146,529 | 3538.95 µs | 125829.12 µs | 192937.99 µs | 294462.71 µs | 301989.89 µs | 0 | 0 | 9/9 |
+| echo (gRPC only, no matching) | 3 | 150,000 | 146,924 | 2097.16 µs | 104857.60 µs | 142606.34 µs | 315709.30 µs | 301989.89 µs | 0 | 0 | n/a |
 
 The echo row is the same server with `--echo`: the request is acknowledged without touching the engine or the logs, so it is the cost of gRPC, TCP loopback and the client threads alone. The difference between the rows is what matching plus the mutex plus the log append cost end to end.
 <!-- e2e:end -->
@@ -1397,10 +1397,10 @@ the daily budget on every advertiser-day.
 <!-- pacing:start -->
 | Advertisers | Seed | Days x auctions | Interval | Advertiser-days within 1% | Worst | Mean abs | Overspent | Load |
 |---|---|---|---|---|---|---|---|---|
-| 100 | 3 | 7 x 1,000,000 | 1000 | 700/700 (100%) | 0.46% | 0.03% | 0 | 3.5 |
-| 20 | 1 | 7 x 1,000,000 | 1000 | 140/140 (100%) | 0.05% | 0.01% | 0 | 3.9 |
+| 100 | 3 | 7 x 1,000,000 | 1000 | 700/700 (100%) | 0.47% | 0.03% | 0 | 3.5 |
+| 20 | 1 | 7 x 1,000,000 | 1000 | 140/140 (100%) | 0.06% | 0.01% | 0 | 3.9 |
 | 20 | 2 | 7 x 1,000,000 | 1000 | 140/140 (100%) | 0.19% | 0.01% | 0 | 3.8 |
-| 20 | 3 | 7 x 1,000,000 | 1000 | 140/140 (100%) | 0.08% | 0.01% | 0 | 3.9 |
+| 20 | 3 | 7 x 1,000,000 | 1000 | 140/140 (100%) | 0.08% | 0.02% | 0 | 3.9 |
 <!-- pacing:end -->
 
 An earlier bang-bang controller (fixed nudges of the bid multiplier) missed
@@ -1439,10 +1439,10 @@ Exchange over gRPC: one `auction_server`, `auction_loadgen` with 64 synchronous 
 | Bidders | Offered/s | Achieved/s | RTT p50 | RTT p99 | Response p99 | Bidder timeouts | Errors | Log replay |
 |---|---:|---:|---:|---:|---:|---:|---:|---|
 | 8 in process | 5,000 | 5,002 | 1376 µs | 2883 µs | 6815 µs | 0 | 0 | identical |
-| 8 in process | 20,000 | 20,001 | 1179 µs | 2752 µs | 4718 µs | 0 | 0 | identical |
-| 8 in process | 50,000 | 49,996 | 950 µs | 1703 µs | 29360 µs | 0 | 0 | identical |
-| 4 bidder_sim over gRPC | 2,000 | 1,999 | 2752 µs | 7340 µs | 14155 µs | 0 | 0 | identical |
-| 4 bidder_sim over gRPC | 10,000 | 9,998 | 2621 µs | 4194 µs | 5242 µs | 0 | 0 | identical |
+| 8 in process | 20,000 | 20,000 | 1179 µs | 2752 µs | 4718 µs | 0 | 0 | identical |
+| 8 in process | 50,000 | 49,995 | 950 µs | 1703 µs | 29360 µs | 0 | 0 | identical |
+| 4 bidder_sim over gRPC | 2,000 | 1,998 | 2752 µs | 7340 µs | 14155 µs | 0 | 0 | identical |
+| 4 bidder_sim over gRPC | 10,000 | 9,997 | 2621 µs | 4194 µs | 5242 µs | 0 | 0 | identical |
 <!-- auction:end -->
 
 Load schedule of the gRPC rows above: `auction_loadgen` ran its default `--schedule burst`,

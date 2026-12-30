@@ -44,6 +44,7 @@ from pathlib import Path
 
 from exchange_tools.bench import git_commit, machine_info
 from exchange_tools.e2e import start_shards, stop_shards, wait_port
+from exchange_tools.rounding import fmt
 
 REPO = Path(__file__).resolve().parents[2]
 TARGET_P99_US = 2000.0
@@ -51,7 +52,8 @@ TARGET_SUBSCRIBERS = 1000
 
 
 def fmt_us(x: float) -> str:
-    return f"{x:,.0f} µs" if x >= 100 else f"{x:.1f} µs"
+    """A delivery latency, rounded up (exchange_tools.rounding)."""
+    return f"{fmt(x, 0, 'low', grouping=True)} µs" if x >= 100 else f"{fmt(x, 1, 'low')} µs"
 
 
 def parse_proc_pid_stat(text: str) -> tuple[int, int]:
@@ -310,7 +312,9 @@ def highest_rate_meeting_target(summary: list[dict], subscribers: int) -> dict:
 def sent(s: dict) -> str:
     """Achieved order rate range of a summary row (absent in results before 2026-12-10)."""
     a = s.get("achieved_rate")
-    return f"{a[0]:,.0f} to {a[1]:,.0f}" if a else ""
+    if not a:
+        return ""
+    return f"{fmt(a[0], 0, 'high', grouping=True)} to {fmt(a[1], 0, 'high', grouping=True)}"
 
 
 def target(s: dict) -> str:

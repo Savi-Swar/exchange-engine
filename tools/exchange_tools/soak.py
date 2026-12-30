@@ -44,6 +44,7 @@ from exchange_sdk.wire import MSG, NEW, REPLACE
 
 from exchange_tools.bench import git_commit, machine_info, sha256
 from exchange_tools.e2e import check_logs, shard_ports, start_shards, stop_shards
+from exchange_tools.rounding import fmt
 
 REPO = Path(__file__).resolve().parents[2]
 PROGRESS = re.compile(r"progress (\d+) s: sent (\d+), accepted (\d+), rejects (\d+), errors (\d+)")
@@ -186,7 +187,8 @@ def markdown(d: dict) -> str:
     last = [x for x in tl[-1]["rss_mb"] if x is not None] if tl else []
     hours = d["seconds"] / 3600
     lines = [
-        f"Run `{d['_file']}`: {d['shards']} shards, {hours:.1f} hours at {d['offered_rate']:,} "
+        f"Run `{d['_file']}`: {d['shards']} shards, {fmt(hours, 1, 'none')} hours at "
+        f"{d['offered_rate']:,} "
         f"orders/s offered, commit `{d['commit'][:7]}`, "
         f"load average {m.get('load_avg_1m')} at start.",
         "",
@@ -198,12 +200,13 @@ def markdown(d: dict) -> str:
         f"{abs(c['client_ok'] - c['logged'])} |",
         f"| client errors (outcome unknown) | {c['client_errors']} |",
         f"| shard logs reproduced by replay | {c['reproduced']}/{d['shards']} |",
-        f"| achieved rate | {d['achieved_rate']:,.0f} orders/s |",
+        f"| achieved rate | {fmt(d['achieved_rate'], 0, 'high', grouping=True)} orders/s |",
     ]
     if first and last:
         lines.append(
-            f"| shard resident memory, first sample to last (max shard) | {max(first):,.0f} MB "
-            f"to {max(last):,.0f} MB |"
+            f"| shard resident memory, first sample to last (max shard) | "
+            f"{fmt(max(first), 0, 'low', grouping=True)} MB "
+            f"to {fmt(max(last), 0, 'low', grouping=True)} MB |"
         )
     return "\n".join(lines)
 

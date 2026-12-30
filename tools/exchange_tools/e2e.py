@@ -27,6 +27,7 @@ from pathlib import Path
 from exchange_sdk.ports import free_port
 
 from exchange_tools.bench import fmt_ns, git_commit, machine_info, sha256
+from exchange_tools.rounding import fmt
 
 
 def wait_port(port: int, timeout: float = 10.0) -> None:
@@ -214,8 +215,8 @@ def row(label: str, result: dict, s: dict) -> str:
     cells = [
         label,
         str(result["shards"]),
-        f"{result['rate']:,.0f}",
-        f"{s['achieved_rate_median']:,.0f}",
+        fmt(result["rate"], 0, "none", grouping=True),  # offered: a config value
+        fmt(s["achieved_rate_median"], 0, "high", grouping=True),  # echo too: our own server
         fmt_ns(s["rtt_p50_ns"]),
         fmt_ns(s["rtt_p99_ns"]),
         fmt_ns(s["rtt_p999_ns"]),

@@ -24,6 +24,8 @@ from pathlib import Path
 
 from exchange_sdk.machine import machine_state
 
+from exchange_tools.rounding import fmt
+
 
 def sh(cmd: list[str]) -> str:
     return subprocess.run(cmd, check=True, capture_output=True, text=True).stdout.strip()
@@ -153,8 +155,11 @@ def combine(invs: list[dict]) -> dict:
     return s
 
 
-def fmt_ns(ns: float) -> str:
-    return f"{ns / 1000:.2f} µs" if ns >= 1000 else f"{ns:.0f} ns"
+def fmt_ns(ns: float, favourable: str = "low") -> str:
+    """A latency, rounded up (low) unless it is a baseline's (exchange_tools.rounding)."""
+    if ns >= 1000:
+        return f"{fmt(ns / 1000, 2, favourable)} µs"
+    return f"{fmt(ns, 0, favourable)} ns"
 
 
 def markdown(result: dict) -> str:
@@ -193,7 +198,7 @@ def markdown(result: dict) -> str:
     if pcs:
         how += (
             " Every timed run reported the share of its CPU time spent on performance "
-            f"cores; the lowest was {min(pcs):.0%}."
+            f"cores; the lowest was {fmt(100 * min(pcs), 0, 'none')}%."
         )
     lines = [
         f"Measured {result['timestamp_utc'][:10]} at commit `{result['commit']}` on {hw}. "
@@ -219,13 +224,14 @@ def markdown(result: dict) -> str:
         else:
             lat = ["-"] * 4
         floor = (
-            f"±{s['msgs_per_sec_spread_pct'] / 2:.1f}% "
-            f"({s['msgs_per_sec_min']:,.0f} to {s['msgs_per_sec_max']:,.0f})"
+            f"±{fmt(s['msgs_per_sec_spread_pct'] / 2, 1, 'low')}% "
+            f"({fmt(s['msgs_per_sec_min'], 0, 'high', grouping=True)} to "
+            f"{fmt(s['msgs_per_sec_max'], 0, 'high', grouping=True)})"
         )
         ident = f"{'yes' if det['identical'] else 'NO'} (`{det['sha256'][:12]}`)"
         cells = [
             book,
-            f"{s['msgs_per_sec_median']:,.0f}",
+            fmt(s["msgs_per_sec_median"], 0, "high", grouping=True),
             floor,
             mean,
             *lat,

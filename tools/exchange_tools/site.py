@@ -26,6 +26,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+from exchange_tools.rounding import fmt, rounded
+
 try:
     from exchange_sdk.leaderboard import render_html as render_leaderboard
 except ImportError:  # the SDK is an editable dependency; keep the site buildable without it
@@ -44,16 +46,24 @@ def esc(x: object) -> str:
     return html.escape(str(x))
 
 
-def fmt_int(x: float) -> str:
-    return f"{int(round(x)):,}"
+def fmt_int(x: float, favourable: str | None = None) -> str:
+    """A whole number with thousands separators. A value that is not already whole is a
+    rounded measurement, so it needs the direction that is unfavourable to the engine
+    (exchange_tools.rounding): high for rates, low for costs, none for config values."""
+    if float(x).is_integer():
+        return f"{int(x):,}"
+    if favourable is None:
+        raise ValueError(f"fmt_int({x!r}) rounds: give favourable high, low, small or none")
+    return fmt(x, 0, favourable, grouping=True)
 
 
-def fmt_ns(ns: float) -> str:
+def fmt_ns(ns: float, favourable: str = "low") -> str:
+    """A latency in ns, µs or ms, rounded up (low) unless it is a baseline's."""
     if ns < 1_000:
-        return f"{ns:.0f} ns"
+        return f"{fmt(ns, 0, favourable)} ns"
     if ns < 1_000_000:
-        return f"{ns / 1_000:.1f} µs"
-    return f"{ns / 1_000_000:.2f} ms"
+        return f"{fmt(ns / 1_000, 1, favourable)} µs"
+    return f"{fmt(ns / 1_000_000, 2, favourable)} ms"
 
 
 # Roadmap failover target (ms) the chaos section reports against.
@@ -229,7 +239,7 @@ def load_flag(load: float | None, cores: int | None) -> str:
     cores = cores or 10
     cls = "flag" if load > cores else "ok"
     note = " (above the core count: a lower bound, not a benchmark)" if load > cores else ""
-    return f'<span class="{cls}">load {load:.1f}{note}</span>'
+    return f'<span class="{cls}">load {fmt(load, 1, "none")}{note}</span>'
 
 
 def section_bench(results: Path) -> str:
@@ -241,8 +251,8 @@ def section_bench(results: Path) -> str:
     for book, b in d["books"].items():
         det = d.get("determinism", {}).get(book, {})
         rows.append(
-            f"<tr><td>{esc(book)}</td><td>{fmt_int(b['msgs_per_sec_median'])}</td>"
-            f"<td>±{b['msgs_per_sec_spread_pct'] / 2:.1f}%</td><td>{fmt_ns(b.get('p50_ns_median', 0))}</td>"
+            f"<tr><td>{esc(book)}</td><td>{fmt_int(b['msgs_per_sec_median'], 'high')}</td>"
+            f"<td>±{fmt(b['msgs_per_sec_spread_pct'] / 2, 1, 'low')}%</td><td>{fmt_ns(b.get('p50_ns_median', 0))}</td>"
             f"<td>{fmt_ns(b.get('p99_ns_median', 0))}</td><td>{fmt_ns(b.get('p999_ns_median', 0))}</td>"
             f"<td>{'yes' if det.get('identical') else 'no'}</td></tr>"
         )
@@ -283,7 +293,7 @@ def e2e_rows_html(d: dict) -> str:
         void = f"<td>{'voided' if r.get('void') else 'kept'}</td>" if has_void else ""
         trs.append(
             f"<tr><td>{esc(r['client'])}</td><td>{esc(r['arm'])}</td><td>{r.get('block', r['run'])}</td>"
-            f"<td>{fmt_int(lg['achieved_rate'])}</td><td>{fmt_ns(lg['rtt']['p99_ns'])}</td>{resp}"
+            f"<td>{fmt_int(lg['achieved_rate'], 'high')}</td><td>{fmt_ns(lg['rtt']['p99_ns'])}</td>{resp}"
             f"<td>{lg['errors']}</td><td>{logs_s}</td>{void}</tr>"
         )
     sc = d.get("scored") or {}
@@ -306,7 +316,7 @@ def e2e_rows_html(d: dict) -> str:
     return (
         f'<p class="meta">{esc(when(d))}, commit <code>{esc(str(d.get("commit", ""))[:7])}</code>, '
         f"{esc(d.get('cpu_model', ''))}. {d['shards']} shards and the gRPC load generator on one "
-        f"machine over loopback, {fmt_int(d['rate'])} orders/s offered in total ({esc(d.get('mode', ''))} mode), "
+        f"machine over loopback, {fmt_int(d['rate'], 'none')} orders/s offered in total ({esc(d.get('mode', ''))} mode), "
         f"input {esc(d.get('input', ''))}. Clients: {clients}. The echo arm answers without matching. "
         f"Latencies are the load generator's histogram buckets.{pred} Source {src(d, 'e2e-grpc')}.</p>"
         "<table><tr><th>Client</th><th>Arm</th><th>Block</th><th>Achieved/s</th><th>RTT p99</th>"
@@ -324,14 +334,14 @@ def e2e_summary_html(d: dict) -> str:
     m = d.get("machine", {})
     s = d["summary"]
     rows = [
-        f"<tr><td>{d.get('shards')} shard(s), {esc(d.get('mode', ''))}</td><td>{fmt_int(d.get('rate', 0))}</td>"
-        f"<td>{fmt_int(s['achieved_rate_median'])}</td><td>{fmt_ns(s['rtt_p50_ns'])}</td><td>{fmt_ns(s['rtt_p99_ns'])}</td>"
+        f"<tr><td>{d.get('shards')} shard(s), {esc(d.get('mode', ''))}</td><td>{fmt_int(d.get('rate', 0), 'none')}</td>"
+        f"<td>{fmt_int(s['achieved_rate_median'], 'high')}</td><td>{fmt_ns(s['rtt_p50_ns'])}</td><td>{fmt_ns(s['rtt_p99_ns'])}</td>"
         f"<td>{fmt_ns(s['rtt_p999_ns'])}</td><td>{s['errors']}</td><td>{s['logs_reproduced']}/{s['logs_total']}</td></tr>"
     ]
     e = d.get("echo_summary")
     if e:
         rows.append(
-            f"<tr><td>echo reference (no matching)</td><td>{fmt_int(d.get('rate', 0))}</td><td>{fmt_int(e['achieved_rate_median'])}</td>"
+            f"<tr><td>echo reference (no matching)</td><td>{fmt_int(d.get('rate', 0), 'none')}</td><td>{fmt_int(e['achieved_rate_median'], 'high')}</td>"
             f"<td>{fmt_ns(e['rtt_p50_ns'])}</td><td>{fmt_ns(e['rtt_p99_ns'])}</td><td>{fmt_ns(e['rtt_p999_ns'])}</td><td>{e['errors']}</td><td>n/a</td></tr>"
         )
     return (
@@ -368,11 +378,12 @@ def chaos_stats(d: dict) -> tuple[dict, str, dict]:
     ms.sort()
     stats = {"n": len(ms), "min": None, "median": None, "p90": None, "max": None}
     if ms:
+        up = lambda v, d: float(rounded(v, d, "low"))  # noqa: E731  failover time: round up
         stats.update(
-            min=round(ms[0], 1),
-            median=round(statistics.median(ms), 2),  # mean of two middles: keep .05
-            p90=round(ms[int(0.9 * (len(ms) - 1))], 1),
-            max=round(ms[-1], 1),
+            min=up(ms[0], 1),
+            median=up(statistics.median(ms), 2),  # mean of two middles: keep .05
+            p90=up(ms[int(0.9 * (len(ms) - 1))], 1),
+            max=up(ms[-1], 1),
         )
     terms = [x for x in fos if x.get("term_after") is not None]
     extra = d.get("extra_elections") or {
@@ -541,9 +552,9 @@ def section_pacing(results: Path) -> str:
     for d in runs:
         rows.append(
             f"<tr><td>{d['advertisers']}</td><td>{d['seed']}</td><td>{d['days']} × {fmt_int(d['per_day'])}</td>"
-            f"<td>{d['within_1pct']}/{d['total']} ({100 * d['within_1pct'] / d['total']:.0f}%)</td>"
-            f"<td>{100 * d['worst_dev']:.2f}%</td><td>{100 * d['mean_abs_dev']:.2f}%</td><td>{d['overspent']}</td>"
-            f"<td>{d['load_avg'][0]:.1f}</td></tr>"
+            f"<td>{d['within_1pct']}/{d['total']} ({fmt(100 * d['within_1pct'] / d['total'], 0, 'high')}%)</td>"
+            f"<td>{fmt(100 * d['worst_dev'], 2, 'small')}%</td><td>{fmt(100 * d['mean_abs_dev'], 2, 'low')}%</td><td>{d['overspent']}</td>"
+            f"<td>{fmt(d['load_avg'][0], 1, 'none')}</td></tr>"
         )
     return (
         '<p class="meta">7-day simulation of the auction core: intraday value curve, lognormal private values, '
@@ -651,7 +662,7 @@ def auction_1m_html(d: dict) -> str:
         trs.append(
             f"<tr><td><code>{esc(r['run'])}</code></td><td>{esc(r['cpu_model'])}</td>"
             f"<td>{fmt_int(int(offered[0])) if offered else ''}</td>"
-            f"<td>{' / '.join(fmt_int(v) for v in agg)}</td>"
+            f"<td>{' / '.join(fmt_int(v, 'high') for v in agg)}</td>"
             f"<td>{' / '.join(str(v) for v in c['3']['server_us'])}</td><td>{c['3']['ratio_to_grpc']}</td>"
             f"<td>{sum(bool(v.get('holds')) for v in c.values())} of {len(c)}</td></tr>"
         )
@@ -675,8 +686,8 @@ def auction_ceiling_html(d: dict) -> str:
         g = sm.get("grpc") or {}
         trs.append(
             f"<tr><td><code>{esc(r['run'])}</code></td><td>{esc(sm['cpu_model'])}</td>"
-            f"<td>{fmt_int(inp['one_process_per_s']) if inp.get('one_process_per_s') else 'not measured'}</td>"
-            f"<td>{fmt_int(g['ceiling_per_s']) if g.get('ceiling_per_s') else 'not measured'}</td>"
+            f"<td>{fmt_int(inp['one_process_per_s'], 'high') if inp.get('one_process_per_s') else 'not measured'}</td>"
+            f"<td>{fmt_int(g['ceiling_per_s'], 'high') if g.get('ceiling_per_s') else 'not measured'}</td>"
             f"<td>{g['server_cpu_us_per_auction'] if g.get('server_cpu_us_per_auction') else 'not measured'}</td></tr>"
         )
     return (
@@ -699,7 +710,8 @@ def auction_callback_html(d: dict) -> str:
         ratios = list(r["summary"]["score"]["ceiling_ratio_per_pair"].values())
         trs.append(
             f"<tr><td><code>{esc(r['run'])}</code></td><td>{esc(r['cpu_model'])}</td>"
-            f"<td>{fmt_int(min(base))} to {fmt_int(max(base))}</td><td>{fmt_int(min(change))} to {fmt_int(max(change))}</td>"
+            f"<td>{fmt_int(min(base), 'low')} to {fmt_int(max(base), 'low')}</td>"
+            f"<td>{fmt_int(min(change), 'high')} to {fmt_int(max(change), 'high')}</td>"
             f"<td>{min(ratios)} to {max(ratios)}</td></tr>"
         )
     return (
@@ -741,7 +753,7 @@ def scale_svg(rows: list[dict]) -> str:
         f'<line x1="{x(zero)}" y1="{y(zero)}" x2="{x(pmax)}" y2="{y(pmax * one)}" '
         f'stroke="#bbb" stroke-dasharray="{dash}"/>'
         f'<polyline points="{pts}" fill="none" stroke="#246"/>{dots}{ticks}'
-        f'<text x="{pad}" y="{pad / 2}">{top:.0f}M msgs/s</text>'
+        f'<text x="{pad}" y="{pad / 2}">{fmt(top, 0, "none")}M msgs/s</text>'  # axis top, not a figure
         f'<text x="{w / 2}" y="{h - pad / 8}" text-anchor="middle">shards</text></svg>'
     )
 
@@ -753,8 +765,8 @@ def section_scale(results: Path) -> str:
     m = d["machine"]
     one = d["rows"][0]["aggregate_msgs_per_sec"] / d["rows"][0]["shards"]
     rows = "".join(
-        f"<tr><td>{r['shards']}</td><td>{fmt_int(r['aggregate_msgs_per_sec'])}</td>"
-        f"<td>{100 * r['aggregate_msgs_per_sec'] / (r['shards'] * one):.0f}%</td></tr>"
+        f"<tr><td>{r['shards']}</td><td>{fmt_int(r['aggregate_msgs_per_sec'], 'high')}</td>"
+        f"<td>{fmt(100 * r['aggregate_msgs_per_sec'] / (r['shards'] * one), 0, 'high')}%</td></tr>"
         for r in d["rows"]
     )
     return (
@@ -793,7 +805,7 @@ def runners_svg(series: list[tuple[str, str, list[tuple[int, float]]]], nmax: in
     return (
         f'<svg viewBox="{zero} {zero} {w} {h}" role="img" aria-label="throughput by shard count, one per runner">'
         f"{marks}{ticks}{legend}"
-        f'<text x="{pad}" y="{pad / 2}">{vmax / 1e6:.0f}M msgs/s</text>'
+        f'<text x="{pad}" y="{pad / 2}">{fmt(vmax / 1e6, 0, "none")}M msgs/s</text>'  # axis top
         f'<text x="{w / 2}" y="{h - pad / 8}" text-anchor="middle">shards (one per runner)</text></svg>'
     )
 
@@ -822,8 +834,8 @@ def section_runners(results: Path) -> str:
     worst = min(d["cell_ratios"], key=lambda r: r["ratio"] or 0)
     rows = "".join(
         f"<tr><td>{p['n']}</td>"
-        f"<td>{' / '.join(fmt_int(v) for v in p['aggregate_rate'] if v)}</td>"
-        f"<td>{' / '.join(fmt_int(v) for v in p['sum_of_cell_rates'])}</td>"
+        f"<td>{' / '.join(fmt_int(v, 'high') for v in p['aggregate_rate'] if v)}</td>"
+        f"<td>{' / '.join(fmt_int(v, 'high') for v in p['sum_of_cell_rates'])}</td>"
         f"<td>{esc(', '.join(sorted(set(m.replace(' Processor', '') for m in p['cpu_models']))))}</td></tr>"
         for p in d["per_n"]
     )

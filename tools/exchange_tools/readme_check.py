@@ -42,7 +42,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from exchange_tools import auction_bench, bench, e2e, mdfanout, scale, soak, zones
-from exchange_tools.rounding import DIRECTIONS, is_exact, rounded, scaled
+from exchange_tools.rounding import DIRECTIONS, fmt, is_exact, rounded, scaled
 from exchange_tools.site import chaos_stats, fmt_int, load_all
 
 REPO = Path(__file__).resolve().parents[2]
@@ -109,7 +109,7 @@ def chaos_block(d: dict) -> str:
             "That was the harness, not the cluster: it counted an acknowledgment the old "
             "leader sent for an order it had committed just before the SIGKILL landed. "
             "They are left out above; with them the median would read "
-            f"{round(statistics.median(raw), 2)} ms. The harness now measures from the kill "
+            f"{fmt(statistics.median(raw), 2, 'low')} ms. The harness now measures from the kill "
             "to the first success of a call that started after it.",
         ]
     if terms and extra["between_kills"] == 0 and extra["within_failovers"] == 0:
@@ -146,8 +146,9 @@ def pacing_block(runs: list[dict]) -> str:
         rows.append(
             f"| {d['advertisers']} | {d['seed']} | {d['days']} x {fmt_int(d['per_day'])} "
             f"| {d['interval']} | {d['within_1pct']}/{d['total']} "
-            f"({100 * d['within_1pct'] / d['total']:.0f}%) | {100 * d['worst_dev']:.2f}% "
-            f"| {100 * d['mean_abs_dev']:.2f}% | {d['overspent']} | {d['load_avg'][0]:.1f} |"
+            f"({fmt(100 * d['within_1pct'] / d['total'], 0, 'high')}%) "
+            f"| {fmt(100 * d['worst_dev'], 2, 'small')}% | {fmt(100 * d['mean_abs_dev'], 2, 'low')}% "
+            f"| {d['overspent']} | {fmt(d['load_avg'][0], 1, 'none')} |"
         )
     return "\n".join(rows)
 

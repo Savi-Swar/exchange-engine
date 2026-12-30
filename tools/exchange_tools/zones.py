@@ -8,9 +8,12 @@ reproduce exactly from the seed; they do not depend on the machine.
 
 from __future__ import annotations
 
+from exchange_tools import rounding
+
 
 def fmt(x: float) -> str:
-    return f"{x:.1f}"
+    """A simulated failover time in ms, rounded up (exchange_tools.rounding)."""
+    return rounding.fmt(x, 1, "low")
 
 
 def markdown(d: dict) -> str:
@@ -34,6 +37,7 @@ def markdown(d: dict) -> str:
         under_s = f"{under:,} of {f['n']:,}" if under is not None else "n/a"
         lines.append(
             f"| {r['layout']} | {fmt(f['p50'])} / {fmt(f['p99'])} / {fmt(f['max'])} ms | {under_s} "
-            f"| {c['p50']:.2f} / {c['p99']:.2f} ms | {r['extra_elections']} | {r['violations']} |"
+            f"| {rounding.fmt(c['p50'], 2, 'low')} / {rounding.fmt(c['p99'], 2, 'low')} ms "
+            f"| {r['extra_elections']} | {r['violations']} |"
         )
     return "\n".join(lines)

@@ -41,7 +41,8 @@ def test_markdown_reports_the_gap_between_answered_and_logged():
     assert "3 shards, 24.0 hours at 2,000 orders/s offered, commit `abcdef0`" in md
     assert "| dropped (answered but not logged) or duplicated (logged twice) | 0 |" in md
     assert "| shard logs reproduced by replay | 3/3 |" in md
-    assert "| 42 MB to 55 MB |" in md
+    assert "| 42 MB to 56 MB |" in md  # memory rounds up (41.5, 55.4)
+    assert "| achieved rate | 1,999 orders/s |" in md  # 1,999.6, rounded down
     assert "or duplicated (logged twice) | 5 |" in markdown(result(172_800_005))
 
 
