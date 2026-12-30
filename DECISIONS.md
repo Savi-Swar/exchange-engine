@@ -939,11 +939,16 @@ printed as one. Nothing is built or fetched yet.
     0.5072 less 0.7396), and the front order filled more often (0.4683 of placements
     against 0.2842), so the two effects nearly cancel in QV.
   - Moallemi and Yuan's values include a rebate. Their text sets the liquidity premium to
-    the half-spread plus a 0.3-tick Nasdaq rebate, 0.8 ticks, and their Table 3 values match
-    fill probability times (0.8 less adverse selection): 0.60 × 0.23 = 0.138 against the
-    0.14 printed for their first stock (the paper as posted on the first author's site, read
-    2026-12-30). D28 did not take the rebate, so the two scored studies measured a
-    rebate-free quantity.
+    the half-spread plus a 0.3-tick Nasdaq rebate, 0.8 ticks. In their Table 3 the model's
+    order value equals fill probability times (0.8 less adverse selection) to the printed
+    rounding in all 9 rows. The simulation columns do in 6 of the 9 (0.60 × 0.23 = 0.138
+    against the 0.14 printed for the first stock) and not in three (0.173 against 0.15,
+    0.146 against 0.09, 0.101 against 0.08). The reading stands on the size of the term,
+    not on an exact match: with a premium of 0.5 every product would be lower by 0.3 times
+    the fill probability, 0.16 to 0.20 ticks, and negative in all 9 rows of both pairs of
+    columns, where 8 of the 9 printed order values are positive (the paper as posted on
+    the first author's site, read 2026-12-30). D28 did not take the rebate, so the two
+    scored studies measured a rebate-free quantity.
   - With a credit of c ticks on every fill, QV net of the credit is QV plus c times the
     difference in fill rates: on the seen Nasdaq large-tick group, −0.0072 + c × 0.1841,
     which is +0.020 at c = 0.15 and +0.030 at c = 0.20. Its interval cannot be formed from
@@ -973,7 +978,11 @@ printed as one. Nothing is built or fetched yet.
     window). 2019-08-30 is the last trading day of August and the Friday before a holiday
     weekend. 2019-07-30 is the first day of a two-day Federal Reserve meeting; 2020-01-30 is
     the day after a statement. All five are days Nasdaq chose to publish, at or near a
-    month's end, not a random draw. The prediction cites the Federal Reserve's calendar.
+    month's end, not a random draw. Meeting dates are the Federal Reserve Board's own
+    (its historical-materials pages for 2019 and 2020, read 2026-12-30: July 30-31 and
+    October 29-30, 2019; January 28-29, 2020); a statement comes on a meeting's second
+    day, and the 14:00 release time is the Board's usual one, not checked per date.
+    Verifier 4 did not check these dates; the prediction cites the same pages.
   - **Integrity.** Nasdaq publishes no checksum for any of them: the listed `.md5sum`
     beside each answers 404 (2026-12-30, as D30 found). The check is D30's, one step
     stricter. For each file: the HEAD size, ETag and Last-Modified equal the table's (D30
@@ -991,8 +1000,14 @@ printed as one. Nothing is built or fetched yet.
     handler or the data: the day is not measured, the claim is undefined, the finding is
     printed, nothing is dispatched after it, and it is no reason to use a spare day. If
     two dispatches that passed size and CRC log different sha256s, or the same sha256 and
-    different figures, the run is not a fixed function of the file: the scorer refuses,
-    and the cause is found before anything is scored.
+    different figures, the run is not a fixed function of the file: the scorer refuses to
+    score, nothing more is dispatched, and the cause is found. If the cause is in the
+    pinned code, the claim is not measured, there is no re-pin on these five days (their
+    per-day aggregates are public by then), and the cause is fixed and reported in its own
+    PR (the coordinator's ruling, 2026-12-30). If the cause is not in the pinned code (the
+    server gave two different sound files under one name), no dispatch can say which file
+    is the day, and the claim is undefined. The scorer writes either outcome only when the
+    cause is given to it, and records the words.
   - **Held out.** The repository names no file but D17's and D30's as an input; D30
     mentions `01302019` as an alternative it did not fetch. The job's scored mode sends no
     request at all unless the commit it runs equals the commit the annotated tag
@@ -1029,11 +1044,13 @@ printed as one. Nothing is built or fetched yet.
     (sec.gov, 2026-12-30): none prints or brackets that line. Two gaps: SR-NASDAQ-2019-069's
     exhibit is not served (its title is a volume-calculation change for a systems issue on
     2019-08-12), and SR-NASDAQ-2019-064 is about on-close cutoff times. The list of filings
-    comes from that search, not from an index of every filing. The highest displayed credit
-    in the 2018, May 2019 and December 2019 exhibits is $0.00305.
+    comes from that search, not from an index of every filing. $0.00305 is the highest
+    credit in the 2018, May 2019 and December 2019 exhibits' tier table for displayed
+    quotes and orders other than Supplemental Orders or Designated Retail Orders, before
+    the add-on credits for securities listed on other exchanges.
   - **Reported beside the primary, each with its own held or not-held line:** gross (no
     credit, the two scored studies' measure); $0.0015 on every fill (the lowest base line
-    of the three); $0.00305 on every fill (the top tier).
+    of the three); $0.00305 on every fill (the highest tier above, with no add-on).
   - **The statistic.** Over every placement on the five days: QV net is the front orders'
     mean net value minus the regular orders'; `on_touch`'s net P&L error is its mean net
     value minus the regular orders'. The interval is a bootstrap over stocks across days:
@@ -1065,17 +1082,37 @@ printed as one. Nothing is built or fetched yet.
     the work directory outside the upload folder and is deleted on every exit path. After
     each day its aggregate summary and counts go to the upload folder (offload uploads it
     however the job ends) and one compact line of aggregates to the log. From D30's run
-    (about 4 MB/s): about 107 minutes; pessimistic 146; the limit is 300, under offload's
-    350.
+    (about 4 MB/s): about 107 minutes; pessimistic 146. The estimate rests on the one
+    download rate seen, D30's; the calibration run measures the rate again. The limit is
+    300, under offload's command cap of 340 (`-t`'s maximum) and its workflow job's
+    350-minute timeout.
   - **Attempts.** At most 3 dispatches, all at the pinned commit. Inside a job a file that
     fails its size or CRC check is fetched once more. The first dispatch that completes
-    with no void reason is the result and nothing follows it. Where two dispatches both
+    with no void reason and no finding is the result, and nothing follows it. A dispatch
+    with a finding (above) is the one case in which a dispatch that has no void reason is
+    followed by another: exactly one more, which counts toward the three, and which
+    either repeats the finding (undefined, and nothing follows) or does not (the first
+    was the rig's, and the rule goes on as for any dispatch). Where two dispatches both
     report a day, the figures the claim reads for that day must be identical or the scorer
     refuses. The outcome is a fixed function of the pinned commit and the five files, so a
     repeat after a failure lets no choice in. Three dispatches without a result: not
     measured. A listed day that fails an integrity check in every dispatch makes the claim
     undefined, as does a finding repeated in two dispatches (above); there is no spare
     day unless one is approved and written into the prediction before the pin.
+  - **Departures from the earlier records, each named.**
+    - A placement after the input's end, a markout with no mid, and a tool setting or
+      summary that differs from the prediction were void reasons in both earlier
+      predictions (D23 to D30). Here they are findings on a file that passed its checks:
+      a void is for the rig, and each of these is our tool's doing on sound data, so a
+      re-dispatch may not wash it out.
+    - Fewer than 50 stocks chosen was a void reason in both. Here it makes the claim
+      undefined: how many large-tick stocks a day has is a fact about the day, the same in
+      every dispatch.
+    - D29 set jobs of about 10 minutes, or a run split by stock. This is one job of about
+      107 minutes under a 300-minute limit, because the pooled interval needs each stock's
+      sums from all five days in one place and nothing per stock may leave the runner
+      (D11). What D29's rule protected is kept another way: each day's aggregates are
+      uploaded, and a line of them logged, as soon as that day is reduced.
   - **Before the pin,** each by its own dispatch and none reading a held-out day: a
     synthetic dry run; a preflight (build, the five HEADs against the table, disk, and the
     pin gate refusing); and one calibration run on D30's day, a second read of the one
