@@ -5,6 +5,7 @@ so the check's own rules are exercised, not the repo's current figures."""
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -38,6 +39,9 @@ def make_repo(tmp: Path, readme: str, manifest: dict, files: dict | None = None)
     manifest.setdefault("unsourced_literal_ceiling", unsourced(manifest))
     (tmp / "readme-numbers.json").write_text(json.dumps(manifest))
     (tmp / "site.py").write_text("X = 1\n")
+    if "quoted" in manifest:  # quoted files must be tracked by git
+        subprocess.run(["git", "init", "-q", str(tmp)], check=True)
+        subprocess.run(["git", "-C", str(tmp), "add", "-A"], check=True)
     return run(
         tmp / "README.md", tmp / "bench" / "results", tmp / "readme-numbers.json", tmp / "site.py"
     )
@@ -187,6 +191,59 @@ def test_a_division_by_zero_is_reported_not_raised(tmp_path):
     assert any("cannot compute" in e and "ZeroDivisionError" in e for e in errs), errs
 
 
+def test_a_value_that_is_text_or_a_bool_is_not_a_number(tmp_path):
+    for value, printed in (("abc", "3"), (True, "1"), (False, "0")):
+        m = computed(printed, f"ran {printed} times", {"const": value})
+        errs = make_repo(tmp_path, f"The engine ran {printed} times.\n", m)
+        assert any("is not a number" in e for e in errs), (value, errs)
+    m = computed("3", "ran 3 times", {"const": "3"})  # a number written as text still reads
+    assert make_repo(tmp_path, "The engine ran 3 times.\n", m) == []
+
+
+def test_favourable_none_needs_a_reason(tmp_path):
+    p99 = {"op": "max", "args": [{"file": "bench/results/r.json", "path": "rows"}], "field": "p99"}
+    m = computed("2.2", "p99 2.2 ms", p99, favourable="none")
+    errs = make_repo(tmp_path, "The p99 2.2 ms.\n", m)
+    assert any("favourable 'none' needs a reason" in e for e in errs), errs
+    m["computed"][0]["reason"] = "the network's own ping, not the engine's"
+    assert make_repo(tmp_path, "The p99 2.2 ms.\n", m) == []  # 2.25 to nearest
+
+
+def test_a_star_over_a_number_is_reported_not_raised(tmp_path):
+    bad = {
+        "op": "count",
+        "args": [{"file": "bench/results/r.json", "path": "cpu_per_auction_us.*"}],
+    }
+    errs = make_repo(tmp_path, "The engine ran 3 times.\n", computed("3", "ran 3 times", bad))
+    assert any("cannot compute" in e and "needs a list or an object" in e for e in errs), errs
+
+
+def test_an_unknown_where_comparison_is_an_error(tmp_path):
+    with pytest.raises(ValueError, match="not one of"):
+        ev({"op": "count", "args": [R], "where": [["errors", "=>", 0]]}, tmp_path)
+    bad = {**ENGINE_RUNS, "where": [["arm", "=", "engine"]]}
+    errs = make_repo(tmp_path, "The engine ran 3 times.\n", computed("3", "ran 3 times", bad))
+    assert any("cannot compute" in e and "comparison is not one of" in e for e in errs), errs
+
+
+def test_an_aggregate_reads_its_scalar_operands_for_the_machine_rule(tmp_path):
+    other = {**RESULT, "cpu_model": "Intel Xeon 6975P-C"}
+    files = {"bench/results/r.json": RESULT, "bench/results/s.json": other}
+    least = {
+        "op": "min",
+        "args": [
+            {"file": "bench/results/r.json", "path": "passes.2"},
+            {"file": "bench/results/s.json", "path": "passes.3"},
+        ],
+    }
+    (tmp_path / "bench").mkdir()
+    errs = make_repo(
+        tmp_path, "At least 3 passes.\n", computed("3", "least 3 passes", least), files
+    )
+    assert any("different CPU models without a label" in e for e in errs), errs
+    assert {f for f, _ in evaluate(least, tmp_path)[1]} == set(files)
+
+
 def test_a_wrong_op_fails(tmp_path):
     p99 = {"file": "bench/results/r.json", "path": "rows"}
     eng = [["arm", "==", "engine"], ["p99", ">=", 0]]
@@ -288,6 +345,33 @@ def test_a_quote_missing_from_its_file_or_without_the_number_fails(tmp_path):
     nofile = {"quoted": [{**gone["quoted"][0], "file": "bench/predictions/none.md"}]}
     errs = make_repo(tmp_path, "all under 950,272 ns.\n", nofile, files)
     assert any("not a committed file" in e for e in errs), errs
+
+
+def test_a_quoted_file_must_be_inside_the_repo_and_tracked(tmp_path):
+    files = {PRED: "Claim 4: every echo p99 <= 950272 ns.\n", "bench/results/r.json": RESULT}
+    ok = quoted("950,272", "under 950,272 ns", "p99 <= 950272 ns")
+    assert make_repo(tmp_path / "repo", "all under 950,272 ns.\n", ok, files) == []
+    (tmp_path / "outside.md").write_text("Claim 4: every echo p99 <= 950272 ns.\n")
+    for bad in ("../outside.md", "bench/../../outside.md", str(tmp_path / "outside.md")):
+        m = {"quoted": [{**ok["quoted"][0], "file": bad}]}
+        errs = make_repo(tmp_path / "repo", "all under 950,272 ns.\n", m, files)
+        assert any("must be a path inside the repo" in e for e in errs), (bad, errs)
+    (tmp_path / "repo" / "bench" / "link.md").symlink_to(tmp_path / "outside.md")
+    link = {"quoted": [{**ok["quoted"][0], "file": "bench/link.md"}]}
+    errs = make_repo(tmp_path / "repo", "all under 950,272 ns.\n", link, files)
+    assert any("resolves outside the repo" in e for e in errs), errs
+    m = quoted("950,272", "under 950,272 ns", "p99 <= 950272 ns")
+    m["quoted"][0]["file"] = "bench/predictions/late.md"
+    errs = make_repo(tmp_path / "repo", "all under 950,272 ns.\n", m, files)
+    assert any("not a committed file" in e for e in errs), errs  # not on disk yet
+    (tmp_path / "repo" / "bench/predictions/late.md").write_text(files[PRED])
+    errs = readme_check.run(
+        *(
+            tmp_path / "repo" / n
+            for n in ("README.md", "bench/results", "readme-numbers.json", "site.py")
+        )
+    )
+    assert any("git ls-files does not list it" in e for e in errs), errs  # on disk, untracked
 
 
 # -- literal kinds and the ratchet -----------------------------------------------

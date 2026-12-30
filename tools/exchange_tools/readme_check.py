@@ -44,6 +44,7 @@ import contextlib
 import json
 import re
 import statistics
+import subprocess
 import sys
 from decimal import Decimal
 from pathlib import Path
@@ -280,6 +281,10 @@ def resolve(d, path: str) -> list[tuple[str, object]]:
                 keep = (field, want)
             expanded = []
             for p, v in pairs:
+                if not isinstance(v, list | dict):
+                    raise TypeError(
+                        f"`*` after {p or 'the top'} needs a list or an object, not {v!r}"
+                    )
                 items = enumerate(v) if isinstance(v, list) else v.items()
                 for key, x in items:
                     if keep and not _prints_as(x, *keep):
@@ -331,11 +336,15 @@ def _has(item, field: str) -> bool:
 
 def _keep(item, where: list) -> bool:
     for field, cmp, bound in where:
+        if cmp not in COMPARE:
+            raise ValueError(
+                f"where {field!r} {cmp!r}: the comparison is not one of {', '.join(COMPARE)}"
+            )
         try:
             v = lookup(item, field) if field else item
         except (KeyError, IndexError, TypeError):
             return False
-        if v is None or cmp not in COMPARE or not COMPARE[cmp](v, bound):
+        if v is None or not COMPARE[cmp](v, bound):
             return False
     return True
 
@@ -474,14 +483,33 @@ LITERAL_KINDS = ("date", "name", "label", "target", "config", "unsourced")
 CEILING = "unsourced_literal_ceiling"
 
 
+def tracked_files(repo: Path) -> set[str]:
+    """The files git tracks in `repo` (its index), relative paths. Empty outside git."""
+    key = str(repo.resolve())
+    if key not in _TRACKED:
+        r = subprocess.run(
+            ["git", "-C", key, "ls-files", "-z"], capture_output=True, text=True, check=False
+        )
+        _TRACKED[key] = set(r.stdout.split("\0")) - {""} if r.returncode == 0 else set()
+    return _TRACKED[key]
+
+
+_TRACKED: dict[str, set[str]] = {}  # per run: run() clears it
+
+
 def quoted_error(e: dict, repo: Path) -> str | None:
     """None when the quote is in the committed file and holds the printed number (times
     `scale`, when the file writes it in other units: 1050000 for "1.05" M/s)."""
     if not e.get("reason"):
         return "needs a reason"
-    path = repo / e.get("file", "")
-    if not e.get("file") or not path.is_file():
-        return f"file {e.get('file')!r} is not a committed file"
+    rel = e.get("file") or ""
+    path = (repo / rel).resolve()
+    if not rel or Path(rel).is_absolute() or ".." in Path(rel).parts:
+        return f"file {rel!r} must be a path inside the repo"
+    if not path.is_relative_to(repo.resolve()):
+        return f"file {rel!r} resolves outside the repo"
+    if not path.is_file() or rel not in tracked_files(repo):
+        return f"file {rel!r} is not a committed file (git ls-files does not list it)"
     flat = " ".join(path.read_text().split())
     quote = " ".join(e.get("quote", "").split())
     if not quote or quote not in flat:
@@ -797,6 +825,7 @@ def check_site(source: str, manifest: dict) -> list[str]:
 
 
 def run(readme: Path, results: Path, manifest_path: Path, site_py: Path) -> list[str]:
+    _TRACKED.clear()  # git's index is read once per run
     text = readme.read_text()
     manifest = json.loads(manifest_path.read_text())
     return (
