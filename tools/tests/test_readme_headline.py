@@ -571,7 +571,7 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "3",
-        "RTT p99 6.04 to 7.67 ms over the tunnel's own p99 in the 3 engine runs and 4.61 to 6.70 ms in the 3 echo runs, over 5 ms in 5 of 6 runs, all 3 engine runs among them",
+        "RTT p99 6.04 to 7.67 ms over the tunnel's own p99 in the 3 engine runs and 4.62 to 6.71 ms in the 3 echo runs, over 5 ms in 5 of 6 runs, all 3 engine runs among them",
         [
             ("expr", "arms(MH25, 'engine')"),
             ("expr", "arms(MH25, 'echo')"),
@@ -580,7 +580,7 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "5",
-        "RTT p99 6.04 to 7.67 ms over the tunnel's own p99 in the 3 engine runs and 4.61 to 6.70 ms in the 3 echo runs, over 5 ms in 5 of 6 runs, all 3 engine runs among them",
+        "RTT p99 6.04 to 7.67 ms over the tunnel's own p99 in the 3 engine runs and 4.62 to 6.71 ms in the 3 echo runs, over 5 ms in 5 of 6 runs, all 3 engine runs among them",
         [
             (
                 "TARGET",
@@ -591,7 +591,7 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "6",
-        "RTT p99 6.04 to 7.67 ms over the tunnel's own p99 in the 3 engine runs and 4.61 to 6.70 ms in the 3 echo runs, over 5 ms in 5 of 6 runs, all 3 engine runs among them",
+        "RTT p99 6.04 to 7.67 ms over the tunnel's own p99 in the 3 engine runs and 4.62 to 6.71 ms in the 3 echo runs, over 5 ms in 5 of 6 runs, all 3 engine runs among them",
         [("expr", "len(j(MH25)['scored']['rows'])")],
     ),
     (

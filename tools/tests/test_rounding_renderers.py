@@ -248,3 +248,21 @@ def test_site_echo_rows_are_the_control():
         assert any(row.startswith(want) for row in rows), (r["arm"], p99s)
         seen.add(r["arm"])
     assert seen == {"echo", "engine"}
+
+
+def test_site_bench_table_map_book_is_the_baseline(tmp_path):
+    """The site's bench table: the array book rounds against the engine, the map book (the
+    std::map baseline) the other way. The committed medians are whole, so half-way ones."""
+    d = j(BENCH)
+    d["timestamp_utc"] = "2099-01-01T00:00:00+00:00"
+    for book, b in d["books"].items():
+        b["msgs_per_sec_median"] = 20_363_675.5 if book == "fast" else 15_358_442.5
+        b["p50_ns_median"], b["p99_ns_median"] = 41.5, 207.5
+    (tmp_path / "2099-01-01T000000+0000.json").write_text(json.dumps(d))
+    html = site.section_bench(tmp_path)
+    assert "<td>fast</td><td>20,363,675</td>" in html  # rate down
+    assert "<td>map</td><td>15,358,443</td>" in html  # baseline rate up
+    fast = html[html.index("<td>fast</td>") :].split("</tr>")[0]
+    base = html[html.index("<td>map</td>") :].split("</tr>")[0]
+    assert "<td>42 ns</td><td>208 ns</td>" in fast  # latency up
+    assert "<td>41 ns</td><td>207 ns</td>" in base  # baseline latency down
