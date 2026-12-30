@@ -179,6 +179,90 @@ def test_each_works_an_expression_out_per_kept_item(tmp_path):
         ev({**base, "each": {"field": "seconds"}}, tmp_path, runs)
 
 
+PAIRED = {
+    "runners": [
+        {
+            "rows": [
+                {"pair": 0, "arm": "base", "p99": 1245184},
+                {"pair": 0, "arm": "change", "p99": 278528},
+                {"pair": 1, "arm": "change", "p99": 262144},
+                {"pair": 1, "arm": "base", "p99": 1310720},
+            ]
+        },
+        {
+            "rows": [
+                {"pair": 0, "arm": "base", "p99": 1507328},
+                {"pair": 0, "arm": "change", "p99": 327680},
+            ]
+        },
+    ]
+}
+PAIR = {"by": ["pair"], "side": "arm", "sides": ["base", "change"]}
+
+
+def side(s):
+    return {"field": "p99", "side": s}
+
+
+def test_pairs_are_grouped_per_list_and_key_and_read_by_side(tmp_path):
+    gain = {"op": "div", "args": [side("base"), side("change")]}
+    node = {
+        "op": "min",
+        "args": [{"file": "r.json", "path": "runners.*.rows.*"}],
+        "pair": PAIR,
+        "each": gain,
+    }
+    assert (
+        ev(node, tmp_path, PAIRED) == 1245184 / 278528
+    )  # runner 0 pair 0; runner 1 pair 0 is its own pair
+    assert ev({**node, "op": "count"}, tmp_path, PAIRED) == 3
+    (tmp_path / "r.json").write_text(json.dumps(PAIRED))
+    reads = evaluate(node, tmp_path)[1]
+    assert ("r.json", "runners.1.rows.1.p99") in reads and len(reads) == 6
+    with pytest.raises(ValueError, match="exactly when"):
+        ev({**node, "each": {"field": "p99"}}, tmp_path, PAIRED)
+    with pytest.raises(ValueError, match="needs 'each'"):
+        ev({"op": "count", "args": node["args"], "pair": PAIR}, tmp_path, PAIRED)
+
+
+def test_a_pair_missing_a_side_or_with_two_of_one_is_an_error(tmp_path):
+    node = {"op": "min", "args": [{"file": "r.json", "path": "runners.0.rows.*"}], "pair": PAIR}
+    node["each"] = side("base")
+    lone = {"runners": [{"rows": PAIRED["runners"][0]["rows"][:3]}]}
+    with pytest.raises(ValueError, match="lacks"):
+        ev(node, tmp_path, lone)
+    twice = {
+        "runners": [{"rows": [*lone["runners"][0]["rows"], {"pair": 1, "arm": "change", "p99": 1}]}]
+    }
+    with pytest.raises(ValueError, match="two 'change'"):
+        ev(node, tmp_path, twice)
+    odd = {"runners": [{"rows": [{"pair": 0, "arm": "echo", "p99": 1}]}]}
+    with pytest.raises(ValueError, match="not one of"):
+        ev(node, tmp_path, odd)
+
+
+def test_edge_operators_give_the_bucket_edges_of_a_reported_percentile(tmp_path):
+    up = {"op": "upper_edge", "args": [{"file": "r.json", "path": "v"}]}
+    assert ev(up, tmp_path, {"v": 327680}) == 344064
+    assert ev(up, tmp_path, {"v": 327680.0}) == 344064
+    assert ev({**up, "op": "lower_edge"}, tmp_path, {"v": 327680}) == 327680
+    with pytest.raises(ValueError, match="not a bucket lower edge"):
+        ev(up, tmp_path, {"v": 327681})
+    with pytest.raises(ValueError, match="one scalar arg"):
+        ev({"op": "upper_edge", "args": [{"file": "r.json", "path": "w"}]}, tmp_path, {"w": [1, 2]})
+    worst = {"op": "div", "args": [{"op": "lower_edge", "args": [side("base")]}]}
+    worst["args"].append({"op": "upper_edge", "args": [side("change")]})
+    node = {
+        "op": "min",
+        "args": [{"file": "r.json", "path": "runners.*.rows.*"}],
+        "pair": PAIR,
+        "each": worst,
+    }
+    assert (
+        ev(node, tmp_path, PAIRED) == 1245184 / 294912
+    )  # 4.22x, not the 4.47x the lower edges give
+
+
 # -- computed entries ----------------------------------------------------------
 ENGINE_RUNS = {
     "op": "count",

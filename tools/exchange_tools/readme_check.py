@@ -49,7 +49,7 @@ import sys
 from decimal import Decimal
 from pathlib import Path
 
-from exchange_tools import auction_bench, bench, e2e, mdfanout, scale, soak, zones
+from exchange_tools import auction_bench, bench, e2e, histogram_edges, mdfanout, scale, soak, zones
 from exchange_tools.rounding import DIRECTIONS, fmt, is_exact, rounded, scaled
 from exchange_tools.site import chaos_stats, fmt_int, load_all
 
@@ -349,6 +349,37 @@ def _keep(item, where: list) -> bool:
     return True
 
 
+EDGES = {  # a histogram percentile (the bucket's lower edge, ns) to either edge of its bucket
+    "lower_edge": lambda v: histogram_edges.edges(v)[0],
+    "upper_edge": lambda v: histogram_edges.edges(v)[1],
+}
+
+
+def _pairs(kept: list, spec: dict) -> list:
+    """Group items into pairs: the same list and the same `by` fields, one item per side
+    (the value of field `side`, one of `sides`). Each pair becomes one item, a dict from
+    side to (file, path, value), for the aggregate's `each`."""
+    by, side, sides = spec["by"], spec["side"], spec["sides"]
+    groups: dict = {}
+    for f, p, v in kept:
+        if f is None:
+            raise ValueError("'pair' needs items read from a file")
+        s = lookup(v, side)
+        if s not in sides:
+            raise ValueError(f"pair side {side}={s!r} at {f}:{p} is not one of {sides}")
+        key = (f, p.rsplit(".", 1)[0], *(json.dumps(lookup(v, b)) for b in by))
+        g = groups.setdefault(key, {})
+        if s in g:
+            raise ValueError(f"pair {key[1:]} in {f} has two {s!r} items")
+        g[s] = (f, p, v)
+    out = []
+    for key, g in groups.items():
+        if set(g) != set(sides):
+            raise ValueError(f"pair {key[1:]} in {key[0]} lacks {sorted(set(sides) - set(g))}")
+        out.append((key[0], g[sides[0]][1], g))
+    return out
+
+
 def evaluate(
     node: dict, repo: Path, cache: dict | None = None, item: tuple | None = None
 ) -> tuple[object, list]:
@@ -364,7 +395,12 @@ def evaluate(
       then count them or aggregate the values;
     - {"op": add|sub|mul|div, "args": [...]}: arithmetic on scalar args, left to right;
     - an aggregate may give "each" instead of "field": an expression worked out per kept
-      item, in which {"field": f} is that item's field f (orders / drive_s of each run).
+      item, in which {"field": f} is that item's field f (orders / drive_s of each run);
+    - with "pair": {"by": [fields], "side": f, "sides": [a, b]} the kept items are first
+      grouped into pairs (same list, same `by` values, one item per side) and "each" sees
+      one pair, reading {"field": f, "side": a};
+    - {"op": lower_edge|upper_edge, "args": [x]}: the edges of the histogram bucket whose
+      lower edge is x ns (histogram_edges); an error when x is not a lower edge.
     """
     cache = {} if cache is None else cache
     if "const" in node:
@@ -372,7 +408,9 @@ def evaluate(
     if "field" in node and "op" not in node:
         if item is None:
             raise ValueError(f"{{'field': {node['field']!r}}} is only valid inside 'each'")
-        f, p, v = item
+        if isinstance(item, dict) != ("side" in node):
+            raise ValueError("'side' is given exactly when the aggregate pairs its items")
+        f, p, v = item[node["side"]] if "side" in node else item
         return lookup(v, node["field"]), ([(f, f"{p}.{node['field']}")] if f else [])
     if "file" in node:
         f = node["file"]
@@ -400,10 +438,14 @@ def evaluate(
             items += v if isinstance(v, Items) else [(None, None, v)]
         kept = [it for it in items if _keep(it[2], node.get("where", []))]
         field = node.get("field")
+        if "pair" in node:
+            if "each" not in node:
+                raise ValueError("'pair' needs 'each'")
+            kept = _pairs(kept, node["pair"])
         if "each" in node:  # a per-item expression; {"field": f} reads the item
             done, reads = [], []
             for f, p, v in kept:
-                x, r = evaluate(node["each"], repo, cache, (f, p, v))
+                x, r = evaluate(node["each"], repo, cache, v if "pair" in node else (f, p, v))
                 done.append((f, p, x))
                 reads += r
             kept = done
@@ -427,6 +469,10 @@ def evaluate(
         if op == "max":
             return max(xs), reads
         return statistics.median(xs), reads
+    if op in EDGES:
+        if len(vals) != 1 or isinstance(vals[0], Items):
+            raise ValueError(f"{op} needs one scalar arg")
+        return EDGES[op](vals[0]), reads
     if op in ARITHMETIC:
         if any(isinstance(v, Items) for v in vals) or not vals:
             raise ValueError(f"{op} needs scalar args")
