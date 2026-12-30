@@ -103,6 +103,26 @@ def test_resolved_and_dominant(tmp_path):
     assert a["A1"]["share"][0] == pytest.approx(49.0 / 85.0)
     assert not a["A3"]["resolved"] and not a["A4"]["resolved"]  # 0 inside the floor
     assert a["A5"]["resolved"] and not a["A5"]["dominant"]
+    assert (
+        a["A2"]["D"] == [2.0, 2.0] and not a["A2"]["resolved"]
+    )  # equal to the floor: not above it
+
+
+def test_dominant_needs_the_gap_itself_above_the_floor(tmp_path):
+    t = dict(T)
+    t["base_last"] = (139.0, 145.0, 45.0, 90.0)  # reverse floor 11
+    t["liquibook"] = (140.0, 61.0, 72.0, 72.0)  # reverse G 4.5, inside it
+    c = build(tmp_path, t_rev=t)["combined"]["add"]
+    assert not c["G_resolved"]
+    assert c["arms"]["A6"]["resolved"] and not c["arms"]["A6"]["dominant"]
+
+
+def test_one_job_gives_no_floor(tmp_path):
+    j = ar.job(ar.load(write_job(tmp_path / "f", "forward"), "forward"), COMMIT)
+    c = ar.combine([j])
+    assert c["add"]["floor"] is None and not c["add"]["arms"]["A6"]["resolved"]
+    with pytest.raises(SystemExit):
+        ar.report(COMMIT, [tmp_path / "f"])
 
 
 def test_dominant_needs_half_the_gap_in_both_orders(tmp_path):
@@ -110,7 +130,7 @@ def test_dominant_needs_half_the_gap_in_both_orders(tmp_path):
     t["A1"] = (106.5, 96.0, 46.0, 70.0)  # D 42.5 of G 85: exactly 0.5
     doc = build(tmp_path, t_rev=t)
     a = doc["combined"]["add"]["arms"]["A1"]
-    assert a["share"][1] == pytest.approx(0.5)
+    assert a["share"][1] == 0.5 and a["dominant"]  # exactly half counts
     t2 = dict(T)
     t2["A1"] = (106.6, 96.0, 46.0, 70.0)  # just below half in the reverse job
     doc2 = build(tmp_path / "2", t_rev=t2)
