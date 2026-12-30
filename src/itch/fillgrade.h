@@ -98,6 +98,9 @@ struct Config {
   uint32_t stocks = 50;       // D26: the top 50
   uint32_t per_stock = 1000;  // placement times per stock, a buy and a sell at each
   uint32_t min_bid = 10'000;  // $1.00
+  // D32: rank the eligible stocks as D26 does, keep the large-tick ones, then take the
+  // first `stocks`. Off (D26's set, large-tick only a flag on it) unless asked for.
+  bool large_tick_only = false;
   uint64_t window_start = hm(9, 30);
   uint64_t window_end = hm(10, 0);
   uint64_t place_start = hm(10, 0);
@@ -166,6 +169,8 @@ struct Counts {
   uint64_t candidates = 0;          // stocks with executions in the window, before filters
   uint64_t excluded_min_bid = 0;    // a best bid under min_bid at a sample
   uint64_t excluded_halted = 0;     // a trading state other than T in the window
+  uint64_t eligible = 0;            // candidates left after both filters, before the cut
+  uint64_t eligible_large_tick = 0;  // of those, large-tick (D32's pool)
   uint64_t chosen = 0;              // stocks in the set (at most cfg.stocks)
   uint64_t large_tick = 0;          // of those, spread one tick at half the samples or more
   uint64_t placement_times = 0;     // drawn
@@ -192,6 +197,7 @@ class FillGrade {
     one_tick_.assign(65536, 0);
     bad_.assign(65536, 0);
     seen_.assign(65536, 0);
+    market_.assign(65536, 0);
     last_mid2_.assign(65536, -1);
     next_sample_ = cfg_.window_start;
   }
@@ -261,6 +267,11 @@ class FillGrade {
   uint32_t chosen() const { return static_cast<uint32_t>(chosen_.size()); }
   // The chosen locates by rank: for tests only; never written anywhere (D11).
   const std::vector<uint16_t>& chosen_locates_for_tests() const { return chosen_; }
+  // The chosen locates by rank and each one's Market Category (the Stock Directory's
+  // byte 19; 0 if no R named the locate before 10:00), for the runner-local identity file
+  // only (D32): per-stock data, never in git, an artifact or a log (D11).
+  const std::vector<uint16_t>& chosen_locates_runner_local() const { return chosen_; }
+  uint8_t market_category_by_rank(size_t r) const { return market_[chosen_[r]]; }
 
  private:
   enum Kind : uint8_t { kAddEv, kExecEv, kCancelEv, kReplaceEv, kTradeEv, kHaltEv };
@@ -281,6 +292,7 @@ class FillGrade {
   // ---- the 09:30-10:00 window (D26)
   template <class H>
   void window(const H& h, View v, uint64_t ts, uint8_t t, uint16_t loc) {
+    if (t == 'R') market_[loc] = StockDirectory{v}.market_category();
     if (t == 'A' || t == 'F') {
       if (!seen_[loc]) {
         seen_[loc] = 1;
@@ -345,6 +357,14 @@ class FillGrade {
     std::sort(ok.begin(), ok.end(), [&](uint16_t a, uint16_t b) {
       return exec_[a] != exec_[b] ? exec_[a] > exec_[b] : a < b;
     });
+    const auto is_large = [&](uint16_t loc) {
+      return n.window_samples > 0 && 2 * uint64_t{one_tick_[loc]} >= n.window_samples;
+    };
+    n.eligible = ok.size();
+    for (uint16_t loc : ok) n.eligible_large_tick += is_large(loc);
+    if (cfg_.large_tick_only)  // D32: the rank order is kept
+      ok.erase(std::remove_if(ok.begin(), ok.end(), [&](uint16_t loc) { return !is_large(loc); }),
+               ok.end());
     if (ok.size() > cfg_.stocks) ok.resize(cfg_.stocks);
     chosen_ = ok;
     n.chosen = ok.size();
@@ -352,7 +372,7 @@ class FillGrade {
     live_.assign(ok.size(), {});
     for (size_t r = 0; r < ok.size(); ++r) {
       rank_of_[ok[r]] = static_cast<int32_t>(r);
-      large_[r] = n.window_samples > 0 && 2 * one_tick_[ok[r]] >= n.window_samples;
+      large_[r] = is_large(ok[r]);
       n.large_tick += large_[r];
     }
     // Placement times: per rank, per_stock draws uniform in [place_start, place_end).
@@ -791,6 +811,7 @@ class FillGrade {
   std::vector<uint32_t> min_bid_;
   std::vector<uint32_t> one_tick_;
   std::vector<uint8_t> bad_;
+  std::vector<uint8_t> market_;  // by locate: the R message's Market Category
   // chosen set
   std::vector<int32_t> rank_of_;
   std::vector<uint16_t> chosen_;
