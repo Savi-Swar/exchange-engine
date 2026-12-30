@@ -5,6 +5,7 @@
 // one binary and one set of compiler flags.
 //
 //   itch_h2h_<b> --mode info   --json OUT
+//   itch_h2h_<b> --mode synth  --events N --out DAY --json OUT   (a made-up day: no market data)
 //   itch_h2h_<b> --mode parity --input DAY --json OUT [--every N] [--reuse]
 //   itch_h2h_<b> --mode time   --arm ours|base --input DAY --json OUT [--reuse] [--blind]
 //                [--passes 5] [--warmup 1] [--cpu 2] [--order-cap N --level-cap N --ref-log2 B]
@@ -45,6 +46,7 @@
 #include <string>
 #include <vector>
 
+#include "itch/fillgrade_synth.h"
 #include "itch/load.h"
 #include "itch_h2h/ours_arm.h"
 #include "itch_h2h/parity.h"
@@ -72,10 +74,11 @@
 namespace itch_h2h {
 
 struct Args {
-  std::string mode, arm = "ours", input, json;
+  std::string mode, arm = "ours", input, json, out;
   bool blind = false, reuse = false;
   int passes = 5, warmup = 1, cpu = 2;
   uint64_t every = 1000000;
+  uint64_t events = 0;  // --mode synth
   itch::Config cfg;
 };
 
@@ -496,6 +499,10 @@ inline Args parse_args(int argc, char** argv) {
       a.cpu = static_cast<int>(u64());
     else if (k == "--every")
       a.every = u64();
+    else if (k == "--events")
+      a.events = u64();
+    else if (k == "--out")
+      a.out = val();
     else if (k == "--order-cap")
       a.cfg.order_cap = static_cast<uint32_t>(u64());
     else if (k == "--level-cap")
@@ -544,8 +551,24 @@ int run(int argc, char** argv, const char* binary) {
     }
     note = " messages=" + std::to_string(sc.frames.messages);
     if (a.mode == "time") note += " arm=" + a.arm + " passes=" + std::to_string(a.passes);
+  } else if (a.mode == "synth") {
+    // A made-up day (itch/fillgrade_synth.h) written as the framed bytes a day file
+    // inflates to: the job rehearses every later step on it before it is given a real day.
+    if (a.events == 0 || a.out.empty()) die("--mode synth needs --events and --out");
+    itch::fg::SynthConfig c;
+    c.seed = 7;
+    c.stocks = 40;
+    c.events = a.events;
+    const std::vector<uint8_t> day = itch::fg::synthetic_day(c);
+    std::ofstream o(a.out, std::ios::binary);
+    o.write(reinterpret_cast<const char*>(day.data()), static_cast<std::streamsize>(day.size()));
+    o.close();
+    if (!o) die("cannot write " + a.out);
+    const Scan sc = scan(day.data(), day.size(), a.every);
+    j.obj("input").num("messages", sc.frames.messages).num("bytes", day.size()).end();
+    note = " messages=" + std::to_string(sc.frames.messages);
   } else {
-    die("--mode must be info, parity or time");
+    die("--mode must be info, synth, parity or time");
   }
   j.boolean("ok", rc == 0).end();
   std::ofstream f(a.json);

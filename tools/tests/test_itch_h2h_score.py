@@ -927,6 +927,33 @@ def test_build_then_check_and_a_changed_file_is_different(tmp_path, capsys):
     assert sc.main(["x"]) == 2
 
 
+def test_check_reads_the_manifest_even_with_no_dispatch(tmp_path, capsys):
+    out = tmp_path / "out.json"
+    assert sc.main(["x", "build", str(out), COMMIT, "--bx"]) == 0
+    assert sc.main(["x", "check", str(out), "--bx"]) == 0
+    sc.MANIFEST.write_bytes(MANIFEST_TEXT + b"1111  other 0 files=1 licences=none\n")
+    assert sc.main(["x", "check", str(out), "--bx"]) == 1
+    capsys.readouterr()
+
+
+def test_the_committed_manifest_names_the_jobs_pins():
+    """One line per repository the job fetches: sha256, name, the pinned commit, counts."""
+    job = (REPO / "scripts" / "itch_h2h_job.sh").read_text()
+    manifest = (REPO / "bench" / "h2h" / "cpptrader-d9625c8.sha256").read_text()
+    assert manifest.endswith("\n") and not any(x != x.rstrip() for x in manifest.splitlines())
+    lines = [x.split() for x in manifest.splitlines()]
+    assert len(lines) == 9 and len({x[1] for x in lines}) == 9
+    for sha, name, commit, files, *licences in lines:
+        assert len(sha) == 64 and int(sha, 16) >= 0
+        assert len(commit) == 40
+        assert f'"{name}|https://github.com/' in job
+        want = "$CT_COMMIT" if name == "CppTrader" else commit
+        assert f"|{want}|" in job.split(f'"{name}|', 1)[1].split("\n", 1)[0]
+        assert int(files.removeprefix("files=")) > 0
+        assert licences and licences[0].startswith("licences=") and licences[0] != "licences=none"
+    assert lines[0][1:3] == ["CppTrader", sc.CT_COMMIT]
+
+
 def test_the_scorer_restates_the_job(tmp_path):
     """The constants the scorer holds are the ones the job script runs with."""
     job = (REPO / "scripts" / "itch_h2h_job.sh").read_text()

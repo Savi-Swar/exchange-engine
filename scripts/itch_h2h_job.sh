@@ -4,8 +4,9 @@
 #
 #   offload -L -t 40 Savi-Swar/exchange-engine <SHA> bash scripts/itch_h2h_job.sh --stage unit
 #       fetch CppTrader and its modules at the pinned commits, build both trees (plain and
-#       with link-time optimization), run the adapters' tests against the real library; no
-#       market data
+#       with link-time optimization), run the adapters' tests against the real library,
+#       then rehearse every later step blind on a made-up day, ending with the attribution
+#       step run as a drill; no market data
 #   offload -L -t 90 Savi-Swar/exchange-engine <SHA> bash scripts/itch_h2h_job.sh --stage dry
 #       the BX day: parity for every arm, then every block with --blind (counts, digests and
 #       page faults only; no time, and every line and file time is held to the end)
@@ -116,12 +117,37 @@ for entry in "${REPOS[@]}"; do
   fi
   got=$(git -C "$dir" rev-parse HEAD)
   [[ $got == "$commit" ]] || { result "ok=0 why=commit name=$name got=$got"; exit 1; }
-  files=$(git -C "$dir" ls-files | wc -l)
-  sum=$(cd "$dir" && git ls-files -z | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -c1-64) ||
-    { result "ok=0 why=manifest name=$name"; exit 1; }
+  # One sha256 over every tracked path of the checkout, in path order: a file's bytes, a
+  # symlink's target, or (for a submodule entry, which is not fetched) the commit it names.
+  read -r sum files < <(python3 - "$dir" <<'PY'
+import hashlib, os, subprocess, sys
+d = sys.argv[1]
+out = subprocess.run(["git", "-C", d, "ls-tree", "-r", "-z", "HEAD"], check=True, capture_output=True)
+entries = []
+for e in out.stdout.split(b"\0"):
+    if e:
+        meta, path = e.split(b"\t", 1)
+        mode, kind, oid = meta.split()
+        entries.append((path, mode, kind, oid))
+h = hashlib.sha256()
+for path, mode, kind, oid in sorted(entries):
+    full = os.path.join(os.fsencode(d), path)
+    if kind == b"commit":
+        body = oid
+    elif mode == b"120000":
+        body = os.fsencode(os.readlink(full))
+    else:
+        with open(full, "rb") as f:
+            body = f.read()
+    h.update(path + b"\0" + mode + b"\0" + hashlib.sha256(body).digest())
+print(h.hexdigest(), len(entries))
+PY
+  )
+  [[ ${#sum} == 64 && $files -gt 0 ]] || { result "ok=0 why=manifest name=$name"; exit 1; }
   # Licence files at the repository's top, by name and hash.
   lic=$(cd "$dir" && git ls-files | grep -iE '^(licen[cs]e|copying|copyright)[^/]*$' | LC_ALL=C sort |
     while read -r f; do printf '%s:%s ' "$f" "$(sha256sum "$f" | cut -c1-16)"; done)
+  lic=${lic% }
   echo "$sum  $name $commit files=$files licences=${lic:-none}" >>"$work/manifest"
 done
 cm="$ct/cmake"
@@ -252,10 +278,11 @@ if [[ $stage == unit ]]; then
   lrc=$?
   echo "cpptrader_mm (lto): rc=$lrc $(grep -E '^\[ +PASSED +\]|^\[ +FAILED +\] [0-9]' "$work/lto.log" | tr '\n' ' ')"
   ((lrc == 0)) || grep -E '^\[ +FAILED +\]|Failure|Expected|Which is|Actual|Value of' "$work/lto.log" | head -60
-  ok=$((bad == 0 && lrc == 0 && same_flags == 1 ? 1 : 0))
-  result "ok=$ok failed_test_programs=$bad lto_tests_rc=$lrc same_flags=$same_flags pinned=$pinned"
-  ((ok)) || exit 1
-  exit 0
+  unit_note="failed_test_programs=$bad lto_tests_rc=$lrc same_flags=$same_flags"
+  if ((bad != 0 || lrc != 0 || same_flags != 1)); then
+    result "ok=0 $unit_note pinned=$pinned"
+    exit 1
+  fi
 fi
 
 # ---------------------------------------------------------------- the day file
@@ -266,22 +293,36 @@ if ((nasdaq)); then
 else
   name=$BX_NAME url=$BX_URL bytes=$BX_BYTES sha=$BX_SHA256 messages=$BX_MESSAGES every=1000000
 fi
-hdr=$(curl -sSfIL "$url" | tr -d '\r') || { result "ok=0 why=head"; exit 1; }
-len=$(awk '/^HTTP\//{v=""} tolower($1)=="content-length:"{v=$2} END{print v}' <<<"$hdr")
-[[ $len == "$bytes" ]] || { result "ok=0 why=head_size len=$len"; exit 1; }
 mkdir "$work/in" || exit 1
-room=$(df --output=avail -B1 "$work/in" | tail -1)
-if ((nasdaq)); then
-  # D30: the server publishes no checksum for this file, so its HEAD facts are logged too.
-  echo "input HEAD: $(grep -iE '^(etag|last-modified):' <<<"$hdr" | tr '\n' ' ')"
-  # Too large to hold twice in memory, and with its .gz too large for some runners' disks:
-  # the download is inflated as it arrives (every gzip member's CRC-32 and length checked
-  # by zlib), its own bytes hashed on the way, and each process maps the inflated file.
-  ((room >= NQ_RAW_BYTES + (2 << 30))) || { result "ok=0 why=disk room=$room"; exit 1; }
+rehearsal=0
+if [[ $stage == unit ]]; then
+  # The rehearsal: every later step of this job on a made-up day (no market data), blind
+  # like a dry run, so that the first run on a real day is not the first run of the
+  # steps below. It ends with the attribution step run as a drill.
+  rehearsal=1 blind=1
+  name="made-up day" every=10000
+  passes=${passes:-2}
   day="$work/in/day.itch"
-  got=""
-  for attempt in 1 2 3; do
-    got=$(curl -sSfL "$url" | python3 -c '
+  build/src/itch_h2h/itch_h2h_mm --mode synth --events 300000 --out "$day" \
+    --json "$OUT/synth.json" >/dev/null || { result "ok=0 why=synth"; exit 1; }
+  messages=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["input"]["messages"])' \
+    "$OUT/synth.json") || { result "ok=0 why=synth_json"; exit 1; }
+else
+  hdr=$(curl -sSfIL "$url" | tr -d '\r') || { result "ok=0 why=head"; exit 1; }
+  len=$(awk '/^HTTP\//{v=""} tolower($1)=="content-length:"{v=$2} END{print v}' <<<"$hdr")
+  [[ $len == "$bytes" ]] || { result "ok=0 why=head_size len=$len"; exit 1; }
+  room=$(df --output=avail -B1 "$work/in" | tail -1)
+  if ((nasdaq)); then
+    # D30: the server publishes no checksum for this file, so its HEAD facts are logged too.
+    echo "input HEAD: $(grep -iE '^(etag|last-modified):' <<<"$hdr" | tr '\n' ' ')"
+    # Too large to hold twice in memory, and with its .gz too large for some runners' disks:
+    # the download is inflated as it arrives (every gzip member's CRC-32 and length checked
+    # by zlib), its own bytes hashed on the way, and each process maps the inflated file.
+    ((room >= NQ_RAW_BYTES + (2 << 30))) || { result "ok=0 why=disk room=$room"; exit 1; }
+    day="$work/in/day.itch"
+    got=""
+    for attempt in 1 2 3; do
+      got=$(curl -sSfL "$url" | python3 -c '
 import hashlib, sys, zlib
 h, n, raw, members = hashlib.sha256(), 0, 0, 0
 d = zlib.decompressobj(31)
@@ -304,23 +345,24 @@ if not d.eof:
     sys.exit("gzip stream cut short")
 print(n, h.hexdigest(), raw, members)
 ' "$day") && break
-    got=""
-    echo "download attempt $attempt failed"
-    sleep 20
-  done
-  read -r got_bytes got_sha got_raw got_members <<<"$got"
-  [[ $got_bytes == "$bytes" ]] || { result "ok=0 why=size got=${got_bytes:-none}"; exit 1; }
-  [[ $got_sha == "$sha" ]] || { result "ok=0 why=day_sha256"; exit 1; }
-  [[ $got_raw == "$NQ_RAW_BYTES" && $(stat -c %s "$day") == "$NQ_RAW_BYTES" ]] ||
-    { result "ok=0 why=raw_size got=$got_raw"; exit 1; }
-  echo "input: size, sha256 and inflated size match DECISIONS.md (gzip members: $got_members)"
-else
-  ((room >= BX_BYTES + (1 << 30))) || { result "ok=0 why=disk room=$room"; exit 1; }
-  day="$work/in/$name"
-  curl -sSfL --retry 3 -o "$day" "$url" || { result "ok=0 why=download"; exit 1; }
-  [[ $(stat -c %s "$day") == "$bytes" ]] || { result "ok=0 why=size"; exit 1; }
-  echo "$sha  $day" | sha256sum -c --status || { result "ok=0 why=day_sha256"; exit 1; }
-  echo "input: size and sha256 match DECISIONS.md"
+      got=""
+      echo "download attempt $attempt failed"
+      sleep 20
+    done
+    read -r got_bytes got_sha got_raw got_members <<<"$got"
+    [[ $got_bytes == "$bytes" ]] || { result "ok=0 why=size got=${got_bytes:-none}"; exit 1; }
+    [[ $got_sha == "$sha" ]] || { result "ok=0 why=day_sha256"; exit 1; }
+    [[ $got_raw == "$NQ_RAW_BYTES" && $(stat -c %s "$day") == "$NQ_RAW_BYTES" ]] ||
+      { result "ok=0 why=raw_size got=$got_raw"; exit 1; }
+    echo "input: size, sha256 and inflated size match DECISIONS.md (gzip members: $got_members)"
+  else
+    ((room >= BX_BYTES + (1 << 30))) || { result "ok=0 why=disk room=$room"; exit 1; }
+    day="$work/in/$name"
+    curl -sSfL --retry 3 -o "$day" "$url" || { result "ok=0 why=download"; exit 1; }
+    [[ $(stat -c %s "$day") == "$bytes" ]] || { result "ok=0 why=size"; exit 1; }
+    echo "$sha  $day" | sha256sum -c --status || { result "ok=0 why=day_sha256"; exit 1; }
+    echo "input: size and sha256 match DECISIONS.md"
+  fi
 fi
 
 # MemAvailable every 5 s for the whole run; only its minimum leaves the runner.
@@ -359,6 +401,10 @@ attribute() {
   (cd tools && timeout 3600 uv run --frozen itch-crosscheck "$day" \
     --handler ../build/src/itch/itch_handler --top 24 --every "$every" \
     --out "$work/xcheck.json") >"$work/xcheck.log" 2>&1
+  echo "attribution: the cross-check exited $?" >>"$held"
+  # Its own messages are shown for the made-up day only: on a real day they stay here.
+  ((rehearsal)) && tail -6 "$work/xcheck.log" | cut -c1-300 >>"$held"
+  [[ -s $work/xcheck.json ]] || return
   python3 - "$work/xcheck.json" "$OUT/attribution-crosscheck.json" <<'PY' || return
 import json, sys
 d = json.load(open(sys.argv[1]))
@@ -456,6 +502,9 @@ if ((!nasdaq)); then
   done
 fi
 
+# The rehearsal's drill: the attribution step, which a real run reaches only when an L3
+# parity gate fails. On the made-up day the reference book must agree with the handler.
+((rehearsal)) && attribute
 rm -f "$day"
 kill "$sampler" 2>/dev/null
 sampler=""
@@ -463,5 +512,11 @@ write_job_json
 finish
 echo "cpu: $cpu_model, nproc $(nproc)"
 ok=$((bad == 0 ? 1 : 0))
-result "ok=$ok bad=$bad timed_arms=${#timed[@]} dropped_arms=${#dropped[@]} pinned=$pinned"
+if ((rehearsal)); then
+  [[ $attribution == reference_equal && ${#dropped[@]} == 0 ]] || ok=0
+  result "ok=$ok $unit_note rehearsal_bad=$bad rehearsal_timed_arms=${#timed[@]}" \
+    "rehearsal_dropped_arms=${#dropped[@]} attribution_drill=$attribution pinned=$pinned"
+else
+  result "ok=$ok bad=$bad timed_arms=${#timed[@]} dropped_arms=${#dropped[@]} pinned=$pinned"
+fi
 ((ok)) || exit 1

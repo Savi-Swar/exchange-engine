@@ -585,6 +585,22 @@ TEST(ItchH2HDriver, AFailedGateIsExitCode2) {
   EXPECT_FALSE(has(slurp(out), "at_first_mismatch"));  // the digests agreed: nothing to show
 }
 
+TEST(ItchH2HDriver, SynthWritesAMadeUpDayTheOtherModesRead) {
+  const std::string day = temp_path("synth.itch");
+  const std::string out = temp_path("synth.json");
+  ASSERT_EQ(run_driver({"--mode", "synth", "--events", "4000", "--out", day, "--json", out}), 0);
+  EXPECT_TRUE(has(slurp(out), "\"mode\":\"synth\""));
+  EXPECT_TRUE(has(slurp(out), "\"messages\":"));
+  const std::string again = temp_path("synth-again.itch");
+  ASSERT_EQ(run_driver({"--mode", "synth", "--events", "4000", "--out", again, "--json", out}), 0);
+  EXPECT_EQ(slurp(day), slurp(again));
+  EXPECT_GT(slurp(day).size(), 4000u * 10);
+  const std::string par = temp_path("synth-parity.json");
+  ASSERT_EQ(run_driver({"--mode", "parity", "--input", day, "--every", "500", "--json", par}), 0);
+  EXPECT_TRUE(has(slurp(par), "\"parity\":true"));
+  EXPECT_EXIT(run_driver({"--mode", "synth", "--json", out}), testing::ExitedWithCode(1), "");
+}
+
 TEST(ItchH2HDriver, InfoNeedsNoInput) {
   const std::string out = temp_path("info.json");
   ASSERT_EQ(run_driver({"--mode", "info", "--json", out}), 0);
