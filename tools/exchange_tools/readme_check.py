@@ -146,7 +146,7 @@ def pacing_block(runs: list[dict]) -> str:
         rows.append(
             f"| {d['advertisers']} | {d['seed']} | {d['days']} x {fmt_int(d['per_day'])} "
             f"| {d['interval']} | {d['within_1pct']}/{d['total']} "
-            f"({fmt(100 * d['within_1pct'] / d['total'], 0, 'high')}%) "
+            f"({fmt(scaled(d['within_1pct'] / d['total'], 100), 0, 'high')}%) "
             f"| {fmt(scaled(d['worst_dev'], 100), 2, 'small')}% "
             f"| {fmt(scaled(d['mean_abs_dev'], 100), 2, 'low')}% "
             f"| {d['overspent']} | {fmt(d['load_avg'][0], 1, 'none')} |"

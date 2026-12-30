@@ -55,32 +55,49 @@ def test_latencies_round_up():
 
 
 # -- README blocks ------------------------------------------------------------
-def test_bench_block_rates_down_noise_and_latency_up():
+def test_bench_block_fast_book_against_itself_map_baseline_opposite():
+    """The fast (array) book rounds against the engine; the map book is MapLevels, the
+    std::map baseline, so its rates round up and its latencies down. Noise floors round up
+    for both."""
     d = j(BENCH)
     out = bench.markdown(d)
     assert out == readme_block("bench")
     for book, s in d["books"].items():
         row = next(ln for ln in out.splitlines() if ln.startswith(f"| {book} |"))
-        assert f"| {floor(s['msgs_per_sec_median'])} |" in row
+        rate, lat = (ceil, floor) if book == "map" else (floor, ceil)
+        assert f"| {rate(s['msgs_per_sec_median'])} |" in row
         assert f"±{ceil(s['msgs_per_sec_spread_pct'] / 2, 1)}% " in row
-        lo, hi = floor(s["msgs_per_sec_min"]), floor(s["msgs_per_sec_max"])
+        lo, hi = rate(s["msgs_per_sec_min"]), rate(s["msgs_per_sec_max"])
         assert f"({lo} to {hi})" in row
-        assert f"| {ceil(1e9 / s['msgs_per_sec_median'])} ns |" in row  # mean per message
-    assert "15,469,193" in out  # the map book's fastest run, 15,469,193.5/s
-    # the committed medians are whole (a median of 11 runs); a half-way one still rounds down
+        assert f"| {lat(1e9 / s['msgs_per_sec_median'])} ns |" in row  # mean per message
+        top = lat(s["max_ns_median"] / 1000, 2).replace(",", "")
+        assert f"| {top} µs |" in row
+    # the map book's fastest run is 15,469,193.5/s, its mean 65.11 ns, its max 598,625 ns
+    assert "| map | 15,358,442 | ±1.1% (15,155,777 to 15,469,194) | 65 ns |" in out
+    assert "| 598.62 µs |" in out
+    # the committed medians are whole (a median of 11 runs); a half-way one still rounds
     d["books"]["fast"]["msgs_per_sec_median"] = 20_363_675.5
-    assert "| fast | 20,363,675 |" in bench.markdown(d)
+    d["books"]["map"]["msgs_per_sec_median"] = 15_358_442.5
+    out = bench.markdown(d)
+    assert "| fast | 20,363,675 |" in out and "| map | 15,358,443 |" in out
 
 
-def test_e2e_block_achieved_down_latency_up_echo_too():
+def test_e2e_block_engine_against_itself_echo_as_the_control():
+    """The engine row rounds against the engine; the echo row is the control the README
+    subtracts ("the difference between the rows is what matching ... cost"), so it rounds
+    the other way: achieved up, latencies down."""
     d = j(E2E)
     out = e2e.markdown(d)
     assert out == readme_block("e2e")
     s, e = d["summary"], d["echo_summary"]
-    for x in (s, e):
-        p50 = ceil(x["rtt_p50_ns"] / 1000, 2).replace(",", "")
-        assert f"| {floor(x['achieved_rate_median'])} | {p50} µs |" in out
-    assert "| 146,924 |" in out  # the echo arm's 146,924.5/s
+    p50 = ceil(s["rtt_p50_ns"] / 1000, 2).replace(",", "")
+    assert f"| {floor(s['achieved_rate_median'])} | {p50} µs |" in out
+    echo = next(ln for ln in out.splitlines() if ln.startswith("| echo"))
+    p50 = floor(e["rtt_p50_ns"] / 1000, 2).replace(",", "")
+    top = floor(e["rtt_max_ns"] / 1000, 2).replace(",", "")
+    assert f"| {ceil(e['achieved_rate_median'])} | {p50} µs |" in echo
+    assert f"| {top} µs |" in echo
+    assert "| 146,925 | 2097.15 µs |" in echo  # 146,924.5/s and 2,097,152 ns
 
 
 def test_scale_auction_and_pacing_blocks():
@@ -111,6 +128,12 @@ def test_chaos_block_failover_times_round_up():
     ms = sorted(x["failover_ms"] for x in c["failovers"] if x.get("failover_ms") is not None)
     ms = [m for m in ms if m >= 1.0]
     assert f["max"] == float(ceil(ms[-1], 1)) and f["min"] == float(ceil(ms[0], 1))
+    # the newest committed run's times are whole tenths, so nearest would pass on it alone
+    kills = [10.01, 20.01, 30.041, 40.01, 50.01]
+    d = {"failover_definition": "first success after the kill", "failovers": []}
+    d["failovers"] = [{"failover_ms": v} for v in kills]
+    f, _, _ = site.chaos_stats(d)
+    assert (f["min"], f["median"], f["p90"], f["max"]) == (10.1, 30.05, 40.1, 50.1)
 
 
 def test_zones_soak_and_fanout_renderers():
@@ -146,12 +169,10 @@ def test_zones_soak_and_fanout_renderers():
     }
     out = soak.markdown(s)
     assert "| 999 orders/s |" in out and "| 11 MB to 13 MB |" in out
-    f = j(sorted(RESULTS.glob("mdfanout-gha-*.json"))[-1])
-    out = mdfanout.markdown(f)
-    for s in f.get("summary") or []:
-        if s.get("achieved_rate"):
-            a = s["achieved_rate"]
-            assert f"| {floor(a[0])} to {floor(a[1])} |" in out
+    # the committed fan-out results predate achieved_rate, so the sent range is synthetic
+    assert mdfanout.sent({"achieved_rate": [636.9, 999.5]}) == "636 to 999"
+    assert mdfanout.sent({"achieved_rate": [1999.5, 2000.0]}) == "1,999 to 2,000"
+    assert mdfanout.sent({}) == ""
 
 
 # -- the site -----------------------------------------------------------------
@@ -159,7 +180,8 @@ def test_site_rounds_like_the_blocks(tmp_path):
     page = site.build(RESULTS, tmp_path, commit="abcdef0").read_text()
     b = site.newest(RESULTS, "bench")
     for book, s in b["books"].items():
-        assert f"<td>{site.esc(book)}</td><td>{floor(s['msgs_per_sec_median'])}</td>" in page
+        rate = ceil if book == "map" else floor  # the map book is the baseline
+        assert f"<td>{site.esc(book)}</td><td>{rate(s['msgs_per_sec_median'])}</td>" in page
         assert f"<td>±{ceil(s['msgs_per_sec_spread_pct'] / 2, 1)}%</td>" in page
     for d in load_all(RESULTS, "pacing-"):
         assert f"<td>{ceil(100 * d['mean_abs_dev'], 2)}%</td>" in page
@@ -186,3 +208,43 @@ def test_percentages_are_scaled_in_decimal():
     assert "| 0.57% | 0.57% |" in pacing_block([run])
     # a signed deviation rounds away from zero, still from its decimal value
     assert "| -0.57% | 0.57% |" in pacing_block([dict(run, worst_dev=-0.0057)])
+
+
+def site_ns(ns: float, rnd) -> str:
+    """site.fmt_ns's units, worked out with floor or ceil."""
+    if ns < 1_000:
+        return f"{rnd(ns)} ns"
+    if ns < 1_000_000:
+        return f"{rnd(ns / 1000, 1).replace(',', '')} µs"
+    return f"{rnd(ns / 1e6, 2)} ms"
+
+
+def test_site_echo_rows_are_the_control():
+    """The site's echo rows round as the README's do: the control's rate up, its latencies
+    down, so engine minus echo is never narrowed."""
+    d = dict(j(E2E), _file=E2E.name)
+    html = site.e2e_summary_html(d)
+    e, s = d["echo_summary"], d["summary"]
+    engine, echo = html.split("echo reference")
+    assert f"<td>{ceil(e['achieved_rate_median'])}</td>" in echo  # 146,924.5/s
+    assert f"<td>{site_ns(e['rtt_p50_ns'], floor)}</td>" in echo  # 2,097,152 ns: 2.09 ms
+    assert f"<td>{floor(s['achieved_rate_median'])}</td>" in engine
+    q = next(
+        x
+        for x in site.of_kind(RESULTS, "e2e-grpc")
+        if x["_file"].startswith("m4-3shard-grpc-quiet")
+    )
+    rows = {tr.split("</tr>")[0] for tr in site.e2e_rows_html(q).split("<tr>")[1:]}
+    seen = set()
+    for r in q["rows"]:
+        lg = r["loadgen"]
+        head = (
+            f"<td>{site.esc(r['client'])}</td><td>{site.esc(r['arm'])}</td>"
+            f"<td>{r.get('block', r['run'])}</td>"
+        )
+        p99s = site_ns(lg["rtt"]["p99_ns"], floor if r["arm"] == "echo" else ceil)
+        rate = (ceil if r["arm"] == "echo" else floor)(lg["achieved_rate"])
+        want = f"{head}<td>{rate}</td><td>{p99s}</td>"
+        assert any(row.startswith(want) for row in rows), (r["arm"], p99s)
+        seen.add(r["arm"])
+    assert seen == {"echo", "engine"}

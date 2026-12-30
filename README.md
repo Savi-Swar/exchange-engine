@@ -36,7 +36,7 @@ Misses stay in the table, marked in their rows: 5 rows say **not met**, one says
 | The same 3-shard cell over gRPC with a **sleep-paced client** (callback API, one connection per shard, `--wait sleep`), single host, 2026-12-27: a separate row and client from the one above, judged on response p99 from the intended send, the client and the shards on one Apple M4 over loopback | Not decided: the Mac was not quiet in 1 of 12 runs (a system indexing process over its 0.25-core limit). Reported, not scored, read without the quiet claim: engine response p99 819.2, 852.0 and 819.2 µs and RTT p99 688.2, 688.2 and 655.4 µs in 3 runs, each under the 950,272 ns bound; the spinning client in the same blocks, response p99 over the bound in 3 of 3 (1.71, 1.84 and 1.58 ms) and RTT p99 over, over and undecided (1.05, 1.05 and 0.99 ms; 983,040 ns straddles 1 ms) (see Three shards over gRPC with a callback client) |
 | The same 3-shard cell over gRPC with the **sleep-paced client under a frozen void-and-replace quiet rule**, single host, 2026-12-29: a new pre-registered attempt, judged on response p99 from the intended send, the client and the shards on one Apple M4 over loopback | The frozen outcome ([prediction](bench/predictions/2026-12-29-m4-grpc-submsec.md)) reads: "Not met with the sleep-paced client on runs the frozen quiet rule kept: RTT p99 688.1 to 917.5 µs is under 1 ms, but response p99 from the intended send is 0.85 to 1.11 ms" (under, undecided and over the 950,272 ns bound in its 3 runs; 983,040 ns straddles 1 ms). 1 run voided as unquiet and replaced under the frozen rule, a rule new to this attempt: the spinning client's engine run in block 1, response p99 2.23 ms and RTT p99 1.25 ms, both over the bound. The spinning client's kept engine runs read response p99 1.77 to 3.28 ms and RTT p99 1.12 to 1.51 ms, all over (see Three shards over gRPC with a callback client) |
 | **Three shards over gRPC, one per machine**: 3 GitHub runners (4 vCPUs each, all AMD EPYC 9V45), one unreplicated shard and its gRPC load generator (callback API, one connection) on each over loopback, 50,000 orders/s per shard, every load generator started on one wall-clock instant | RTT p99 **221.2 to 524.3 µs** in all 15 shard-rounds, 149,218 to 149,219 orders/s answered together per round, every shard log replayed identically. The roadmap's gRPC row (p99 under 1 ms at 50k orders/s per shard, 3 shards) is met on these runners, each client on its shard's machine, not across a network (see Three shards over gRPC, one per runner) |
-| Unreplicated order entry **across two hosts**: 3 shards on one 4 vCPU Actions runner (AMD EPYC 7763), the load generator on another (AMD EPYC 9V74) in a different Azure region, binary protocol over a WireGuard tunnel, 150,000 orders/s offered | **148,787 to 148,794 orders/s** in the 3 engine runs (148,776 to 148,794 orders/s in all 6 cross-host runs; an echo run gives the low end), 0 errors, every shard log replayed identically. RTT p50 35.66 ms in each engine run (35.66 to 37.75 ms with the echo runs; an echo run gives the top end) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms: the round trip is the network's. RTT p99 44.05 to 46.14 ms in the 3 engine runs, 3.41 to 7.12 ms above the tunnel's p99; with the 3 echo runs, which give both ends, 41.95 to 52.43 ms and 3.28 to 12.64 ms; all as lower bounds: loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs, 1 of them an engine run (see Across two hosts). Rerun on 2026-12-24 on another pair of runners (Azure westus2 to southcentralus, EPYC 9V74 client, Xeon 8573C shards, tunnel p50 53.7 ms; a different pair, so its figures are not one comparison with those above) with exact quantiles from a per-request trace: 148,609 to 148,611 orders/s in the engine runs (148,596 to 148,611 orders/s with the echo runs; an echo run gives the low end), 0 errors, every shard log replayed identically; RTT p99 70.10 to 86.54 ms, 13.5 to 31.4 ms over the tunnel's own p99, not met in 6 of 6; after the first 2 s, from 0.18 ms under (an echo run) to 2.10 ms over the concurrent probe in five runs (the engine runs 0.69 to 2.10 ms over) and 11.90 ms over in one, an echo run, so the predicted at most 5 ms is not met there either. The client starts 1.01 to 1.02 s behind schedule (24 connects in a row); in the run at 11.90 ms over, and slightly in one other, it was still sending that backlog after 2 s. Third run on 2026-12-25, with all connections opened before the start stamp, same harness, on a third pair of runners (Azure northcentralus to eastus, EPYC 9V74 client, EPYC 9V45 shards, tunnel p50 16.35 to 16.57 ms): **B1 MISSED**, RTT p99 6.04 to 7.67 ms over the tunnel's own p99 in the 3 engine runs and 4.62 to 6.71 ms in the 3 echo runs, over 5 ms in 5 of 6 runs, all 3 engine runs among them; 149,020 orders/s in each engine run (149,014 to 149,020 orders/s with the echo runs; an echo run gives the low end), 0 errors, every shard log replayed identically; the connect fix missed as well (up to 159.5 ms behind schedule, against at most 50 ms), and the diagnostic is void (a harness timeout, see Across two hosts) |
+| Unreplicated order entry **across two hosts**: 3 shards on one 4 vCPU Actions runner (AMD EPYC 7763), the load generator on another (AMD EPYC 9V74) in a different Azure region, binary protocol over a WireGuard tunnel, 150,000 orders/s offered | **148,787 to 148,794 orders/s** in the 3 engine runs (148,776 to 148,794 orders/s in all 6 cross-host runs; an echo run gives the low end), 0 errors, every shard log replayed identically. RTT p50 35.66 ms in each engine run (35.66 to 37.75 ms with the echo runs; an echo run gives the top end) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms: the round trip is the network's. RTT p99 44.05 to 46.14 ms in the 3 engine runs, 3.41 to 7.12 ms above the tunnel's p99; with the 3 echo runs, which give both ends, 41.95 to 52.43 ms and 3.28 to 12.64 ms; all as lower bounds: loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs, 1 of them an engine run (see Across two hosts). Rerun on 2026-12-24 on another pair of runners (Azure westus2 to southcentralus, EPYC 9V74 client, Xeon 8573C shards, tunnel p50 53.7 ms; a different pair, so its figures are not one comparison with those above) with exact quantiles from a per-request trace: 148,609 to 148,611 orders/s in the engine runs (148,596 to 148,611 orders/s with the echo runs; an echo run gives the low end), 0 errors, every shard log replayed identically; RTT p99 70.10 to 86.54 ms, 13.5 to 31.4 ms over the tunnel's own p99, not met in 6 of 6; after the first 2 s, from 0.18 ms under (an echo run) to 2.10 ms over the concurrent probe in five runs (the engine runs 0.69 to 2.10 ms over) and 11.89 ms over in one, an echo run, so the predicted at most 5 ms is not met there either. The client starts 1.01 to 1.02 s behind schedule (24 connects in a row); in the run at 11.89 ms over, and slightly in one other, it was still sending that backlog after 2 s. Third run on 2026-12-25, with all connections opened before the start stamp, same harness, on a third pair of runners (Azure northcentralus to eastus, EPYC 9V74 client, EPYC 9V45 shards, tunnel p50 16.35 to 16.57 ms): **B1 MISSED**, RTT p99 6.04 to 7.67 ms over the tunnel's own p99 in the 3 engine runs and 4.61 to 6.70 ms in the 3 echo runs, over 5 ms in 5 of 6 runs, all 3 engine runs among them; 149,020 orders/s in each engine run (149,014 to 149,020 orders/s with the echo runs; an echo run gives the low end), 0 errors, every shard log replayed identically; the connect fix missed as well (up to 159.5 ms behind schedule, against at most 50 ms), and the diagnostic is void (a harness timeout, see Across two hosts) |
 | **Platform and services** | |
 | Simulated competition week (200 bots over gRPC, FIX and websocket; 7 days, each day in two chained parts on 4 vCPU Actions runners); target: 100M new orders, **met** | **100,003,237 new orders in 7 days** (run `51413915693`, pre-registered, 12 of 12 claims held), no incident; every shard log replayed identically, 2,520 account-days reconciled. The 14 parts ran on six CPU models, four of them not used by any full-size exploration part (see the competition week under Results) |
 | Failover, kill to the next accepted order (3 x 1,000 kills on Actions); target: every one under 100 ms, **not met** | fsync on, v1 Raft files, the code of 2026-12-22 (`3d87352`, pre-registered, three runners, two CPU models): median 65.8 to 68.3 ms, p99 93.4 to 99.8 ms; **2,986 of 3,000** under 100 ms, 12 of the 14 slower ones with a replica's loop stalled. No runner was an AMD EPYC 9V74, the model on which those stalls were most common in exploration, so this figure may be the better side of the runner draw; the first scored run, before a Raft TCP fix, is in Failover tail. Fsync on, v2 Raft files (the server's default since 2026-12-24; `85233c1`, 2026-12-24, pre-registered A/B, three runners, two CPU models): this run met the row, **3,000 of 3,000** under 100 ms, median 63.6 ms, p99 90.6 ms, max 96.8 ms. Its runners were two AWS Xeon 6975P-C (root on device-mapper over Amazon EBS and EC2 instance-store NVMe) and one Azure EPYC 7763 (Virtual Disk), none with the MSFT NVMe Accelerator disk that all three scored runners of the Raft files A/B (predicted 2026-12-23, run 2026-12-24) had (the 2026-12-22 run's disk model is not recorded); the fsync probe saw 2, 0 and 7 syncs of 20 ms or more in 66 to 68 minutes of probing each. The same server, store and fsync flags had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B, all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups ([Raft files A/B](bench/predictions/2026-12-23-raft-files-ab.md#outcome-2026-12-24-three-scored-runners-at-3e55b61)), so the row is not met. Fsync off the loop (`--raft-fsync-async`), same run: 2,999 of 3,000; the one slower kill, 133.7 ms, classed disk ([outcome](bench/predictions/2026-12-24-failover-fsync-loop-ab.md#outcome-2026-12-24-run-51657856929-at-85233c1)). Shared-disk floor run (`8ca9afd`, 2026-12-25, pre-registered; three runners whose disk probe saw at least 100 stalls of 20 ms or more an hour, out of nine drawn; [outcome](bench/predictions/2026-12-25-failover-shared-disk-floor.md#outcome-2026-12-25-three-scored-dispatches-at-8ca9afd)): this run did not meet the row, fsync on the loop 1 of 3,055 scored kills at 100 ms or more and `--raft-fsync-async` 8 of 3,058, with 28.0 and 0.0 spurious elections an hour in kill-free time. On a separate, dated line (2026-12-25), the non-default `--raft-tick-ms 2`: this run did not meet the row, 6 of 3,054, with 16.0 spurious elections an hour against async's 0.0. Fsync off (`48ec449`, 2026-12-07): median 65.5 to 65.9 ms, p99 91.8 to 93.9 ms; 2,994 of 3,000 under 100 ms, including all 2,986 in which no replica's loop stalled (see Failover tail) |
@@ -521,7 +521,7 @@ Input: `flow_1m_4sym.bin`, 1,000,000 messages over 4 symbol(s), **synthetic Pois
 | Book | Throughput (msgs/s) | Noise floor | mean | p50 | p99 | p99.9 | max | Trades/run | Replay identical |
 |---|---|---|---|---|---|---|---|---|---|
 | fast | 20,363,675 | ±1.6% (20,089,314 to 20,709,918) | 50 ns | 42 ns | 208 ns | 288 ns | 608.65 µs | 152,346 | yes (`bc404ce9c6a5`) |
-| map | 15,358,442 | ±1.1% (15,155,776 to 15,469,193) | 66 ns | 42 ns | 208 ns | 288 ns | 598.63 µs | 152,346 | yes (`bc404ce9c6a5`) |
+| map | 15,358,442 | ±1.1% (15,155,777 to 15,469,194) | 65 ns | 42 ns | 208 ns | 288 ns | 598.62 µs | 152,346 | yes (`bc404ce9c6a5`) |
 
 Mean is total run time divided by messages (no per-message timer). The percentiles are `steady_clock` around each `apply()` call in the same process, from separate runs so the timer does not slow the throughput loop. \* The clock ticks every 41 ns on this machine, so a p50 at or below one tick means the median message is faster than the clock can resolve; p99 and above are well over one tick and are real. Histogram resolution is 6.25% (16 sub-buckets per power of two). The max is scheduler preemption: macOS, no core isolation.
 <!-- bench:end -->
@@ -636,7 +636,7 @@ Measured 2026-12-04 at commit `aa1c7e3` on Apple M4 (10 cores), macOS-27.2.1-arm
 | Server | Shards | Offered (msgs/s) | Achieved | RTT p50 | RTT p99 | RTT p99.9 | RTT max | Response p99 | Errors | Rejects | Shard logs reproduced by replay |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | matching engine | 3 | 150,000 | 146,529 | 3538.95 µs | 125829.12 µs | 192937.99 µs | 294462.71 µs | 301989.89 µs | 0 | 0 | 9/9 |
-| echo (gRPC only, no matching) | 3 | 150,000 | 146,924 | 2097.16 µs | 104857.60 µs | 142606.34 µs | 315709.30 µs | 301989.89 µs | 0 | 0 | n/a |
+| echo (gRPC only, no matching) | 3 | 150,000 | 146,925 | 2097.15 µs | 104857.60 µs | 142606.33 µs | 315709.29 µs | 301989.88 µs | 0 | 0 | n/a |
 
 The echo row is the same server with `--echo`: the request is acknowledged without touching the engine or the logs, so it is the cost of gRPC, TCP loopback and the client threads alone. The difference between the rows is what matching plus the mutex plus the log append cost end to end.
 <!-- e2e:end -->
@@ -647,11 +647,11 @@ offered rate, so its p99 is queueing in front of the client, not service time.
 Below saturation the p99 is under a millisecond, but not at the target's rate:
 at 50,000 msgs/s offered across 3 shards (16,667 per shard, a third of the
 per-shard target rate) the RTT p99 was 476 µs with matching (the median of three
-runs at 558 µs, 476 µs and 459 µs) and 443 µs for echo, so matching, risk and the log
+runs at 558 µs, 476 µs and 459 µs) and 442 µs for echo, so matching, risk and the log
 append add tens of microseconds and gRPC over loopback is the rest
 (`bench/results/e2e-2026-12-04T025234+0000.json`). At the target's rate the p99
 is the 125.9 ms in the block above (the stream client on a quiet machine), and
-the echo row's 104.9 ms at the same rate shows that most of it is the gRPC and
+the echo row's 104.8 ms at the same rate shows that most of it is the gRPC and
 load-generator path, not matching. The unary client had a lower RTT p99 at that
 offered rate, 1.2 ms, but it achieved only 52,157 msgs/s, so requests waited
 before they were sent (response p99 7.3 s,
@@ -688,12 +688,12 @@ rotated blocks, the clients and the shards on one Apple M4 over loopback
   spinning pacers and 2.23 to 4.72 ms with sleeping ones (`--wait sleep`).
 - **The roadmap's 1 ms is still not met over gRPC,** narrowly: the best client's
   median engine run was 1,179.6 µs. Without matching (the echo server) 2 of its 3
-  runs were under 1 ms, 0.82 to 1.25 ms; with matching, none were.
+  runs were under 1 ms, 0.81 to 1.24 ms; with matching, none were.
 - **Rerun with the Mac otherwise quiet, 2026-12-24: still not met.** The same cell
   and client (callback API, one connection per shard), rerun on the M4 under the
   bench lock ([prediction and outcome](bench/predictions/2026-12-24-m4-grpc-quiet.md),
   `bench/results/m4-3shard-grpc-quiet-20261224.json`). Engine RTT p99 was 1.05 to
-  1.18 ms in its 3 runs, every one over 1 ms; with the echo server, 0.79 to 0.86 ms.
+  1.18 ms in its 3 runs, every one over 1 ms; with the echo server, 0.78 to 0.85 ms.
   All 12 runs were sound. In one of the 3 engine runs a system indexing process used 0.30 cores, over
   the prediction's 0.25 limit, so its target claims are not decided. That run was the
   lowest of the three (1.05 ms); the two quiet engine runs read 1.12 and 1.18 ms. So
@@ -715,7 +715,7 @@ rotated blocks, the clients and the shards on one Apple M4 over loopback
   claim, not the verdict): read without the quiet claim, the sleep-paced client's
   engine response p99 was under the 950,272 ns bound in 3 of 3 runs, 819.2, 852.0 and
   819.2 µs, and its RTT p99 688.2, 688.2 and 655.4 µs; with the echo server, response
-  p99 655.4, 655.4 and 720.9 µs. The spinning client's engine runs in the same blocks
+  p99 655.3, 655.3 and 720.8 µs. The spinning client's engine runs in the same blocks
   read response p99 over the bound in 3 of 3 (1.71, 1.84 and 1.58 ms) and RTT p99
   over, over and undecided (1.05, 1.05 and 0.99 ms; 983,040 ns straddles 1 ms). The
   sleep-paced client used 0.75 to 0.79 times the spinning client's loadgen cores in
@@ -731,7 +731,7 @@ rotated blocks, the clients and the shards on one Apple M4 over loopback
   917.5 µs is under 1 ms, but response p99 from the intended send is 0.85 to 1.11 ms."
   Its engine response p99
   read 852.0 µs (under the 950,272 ns bound), 983.1 µs (undecided: 983,040 ns straddles
-  1 ms) and 1.12 ms (over); with the echo server, 688.2, 688.2 and 950.3 µs, all under.
+  1 ms) and 1.12 ms (over); with the echo server, 688.1, 688.1 and 950.2 µs, all under.
   1 run voided as unquiet and replaced under the frozen rule: the spinning client's
   engine run in block 1, response p99 2.23 ms and RTT p99 1.25 ms, both over the bound.
   In that run a system indexing process used 0.35 cores, over the 0.25 limit, at the
@@ -796,7 +796,7 @@ machine over loopback.
 - **At 50,000 it misses by about 10x:** RTT p99 9.97 ms, with 99.2% of the
   offered rate achieved.
 - **The tail is not matching:** the echo server, which skips matching, risk and
-  the log, had a p99 of 9.44 ms at the same rate. By elimination, the tail is in
+  the log, had a p99 of 9.43 ms at the same rate. By elimination, the tail is in
   what the echo run shares: gRPC's stream path, the client, and the CPUs that
   client and server share.
 - **The client fell up to 14.6 ms behind its own schedule** in that cell. This
@@ -1030,10 +1030,10 @@ through the tunnel during each row. 148,596 to 148,611 orders/s in all 6 rows, 0
 every shard log replayed identically. RTT p99 70.10 to 86.54 ms, 13.5 to 31.4 ms over the
 tunnel's own p99 (the run above's idle reference), so the predicted at most 5 ms was not
 met in 6 of 6. From 2 s on, against the probe measured at the same time, the excess was
-from 0.18 ms under to 2.10 ms over in five rows and 11.90 ms over in one, so it was not
+from 0.18 ms under to 2.10 ms over in five rows and 11.89 ms over in one, so it was not
 met there either. That row was still sending the client's start backlog in second 2: it sent
-205,098 orders in that second against the offered 150,000 per second, at a p99 of 72.1
-ms. Its other steady seconds over 70 ms, seconds 3 and 7 (100.0 and 108.2 ms), were sent
+205,098 orders in that second against the offered 150,000 per second, at a p99 of 72.0
+ms. Its other steady seconds over 70 ms, seconds 3 and 7 (99.9 and 108.1 ms), were sent
 at the rate, and their cause is not established. The aggregates cannot say what that
 row's excess from 2 s on would be without second 2. The load generator opens its 24
 connections one after another before its first send, so on this pair it started 1.01 to 1.02 s
@@ -1049,8 +1049,8 @@ figures from 2 s on carry it in that row and slightly in one other.
 **Third run, all connections opened before the start stamp, 2026-12-25: B1 MISSED.** The
 primary claim, B1, needed RTT p99 at most 5 ms over the tunnel's own p99 (the larger of the
 100 ping-pongs before and after the row) in every row. It was 4.62 to 7.67 ms over: block 0
-engine 6.04 ms, block 0 echo 4.62 ms, block 1 echo 6.71 ms, block 1 engine 7.67 ms, block 2
-engine 6.38 ms, block 2 echo 6.14 ms. The prediction gave B1 about 30% (25 to 35%). The run
+engine 6.04 ms, block 0 echo 4.61 ms, block 1 echo 6.70 ms, block 1 engine 7.67 ms, block 2
+engine 6.38 ms, block 2 echo 6.13 ms. The prediction gave B1 about 30% (25 to 35%). The run
 drew a third pair, so its figures are not one comparison with either run above: the client
 on an AMD EPYC 9V74 runner in Azure northcentralus, EPYC 9V45 shards in Azure eastus, both
 NATs endpoint-independent, tunnel ping-pong p50 16.35 to 16.57 ms. The harness is
@@ -1076,8 +1076,8 @@ not the target: RTT p99 minus the probe's p99 over the same run was from 4.41 ms
 0.72 ms over, and from 2 s on, against the probe over the same window, from 1.34 ms under to
 0.73 ms over. **Claim 5, the connect fix, MISSED on part a** (forecast about 55%): loadgen's
 time behind its schedule had to stay at most 50 ms in every row, and it reached 31.0 to
-159.5 ms, over 50 ms in 4 of 6 rows (block 0 engine 61.4 ms, block 0 echo 124.1 ms, block 2
-engine 159.5 ms, block 2 echo 55.5 ms). Parts b and c held: in the first 2 s the orders' p99
+159.5 ms, over 50 ms in 4 of 6 rows (block 0 engine 61.4 ms, block 0 echo 124.0 ms, block 2
+engine 159.5 ms, block 2 echo 55.4 ms). Parts b and c held: in the first 2 s the orders' p99
 was from 21.90 ms under to 0.63 ms over the probe's, with at least 1,999 probe samples, and
 every whole second sent within 5% of the offered rate. The prediction set this reading for a
 claim 5 miss, quoted as written: "the connect fix did not remove the start backlog on this
@@ -1220,7 +1220,7 @@ What it shows:
   it below that rate, so its queue grows (response p99 160 ms).
 
 So the ring is not worth building into the server now. At a rate gRPC can feed,
-the mutex handoff costs single-digit microseconds at p99, against the 443 µs
+the mutex handoff costs single-digit microseconds at p99, against the 442 µs
 gRPC p99 of the echo server at 50,000 msgs/s offered in the section above (measured on the Mac, not on this runner). The
 ring wins in two places: in the closed loop its RTT p99 is 2.5 to 3.2 µs at 2 to
 8 producers against the mutex's 9.8 to 36.9 µs, and at 1,000,000 orders/s with 2

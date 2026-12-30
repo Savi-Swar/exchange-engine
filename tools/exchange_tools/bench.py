@@ -155,6 +155,16 @@ def combine(invs: list[dict]) -> dict:
     return s
 
 
+BASELINE_BOOKS = {"map"}  # MapLevels, the std::map baseline the array book is measured against
+
+
+def book_tags(book: str) -> tuple[str, str]:
+    """(rate, latency) rounding tags for a book's row: against the engine for the fast
+    book; the opposite for the std::map baseline, so the gap between them is never widened.
+    The noise floor rounds up for both: it is a spread, not a speed."""
+    return ("low", "high") if book in BASELINE_BOOKS else ("high", "low")
+
+
 def fmt_ns(ns: float, favourable: str = "low") -> str:
     """A latency, rounded up (low) unless it is a baseline's (exchange_tools.rounding)."""
     if ns >= 1000:
@@ -213,11 +223,12 @@ def markdown(result: dict) -> str:
     ]
     for book, s in result["books"].items():
         det = result["determinism"][book]
+        rate, lt = book_tags(book)
         # derived from the throughput column at render time, so the two always agree (the
         # stored mean_ns_from_throughput of the 2026-12-04 slot run does not equal it)
-        mean = fmt_ns(1e9 / s["msgs_per_sec_median"])
+        mean = fmt_ns(1e9 / s["msgs_per_sec_median"], lt)
         if s["latency_sampled"]:
-            lat = [fmt_ns(s[k + "_median"]) for k in ("p50_ns", "p99_ns", "p999_ns", "max_ns")]
+            lat = [fmt_ns(s[k + "_median"], lt) for k in ("p50_ns", "p99_ns", "p999_ns", "max_ns")]
             res = s.get("clock_resolution_ns", 0)
             if res and s["p50_ns_median"] <= res:
                 lat[0] = f"< {res} ns*"
@@ -225,13 +236,13 @@ def markdown(result: dict) -> str:
             lat = ["-"] * 4
         floor = (
             f"±{fmt(s['msgs_per_sec_spread_pct'] / 2, 1, 'low')}% "
-            f"({fmt(s['msgs_per_sec_min'], 0, 'high', grouping=True)} to "
-            f"{fmt(s['msgs_per_sec_max'], 0, 'high', grouping=True)})"
+            f"({fmt(s['msgs_per_sec_min'], 0, rate, grouping=True)} to "
+            f"{fmt(s['msgs_per_sec_max'], 0, rate, grouping=True)})"
         )
         ident = f"{'yes' if det['identical'] else 'NO'} (`{det['sha256'][:12]}`)"
         cells = [
             book,
-            fmt(s["msgs_per_sec_median"], 0, "high", grouping=True),
+            fmt(s["msgs_per_sec_median"], 0, rate, grouping=True),
             floor,
             mean,
             *lat,

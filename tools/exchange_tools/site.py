@@ -26,6 +26,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+from exchange_tools.bench import book_tags
 from exchange_tools.rounding import fmt, rounded, scaled
 
 try:
@@ -250,10 +251,11 @@ def section_bench(results: Path) -> str:
     rows = []
     for book, b in d["books"].items():
         det = d.get("determinism", {}).get(book, {})
+        rate, lat = book_tags(book)  # the map book is the baseline: the opposite tags
         rows.append(
-            f"<tr><td>{esc(book)}</td><td>{fmt_int(b['msgs_per_sec_median'], 'high')}</td>"
-            f"<td>±{fmt(b['msgs_per_sec_spread_pct'] / 2, 1, 'low')}%</td><td>{fmt_ns(b.get('p50_ns_median', 0))}</td>"
-            f"<td>{fmt_ns(b.get('p99_ns_median', 0))}</td><td>{fmt_ns(b.get('p999_ns_median', 0))}</td>"
+            f"<tr><td>{esc(book)}</td><td>{fmt_int(b['msgs_per_sec_median'], rate)}</td>"
+            f"<td>±{fmt(b['msgs_per_sec_spread_pct'] / 2, 1, 'low')}%</td><td>{fmt_ns(b.get('p50_ns_median', 0), lat)}</td>"
+            f"<td>{fmt_ns(b.get('p99_ns_median', 0), lat)}</td><td>{fmt_ns(b.get('p999_ns_median', 0), lat)}</td>"
             f"<td>{'yes' if det.get('identical') else 'no'}</td></tr>"
         )
     inp = d.get("input", {})
@@ -289,11 +291,13 @@ def e2e_rows_html(d: dict) -> str:
         lg = r["loadgen"]
         logs = r.get("logs_replay_identical")
         logs_s = f"{sum(bool(x) for x in logs)}/{len(logs)}" if isinstance(logs, list) else "n/a"
-        resp = f"<td>{fmt_ns(lg['response_time']['p99_ns'])}</td>" if has_resp else ""
+        # the echo arm is the control (matching = engine - echo): rate up, latency down
+        rate, lat = ("low", "high") if r["arm"] == "echo" else ("high", "low")
+        resp = f"<td>{fmt_ns(lg['response_time']['p99_ns'], lat)}</td>" if has_resp else ""
         void = f"<td>{'voided' if r.get('void') else 'kept'}</td>" if has_void else ""
         trs.append(
             f"<tr><td>{esc(r['client'])}</td><td>{esc(r['arm'])}</td><td>{r.get('block', r['run'])}</td>"
-            f"<td>{fmt_int(lg['achieved_rate'], 'high')}</td><td>{fmt_ns(lg['rtt']['p99_ns'])}</td>{resp}"
+            f"<td>{fmt_int(lg['achieved_rate'], rate)}</td><td>{fmt_ns(lg['rtt']['p99_ns'], lat)}</td>{resp}"
             f"<td>{lg['errors']}</td><td>{logs_s}</td>{void}</tr>"
         )
     sc = d.get("scored") or {}
@@ -341,8 +345,9 @@ def e2e_summary_html(d: dict) -> str:
     e = d.get("echo_summary")
     if e:
         rows.append(
-            f"<tr><td>echo reference (no matching)</td><td>{fmt_int(d.get('rate', 0), 'none')}</td><td>{fmt_int(e['achieved_rate_median'], 'high')}</td>"
-            f"<td>{fmt_ns(e['rtt_p50_ns'])}</td><td>{fmt_ns(e['rtt_p99_ns'])}</td><td>{fmt_ns(e['rtt_p999_ns'])}</td><td>{e['errors']}</td><td>n/a</td></tr>"
+            # the echo row is the control (matching = engine - echo): rate up, latency down
+            f"<tr><td>echo reference (no matching)</td><td>{fmt_int(d.get('rate', 0), 'none')}</td><td>{fmt_int(e['achieved_rate_median'], 'low')}</td>"
+            f"<td>{fmt_ns(e['rtt_p50_ns'], 'high')}</td><td>{fmt_ns(e['rtt_p99_ns'], 'high')}</td><td>{fmt_ns(e['rtt_p999_ns'], 'high')}</td><td>{e['errors']}</td><td>n/a</td></tr>"
         )
     return (
         f'<p class="meta">{esc(d.get("timestamp_utc", ""))}, commit <code>{esc(str(d.get("commit", ""))[:7])}</code>, '
@@ -552,7 +557,7 @@ def section_pacing(results: Path) -> str:
     for d in runs:
         rows.append(
             f"<tr><td>{d['advertisers']}</td><td>{d['seed']}</td><td>{d['days']} × {fmt_int(d['per_day'])}</td>"
-            f"<td>{d['within_1pct']}/{d['total']} ({fmt(100 * d['within_1pct'] / d['total'], 0, 'high')}%)</td>"
+            f"<td>{d['within_1pct']}/{d['total']} ({fmt(scaled(d['within_1pct'] / d['total'], 100), 0, 'high')}%)</td>"
             f"<td>{fmt(scaled(d['worst_dev'], 100), 2, 'small')}%</td><td>{fmt(scaled(d['mean_abs_dev'], 100), 2, 'low')}%</td><td>{d['overspent']}</td>"
             f"<td>{fmt(d['load_avg'][0], 1, 'none')}</td></tr>"
         )
@@ -766,7 +771,7 @@ def section_scale(results: Path) -> str:
     one = d["rows"][0]["aggregate_msgs_per_sec"] / d["rows"][0]["shards"]
     rows = "".join(
         f"<tr><td>{r['shards']}</td><td>{fmt_int(r['aggregate_msgs_per_sec'], 'high')}</td>"
-        f"<td>{fmt(100 * r['aggregate_msgs_per_sec'] / (r['shards'] * one), 0, 'high')}%</td></tr>"
+        f"<td>{fmt(scaled(r['aggregate_msgs_per_sec'] / (r['shards'] * one), 100), 0, 'high')}%</td></tr>"
         for r in d["rows"]
     )
     return (

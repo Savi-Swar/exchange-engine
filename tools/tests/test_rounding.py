@@ -184,3 +184,66 @@ def test_claim_backing_figures_round_against_the_claim():
     assert (
         "the four queue models is queue_none's (0.014), not queue_all's (0.003)" in flat
     )  # 0.01409
+
+
+# Echo-only figures the README reads as the control (matching = engine - echo, "the tail is
+# gRPC"): (file name prefix, JSON path). Ranges that mix engine and echo runs are not here.
+ECHO_CONTROL = {
+    ("e2e-2026-12-04T025234", "echo_summary.rtt_p99_ns"),
+    ("e2e-2026-12-04T025610", "echo_summary.rtt_p99_ns"),
+    ("e2eladder-gha-48606489503", "rows.1.echo_summary.rtt_p99_ns"),
+    ("m4-3shard-grpc-clients-20261217", "scored.ranges.cb1conn.echo.rtt_p99_us.0"),
+    ("m4-3shard-grpc-clients-20261217", "scored.ranges.cb1conn.echo.rtt_p99_us.1"),
+    ("m4-3shard-grpc-quiet-20261224", "scored.ranges.cb1conn.echo.rtt_p99_ns.0"),
+    ("m4-3shard-grpc-quiet-20261224", "scored.ranges.cb1conn.echo.rtt_p99_ns.1"),
+    ("m4-3shard-grpc-sleep-20261227", "scored.runs.2.response_p99_ns"),
+    ("m4-3shard-grpc-sleep-20261227", "scored.runs.10.response_p99_ns"),
+    ("m4-3shard-grpc-submsec-20261229", "scored.runs.2.response_p99_ns"),
+    ("m4-3shard-grpc-submsec-20261229", "scored.runs.10.response_p99_ns"),
+    ("multihost-trace-gha-51688010696", "scored.rows.5.added_ms.b3_steady"),
+    ("multihost-trace-gha-51688010696", "rows.5.trace.per_second.2.p99_ns"),
+    ("multihost-trace-gha-51688010696", "rows.5.trace.per_second.3.p99_ns"),
+    ("multihost-trace-gha-51688010696", "rows.5.trace.per_second.7.p99_ns"),
+    ("multihost-connect-gha-51816551771", "scored.rows.1.max_behind_ms"),
+    ("multihost-connect-gha-51816551771", "scored.rows.5.max_behind_ms"),
+}
+# echo figures that appear both alone and as ends of a mixed range: tagged by context
+ECHO_CONTROL_CONTEXTS = (
+    "block 0 echo 4.6",
+    "block 1 echo 6.7",
+    "block 2 echo 6.1",
+    "ms in the 3 echo runs",
+)
+ECHO_ROWS_MH25 = {"scored.rows.1.", "scored.rows.2.", "scored.rows.5."}  # the echo arm's rows
+
+
+def test_echo_control_figures_round_against_the_matching_cost():
+    """Verifier 3 on PR 244: an echo-only figure that serves as the control rounds down
+    (latency) so engine minus echo is never narrowed; a mixed range keeps its tags."""
+    m = json.loads((REPO / "readme-numbers.json").read_text())["measured"]
+    ruled, wrong = 0, []
+    for e in m:
+        name = e["file"].split("/")[-1]
+        hit = any(name.startswith(f) and e["path"] == p for f, p in ECHO_CONTROL)
+        if "b1_idle100" in e["path"] and "multihost-connect" in name:
+            echo_row = any(e["path"].startswith(r) for r in ECHO_ROWS_MH25)
+            hit = echo_row and any(c in e["context"] for c in ECHO_CONTROL_CONTEXTS)
+        if hit:
+            ruled += 1
+            if e.get("favourable") != "high":
+                wrong.append((e["number"], e["path"], e["context"][:40]))
+    assert not wrong, wrong
+    assert ruled == 24
+    flat = " ".join((REPO / "README.md").read_text().split())
+    for s in (
+        "and 442 µs for echo, so matching, risk and the log append add tens of microseconds",
+        "the echo row's 104.8 ms at the same rate",
+        "had a p99 of 9.43 ms at the same rate",
+        "every one over 1 ms; with the echo server, 0.78 to 0.85 ms",
+        "with the echo server, response p99 655.3, 655.3 and 720.8 µs",
+        "with the echo server, 688.1, 688.1 and 950.2 µs, all under",
+        "and 4.61 to 6.70 ms in the 3 echo runs",
+    ):
+        assert s in flat, s
+    # a mixed range keeps the engine's tags: an echo run gives its low end
+    assert "It was 4.62 to 7.67 ms over" in flat

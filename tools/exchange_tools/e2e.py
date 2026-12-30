@@ -210,18 +210,21 @@ def summarize(runs: list[dict]) -> dict:
     }
 
 
-def row(label: str, result: dict, s: dict) -> str:
+def row(label: str, result: dict, s: dict, control: bool = False) -> str:
+    """One block row. The echo row is the control: the README reads matching's cost as
+    engine minus echo, so its rate rounds up and its latencies down (control=True)."""
     logs = f"{s['logs_reproduced']}/{s['logs_total']}" if s["logs_total"] else "n/a"
+    rate, lat = ("low", "high") if control else ("high", "low")
     cells = [
         label,
         str(result["shards"]),
         fmt(result["rate"], 0, "none", grouping=True),  # offered: a config value
-        fmt(s["achieved_rate_median"], 0, "high", grouping=True),  # echo too: our own server
-        fmt_ns(s["rtt_p50_ns"]),
-        fmt_ns(s["rtt_p99_ns"]),
-        fmt_ns(s["rtt_p999_ns"]),
-        fmt_ns(s["rtt_max_ns"]),
-        fmt_ns(s["response_p99_ns"]),
+        fmt(s["achieved_rate_median"], 0, rate, grouping=True),
+        fmt_ns(s["rtt_p50_ns"], lat),
+        fmt_ns(s["rtt_p99_ns"], lat),
+        fmt_ns(s["rtt_p999_ns"], lat),
+        fmt_ns(s["rtt_max_ns"], lat),
+        fmt_ns(s["response_p99_ns"], lat),
         str(s["errors"]),
         str(s["rejects"]),
         logs,
@@ -254,7 +257,9 @@ def markdown(result: dict) -> str:
         row("matching engine", result, s),
     ]
     if result.get("echo_summary"):
-        lines.append(row("echo (gRPC only, no matching)", result, result["echo_summary"]))
+        lines.append(
+            row("echo (gRPC only, no matching)", result, result["echo_summary"], control=True)
+        )
         lines += [
             "",
             "The echo row is the same server with `--echo`: the request is acknowledged "
