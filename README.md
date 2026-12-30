@@ -262,7 +262,7 @@ is stated as a multiple of QV (D28). For scale, the mean half-spread is 7.31 tic
 | estimator | P&L error | 95% interval | fill rate minus truth's |
 |---|---|---|---|
 | on_touch | 0.088 | [−0.006, 0.219] | 0.123 |
-| on_through | −0.066 | [−0.166, −0.010] | −0.086 |
+| on_through | −0.066 | [−0.166, −0.010] | −0.085 |
 | queue_none | −0.026 | [−0.071, −0.002] | −0.015 |
 | queue_power2 | −0.007 | [−0.035, 0.011] | 0.041 |
 | queue_prorata | −0.003 | [−0.031, 0.016] | 0.045 |
@@ -290,8 +290,8 @@ Testing that needs a large-tick venue or day; this run does not.
 
 The other claims, as scored:
 
-- Claim 2 held: on_through's fill rate minus truth's is −0.086 (95% interval [−0.118,
-  −0.056]), and it fills at 0.0009 of truth's rate. The prediction's reason, stated
+- Claim 2 held: on_through's fill rate minus truth's is −0.085 (95% interval [−0.118,
+  −0.056]), and it fills at 0.0010 of truth's rate. The prediction's reason, stated
   before the run: it fills only on a print past p, which a regular order at the best
   sees only when a sweep goes through its level.
 - Claim 3 missed: queue_all's interval [−0.024, 0.024] includes 0; and the largest
@@ -349,7 +349,7 @@ close to QV by construction, as on BX: its rule is close to the front order's.
 | estimator | P&L error | 95% interval | fill rate minus truth's |
 |---|---|---|---|
 | on_touch | −0.059 | [−0.100, −0.024] | 0.190 |
-| on_through | 0.079 | [0.055, 0.104] | −0.183 |
+| on_through | 0.079 | [0.055, 0.104] | −0.182 |
 | queue_none | 0.015 | [0.006, 0.022] | −0.041 |
 | queue_power2 | −0.013 | [−0.021, −0.004] | 0.058 |
 | queue_prorata | −0.006 | [−0.015, 0.003] | 0.064 |
@@ -358,7 +358,7 @@ close to QV by construction, as on BX: its rule is close to the front order's.
 
 The other claims, as scored:
 
-- Claim 2 held: on_through's fill rate minus truth's is −0.183 (95% interval [−0.219,
+- Claim 2 held: on_through's fill rate minus truth's is −0.182 (95% interval [−0.219,
   −0.146]), and it fills at 0.058 of truth's rate.
 - Claim 3 missed: queue_all's interval [−0.007, 0.013] includes 0; and the largest absolute
   P&L error of the four queue models is queue_none's (0.015), not queue_all's (0.003).
@@ -1548,15 +1548,15 @@ DESIGN.md section 18 has the method.
 
 | Workload (the shard and replica runs on Actions runners of six CPU models; competition days' model not recorded) | Runs | CPU per message (µs) | $ per million messages, Pods 100% busy | $ per million messages, Pods at 50% CPU | $ per million new orders, Pods at 50% CPU | Compute's share at 50% CPU | Fixed costs' share at 50% CPU | Data transfer's share at 50% CPU |
 |---|---|---|---|---|---|---|---|---|
-| One shard, binary entry, 50,000/s offered | 18 | 7.6 to 15.2 | $0.0100 to $0.0102 | $0.0102 to $0.0104 | $0.0139 to $0.0142 | 3 to 5% | 7% | 86 to 87% |
-| 3 Raft replicas over TCP, binary entry, 25,000/s offered | 72 | 41.8 to 91.2 | $0.0133 to $0.0139 | $0.0138 to $0.0152 | $0.0189 to $0.0208 | 9 to 17% | 9 to 10% | 64 to 71% |
-| Competition venue (3 shards, FIX and websocket gateways), one row per day | 7 | 791 to 1,374 | $0.060 to $0.068 | $0.070 to $0.082 | $0.111 to $0.129 | 44 to 52% | 47 to 55% | not priced |
+| One shard, binary entry, 50,000/s offered | 18 | 7.6 to 15.2 | $0.0100 to $0.0102 | $0.0102 to $0.0104 | $0.0139 to $0.0142 | 3 to 5% | 6% | 85 to 87% |
+| 3 Raft replicas over TCP, binary entry, 25,000/s offered | 72 | 41.8 to 91.2 | $0.0133 to $0.0139 | $0.0138 to $0.0152 | $0.0189 to $0.0208 | 10 to 18% | 9 to 10% | 64 to 70% |
+| Competition venue (3 shards, FIX and websocket gateways), one row per day | 7 | 791 to 1,374 | $0.060 to $0.068 | $0.070 to $0.082 | $0.111 to $0.129 | 45 to 52% | 47 to 54% | not priced |
 
 Every run, on runners of six CPU models (shard and replica runs) or of unrecorded model (competition days),
 is under the roadmap's $0.50 per million new orders at both ends of its range; the worst, a competition day
 with Pods at 50% CPU, is $0.129. What the cost is made of differs by workload. In the binary
 runs most of it is data transfer, mainly the responses' internet transfer out. At the competition's
-rate the cluster fee and forwarding rule are 47 to 55% of it with Pods at 50% CPU and 58 to 64% with
+rate the cluster fee and forwarding rule are 47 to 54% of it with Pods at 50% CPU and 57 to 64% with
 Pods 100% busy, and they alone pass $0.50 per million messages below about 69 messages/s: what a quiet venue costs per order depends mostly on how busy it is, not on the engine.
 
 What this estimate leaves out:
@@ -2115,7 +2115,7 @@ loop cannot remove when three replicas share one disk, and it scores only runner
 sees stalls under load. Three scored dispatches drew nine runners of four CPU models. Three were
 informative: two Xeon 6973P-C with the MSFT NVMe Accelerator disk and one Xeon Platinum 8573C
 (Virtual Disk), with 66, 68 and 61 syncs of 20 ms or more in the gate's 135 s, where the other
-six saw 0. F, the floor (async arm, pooled): held, 8 slow kills against μ_lo / 1.5 of 5.76. The
+six saw 0. F, the floor (async arm, pooled): held, 8 slow kills against μ_lo / 1.5 of 5.77. The
 README row is still NOT MET in all three arms: sync 1, async 8 and short 6 slow kills of 100 ms
 or more among 3,055, 3,058 and 3,054 scored kills, with 28.0, 0.0 and 16.0 spurious elections
 an hour in 15 kill-free minutes per arm. Sync against async: no difference shown. Async against

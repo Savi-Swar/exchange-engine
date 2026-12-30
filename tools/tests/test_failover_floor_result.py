@@ -15,6 +15,8 @@ import shutil
 import sys
 from pathlib import Path
 
+from exchange_tools.rounding import fmt
+
 REPO = Path(__file__).resolve().parents[2]
 FILE = REPO / "bench/results/failover-floor-score-8ca9afd.json"
 JOBS = REPO / "bench/results/failover-floor-jobs-8ca9afd.json"
@@ -368,7 +370,9 @@ def test_readme_quotes_the_result():
         f"{inf[2]['gate']['stalls20']} syncs of 20 ms or more in the gate's 135 s, where the "
         f"other six saw {gated[0]['gate']['stalls20']}.",
         f"F, the floor (async arm, pooled): {C['F']['verdict']}, {C['F']['observed']} slow kills "
-        f"against μ_lo / 1.5 of {f2(C['F']['mu_lo_over_model_error'])}.",
+        # the README rounds the bound up (a higher bound is harder for F); the frozen outcome
+        # above keeps nearest
+        f"against μ_lo / 1.5 of {fmt(C['F']['mu_lo_over_model_error'], 2, 'low')}.",
         f"README row is still NOT MET in all three arms: sync {s['slow_kills']}, async "
         f"{a['slow_kills']} and short {sh['slow_kills']} slow kills of 100 ms or more among "
         f"{c(s['scored_kills'])}, {c(a['scored_kills'])} and {c(sh['scored_kills'])} scored "

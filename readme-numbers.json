@@ -10698,20 +10698,15 @@
   {"context": "o $0.0104 | $0.0139 to $0.0142 | 3 to", "number": "0.0142",
    "favourable": "low", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.shard.summary.half_busy_total_per_million_new_orders.max"},
   {"context": "| $0.0139 to $0.0142 | 3 to 5% |", "number": "3",
-   "favourable": "none",
-   "reason": "a share of the cost breakdown: its parts sum to the whole, no direction favours the engine", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.shard.summary.half_busy_compute_share.min", "scale": 100.0},
-  {"context": ".0139 to $0.0142 | 3 to 5% | 7% |", "number": "5",
-   "favourable": "none",
-   "reason": "a share of the cost breakdown: its parts sum to the whole, no direction favours the engine", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.shard.summary.half_busy_compute_share.max", "scale": 100.0},
-  {"context": "to $0.0142 | 3 to 5% | 7% | 86 t", "number": "7",
-   "favourable": "none",
-   "reason": "a share of the cost breakdown: its parts sum to the whole, no direction favours the engine", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.shard.summary.half_busy_fixed_share.min", "scale": 100.0},
-  {"context": "0.0142 | 3 to 5% | 7% | 86 to 87%", "number": "86",
-   "favourable": "none",
-   "reason": "a share of the cost breakdown: its parts sum to the whole, no direction favours the engine", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.shard.summary.half_busy_data_share.min", "scale": 100.0},
-  {"context": "| 3 to 5% | 7% | 86 to 87% | | 3", "number": "87",
-   "favourable": "none",
-   "reason": "a share of the cost breakdown: its parts sum to the whole, no direction favours the engine", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.shard.summary.half_busy_data_share.max", "scale": 100.0},
+   "favourable": "low", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.shard.summary.half_busy_compute_share.min", "scale": 100.0},
+  {"context": ".0139 to $0.0142 | 3 to 5% | 6% |", "number": "5",
+   "favourable": "low", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.shard.summary.half_busy_compute_share.max", "scale": 100.0},
+  {"context": "to $0.0142 | 3 to 5% | 6% | 85 t", "number": "6",
+   "favourable": "high", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.shard.summary.half_busy_fixed_share.min", "scale": 100.0},
+  {"context": "0.0142 | 3 to 5% | 6% | 85 to 87%", "number": "85",
+   "favourable": "high", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.shard.summary.half_busy_data_share.min", "scale": 100.0},
+  {"context": "| 3 to 5% | 6% | 85 to 87% | | 3", "number": "87",
+   "favourable": "high", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.shard.summary.half_busy_data_share.max", "scale": 100.0},
   {"context": "try, 25,000/s offered | 72 | 41.8", "number": "72", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.replicated.summary.rows"},
   {"context": "25,000/s offered | 72 | 41.8 to 91.2", "number": "41.8",
    "favourable": "low", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.replicated.summary.cpu_us_per_message.min"},
@@ -10727,26 +10722,20 @@
    "favourable": "low", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.replicated.summary.half_busy_total_per_million.max"},
   {"context": "| $0.0138 to $0.0152 | $0.0189 to $0.0", "number": "0.0189",
    "favourable": "low", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.replicated.summary.half_busy_total_per_million_new_orders.min"},
-  {"context": "o $0.0152 | $0.0189 to $0.0208 | 9 to", "number": "0.0208",
+  {"context": "o $0.0152 | $0.0189 to $0.0208 | 10 to", "number": "0.0208",
    "favourable": "low", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.replicated.summary.half_busy_total_per_million_new_orders.max"},
-  {"context": "| $0.0189 to $0.0208 | 9 to 17%", "number": "9",
-   "favourable": "none",
-   "reason": "a share of the cost breakdown: its parts sum to the whole, no direction favours the engine", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.replicated.summary.half_busy_compute_share.min", "scale": 100.0},
-  {"context": ".0189 to $0.0208 | 9 to 17% | 9 to", "number": "17",
-   "favourable": "none",
-   "reason": "a share of the cost breakdown: its parts sum to the whole, no direction favours the engine", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.replicated.summary.half_busy_compute_share.max", "scale": 100.0},
-  {"context": "to $0.0208 | 9 to 17% | 9 to 10%", "number": "9",
-   "favourable": "none",
-   "reason": "a share of the cost breakdown: its parts sum to the whole, no direction favours the engine", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.replicated.summary.half_busy_fixed_share.min", "scale": 100.0},
-  {"context": ".0208 | 9 to 17% | 9 to 10% | 64 t", "number": "10",
-   "favourable": "none",
-   "reason": "a share of the cost breakdown: its parts sum to the whole, no direction favours the engine", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.replicated.summary.half_busy_fixed_share.max", "scale": 100.0},
-  {"context": "| 9 to 17% | 9 to 10% | 64 to 71%", "number": "64",
-   "favourable": "none",
-   "reason": "a share of the cost breakdown: its parts sum to the whole, no direction favours the engine", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.replicated.summary.half_busy_data_share.min", "scale": 100.0},
-  {"context": "17% | 9 to 10% | 64 to 71% | | Co", "number": "71",
-   "favourable": "none",
-   "reason": "a share of the cost breakdown: its parts sum to the whole, no direction favours the engine", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.replicated.summary.half_busy_data_share.max", "scale": 100.0},
+  {"context": "| $0.0189 to $0.0208 | 10 to 18%", "number": "10",
+   "favourable": "low", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.replicated.summary.half_busy_compute_share.min", "scale": 100.0},
+  {"context": ".0189 to $0.0208 | 10 to 18% | 9 to", "number": "18",
+   "favourable": "low", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.replicated.summary.half_busy_compute_share.max", "scale": 100.0},
+  {"context": "to $0.0208 | 10 to 18% | 9 to 10%", "number": "9",
+   "favourable": "high", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.replicated.summary.half_busy_fixed_share.min", "scale": 100.0},
+  {"context": ".0208 | 10 to 18% | 9 to 10% | 64 t", "number": "10",
+   "favourable": "high", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.replicated.summary.half_busy_fixed_share.max", "scale": 100.0},
+  {"context": "| 10 to 18% | 9 to 10% | 64 to 70%", "number": "64",
+   "favourable": "high", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.replicated.summary.half_busy_data_share.min", "scale": 100.0},
+  {"context": "18% | 9 to 10% | 64 to 70% | | Co", "number": "70",
+   "favourable": "high", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.replicated.summary.half_busy_data_share.max", "scale": 100.0},
   {"context": "ays), one row per day | 7 | 791 t", "number": "7", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.venue.summary.rows"},
   {"context": ", one row per day | 7 | 791 to 1,37", "number": "791",
    "favourable": "low", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.venue.summary.cpu_us_per_message.min"},
@@ -10762,34 +10751,26 @@
    "favourable": "low", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.venue.summary.half_busy_total_per_million.max"},
   {"context": "8 | $0.070 to $0.082 | $0.111 to $0.1", "number": "0.111",
    "favourable": "low", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.venue.summary.half_busy_total_per_million_new_orders.min"},
-  {"context": "to $0.082 | $0.111 to $0.129 | 44 to", "number": "0.129",
+  {"context": "to $0.082 | $0.111 to $0.129 | 45 to", "number": "0.129",
    "favourable": "low", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.venue.summary.half_busy_total_per_million_new_orders.max"},
-  {"context": "82 | $0.111 to $0.129 | 44 to 52%", "number": "44",
-   "favourable": "none",
-   "reason": "a share of the cost breakdown: its parts sum to the whole, no direction favours the engine", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.venue.summary.half_busy_compute_share.min", "scale": 100.0},
-  {"context": "0.111 to $0.129 | 44 to 52% | 47 t", "number": "52",
-   "favourable": "none",
-   "reason": "a share of the cost breakdown: its parts sum to the whole, no direction favours the engine", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.venue.summary.half_busy_compute_share.max", "scale": 100.0},
-  {"context": "to $0.129 | 44 to 52% | 47 to 55%", "number": "47",
-   "favourable": "none",
-   "reason": "a share of the cost breakdown: its parts sum to the whole, no direction favours the engine", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.venue.summary.half_busy_fixed_share.min", "scale": 100.0},
-  {"context": "129 | 44 to 52% | 47 to 55% | not", "number": "55",
-   "favourable": "none",
-   "reason": "a share of the cost breakdown: its parts sum to the whole, no direction favours the engine", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.venue.summary.half_busy_fixed_share.max", "scale": 100.0},
+  {"context": "82 | $0.111 to $0.129 | 45 to 52%", "number": "45",
+   "favourable": "low", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.venue.summary.half_busy_compute_share.min", "scale": 100.0},
+  {"context": "0.111 to $0.129 | 45 to 52% | 47 t", "number": "52",
+   "favourable": "low", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.venue.summary.half_busy_compute_share.max", "scale": 100.0},
+  {"context": "to $0.129 | 45 to 52% | 47 to 54%", "number": "47",
+   "favourable": "high", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.venue.summary.half_busy_fixed_share.min", "scale": 100.0},
+  {"context": "129 | 45 to 52% | 47 to 54% | not", "number": "54",
+   "favourable": "high", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.venue.summary.half_busy_fixed_share.max", "scale": 100.0},
   {"context": "th Pods at 50% CPU, is $0.129. What t", "number": "0.129",
    "favourable": "low", "file": "bench/results/cost-per-million-20261216.json", "path": "worst_total_per_million_new_orders"},
-  {"context": "and forwarding rule are 47 to 55%", "number": "47",
-   "favourable": "none",
-   "reason": "a share of the cost breakdown: its parts sum to the whole, no direction favours the engine", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.venue.summary.half_busy_fixed_share.min", "scale": 100.0},
-  {"context": "rwarding rule are 47 to 55% of it", "number": "55",
-   "favourable": "none",
-   "reason": "a share of the cost breakdown: its parts sum to the whole, no direction favours the engine", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.venue.summary.half_busy_fixed_share.max", "scale": 100.0},
-  {"context": "ith Pods at 50% CPU and 58 to 64%", "number": "58",
-   "favourable": "none",
-   "reason": "a share of the cost breakdown: its parts sum to the whole, no direction favours the engine", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.venue.summary.used_fixed_share.min", "scale": 100.0},
-  {"context": "ds at 50% CPU and 58 to 64% with P", "number": "64",
-   "favourable": "none",
-   "reason": "a share of the cost breakdown: its parts sum to the whole, no direction favours the engine", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.venue.summary.used_fixed_share.max", "scale": 100.0},
+  {"context": "and forwarding rule are 47 to 54%", "number": "47",
+   "favourable": "high", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.venue.summary.half_busy_fixed_share.min", "scale": 100.0},
+  {"context": "rwarding rule are 47 to 54% of it", "number": "54",
+   "favourable": "high", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.venue.summary.half_busy_fixed_share.max", "scale": 100.0},
+  {"context": "ith Pods at 50% CPU and 57 to 64%", "number": "57",
+   "favourable": "high", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.venue.summary.used_fixed_share.min", "scale": 100.0},
+  {"context": "ds at 50% CPU and 57 to 64% with P", "number": "64",
+   "favourable": "high", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.venue.summary.used_fixed_share.max", "scale": 100.0},
   {"context": "on messages below about 69 message", "number": "69",
    "favourable": "none",
    "reason": "the rate below which the fixed cost alone meets the target: a property of the price list", "file": "bench/results/cost-per-million-20261216.json", "path": "fixed_only_reaches_target_below_rate"},
@@ -11760,8 +11741,7 @@
   {
    "context": "the in-process p99 is 0.30% of the median",
    "number": "0.30",
-   "favourable": "none",
-   "reason": "one stage's share of a total: composition, no direction favours the engine",
+   "favourable": "low",
    "file": "bench/results/bx-replay-score-20261217.json",
    "path": "e2e_summary.inproc_p99_share_of_rtt_p99",
    "scale": 100
@@ -15807,16 +15787,15 @@
   "path": "jobs.51805907211-0.gate.stalls20"
  },
  {
-  "context": "F, the floor (async arm, pooled): held, 8 slow kills against μ_lo / 1.5 of 5.76.",
+  "context": "F, the floor (async arm, pooled): held, 8 slow kills against μ_lo / 1.5 of 5.77.",
   "number": "8",
   "file": "bench/results/failover-floor-score-8ca9afd.json",
   "path": "claims.F.observed"
  },
  {
-  "context": "F, the floor (async arm, pooled): held, 8 slow kills against μ_lo / 1.5 of 5.76.",
-  "number": "5.76",
-   "favourable": "none",
-   "reason": "a parameter of the slow-kill count model (μ_lo); the README states no favourable direction for it",
+  "context": "F, the floor (async arm, pooled): held, 8 slow kills against μ_lo / 1.5 of 5.77.",
+  "number": "5.77",
+   "favourable": "low",
   "file": "bench/results/failover-floor-score-8ca9afd.json",
   "path": "claims.F.mu_lo_over_model_error"
  },
@@ -16274,7 +16253,7 @@
    "path": "outcome.report.all.estimators.on_touch.fill_rate_minus_truth"
   },
   {
-   "context": "| on_through | −0.066 | [−0.166, −0.010] | −0.086 |",
+   "context": "| on_through | −0.066 | [−0.166, −0.010] | −0.085 |",
    "number": "0.066",
    "favourable": "small",
    "file": "bench/results/fill-grade-bx-20261226.json",
@@ -16282,7 +16261,7 @@
    "scale": -1.0
   },
   {
-   "context": "| on_through | −0.066 | [−0.166, −0.010] | −0.086 |",
+   "context": "| on_through | −0.066 | [−0.166, −0.010] | −0.085 |",
    "number": "0.166",
    "favourable": "low",
    "file": "bench/results/fill-grade-bx-20261226.json",
@@ -16290,7 +16269,7 @@
    "scale": -1.0
   },
   {
-   "context": "| on_through | −0.066 | [−0.166, −0.010] | −0.086 |",
+   "context": "| on_through | −0.066 | [−0.166, −0.010] | −0.085 |",
    "number": "0.010",
    "favourable": "high",
    "file": "bench/results/fill-grade-bx-20261226.json",
@@ -16298,9 +16277,9 @@
    "scale": -1.0
   },
   {
-   "context": "| on_through | −0.066 | [−0.166, −0.010] | −0.086 |",
-   "number": "0.086",
-   "favourable": "small",
+   "context": "| on_through | −0.066 | [−0.166, −0.010] | −0.085 |",
+   "number": "0.085",
+   "favourable": "high",
    "file": "bench/results/fill-grade-bx-20261226.json",
    "path": "outcome.report.all.estimators.on_through.fill_rate_minus_truth",
    "scale": -1.0
@@ -16555,15 +16534,15 @@
    "path": "artifacts.fillgrade-meta.json.counts.large_tick"
   },
   {
-   "context": "Claim 2 held: on_through's fill rate minus truth's is −0.086 (95% interval [−0.118, −0.056]), and it fills at 0.0009 of truth's rate. The prediction's reason, stated before the run: it fills only on a print past p, which a regular order at the best sees only when a sweep goes through its level.",
-   "number": "0.086",
-   "favourable": "small",
+   "context": "Claim 2 held: on_through's fill rate minus truth's is −0.085 (95% interval [−0.118, −0.056]), and it fills at 0.0010 of truth's rate. The prediction's reason, stated before the run: it fills only on a print past p, which a regular order at the best sees only when a sweep goes through its level.",
+   "number": "0.085",
+   "favourable": "high",
    "file": "bench/results/fill-grade-bx-20261226.json",
    "path": "outcome.claims.c2_on_through_pessimistic.fill_rate_minus_truth.value",
    "scale": -1.0
   },
   {
-   "context": "Claim 2 held: on_through's fill rate minus truth's is −0.086 (95% interval [−0.118, −0.056]), and it fills at 0.0009 of truth's rate. The prediction's reason, stated before the run: it fills only on a print past p, which a regular order at the best sees only when a sweep goes through its level.",
+   "context": "Claim 2 held: on_through's fill rate minus truth's is −0.085 (95% interval [−0.118, −0.056]), and it fills at 0.0010 of truth's rate. The prediction's reason, stated before the run: it fills only on a print past p, which a regular order at the best sees only when a sweep goes through its level.",
    "number": "0.118",
    "favourable": "low",
    "file": "bench/results/fill-grade-bx-20261226.json",
@@ -16571,7 +16550,7 @@
    "scale": -1.0
   },
   {
-   "context": "Claim 2 held: on_through's fill rate minus truth's is −0.086 (95% interval [−0.118, −0.056]), and it fills at 0.0009 of truth's rate. The prediction's reason, stated before the run: it fills only on a print past p, which a regular order at the best sees only when a sweep goes through its level.",
+   "context": "Claim 2 held: on_through's fill rate minus truth's is −0.085 (95% interval [−0.118, −0.056]), and it fills at 0.0010 of truth's rate. The prediction's reason, stated before the run: it fills only on a print past p, which a regular order at the best sees only when a sweep goes through its level.",
    "number": "0.056",
    "favourable": "high",
    "file": "bench/results/fill-grade-bx-20261226.json",
@@ -16579,10 +16558,9 @@
    "scale": -1.0
   },
   {
-   "context": "Claim 2 held: on_through's fill rate minus truth's is −0.086 (95% interval [−0.118, −0.056]), and it fills at 0.0009 of truth's rate. The prediction's reason, stated before the run: it fills only on a print past p, which a regular order at the best sees only when a sweep goes through its level.",
-   "number": "0.0009",
-   "favourable": "none",
-   "reason": "an estimator's fill rate as a share of truth's: a property of the estimator under test, not a figure of merit",
+   "context": "Claim 2 held: on_through's fill rate minus truth's is −0.085 (95% interval [−0.118, −0.056]), and it fills at 0.0010 of truth's rate. The prediction's reason, stated before the run: it fills only on a print past p, which a regular order at the best sees only when a sweep goes through its level.",
+   "number": "0.0010",
+   "favourable": "low",
    "file": "bench/results/fill-grade-bx-20261226.json",
    "path": "outcome.claims.c2_on_through_pessimistic.fill_share_of_truth"
   },
@@ -16836,30 +16814,30 @@
    "path": "outcome.report.all.estimators.on_touch.fill_rate_minus_truth"
   },
   {
-   "context": "| on_through | 0.079 | [0.055, 0.104] | −0.183 |",
+   "context": "| on_through | 0.079 | [0.055, 0.104] | −0.182 |",
    "number": "0.079",
    "favourable": "small",
    "file": "bench/results/fill-grade-nasdaq-20261226.json",
    "path": "outcome.report.all.estimators.on_through.pnl_error_h60.value"
   },
   {
-   "context": "| on_through | 0.079 | [0.055, 0.104] | −0.183 |",
+   "context": "| on_through | 0.079 | [0.055, 0.104] | −0.182 |",
    "number": "0.055",
    "favourable": "high",
    "file": "bench/results/fill-grade-nasdaq-20261226.json",
    "path": "outcome.report.all.estimators.on_through.pnl_error_h60.ci95.0"
   },
   {
-   "context": "| on_through | 0.079 | [0.055, 0.104] | −0.183 |",
+   "context": "| on_through | 0.079 | [0.055, 0.104] | −0.182 |",
    "number": "0.104",
    "favourable": "low",
    "file": "bench/results/fill-grade-nasdaq-20261226.json",
    "path": "outcome.report.all.estimators.on_through.pnl_error_h60.ci95.1"
   },
   {
-   "context": "| on_through | 0.079 | [0.055, 0.104] | −0.183 |",
-   "number": "0.183",
-   "favourable": "small",
+   "context": "| on_through | 0.079 | [0.055, 0.104] | −0.182 |",
+   "number": "0.182",
+   "favourable": "high",
    "file": "bench/results/fill-grade-nasdaq-20261226.json",
    "path": "outcome.report.all.estimators.on_through.fill_rate_minus_truth",
    "scale": -1.0
@@ -17012,15 +16990,15 @@
    "path": "outcome.report.all.estimators.l3_fifo.fill_rate_minus_truth"
   },
   {
-   "context": "- Claim 2 held: on_through's fill rate minus truth's is −0.183 (95% interval [−0.219, −0.146]), and it fills at 0.058 of truth's rate.",
-   "number": "0.183",
-   "favourable": "small",
+   "context": "- Claim 2 held: on_through's fill rate minus truth's is −0.182 (95% interval [−0.219, −0.146]), and it fills at 0.058 of truth's rate.",
+   "number": "0.182",
+   "favourable": "high",
    "file": "bench/results/fill-grade-nasdaq-20261226.json",
    "path": "outcome.claims.c2_on_through_pessimistic.fill_rate_minus_truth.value",
    "scale": -1.0
   },
   {
-   "context": "- Claim 2 held: on_through's fill rate minus truth's is −0.183 (95% interval [−0.219, −0.146]), and it fills at 0.058 of truth's rate.",
+   "context": "- Claim 2 held: on_through's fill rate minus truth's is −0.182 (95% interval [−0.219, −0.146]), and it fills at 0.058 of truth's rate.",
    "number": "0.219",
    "favourable": "low",
    "file": "bench/results/fill-grade-nasdaq-20261226.json",
@@ -17028,7 +17006,7 @@
    "scale": -1.0
   },
   {
-   "context": "- Claim 2 held: on_through's fill rate minus truth's is −0.183 (95% interval [−0.219, −0.146]), and it fills at 0.058 of truth's rate.",
+   "context": "- Claim 2 held: on_through's fill rate minus truth's is −0.182 (95% interval [−0.219, −0.146]), and it fills at 0.058 of truth's rate.",
    "number": "0.146",
    "favourable": "high",
    "file": "bench/results/fill-grade-nasdaq-20261226.json",
@@ -17036,10 +17014,9 @@
    "scale": -1.0
   },
   {
-   "context": "- Claim 2 held: on_through's fill rate minus truth's is −0.183 (95% interval [−0.219, −0.146]), and it fills at 0.058 of truth's rate.",
+   "context": "- Claim 2 held: on_through's fill rate minus truth's is −0.182 (95% interval [−0.219, −0.146]), and it fills at 0.058 of truth's rate.",
    "number": "0.058",
-   "favourable": "none",
-   "reason": "an estimator's fill rate as a share of truth's: a property of the estimator under test, not a figure of merit",
+   "favourable": "low",
    "file": "bench/results/fill-grade-nasdaq-20261226.json",
    "path": "outcome.claims.c2_on_through_pessimistic.fill_share_of_truth"
   },
@@ -20753,13 +20730,13 @@
   {"context": "| Fixed costs' share at 50% CPU |", "number": "50", "reason": "the two sizings' definitions in scripts/cost_model.py SIZINGS: CPU requested = 1x or 2x the CPU used (Pods 100% or 50% busy)"},
   {"context": "ata transfer's share at 50% CPU |", "number": "50", "reason": "the two sizings' definitions in scripts/cost_model.py SIZINGS: CPU requested = 1x or 2x the CPU used (Pods 100% or 50% busy)"},
   {"context": "ne shard, binary entry, 50,000/s offer", "number": "50,000", "reason": "the offered rate of the priced shard runs (cell sleep-engine-50000 of bench/results/binclient-gha-49017094821-20261212.json)"},
-  {"context": "5% | 7% | 86 to 87% | | 3 Raft re", "number": "3", "reason": "a Raft group of 3 replicas, the replicated runs' setup"},
+  {"context": "5% | 6% | 85 to 87% | | 3 Raft re", "number": "3", "reason": "a Raft group of 3 replicas, the replicated runs' setup"},
   {"context": "over TCP, binary entry, 25,000/s offer", "number": "25,000", "reason": "the offered rate of the priced replicated runs (cell sleep-engine-25000 of bench/results/rafttcp-ab-gha-49711686121-20261216.json)"},
   {"context": "| | Competition venue (3 shards,", "number": "3", "reason": "Pods per workload in scripts/cost_model.py: 1 per unreplicated shard, 3 per Raft group (replica_threads), 5 for the competition venue (days[].cpu.venue in week-48311845440.json: 3 shards and 2 gateways)"},
   {"context": "is under the roadmap's $0.50 per mil", "number": "0.50", "reason": "the roadmap's target: under $0.50 per million orders on GKE"},
   {"context": "tition day with Pods at 50% CPU, i", "number": "50", "reason": "the two sizings' definitions in scripts/cost_model.py SIZINGS: CPU requested = 1x or 2x the CPU used (Pods 100% or 50% busy)"},
-  {"context": "55% of it with Pods at 50% CPU an", "number": "50", "reason": "the two sizings' definitions in scripts/cost_model.py SIZINGS: CPU requested = 1x or 2x the CPU used (Pods 100% or 50% busy)"},
-  {"context": "and 58 to 64% with Pods 100% busy,", "number": "100", "reason": "the two sizings' definitions in scripts/cost_model.py SIZINGS: CPU requested = 1x or 2x the CPU used (Pods 100% or 50% busy)"},
+  {"context": "54% of it with Pods at 50% CPU an", "number": "50", "reason": "the two sizings' definitions in scripts/cost_model.py SIZINGS: CPU requested = 1x or 2x the CPU used (Pods 100% or 50% busy)"},
+  {"context": "and 57 to 64% with Pods 100% busy,", "number": "100", "reason": "the two sizings' definitions in scripts/cost_model.py SIZINGS: CPU requested = 1x or 2x the CPU used (Pods 100% or 50% busy)"},
   {"context": "y, and they alone pass $0.50 per mil", "number": "0.50", "reason": "the roadmap's target: under $0.50 per million orders on GKE"},
   {"context": "worst day would reach $0.50 per mil", "number": "0.50", "reason": "the roadmap's target: under $0.50 per million orders on GKE"},
   {"context": "ion new orders at about 1.97 kB of r", "number": "1.97", "reason": "venue_client_kb_per_message_to_target in bench/results/cost-per-million-20261216.json; tools/tests/test_cost_model.py checks the README value against it"},
@@ -23231,7 +23208,7 @@
   "reason": "the gate's window, t0 + 45 s to t0 + 180 s, as the prediction states"
  },
  {
-  "context": "F, the floor (async arm, pooled): held, 8 slow kills against μ_lo / 1.5 of 5.76.",
+  "context": "F, the floor (async arm, pooled): held, 8 slow kills against μ_lo / 1.5 of 5.77.",
   "number": "1.5",
   "reason": "the prediction's model-error divisor for the floor's lower edge"
  },
@@ -23406,12 +23383,12 @@
    "reason": "the 50 stocks chosen (DECISIONS.md D26), restated from the sample paragraph"
   },
   {
-   "context": "Claim 2 held: on_through's fill rate minus truth's is −0.086 (95% interval [−0.118, −0.056]), and it fills at 0.0009 of truth's rate. The prediction's reason, stated before the run: it fills only on a print past p, which a regular order at the best sees only when a sweep goes through its level.",
+   "context": "Claim 2 held: on_through's fill rate minus truth's is −0.085 (95% interval [−0.118, −0.056]), and it fills at 0.0010 of truth's rate. The prediction's reason, stated before the run: it fills only on a print past p, which a regular order at the best sees only when a sweep goes through its level.",
    "number": "2",
    "reason": "claim number in the prediction"
   },
   {
-   "context": "Claim 2 held: on_through's fill rate minus truth's is −0.086 (95% interval [−0.118, −0.056]), and it fills at 0.0009 of truth's rate. The prediction's reason, stated before the run: it fills only on a print past p, which a regular order at the best sees only when a sweep goes through its level.",
+   "context": "Claim 2 held: on_through's fill rate minus truth's is −0.085 (95% interval [−0.118, −0.056]), and it fills at 0.0010 of truth's rate. The prediction's reason, stated before the run: it fills only on a print past p, which a regular order at the best sees only when a sweep goes through its level.",
    "number": "95",
    "reason": "the confidence level of the bootstrap intervals (95%)"
   },
@@ -23556,12 +23533,12 @@
    "reason": "the 95% bootstrap interval, the prediction's interval level (D28)"
   },
   {
-   "context": "- Claim 2 held: on_through's fill rate minus truth's is −0.183 (95% interval [−0.219, −0.146]), and it fills at 0.058 of truth's rate.",
+   "context": "- Claim 2 held: on_through's fill rate minus truth's is −0.182 (95% interval [−0.219, −0.146]), and it fills at 0.058 of truth's rate.",
    "number": "2",
    "reason": "claim 2, a claim number in the prediction"
   },
   {
-   "context": "- Claim 2 held: on_through's fill rate minus truth's is −0.183 (95% interval [−0.219, −0.146]), and it fills at 0.058 of truth's rate.",
+   "context": "- Claim 2 held: on_through's fill rate minus truth's is −0.182 (95% interval [−0.219, −0.146]), and it fills at 0.058 of truth's rate.",
    "number": "95",
    "reason": "the 95% bootstrap interval, the prediction's interval level (D28)"
   },

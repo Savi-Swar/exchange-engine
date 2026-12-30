@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 
+from exchange_tools.rounding import fmt, scaled
+
 REPO = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location("cm", REPO / "scripts" / "cost_model.py")
 cm = importlib.util.module_from_spec(spec)
@@ -290,7 +292,7 @@ def test_what_the_readme_says_the_cost_is_made_of():
     # Pods at 50% CPU and C to D% with Pods 100% busy": both sizings, read from the result
     half = w["venue"]["summary"]["half_busy_fixed_share"]
     used = w["venue"]["summary"]["used_fixed_share"]
-    pct = lambda x: f"{x * 100:.0f}"  # noqa: E731
+    pct = lambda x: fmt(scaled(x, 100), 0, "high")  # noqa: E731  fixed share: rounded down
     assert (
         f"the cluster fee and forwarding rule are {pct(half['min'])} to {pct(half['max'])}% of it"
         f" with Pods at 50% CPU and {pct(used['min'])} to {pct(used['max'])}% with Pods 100% busy"

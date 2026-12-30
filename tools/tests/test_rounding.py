@@ -137,3 +137,39 @@ def test_the_review_table_lists_every_tagged_entry():
     assert sum(ln.startswith("| none |") for ln in lines) == sum(
         e["favourable"] == "none" for e in tagged
     )
+
+
+def _tag_rule(e: dict) -> str | None:
+    """The tag a claim-backing figure must carry (Verifier 3 on PR 243, items 2 and 3)."""
+    f, p = e["file"], e["path"]
+    if "cost-per-million" in f and "_share." in p:
+        # 'depends mostly on how busy it is, not on the engine': the engine's compute share
+        # rounds up, the fixed and data shares down
+        return "low" if "compute_share" in p else "high"
+    effect = (
+        "on_through.fill_rate_minus_truth",
+        "c2_on_through_pessimistic.fill_rate_minus_truth.value",
+    )
+    if "fill-grade" in f and p.endswith(effect):
+        # held claim 2's effect is negative, printed as a magnitude (scale -1): toward zero;
+        # its 95% interval stays widened
+        return "high"
+    if p.endswith(("fill_share_of_truth", "mu_lo_over_model_error", "inproc_p99_share_of_rtt_p99")):
+        return "low"
+    return None
+
+
+def test_claim_backing_figures_round_against_the_claim():
+    """A figure a held claim or a stated conclusion rests on rounds against it; a signed
+    effect that supports a held claim rounds toward zero, never away from it."""
+    m = json.loads((REPO / "readme-numbers.json").read_text())
+    ruled = [(e, _tag_rule(e)) for e in m["measured"] if _tag_rule(e)]
+    assert len(ruled) == 27
+    wrong = [
+        (e["number"], e["path"], e.get("favourable")) for e, t in ruled if e.get("favourable") != t
+    ]
+    assert not wrong, wrong
+    flat = " ".join((REPO / "README.md").read_text().split())
+    assert "on_through's fill rate minus truth's is −0.085" in flat  # -0.0853, toward zero
+    assert "on_through's fill rate minus truth's is −0.182" in flat  # -0.18219
+    assert "it fills at 0.0010 of truth's rate" in flat  # 0.00094, against the claim
