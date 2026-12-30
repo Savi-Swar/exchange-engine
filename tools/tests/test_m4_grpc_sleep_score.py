@@ -488,5 +488,10 @@ def test_the_readme_gives_the_scored_runs_verdict_and_readings():
         "over the bound in 3 of 3 (1.71, 1.84 and 1.58 ms) and RTT p99 over, over and "
         "undecided (1.05, 1.05 and 0.99 ms; 983,040 ns straddles 1 ms)"
     )
-    assert text.count(reference) == 2
+    assert text.count(reference) == 1  # the bullet, at bucket lower edges
+    row = (
+        "over the bound in 3 of 3 (1.77, 1.91 and 1.64 ms) and RTT p99 over, over and "
+        "undecided (1.12, 1.12 and 1.02 ms; the bucket from 983,040 ns straddles 1 ms)"
+    )
+    assert text.count(row) == 1  # the row, at bucket upper edges (ruling 12-30)
     assert "under the 950,272 ns bound in 3 of 3 runs, 819.2, 852.0 and 819.2 µs" in text

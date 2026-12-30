@@ -75,6 +75,12 @@ def test_bench_block_fast_book_against_itself_map_baseline_opposite():
     # the map book's fastest run is 15,469,193.5/s, its mean 65.11 ns, its max 598,625 ns
     assert "| map | 15,358,442 | ±1.1% (15,155,777 to 15,469,194) | 65 ns |" in out
     assert "| 598.62 µs |" in out
+    # ours print the bucket's upper edge, the baseline its lower edge: in the committed
+    # record every run read the same bucket, so 208 -> 216 and 288 -> 304 for the fast book
+    fast = next(ln for ln in out.splitlines() if ln.startswith("| fast |"))
+    assert "| 50 ns | 44 ns | 216 ns | 304 ns | 608.65 µs |" in fast
+    assert "| 65 ns | 42 ns | 208 ns | 288 ns | 598.62 µs |" in out
+    assert "the fast book's p50, p99 and p99.9 are bucket upper edges" in out
     # the committed medians are whole (a median of 11 runs); a half-way one still rounds
     d["books"]["fast"]["msgs_per_sec_median"] = 20_363_675.5
     d["books"]["map"]["msgs_per_sec_median"] = 15_358_442.5
@@ -264,5 +270,13 @@ def test_site_bench_table_map_book_is_the_baseline(tmp_path):
     assert "<td>map</td><td>15,358,443</td>" in html  # baseline rate up
     fast = html[html.index("<td>fast</td>") :].split("</tr>")[0]
     base = html[html.index("<td>map</td>") :].split("</tr>")[0]
-    assert "<td>42 ns</td><td>208 ns</td>" in fast  # latency up
-    assert "<td>41 ns</td><td>207 ns</td>" in base  # baseline latency down
+    # ours at the bucket's upper edge: 41.5 + 2 and 207.5 + 8 ns (the widths at the largest
+    # runs' 42 and 208), rounded up; the baseline at its median of lower edges, rounded down
+    assert "<td>44 ns</td><td>216 ns</td>" in fast
+    assert "<td>41 ns</td><td>207 ns</td>" in base
+    html = site.section_bench(REPO / "bench/results")  # the committed record
+    fast = html[html.index("<td>fast</td>") :].split("</tr>")[0]
+    base = html[html.index("<td>map</td>") :].split("</tr>")[0]
+    assert "<td>44 ns</td><td>216 ns</td><td>304 ns</td>" in fast
+    assert "<td>42 ns</td><td>208 ns</td><td>288 ns</td>" in base
+    assert "p99.9 are histogram bucket upper edges, the map baseline's bucket lower edges" in html

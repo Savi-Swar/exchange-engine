@@ -24,6 +24,7 @@ from pathlib import Path
 
 from exchange_sdk.machine import machine_state
 
+from exchange_tools.histogram_edges import median_edge
 from exchange_tools.rounding import fmt
 
 
@@ -172,6 +173,12 @@ def fmt_ns(ns: float, favourable: str = "low") -> str:
     return f"{fmt(ns, 0, favourable)} ns"
 
 
+def edge(s: dict, key: str, favourable: str) -> float:
+    """A book's median percentile at the edge its tag asks for: our book's at the bucket's
+    upper edge, the baseline's at the lower edge (histogram_edges.median_edge)."""
+    return median_edge(s[key + "_median"], s[key + "_max"], favourable)
+
+
 def markdown(result: dict) -> str:
     m = result["machine"]
     inp = result["input"]
@@ -228,7 +235,8 @@ def markdown(result: dict) -> str:
         # stored mean_ns_from_throughput of the 2026-12-04 slot run does not equal it)
         mean = fmt_ns(1e9 / s["msgs_per_sec_median"], lt)
         if s["latency_sampled"]:
-            lat = [fmt_ns(s[k + "_median"], lt) for k in ("p50_ns", "p99_ns", "p999_ns", "max_ns")]
+            lat = [fmt_ns(edge(s, k, lt), lt) for k in ("p50_ns", "p99_ns", "p999_ns")]
+            lat.append(fmt_ns(s["max_ns_median"], lt))  # the exact largest sample, no bucket
             res = s.get("clock_resolution_ns", 0)
             if res and s["p50_ns_median"] <= res:
                 lat[0] = f"< {res} ns*"
@@ -260,7 +268,10 @@ def markdown(result: dict) -> str:
             f"so the timer does not slow the throughput loop. \\* The clock ticks every {res} ns "
             "on this machine, so a p50 at or below one tick means the median message is faster "
             "than the clock can resolve; p99 and above are well over one tick and are real. "
-            "Histogram resolution is 6.25% (16 sub-buckets per power of two). The max is "
+            "Histogram resolution is 6.25% (16 sub-buckets per power of two): the fast book's "
+            "p50, p99 and p99.9 are bucket upper edges (the median plus the bucket width at "
+            "the largest run's value), so the true value is below them; the map baseline's "
+            "are bucket lower edges, so the true value is at or above them. The max is "
             "scheduler preemption: macOS, no core isolation.",
         ]
     return "\n".join(lines)

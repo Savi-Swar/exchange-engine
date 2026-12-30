@@ -44,3 +44,52 @@ def edges(reported: int) -> tuple[int, int]:
             f"{reported} ns is not a bucket lower edge (bucket {b} starts at {lower_bound(b)})"
         )
     return v, lower_bound(b + 1)
+
+
+TPN_HALF_STEP = 5e-7  # t2t_main.cpp writes ticks_per_ns with %.6f
+
+
+def tick_edges(ns: int, ticks_per_ns: float, half: float = TPN_HALF_STEP) -> tuple[float, float]:
+    """Bucket edges, in ns, of a percentile a LatencyHistogram of TSC ticks reported
+    and t2t_main.cpp's from_hist() converted: TscRate::to_ns is llround(ticks /
+    ticks_per_ns), and the record keeps only that ns value and ticks_per_ns to 6
+    decimals. The tick bucket is the one whose lower edge L converts to `ns` for some
+    rate within the written precision; there must be exactly one, else ValueError
+    (near zero, where buckets are narrower than a nanosecond, several fit). Returns
+    (L / fastest rate, upper / slowest rate): the true value lies inside."""
+    v = int(ns)
+    if v != ns or v < 0:
+        raise ValueError(f"{ns!r} is not a whole number of nanoseconds")
+    slow, fast = ticks_per_ns - half, ticks_per_ns + half
+    found = []
+    for b in range(BUCKETS - 1):
+        lo = lower_bound(b)
+        if lo / slow < v - 0.5:
+            continue
+        if lo / fast >= v + 0.5:
+            break
+        found.append(b)
+    if len(found) != 1:
+        raise ValueError(
+            f"{ns} ns at {ticks_per_ns} ticks/ns fits {len(found)} tick buckets, not one"
+        )
+    b = found[0]
+    return lower_bound(b) / fast, lower_bound(b + 1) / slow
+
+
+def width(v: float) -> int:
+    """Width in ns of the LatencyHistogram bucket that holds v."""
+    b = bucket(int(v))
+    return lower_bound(b + 1) - lower_bound(b)
+
+
+def median_edge(median: float, largest: float, favourable: str) -> float:
+    """A median over runs of a histogram percentile (each run's value a bucket lower
+    edge), printed at the edge that rounds against the engine. For our own latency
+    (favourable low) the median plus the bucket width at the runs' largest value: at
+    least the median of the runs' upper edges, since widths only grow with the value,
+    and equal to it when every run reads the same bucket. For a baseline (high) the
+    median itself, a median of lower edges, so at or below the true median."""
+    if favourable == "high":
+        return median
+    return median + width(largest)
