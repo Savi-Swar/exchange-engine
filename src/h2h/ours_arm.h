@@ -26,10 +26,10 @@ class OursArm {
 #endif
 #if H2H_ABLATE & 64
     exchange::BookConfig cfg;
-    // ablation A7: a small id map and order pool to start (as run at the attribution's
-    // pin; since 2026-12-30 the id map's 1,024 start is the default, so only the pool
-    // differs from the base build)
-    cfg.initial_orders = cfg.initial_ids = 1024;
+    // ablation A7: a small id map and order pool to start. Since 2026-12-30 the id map's
+    // 1,024 start is the default (BookConfig::initial_ids), so on this build A7 differs
+    // from the base build in the pool only; at the attribution's pin it set both.
+    cfg.initial_orders = 1024;
     engine_ = std::make_unique<EngineT>(symbols, cfg);
 #else
     engine_ = std::make_unique<EngineT>(symbols);
