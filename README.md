@@ -464,6 +464,7 @@ measured in the same job, in alternating processes (ABBA, one book per process, 
   through the adapter's direct-index table and keeps each side's price levels in a
   std::multimap. Which of these makes add and match slower is not established here; any
   reason given for it is an untested hypothesis.
+  The attribution after the run, by diagnostic builds: [below](#why-add-and-match-were-slower-than-liquibooks-the-attribution-2026-12-30).
 - **The same stream for both books**: before timing, a rewrite gives every new order its
   own account and turns a same-price smaller replace into a cancel and a new order, so
   neither book's in-place reduce is timed. A parity gate compared the two books' fills,
@@ -479,6 +480,30 @@ measured in the same job, in alternating processes (ABBA, one book per process, 
   the result addendum): `bench/predictions/2026-12-30-book-h2h.md`; records:
   `bench/results/book-h2h-bx-20261230.json` (scored by `scripts/book_h2h_score.py`) and
   `bench/results/book-h2h-run-20261230.json` (run facts, `scripts/book_h2h_facts.py`).
+
+### Why add and match were slower than Liquibook's: the attribution (2026-12-30)
+
+**Resolved: the id side.** On add and match, each of three diagnostic builds that change only how this repo's book finds an order by its id removed at least half of the gap to Liquibook in both timed jobs, the plan's rule for **dominant**: the id map replaced by a direct table indexed by id (A6, the lookup the Liquibook adapter uses), the id map and order pool started at 1,024 entries instead of 65,536 (A7), and the id-map slot prefetched eight operations ahead (A8). On match, dropping the id-map lookup from the duplicate check (A1) was dominant too; on add it was not resolved. **Not resolved: most of the add gap, by the five hooked checks.** With A1 to A5 summed, the residual on add was 68.9 and 72.9 ns of a gap of 88.835 and 73.574 ns (forward and reverse job); on add only the id-history half of the duplicate check (A2) was resolved, and it was not dominant. The price band (A3), the self-trade compare (A4) and the event writes (A5) were not resolved on add or match. Level lookup had no arm of its own; its cost stays in the residual.
+
+| Arm | What the build changes | add: D, ns | add: share of G | add | match: D, ns | match: share of G | match |
+|---|---|---|---|---|---|---|---|
+| A1 | no id-map lookup in the duplicate check | not resolved | not resolved | not resolved | 63.7 / 96.5 | 0.71 / 1.14 | **dominant** |
+| A2 | no id-history lookup in the duplicate check | 19.5 / 6.1 | 0.21 / 0.08 | resolved | 20.4 / 6.2 | 0.22 / 0.07 | resolved |
+| A3 | no price-band check | not resolved | not resolved | not resolved | not resolved | not resolved | not resolved |
+| A4 | no self-trade compare | not resolved | not resolved | not resolved | not resolved | not resolved | not resolved |
+| A5 | events counted but not written | not resolved | not resolved | not resolved | not resolved | not resolved | not resolved |
+| Aall | A1 to A5 together | 23.3 / 21.2 | 0.26 / 0.28 | resolved | 95.3 / 122.0 | 1.06 / 1.44 | **dominant** |
+| A6 | id map replaced by a direct table indexed by id | 121.0 / 101.8 | 1.36 / 1.38 | **dominant** | 116.1 / 109.1 | 1.29 / 1.29 | **dominant** |
+| A7 | id map and order pool started small | 77.1 / 88.4 | 0.86 / 1.20 | **dominant** | 77.8 / 94.2 | 0.87 / 1.11 | **dominant** |
+| A8 | id-map slot prefetched ahead | 79.2 / 86.8 | 0.89 / 1.18 | **dominant** | 60.1 / 90.6 | 0.67 / 1.07 | **dominant** |
+
+- **How to read it**: D is the arm's time per op below the base build's (the mean of the job's two base processes), G the base's time per op above Liquibook's, both within one job; each cell is forward / reverse. The floor is the larger difference between a job's two base processes over both jobs: 4.59 ns on add and 5.17 ns on match. An arm is resolved when its D is above the floor in both jobs with the same sign. D and shares are rounded down, toward explaining less; residuals and floors up. On match, G was 89.458 and 84.420 ns, and A1 to A5 summed were larger than it: the residual was below zero by 4.5 and 33.7 ns. The interaction (A1 to A5 removed together, less the sum of each alone) on add was 3.2 and 20.5 ns.
+- **The id-side arms overlap and are not in the sum**: A6, A7 and A8 each act on the same lookup, so their D values do not add; a share above 1 means that build alone made this repo's book faster than Liquibook on that class in that job. A7 also starts the order pool small, so it does not isolate the id map.
+- **What the arms do not show**: where the time goes, not why. The plan's untested hypothesis, that probing a fresh id lands on a cold cache line of an id map of 2 MiB per book, fits them: under it, A1 would remove match's gap but not add's, since an add still inserts on the same line, and that is what the arms show. Nothing measured cache misses: the hosted runners expose no hardware counters. On cancel this repo's book was faster in both jobs; cancel and the blended figures are in the record.
+- **Runs**: two timed jobs at the commit carrying the plan's first addendum (`53faeb9`), every arm one process with 5 wall and 3 per-op passes, pinned, on BX as in the scored run; the forward job on an `Intel Xeon Platinum 8370C` hosted runner (offload run `52705634160`), the reverse job on an `AMD EPYC 7763` (`52706276220`), so every figure is per job and the two CPU models differ from the scored run's. All 24 timed processes passed the parity gate: fills and book hashes equal to their job's first base process.
+- **Disclosed: the dry run failed, and the budget changed before any timed run.** The blind dry run (offload run `52699187999`) stopped A6 with a segmentation fault: the stream rewrite's own engine ran before A6's shared table was sized. The fix (`8f2c5c5`) changes A6 only; every other build preprocesses to the same bytes as before it. The plan allowed a fix and a retry within three dispatches, which would have left one timed job and no attribution; the coordinator replaced the retry with none, in the plan's first addendum, before any timing existed, so the two timed jobs were dispatches two and three of three. Also before any timed run, the report's parity gate was brought in line with the plan (in the reverse job it had compared against the base that runs last).
+- **The default build is unchanged**: every hook sits under `H2H_ABLATE`, which is 0 unless a diagnostic target sets it, and `tests/ablate_default_test.cpp` checks that no hook is compiled in and that the duplicate, band and self-trade checks act. The diagnostic binaries are built only with `EXCHANGE_H2H_ABLATE_BUILDS` (off by default).
+- Plan (the arms, the gate, the formulas, the rules, both addenda): `bench/predictions/2026-12-30-book-h2h-attribution-plan.md`; record: `bench/results/book-h2h-attribution-20261230.json` (`scripts/book_h2h_attr_report.py build|check`). A diagnostic, not a claim: no table row. A fix, if any, comes later as its own frozen prediction.
 
 ### A real day: Nasdaq BX, 2019-12-30
 

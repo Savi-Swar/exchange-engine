@@ -18745,6 +18745,400 @@
    "file": "bench/results/book-h2h-run-20261230.json",
    "path": "window_ns_min",
    "scale": 1e-06
+  },
+  {
+   "context": "**Resolved: the id side.** On add and match, each of three diagnostic builds that change only how this repo's book finds an order by its id removed at least half of the gap to Liquibook in both timed jobs, the plan's rule for **dominant**: the id map replaced by a direct table indexed by id (A6, the lookup the Liquibook adapter uses), the id map and order pool started at 1,024 entries instead of 65,536 (A7), and the id-map slot prefetched eight operations ahead (A8). On match, dropping the id-map lookup from the duplicate check (A1) was dominant too; on add it was not resolved. **Not resolved: most of the add gap, by the five hooked checks.** With A1 to A5 summed, the residual on add was 68.9 and 72.9 ns of a gap of 88.835 and 73.574 ns (forward and reverse job); on add only the id-history half of the duplicate check (A2) was resolved, and it was not dominant. The price band (A3), the self-trade compare (A4) and the event writes (A5) were not resolved on add or match. Level lookup had no arm of its own; its cost stays in the residual.",
+   "number": "88.835",
+   "favourable": "low",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.add.G.0"
+  },
+  {
+   "context": "**Resolved: the id side.** On add and match, each of three diagnostic builds that change only how this repo's book finds an order by its id removed at least half of the gap to Liquibook in both timed jobs, the plan's rule for **dominant**: the id map replaced by a direct table indexed by id (A6, the lookup the Liquibook adapter uses), the id map and order pool started at 1,024 entries instead of 65,536 (A7), and the id-map slot prefetched eight operations ahead (A8). On match, dropping the id-map lookup from the duplicate check (A1) was dominant too; on add it was not resolved. **Not resolved: most of the add gap, by the five hooked checks.** With A1 to A5 summed, the residual on add was 68.9 and 72.9 ns of a gap of 88.835 and 73.574 ns (forward and reverse job); on add only the id-history half of the duplicate check (A2) was resolved, and it was not dominant. The price band (A3), the self-trade compare (A4) and the event writes (A5) were not resolved on add or match. Level lookup had no arm of its own; its cost stays in the residual.",
+   "number": "73.574",
+   "favourable": "low",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.add.G.1"
+  },
+  {
+   "context": "**Resolved: the id side.** On add and match, each of three diagnostic builds that change only how this repo's book finds an order by its id removed at least half of the gap to Liquibook in both timed jobs, the plan's rule for **dominant**: the id map replaced by a direct table indexed by id (A6, the lookup the Liquibook adapter uses), the id map and order pool started at 1,024 entries instead of 65,536 (A7), and the id-map slot prefetched eight operations ahead (A8). On match, dropping the id-map lookup from the duplicate check (A1) was dominant too; on add it was not resolved. **Not resolved: most of the add gap, by the five hooked checks.** With A1 to A5 summed, the residual on add was 68.9 and 72.9 ns of a gap of 88.835 and 73.574 ns (forward and reverse job); on add only the id-history half of the duplicate check (A2) was resolved, and it was not dominant. The price band (A3), the self-trade compare (A4) and the event writes (A5) were not resolved on add or match. Level lookup had no arm of its own; its cost stays in the residual.",
+   "number": "68.9",
+   "favourable": "low",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.add.residual.0"
+  },
+  {
+   "context": "**Resolved: the id side.** On add and match, each of three diagnostic builds that change only how this repo's book finds an order by its id removed at least half of the gap to Liquibook in both timed jobs, the plan's rule for **dominant**: the id map replaced by a direct table indexed by id (A6, the lookup the Liquibook adapter uses), the id map and order pool started at 1,024 entries instead of 65,536 (A7), and the id-map slot prefetched eight operations ahead (A8). On match, dropping the id-map lookup from the duplicate check (A1) was dominant too; on add it was not resolved. **Not resolved: most of the add gap, by the five hooked checks.** With A1 to A5 summed, the residual on add was 68.9 and 72.9 ns of a gap of 88.835 and 73.574 ns (forward and reverse job); on add only the id-history half of the duplicate check (A2) was resolved, and it was not dominant. The price band (A3), the self-trade compare (A4) and the event writes (A5) were not resolved on add or match. Level lookup had no arm of its own; its cost stays in the residual.",
+   "number": "72.9",
+   "favourable": "low",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.add.residual.1"
+  },
+  {
+   "context": "| A1 | no id-map lookup in the duplicate check | not resolved | not resolved | not resolved | 63.7 / 96.5 | 0.71 / 1.14 | **dominant** |",
+   "number": "63.7",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.match.arms.A1.D.0"
+  },
+  {
+   "context": "| A1 | no id-map lookup in the duplicate check | not resolved | not resolved | not resolved | 63.7 / 96.5 | 0.71 / 1.14 | **dominant** |",
+   "number": "96.5",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.match.arms.A1.D.1"
+  },
+  {
+   "context": "| A1 | no id-map lookup in the duplicate check | not resolved | not resolved | not resolved | 63.7 / 96.5 | 0.71 / 1.14 | **dominant** |",
+   "number": "0.71",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.match.arms.A1.share.0"
+  },
+  {
+   "context": "| A1 | no id-map lookup in the duplicate check | not resolved | not resolved | not resolved | 63.7 / 96.5 | 0.71 / 1.14 | **dominant** |",
+   "number": "1.14",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.match.arms.A1.share.1"
+  },
+  {
+   "context": "| A2 | no id-history lookup in the duplicate check | 19.5 / 6.1 | 0.21 / 0.08 | resolved | 20.4 / 6.2 | 0.22 / 0.07 | resolved |",
+   "number": "19.5",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.add.arms.A2.D.0"
+  },
+  {
+   "context": "| A2 | no id-history lookup in the duplicate check | 19.5 / 6.1 | 0.21 / 0.08 | resolved | 20.4 / 6.2 | 0.22 / 0.07 | resolved |",
+   "number": "6.1",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.add.arms.A2.D.1"
+  },
+  {
+   "context": "| A2 | no id-history lookup in the duplicate check | 19.5 / 6.1 | 0.21 / 0.08 | resolved | 20.4 / 6.2 | 0.22 / 0.07 | resolved |",
+   "number": "0.21",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.add.arms.A2.share.0"
+  },
+  {
+   "context": "| A2 | no id-history lookup in the duplicate check | 19.5 / 6.1 | 0.21 / 0.08 | resolved | 20.4 / 6.2 | 0.22 / 0.07 | resolved |",
+   "number": "0.08",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.add.arms.A2.share.1"
+  },
+  {
+   "context": "| A2 | no id-history lookup in the duplicate check | 19.5 / 6.1 | 0.21 / 0.08 | resolved | 20.4 / 6.2 | 0.22 / 0.07 | resolved |",
+   "number": "20.4",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.match.arms.A2.D.0"
+  },
+  {
+   "context": "| A2 | no id-history lookup in the duplicate check | 19.5 / 6.1 | 0.21 / 0.08 | resolved | 20.4 / 6.2 | 0.22 / 0.07 | resolved |",
+   "number": "6.2",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.match.arms.A2.D.1"
+  },
+  {
+   "context": "| A2 | no id-history lookup in the duplicate check | 19.5 / 6.1 | 0.21 / 0.08 | resolved | 20.4 / 6.2 | 0.22 / 0.07 | resolved |",
+   "number": "0.22",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.match.arms.A2.share.0"
+  },
+  {
+   "context": "| A2 | no id-history lookup in the duplicate check | 19.5 / 6.1 | 0.21 / 0.08 | resolved | 20.4 / 6.2 | 0.22 / 0.07 | resolved |",
+   "number": "0.07",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.match.arms.A2.share.1"
+  },
+  {
+   "context": "| Aall | A1 to A5 together | 23.3 / 21.2 | 0.26 / 0.28 | resolved | 95.3 / 122.0 | 1.06 / 1.44 | **dominant** |",
+   "number": "23.3",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.add.arms.Aall.D.0"
+  },
+  {
+   "context": "| Aall | A1 to A5 together | 23.3 / 21.2 | 0.26 / 0.28 | resolved | 95.3 / 122.0 | 1.06 / 1.44 | **dominant** |",
+   "number": "21.2",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.add.arms.Aall.D.1"
+  },
+  {
+   "context": "| Aall | A1 to A5 together | 23.3 / 21.2 | 0.26 / 0.28 | resolved | 95.3 / 122.0 | 1.06 / 1.44 | **dominant** |",
+   "number": "0.26",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.add.arms.Aall.share.0"
+  },
+  {
+   "context": "| Aall | A1 to A5 together | 23.3 / 21.2 | 0.26 / 0.28 | resolved | 95.3 / 122.0 | 1.06 / 1.44 | **dominant** |",
+   "number": "0.28",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.add.arms.Aall.share.1"
+  },
+  {
+   "context": "| Aall | A1 to A5 together | 23.3 / 21.2 | 0.26 / 0.28 | resolved | 95.3 / 122.0 | 1.06 / 1.44 | **dominant** |",
+   "number": "95.3",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.match.arms.Aall.D.0"
+  },
+  {
+   "context": "| Aall | A1 to A5 together | 23.3 / 21.2 | 0.26 / 0.28 | resolved | 95.3 / 122.0 | 1.06 / 1.44 | **dominant** |",
+   "number": "122.0",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.match.arms.Aall.D.1"
+  },
+  {
+   "context": "| Aall | A1 to A5 together | 23.3 / 21.2 | 0.26 / 0.28 | resolved | 95.3 / 122.0 | 1.06 / 1.44 | **dominant** |",
+   "number": "1.06",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.match.arms.Aall.share.0"
+  },
+  {
+   "context": "| Aall | A1 to A5 together | 23.3 / 21.2 | 0.26 / 0.28 | resolved | 95.3 / 122.0 | 1.06 / 1.44 | **dominant** |",
+   "number": "1.44",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.match.arms.Aall.share.1"
+  },
+  {
+   "context": "| A6 | id map replaced by a direct table indexed by id | 121.0 / 101.8 | 1.36 / 1.38 | **dominant** | 116.1 / 109.1 | 1.29 / 1.29 | **dominant** |",
+   "number": "121.0",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.add.arms.A6.D.0"
+  },
+  {
+   "context": "| A6 | id map replaced by a direct table indexed by id | 121.0 / 101.8 | 1.36 / 1.38 | **dominant** | 116.1 / 109.1 | 1.29 / 1.29 | **dominant** |",
+   "number": "101.8",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.add.arms.A6.D.1"
+  },
+  {
+   "context": "| A6 | id map replaced by a direct table indexed by id | 121.0 / 101.8 | 1.36 / 1.38 | **dominant** | 116.1 / 109.1 | 1.29 / 1.29 | **dominant** |",
+   "number": "1.36",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.add.arms.A6.share.0"
+  },
+  {
+   "context": "| A6 | id map replaced by a direct table indexed by id | 121.0 / 101.8 | 1.36 / 1.38 | **dominant** | 116.1 / 109.1 | 1.29 / 1.29 | **dominant** |",
+   "number": "1.38",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.add.arms.A6.share.1"
+  },
+  {
+   "context": "| A6 | id map replaced by a direct table indexed by id | 121.0 / 101.8 | 1.36 / 1.38 | **dominant** | 116.1 / 109.1 | 1.29 / 1.29 | **dominant** |",
+   "number": "116.1",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.match.arms.A6.D.0"
+  },
+  {
+   "context": "| A6 | id map replaced by a direct table indexed by id | 121.0 / 101.8 | 1.36 / 1.38 | **dominant** | 116.1 / 109.1 | 1.29 / 1.29 | **dominant** |",
+   "number": "109.1",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.match.arms.A6.D.1"
+  },
+  {
+   "context": "| A6 | id map replaced by a direct table indexed by id | 121.0 / 101.8 | 1.36 / 1.38 | **dominant** | 116.1 / 109.1 | 1.29 / 1.29 | **dominant** |",
+   "number": "1.29",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.match.arms.A6.share.0"
+  },
+  {
+   "context": "| A6 | id map replaced by a direct table indexed by id | 121.0 / 101.8 | 1.36 / 1.38 | **dominant** | 116.1 / 109.1 | 1.29 / 1.29 | **dominant** |",
+   "number": "1.29",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.match.arms.A6.share.1"
+  },
+  {
+   "context": "| A7 | id map and order pool started small | 77.1 / 88.4 | 0.86 / 1.20 | **dominant** | 77.8 / 94.2 | 0.87 / 1.11 | **dominant** |",
+   "number": "77.1",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.add.arms.A7.D.0"
+  },
+  {
+   "context": "| A7 | id map and order pool started small | 77.1 / 88.4 | 0.86 / 1.20 | **dominant** | 77.8 / 94.2 | 0.87 / 1.11 | **dominant** |",
+   "number": "88.4",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.add.arms.A7.D.1"
+  },
+  {
+   "context": "| A7 | id map and order pool started small | 77.1 / 88.4 | 0.86 / 1.20 | **dominant** | 77.8 / 94.2 | 0.87 / 1.11 | **dominant** |",
+   "number": "0.86",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.add.arms.A7.share.0"
+  },
+  {
+   "context": "| A7 | id map and order pool started small | 77.1 / 88.4 | 0.86 / 1.20 | **dominant** | 77.8 / 94.2 | 0.87 / 1.11 | **dominant** |",
+   "number": "1.20",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.add.arms.A7.share.1"
+  },
+  {
+   "context": "| A7 | id map and order pool started small | 77.1 / 88.4 | 0.86 / 1.20 | **dominant** | 77.8 / 94.2 | 0.87 / 1.11 | **dominant** |",
+   "number": "77.8",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.match.arms.A7.D.0"
+  },
+  {
+   "context": "| A7 | id map and order pool started small | 77.1 / 88.4 | 0.86 / 1.20 | **dominant** | 77.8 / 94.2 | 0.87 / 1.11 | **dominant** |",
+   "number": "94.2",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.match.arms.A7.D.1"
+  },
+  {
+   "context": "| A7 | id map and order pool started small | 77.1 / 88.4 | 0.86 / 1.20 | **dominant** | 77.8 / 94.2 | 0.87 / 1.11 | **dominant** |",
+   "number": "0.87",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.match.arms.A7.share.0"
+  },
+  {
+   "context": "| A7 | id map and order pool started small | 77.1 / 88.4 | 0.86 / 1.20 | **dominant** | 77.8 / 94.2 | 0.87 / 1.11 | **dominant** |",
+   "number": "1.11",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.match.arms.A7.share.1"
+  },
+  {
+   "context": "| A8 | id-map slot prefetched ahead | 79.2 / 86.8 | 0.89 / 1.18 | **dominant** | 60.1 / 90.6 | 0.67 / 1.07 | **dominant** |",
+   "number": "79.2",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.add.arms.A8.D.0"
+  },
+  {
+   "context": "| A8 | id-map slot prefetched ahead | 79.2 / 86.8 | 0.89 / 1.18 | **dominant** | 60.1 / 90.6 | 0.67 / 1.07 | **dominant** |",
+   "number": "86.8",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.add.arms.A8.D.1"
+  },
+  {
+   "context": "| A8 | id-map slot prefetched ahead | 79.2 / 86.8 | 0.89 / 1.18 | **dominant** | 60.1 / 90.6 | 0.67 / 1.07 | **dominant** |",
+   "number": "0.89",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.add.arms.A8.share.0"
+  },
+  {
+   "context": "| A8 | id-map slot prefetched ahead | 79.2 / 86.8 | 0.89 / 1.18 | **dominant** | 60.1 / 90.6 | 0.67 / 1.07 | **dominant** |",
+   "number": "1.18",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.add.arms.A8.share.1"
+  },
+  {
+   "context": "| A8 | id-map slot prefetched ahead | 79.2 / 86.8 | 0.89 / 1.18 | **dominant** | 60.1 / 90.6 | 0.67 / 1.07 | **dominant** |",
+   "number": "60.1",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.match.arms.A8.D.0"
+  },
+  {
+   "context": "| A8 | id-map slot prefetched ahead | 79.2 / 86.8 | 0.89 / 1.18 | **dominant** | 60.1 / 90.6 | 0.67 / 1.07 | **dominant** |",
+   "number": "90.6",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.match.arms.A8.D.1"
+  },
+  {
+   "context": "| A8 | id-map slot prefetched ahead | 79.2 / 86.8 | 0.89 / 1.18 | **dominant** | 60.1 / 90.6 | 0.67 / 1.07 | **dominant** |",
+   "number": "0.67",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.match.arms.A8.share.0"
+  },
+  {
+   "context": "| A8 | id-map slot prefetched ahead | 79.2 / 86.8 | 0.89 / 1.18 | **dominant** | 60.1 / 90.6 | 0.67 / 1.07 | **dominant** |",
+   "number": "1.07",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.match.arms.A8.share.1"
+  },
+  {
+   "context": "- **How to read it**: D is the arm's time per op below the base build's (the mean of the job's two base processes), G the base's time per op above Liquibook's, both within one job; each cell is forward / reverse. The floor is the larger difference between a job's two base processes over both jobs: 4.59 ns on add and 5.17 ns on match. An arm is resolved when its D is above the floor in both jobs with the same sign. D and shares are rounded down, toward explaining less; residuals and floors up. On match, G was 89.458 and 84.420 ns, and A1 to A5 summed were larger than it: the residual was below zero by 4.5 and 33.7 ns. The interaction (A1 to A5 removed together, less the sum of each alone) on add was 3.2 and 20.5 ns.",
+   "number": "4.59",
+   "favourable": "low",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.add.floor"
+  },
+  {
+   "context": "- **How to read it**: D is the arm's time per op below the base build's (the mean of the job's two base processes), G the base's time per op above Liquibook's, both within one job; each cell is forward / reverse. The floor is the larger difference between a job's two base processes over both jobs: 4.59 ns on add and 5.17 ns on match. An arm is resolved when its D is above the floor in both jobs with the same sign. D and shares are rounded down, toward explaining less; residuals and floors up. On match, G was 89.458 and 84.420 ns, and A1 to A5 summed were larger than it: the residual was below zero by 4.5 and 33.7 ns. The interaction (A1 to A5 removed together, less the sum of each alone) on add was 3.2 and 20.5 ns.",
+   "number": "5.17",
+   "favourable": "low",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.match.floor"
+  },
+  {
+   "context": "- **How to read it**: D is the arm's time per op below the base build's (the mean of the job's two base processes), G the base's time per op above Liquibook's, both within one job; each cell is forward / reverse. The floor is the larger difference between a job's two base processes over both jobs: 4.59 ns on add and 5.17 ns on match. An arm is resolved when its D is above the floor in both jobs with the same sign. D and shares are rounded down, toward explaining less; residuals and floors up. On match, G was 89.458 and 84.420 ns, and A1 to A5 summed were larger than it: the residual was below zero by 4.5 and 33.7 ns. The interaction (A1 to A5 removed together, less the sum of each alone) on add was 3.2 and 20.5 ns.",
+   "number": "89.458",
+   "favourable": "low",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.match.G.0"
+  },
+  {
+   "context": "- **How to read it**: D is the arm's time per op below the base build's (the mean of the job's two base processes), G the base's time per op above Liquibook's, both within one job; each cell is forward / reverse. The floor is the larger difference between a job's two base processes over both jobs: 4.59 ns on add and 5.17 ns on match. An arm is resolved when its D is above the floor in both jobs with the same sign. D and shares are rounded down, toward explaining less; residuals and floors up. On match, G was 89.458 and 84.420 ns, and A1 to A5 summed were larger than it: the residual was below zero by 4.5 and 33.7 ns. The interaction (A1 to A5 removed together, less the sum of each alone) on add was 3.2 and 20.5 ns.",
+   "number": "84.420",
+   "favourable": "low",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.match.G.1"
+  },
+  {
+   "context": "- **How to read it**: D is the arm's time per op below the base build's (the mean of the job's two base processes), G the base's time per op above Liquibook's, both within one job; each cell is forward / reverse. The floor is the larger difference between a job's two base processes over both jobs: 4.59 ns on add and 5.17 ns on match. An arm is resolved when its D is above the floor in both jobs with the same sign. D and shares are rounded down, toward explaining less; residuals and floors up. On match, G was 89.458 and 84.420 ns, and A1 to A5 summed were larger than it: the residual was below zero by 4.5 and 33.7 ns. The interaction (A1 to A5 removed together, less the sum of each alone) on add was 3.2 and 20.5 ns.",
+   "number": "4.5",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.match.residual.0",
+   "scale": -1
+  },
+  {
+   "context": "- **How to read it**: D is the arm's time per op below the base build's (the mean of the job's two base processes), G the base's time per op above Liquibook's, both within one job; each cell is forward / reverse. The floor is the larger difference between a job's two base processes over both jobs: 4.59 ns on add and 5.17 ns on match. An arm is resolved when its D is above the floor in both jobs with the same sign. D and shares are rounded down, toward explaining less; residuals and floors up. On match, G was 89.458 and 84.420 ns, and A1 to A5 summed were larger than it: the residual was below zero by 4.5 and 33.7 ns. The interaction (A1 to A5 removed together, less the sum of each alone) on add was 3.2 and 20.5 ns.",
+   "number": "33.7",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.match.residual.1",
+   "scale": -1
+  },
+  {
+   "context": "- **How to read it**: D is the arm's time per op below the base build's (the mean of the job's two base processes), G the base's time per op above Liquibook's, both within one job; each cell is forward / reverse. The floor is the larger difference between a job's two base processes over both jobs: 4.59 ns on add and 5.17 ns on match. An arm is resolved when its D is above the floor in both jobs with the same sign. D and shares are rounded down, toward explaining less; residuals and floors up. On match, G was 89.458 and 84.420 ns, and A1 to A5 summed were larger than it: the residual was below zero by 4.5 and 33.7 ns. The interaction (A1 to A5 removed together, less the sum of each alone) on add was 3.2 and 20.5 ns.",
+   "number": "3.2",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.add.interaction.0"
+  },
+  {
+   "context": "- **How to read it**: D is the arm's time per op below the base build's (the mean of the job's two base processes), G the base's time per op above Liquibook's, both within one job; each cell is forward / reverse. The floor is the larger difference between a job's two base processes over both jobs: 4.59 ns on add and 5.17 ns on match. An arm is resolved when its D is above the floor in both jobs with the same sign. D and shares are rounded down, toward explaining less; residuals and floors up. On match, G was 89.458 and 84.420 ns, and A1 to A5 summed were larger than it: the residual was below zero by 4.5 and 33.7 ns. The interaction (A1 to A5 removed together, less the sum of each alone) on add was 3.2 and 20.5 ns.",
+   "number": "20.5",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.add.interaction.1"
   }
  ],
  "literal": [
@@ -24645,6 +25039,51 @@
    "context": "(force-pushed on 2026-12-06)",
    "number": "2026",
    "reason": "date of PR 13's force-push (its timeline: head_ref_force_pushed 2026-12-06T01:13:24Z)"
+  },
+  {
+   "context": "### Why add and match were slower than Liquibook's: the attribution (2026-12-30)",
+   "number": "2026",
+   "reason": "date of the attribution runs (bench/predictions/2026-12-30-book-h2h-attribution-plan.md)"
+  },
+  {
+   "context": "**Resolved: the id side.** On add and match, each of three diagnostic builds that change only how this repo's book finds an order by its id removed at least half of the gap to Liquibook in both timed jobs, the plan's rule for **dominant**: the id map replaced by a direct table indexed by id (A6, the lookup the Liquibook adapter uses), the id map and order pool started at 1,024 entries instead of 65,536 (A7), and the id-map slot prefetched eight operations ahead (A8). On match, dropping the id-map lookup from the duplicate check (A1) was dominant too; on add it was not resolved. **Not resolved: most of the add gap, by the five hooked checks.** With A1 to A5 summed, the residual on add was 68.9 and 72.9 ns of a gap of 88.835 and 73.574 ns (forward and reverse job); on add only the id-history half of the duplicate check (A2) was resolved, and it was not dominant. The price band (A3), the self-trade compare (A4) and the event writes (A5) were not resolved on add or match. Level lookup had no arm of its own; its cost stays in the residual.",
+   "number": "1,024",
+   "reason": "the A7 build's starting BookConfig::initial_orders (src/h2h/ours_arm.h)"
+  },
+  {
+   "context": "**Resolved: the id side.** On add and match, each of three diagnostic builds that change only how this repo's book finds an order by its id removed at least half of the gap to Liquibook in both timed jobs, the plan's rule for **dominant**: the id map replaced by a direct table indexed by id (A6, the lookup the Liquibook adapter uses), the id map and order pool started at 1,024 entries instead of 65,536 (A7), and the id-map slot prefetched eight operations ahead (A8). On match, dropping the id-map lookup from the duplicate check (A1) was dominant too; on add it was not resolved. **Not resolved: most of the add gap, by the five hooked checks.** With A1 to A5 summed, the residual on add was 68.9 and 72.9 ns of a gap of 88.835 and 73.574 ns (forward and reverse job); on add only the id-history half of the duplicate check (A2) was resolved, and it was not dominant. The price band (A3), the self-trade compare (A4) and the event writes (A5) were not resolved on add or match. Level lookup had no arm of its own; its cost stays in the residual.",
+   "number": "65,536",
+   "reason": "BookConfig::initial_orders default (src/exchange/order_book.h)"
+  },
+  {
+   "context": "- **The id-side arms overlap and are not in the sum**: A6, A7 and A8 each act on the same lookup, so their D values do not add; a share above 1 means that build alone made this repo's book faster than Liquibook on that class in that job. A7 also starts the order pool small, so it does not isolate the id map.",
+   "number": "1",
+   "reason": "a share of 1, the whole gap"
+  },
+  {
+   "context": "- **What the arms do not show**: where the time goes, not why. The plan's untested hypothesis, that probing a fresh id lands on a cold cache line of an id map of 2 MiB per book, fits them: under it, A1 would remove match's gap but not add's, since an add still inserts on the same line, and that is what the arms show. Nothing measured cache misses: the hosted runners expose no hardware counters. On cancel this repo's book was faster in both jobs; cancel and the blended figures are in the record.",
+   "number": "2",
+   "reason": "IdMap's starting table, 2^17 slots of 16 bytes (src/exchange/id_map.h, BookConfig)"
+  },
+  {
+   "context": "every arm one process with 5 wall and 3 per-op passes",
+   "number": "5",
+   "reason": "wall passes per process (the plan's Runs section)"
+  },
+  {
+   "context": "every arm one process with 5 wall and 3 per-op passes",
+   "number": "3",
+   "reason": "per-op passes per process (the plan's Runs section)"
+  },
+  {
+   "context": "All 24 timed processes passed the parity gate",
+   "number": "24",
+   "reason": "12 processes in each of the two timed jobs (scripts/book_h2h_attr_job.sh ARMS)"
+  },
+  {
+   "context": "which is 0 unless a diagnostic target sets it",
+   "number": "0",
+   "reason": "the H2H_ABLATE default in src/exchange/ablate.h"
   }
  ],
  "cross_machine": [

@@ -210,3 +210,32 @@ Two changes to `scripts/book_h2h_attr_report.py`, also before any timed run. It 
 with all 12 processes, or a base or the liquibook process is void; then no arm and no gap is
 resolved). And its parity gate now uses the job's first process in both orders, as "The parity
 gate" above says; in the reverse job it had compared against the base that runs last.
+
+## Addendum 2 (2026-12-30, 07:59 UTC): the result
+
+Dispatch 2 (`--stage forward`, offload run 52705634160, an Intel Xeon Platinum 8370C) and
+dispatch 3 (`--stage reverse`, offload run 52706276220, an AMD EPYC 7763) ran at
+53faeb99e3c97deafd12a87fa9b515908e350267, one after the other. Each printed its final RESULT
+line with ok=1, bad=0 and 12 processes, and ended rc 0; every arm passed the parity gate in
+both jobs, so no arm is void and the report's `attributed` is true. The record is
+`bench/results/book-h2h-attribution-20261230.json` (`scripts/book_h2h_attr_report.py build`,
+then `check`: same). The two jobs ran on different CPU models, so every figure is per job.
+
+Under the rules above, unrounded in the record and rounded here as "How the result is written"
+says (D and shares down, residual and floor up, G to 3 decimals up):
+
+- add: G 88.835 and 73.574 ns (forward, reverse), floor 4.59 ns. Resolved:
+  A2, A6, A7, A8, Aall. Dominant: A6, A7, A8. Residual of A1 to A5:
+  68.9 and 72.9 ns; interaction 3.2 and 20.5 ns.
+- match: G 89.458 and 84.420 ns, floor 5.17 ns. Resolved:
+  A1, A2, A6, A7, A8, Aall. Dominant: A1, A6, A7, A8, Aall. Residual of A1 to A5:
+  -4.5 and -33.7 ns (the sum exceeds G); interaction 1.3 and 3.9 ns.
+- cancel: G below zero in both jobs (this repo's book faster), so no arm is dominant.
+- blended: dominant A6, A7, A8, Aall.
+
+What is resolved: on add and match, A6, A7 and A8, each alone, removed at least half of the
+gap in both jobs; on match A1 did too. What is not: A3, A4 and A5 on add and match, A1 on
+add, and on add most of the gap as A1 to A5 sum (the residual above). The fresh-id cold-line
+hypothesis stays untested: no counters, and the arms show where the time goes, not why. The
+README section "Why add and match were slower than Liquibook's: the attribution (2026-12-30)"
+gives the per-arm figures.
