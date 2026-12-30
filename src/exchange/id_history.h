@@ -24,6 +24,7 @@
 #include <new>
 #include <stdexcept>
 
+#include "exchange/ablate.h"
 #include "exchange/state_io.h"
 #include "exchange/types.h"
 
@@ -59,6 +60,9 @@ class IdHistory {
 
   // Not const: it may build an index (lazily, see above).
   Found find(OrderId id) {
+#if H2H_ABLATE & 2
+    return Found::No;  // ablation A2
+#endif
     if (above_mark(id)) return Found::No;
     for (Gen& g : gens_) {
       if (g.count == 0) continue;
@@ -76,6 +80,9 @@ class IdHistory {
 
   // The caller has checked that id is not 0 and not already remembered.
   void remember(OrderId id, SeqNo seq, bool fence) {
+#if H2H_ABLATE & 2
+    return;  // ablation A2
+#endif
     if (cur().count == n_) {
       cur_ ^= 1;
       Gen& g = cur();

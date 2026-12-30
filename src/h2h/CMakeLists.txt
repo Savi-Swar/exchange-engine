@@ -36,3 +36,15 @@ endfunction()
 h2h_tool(book_h2h)
 h2h_tool(book_h2h_alloc alloc_count.cpp)
 target_compile_definitions(book_h2h_alloc PRIVATE H2H_COUNT_ALLOC)
+
+# The attribution plan's ablation arms (bench/predictions/2026-12-30-book-h2h-attribution-plan.md,
+# exchange/ablate.h): one diagnostic binary per mask, off by default, built only by
+# scripts/book_h2h_attr_job.sh on runners. Mask 0 is the base arm (the default code, plus the
+# "ablate" key in its JSON); 31 is A1..A5 together.
+option(EXCHANGE_H2H_ABLATE_BUILDS "Diagnostic ablation builds of book_h2h (offload only)" OFF)
+if(EXCHANGE_H2H_ABLATE_BUILDS)
+  foreach(mask 0 1 2 4 8 16 32 64 128 31)
+    h2h_tool(book_h2h_ablate_${mask})
+    target_compile_definitions(book_h2h_ablate_${mask} PRIVATE H2H_ABLATE=${mask} H2H_ABLATE_BUILD)
+  endforeach()
+endif()

@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "exchange/ablate.h"
 #include "exchange/types.h"
 
 namespace exchange {
@@ -45,6 +46,10 @@ class IdMap {
     }
     return kNotFound;
   }
+
+#if H2H_ABLATE & 128
+  void prefetch(OrderId key) const { __builtin_prefetch(&table_[hash(key)]); }  // ablation A8
+#endif
 
   bool erase(OrderId key) {
     size_t i = hash(key);

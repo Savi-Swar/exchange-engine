@@ -159,6 +159,15 @@ inline std::vector<Message> rewrite_common(const std::vector<Message>& in, Rewri
   std::vector<Message> out;
   out.reserve(in.size() + in.size() / 16);
   exchange::FastEngine shadow(symbols_of(in));
+#if H2H_ABLATE & 32
+  {
+    // Ablation A6: the shadow book uses the shared id table too, so size it before the first
+    // apply. Every id the rewrite writes is one of the input's (untimed; the arm resets it).
+    uint64_t top = 0;
+    for (const Message& m : in) top = std::max({top, m.order_id, m.orig_order_id});
+    h2h::set_direct_ids(top);
+  }
+#endif
   exchange::EventSink sink;
   uint32_t account = 0;
   auto push = [&](const Message& m) {

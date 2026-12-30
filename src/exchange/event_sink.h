@@ -2,6 +2,7 @@
 
 #include <vector>
 
+#include "exchange/ablate.h"
 #include "exchange/types.h"
 
 namespace exchange {
@@ -51,8 +52,14 @@ class EventSink {
   SeqNo next_seq() const { return seq_ + 1; }
   void set_last_seq(SeqNo s) { seq_ = s; }  // restoring a state image
 
+#if H2H_ABLATE & 16
+  bool drop = false;  // ablation A5: stamp the seq, keep no event
+#endif
   void push(Event e) {
     e.seq = ++seq_;
+#if H2H_ABLATE & 16
+    if (drop) return;
+#endif
     events.push_back(e);
     if (owners != nullptr) owners->push_back(Owner{});
   }

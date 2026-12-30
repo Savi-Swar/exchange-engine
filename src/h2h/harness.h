@@ -174,6 +174,7 @@ WallPass wall_pass(A& arm, const std::vector<Segment>& segs) {
       for (const Message& m : g.ops) arm.apply(m);
       continue;
     }
+    if constexpr (requires { arm.segment(g.ops); }) arm.segment(g.ops);  // ablation A8 only
     const uint64_t t0 = wall_ns();
     for (const Message& m : g.ops) arm.apply(m);
     const uint64_t t1 = wall_ns();
@@ -196,6 +197,7 @@ void latency_pass(A& arm, const std::vector<Segment>& segs, std::vector<uint32_t
       for (const Message& m : g.ops) arm.apply(m);
       continue;
     }
+    if constexpr (requires { arm.segment(g.ops); }) arm.segment(g.ops);  // ablation A8 only
     for (const Message& m : g.ops) {
       const uint64_t t0 = itch::stamp();
       arm.apply(m);

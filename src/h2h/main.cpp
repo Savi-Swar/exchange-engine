@@ -209,6 +209,9 @@ void build_json(Json& j) {
       .boolean("liquibook", false)
 #endif
       .str("stamp", itch::stamp_source())
+#if defined(H2H_ABLATE_BUILD)
+      .num("ablate", static_cast<uint64_t>(H2H_ABLATE))  // the attribution plan's arm mask
+#endif
       .end();
 }
 
@@ -589,6 +592,28 @@ int main(int argc, char** argv) {
   build_json(j);
   host_json(j);
   stream_json(j, a, L);
+#if H2H_ABLATE & 32
+  {
+    // Ablation A6 shares one id table across books: every id must be at most 2^31 and unique
+    // across symbols within each fresh run (checked here, untimed, before anything is timed).
+    uint64_t top = 0;
+    for (const Segment& g : L.segs)
+      for (const Message& m : g.ops) top = std::max<uint64_t>(top, m.order_id);
+    if (top > (uint64_t{1} << 31)) die("A6: an id above 2^31");
+    std::vector<uint8_t> seen(static_cast<size_t>(top) + 1, 0);
+    uint64_t ids = 0;
+    for (const Segment& g : L.segs) {
+      if (g.fresh) std::fill(seen.begin(), seen.end(), uint8_t{0});
+      for (const Message& m : g.ops) {
+        if (m.kind != MsgKind::New && m.kind != MsgKind::Replace) continue;
+        if (seen[static_cast<size_t>(m.order_id)]) die("A6: an id issued twice in one run");
+        seen[static_cast<size_t>(m.order_id)] = 1;
+        ++ids;
+      }
+    }
+    j.obj("direct_ids").num("max_id", top).num("ids", ids).boolean("unique", true).end();
+  }
+#endif
 
   int rc = 0;
   std::string extra;

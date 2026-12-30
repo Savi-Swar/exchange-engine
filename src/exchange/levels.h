@@ -11,6 +11,7 @@
 #include <map>
 #include <vector>
 
+#include "exchange/ablate.h"
 #include "exchange/types.h"
 
 namespace exchange {
@@ -62,7 +63,11 @@ class ArrayLevels {
     summary_.assign((words_ + 63) / 64, 0);
   }
 
+#if H2H_ABLATE & 4
+  bool in_band(Price) const { return true; }  // ablation A3
+#else
   bool in_band(Price p) const { return p >= cfg_.min_price && p <= cfg_.max_price; }
+#endif
 
   Level& get_or_create(Price p) { return levels_[idx(p)]; }
 

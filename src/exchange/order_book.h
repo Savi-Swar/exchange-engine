@@ -16,12 +16,17 @@
 #include <cstdint>
 #include <vector>
 
+#include "exchange/ablate.h"
 #include "exchange/event_sink.h"
 #include "exchange/id_history.h"
 #include "exchange/id_map.h"
 #include "exchange/levels.h"
 #include "exchange/state_io.h"
 #include "exchange/types.h"
+
+#if H2H_ABLATE & 32
+#include "h2h/direct_id_map.h"
+#endif
 
 namespace exchange {
 
@@ -88,6 +93,10 @@ class OrderBook {
     uint32_t s = ids_.find(id);
     return s == IdMap::kNotFound ? nullptr : &pool_[s];
   }
+
+#if H2H_ABLATE & 128
+  void prefetch_id(OrderId id) const { ids_.prefetch(id); }  // ablation A8
+#endif
 
   const IdHistory& history() const { return history_; }
   IdHistory& history() { return history_; }  // load_book
@@ -218,6 +227,7 @@ class OrderBook {
       while (s != kNil && qty > 0) {
         Order& o = pool_[s];
         uint32_t next = o.next;
+#if !(H2H_ABLATE & 8)  // ablation A4 drops the self-trade comparison
         if (o.account == account) {
           out.cancelled(symbol_, o.id, o.remaining, CancelReason::SelfTrade);
           if (out.tracking())
@@ -228,6 +238,9 @@ class OrderBook {
           s = next;
           continue;
         }
+#else
+        (void)account;
+#endif
         Qty fill = std::min(qty, o.remaining);
         out.trade(symbol_, o.id, taker, lp, fill, side);
         if (out.tracking())
@@ -250,7 +263,11 @@ class OrderBook {
 
   // Id 0, a resting id, or any id the history remembers (DESIGN.md 14.2).
   bool duplicate(OrderId id) {
+#if H2H_ABLATE & 1
+    return id == 0 || history_.find(id) != IdHistory::Found::No;  // ablation A1
+#else
     return id == 0 || ids_.find(id) != IdMap::kNotFound || history_.find(id) != IdHistory::Found::No;
+#endif
   }
 
   void new_order(const Message& m, EventSink& out) {
@@ -413,7 +430,11 @@ class OrderBook {
   Levels asks_;
   std::vector<Order> pool_;
   uint32_t free_head_ = kNil;
+#if H2H_ABLATE & 32
+  h2h::DirectIdMap ids_;  // ablation A6
+#else
   IdMap ids_;
+#endif
   IdHistory history_;
 };
 
