@@ -640,10 +640,21 @@ thread` hands them to `AsyncUdpPublisher` (`src/exchange/md_udp_async.h`, thread
   "Killed: 9" on the docker build step means the daemon went away, not a
   compile failure. Capture its exit code directly, never through `| tail`.
 - README numbers: the bench and e2e blocks come from `uv run bench/e2e
---update-readme`, the pacing and chaos blocks from `uv run readme-check
---update`; never edit a block by hand. Any other number added to README prose
-  (or to page text in site.py) needs an entry in `readme-numbers.json`: measured
-  (JSON file + path, value checked) or literal (with a reason). CI fails otherwise.
+  --update-readme`, the other generated blocks from `uv run readme-check
+  --update`; never edit a block by hand. Every other number in README prose needs
+  a `readme-numbers.json` entry: `measured` (JSON file + path, value checked),
+  `computed` (count, sum, min, max, median or arithmetic over committed results;
+  `evaluate` in readme_check.py), `quoted` (text in a committed file: a frozen
+  prediction or verdict, a script, a config; a verdict figure is labelled as the
+  verdict's) or `literal` with a `kind`: date, name, label, target, config, or
+  `unsourced` (no committed source yet). The unsourced count must equal
+  `unsourced_literal_ceiling`; a change may only lower it, in the same commit.
+  site.py page text uses `site_literal`. Rounding goes against the engine
+  (`favourable` high, low, small, or none with a reason). Histogram percentiles:
+  our own latencies print the bucket upper edge, rounded up (`upper_edge`, low);
+  comparators, baselines and controls the lower edge, rounded down (`lower_edge`,
+  high); tick histograms use `tick_upper_edge`/`tick_lower_edge`. Check with
+  `uv run readme-check` and `uv run pytest -q tests/test_readme_*.py tests/test_histogram_edges.py`.
   Two more rules per README paragraph (each list item counts as one): numbers
   from results on different CPU models need a `cross_machine` entry whose `label`
   text is in the paragraph and whose `models` list covers every model there; a
