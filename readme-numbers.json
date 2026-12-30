@@ -18131,66 +18131,6 @@
    "path": "attempts.0.scored.sender.aa_and_scored.late_packets_max_pass"
   },
   {
-   "context": "RTT p99 **0.254 to 2.228 ms** on all six scored runners, of three CPU models",
-   "number": "0.254",
-   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
-   "path": "runners.0.scored.cells.sleep-engine-25000.change.rtt_ms.p99.0"
-  },
-  {
-   "context": "RTT p99 **0.254 to 2.228 ms** on all six scored runners, of three CPU models",
-   "number": "2.228",
-   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
-   "path": "runners.2.scored.cells.sleep-engine-25000.change.rtt_ms.p99.1"
-  },
-  {
-   "context": "0.254 to 0.328 ms on four Xeon 6975P-C, 0.655 to 2.228 ms on an EPYC 9V45 and 0.754 to 1.016 ms on a Xeon Platinum 8370C; 0.174 to 0.302 of the previous",
-   "number": "0.254",
-   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
-   "path": "runners.0.scored.cells.sleep-engine-25000.change.rtt_ms.p99.0"
-  },
-  {
-   "context": "0.254 to 0.328 ms on four Xeon 6975P-C, 0.655 to 2.228 ms on an EPYC 9V45 and 0.754 to 1.016 ms on a Xeon Platinum 8370C; 0.174 to 0.302 of the previous",
-   "number": "0.328",
-   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
-   "path": "runners.4.scored.cells.sleep-engine-25000.change.rtt_ms.p99.1"
-  },
-  {
-   "context": "0.254 to 0.328 ms on four Xeon 6975P-C, 0.655 to 2.228 ms on an EPYC 9V45 and 0.754 to 1.016 ms on a Xeon Platinum 8370C; 0.174 to 0.302 of the previous",
-   "number": "0.655",
-   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
-   "path": "runners.2.scored.cells.sleep-engine-25000.change.rtt_ms.p99.0"
-  },
-  {
-   "context": "0.254 to 0.328 ms on four Xeon 6975P-C, 0.655 to 2.228 ms on an EPYC 9V45 and 0.754 to 1.016 ms on a Xeon Platinum 8370C; 0.174 to 0.302 of the previous",
-   "number": "2.228",
-   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
-   "path": "runners.2.scored.cells.sleep-engine-25000.change.rtt_ms.p99.1"
-  },
-  {
-   "context": "0.254 to 0.328 ms on four Xeon 6975P-C, 0.655 to 2.228 ms on an EPYC 9V45 and 0.754 to 1.016 ms on a Xeon Platinum 8370C; 0.174 to 0.302 of the previous",
-   "number": "0.754",
-   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
-   "path": "runners.5.scored.cells.sleep-engine-25000.change.rtt_ms.p99.0"
-  },
-  {
-   "context": "0.254 to 0.328 ms on four Xeon 6975P-C, 0.655 to 2.228 ms on an EPYC 9V45 and 0.754 to 1.016 ms on a Xeon Platinum 8370C; 0.174 to 0.302 of the previous",
-   "number": "1.016",
-   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
-   "path": "runners.5.scored.cells.sleep-engine-25000.change.rtt_ms.p99.1"
-  },
-  {
-   "context": "0.254 to 0.328 ms on four Xeon 6975P-C, 0.655 to 2.228 ms on an EPYC 9V45 and 0.754 to 1.016 ms on a Xeon Platinum 8370C; 0.174 to 0.302 of the previous",
-   "number": "0.174",
-   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
-   "path": "runners.1.scored.ratios_by_first_arm.base.rtt_p99_25"
-  },
-  {
-   "context": "0.254 to 0.328 ms on four Xeon 6975P-C, 0.655 to 2.228 ms on an EPYC 9V45 and 0.754 to 1.016 ms on a Xeon Platinum 8370C; 0.174 to 0.302 of the previous",
-   "number": "0.302",
-   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
-   "path": "runners.5.scored.ratios_by_first_arm.base.rtt_p99_25"
-  },
-  {
    "context": "**148,787 to 148,794 orders/s** in the 3 engine runs",
    "number": "148,787",
    "favourable": "high",
@@ -25100,18 +25040,6 @@
    "kind": "date"
   },
   {
-   "context": "0.254 to 0.328 ms on four Xeon 6975P-C, 0.655 to 2.228 ms on an EPYC 9V45 and 0.754 to 1.016 ms on a Xeon Platinum 8370C; 0.174 to 0.302 of the previous",
-   "number": "6975",
-   "reason": "part of the CPU model name",
-   "kind": "name"
-  },
-  {
-   "context": "0.254 to 0.328 ms on four Xeon 6975P-C, 0.655 to 2.228 ms on an EPYC 9V45 and 0.754 to 1.016 ms on a Xeon Platinum 8370C; 0.174 to 0.302 of the previous",
-   "number": "8370",
-   "reason": "part of the CPU model name",
-   "kind": "name"
-  },
-  {
    "context": "**148,787 to 148,794 orders/s** in the 3 engine runs",
    "number": "3",
    "reason": "remote engine rows in the multihost result (rows 0, 7 and 10: one per block)",
@@ -25308,7 +25236,43 @@
    "number": "2026",
    "reason": "date of PR 13's force-push (its timeline: head_ref_force_pushed 2026-12-06T01:13:24Z)",
    "kind": "date"
-  }
+  },
+ {
+  "context": "0.263 to 0.345 ms on four Xeon 6975P-C, 0.689 to 2.360 ms on an EPYC 9V45 and 0.787 to 1.049 ms on a Xeon Platinum 8370C",
+  "number": "6975",
+  "reason": "part of the CPU model name",
+  "kind": "name"
+ },
+ {
+  "context": "0.263 to 0.345 ms on four Xeon 6975P-C, 0.689 to 2.360 ms on an EPYC 9V45 and 0.787 to 1.049 ms on a Xeon Platinum 8370C",
+  "number": "8370",
+  "reason": "part of the CPU model name",
+  "kind": "name"
+ },
+ {
+  "context": "The worst of the 24 pairs on the four Xeon 6975P-C runners was 4.2x (runner 0, run 49334040036, pair 6;",
+  "number": "6975",
+  "reason": "part of the CPU model name",
+  "kind": "name"
+ },
+ {
+  "context": "The worst of the 24 pairs on the four Xeon 6975P-C runners was 4.2x (runner 0, run 49334040036, pair 6;",
+  "number": "0,",
+  "reason": "the worst pair's place in the result: runners.0 (its own run id) and pair 6, where the 4.2x is reached; the computed 4.2x beside it is the min over all 24 pairs",
+  "kind": "label"
+ },
+ {
+  "context": "The worst of the 24 pairs on the four Xeon 6975P-C runners was 4.2x (runner 0, run 49334040036, pair 6;",
+  "number": "49334040036,",
+  "reason": "the worst pair's place in the result: runners.0 (its own run id) and pair 6, where the 4.2x is reached; the computed 4.2x beside it is the min over all 24 pairs",
+  "kind": "label"
+ },
+ {
+  "context": "The worst of the 24 pairs on the four Xeon 6975P-C runners was 4.2x (runner 0, run 49334040036, pair 6;",
+  "number": "6",
+  "reason": "the worst pair's place in the result: runners.0 (its own run id) and pair 6, where the 4.2x is reached; the computed 4.2x beside it is the min over all 24 pairs",
+  "kind": "label"
+ }
  ],
  "computed": [
  {
@@ -27835,6 +27799,2495 @@
   },
   "favourable": "high",
   "scale": 0.001
+ },
+ {
+  "context": "RTT p99 **0.263 to 2.360 ms** on all six scored runners, of three CPU models",
+  "number": "0.263",
+  "compute": {
+   "op": "min",
+   "args": [
+    {
+     "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+     "path": "runners.*.result.rows.*"
+    }
+   ],
+   "where": [
+    [
+     "cell",
+     "==",
+     "sleep-engine-25000"
+    ],
+    [
+     "perf",
+     "==",
+     false
+    ],
+    [
+     "arm",
+     "==",
+     "change"
+    ]
+   ],
+   "each": {
+    "op": "upper_edge",
+    "args": [
+     {
+      "field": "loadgen.rtt.p99_ns"
+     }
+    ]
+   }
+  },
+  "favourable": "low",
+  "scale": 1e-06
+ },
+ {
+  "context": "RTT p99 **0.263 to 2.360 ms** on all six scored runners, of three CPU models",
+  "number": "2.360",
+  "compute": {
+   "op": "max",
+   "args": [
+    {
+     "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+     "path": "runners.*.result.rows.*"
+    }
+   ],
+   "where": [
+    [
+     "cell",
+     "==",
+     "sleep-engine-25000"
+    ],
+    [
+     "perf",
+     "==",
+     false
+    ],
+    [
+     "arm",
+     "==",
+     "change"
+    ]
+   ],
+   "each": {
+    "op": "upper_edge",
+    "args": [
+     {
+      "field": "loadgen.rtt.p99_ns"
+     }
+    ]
+   }
+  },
+  "favourable": "low",
+  "scale": 1e-06
+ },
+ {
+  "context": "0.263 to 0.345 ms on four Xeon 6975P-C, 0.689 to 2.360 ms on an EPYC 9V45 and 0.787 to 1.049 ms on a Xeon Platinum 8370C",
+  "number": "0.263",
+  "compute": {
+   "op": "min",
+   "args": [
+    {
+     "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+     "path": "runners.*[cpu_model=Intel(R) Xeon(R) 6975P-C].result.rows.*"
+    }
+   ],
+   "where": [
+    [
+     "cell",
+     "==",
+     "sleep-engine-25000"
+    ],
+    [
+     "perf",
+     "==",
+     false
+    ],
+    [
+     "arm",
+     "==",
+     "change"
+    ]
+   ],
+   "each": {
+    "op": "upper_edge",
+    "args": [
+     {
+      "field": "loadgen.rtt.p99_ns"
+     }
+    ]
+   }
+  },
+  "favourable": "low",
+  "scale": 1e-06
+ },
+ {
+  "context": "0.263 to 0.345 ms on four Xeon 6975P-C, 0.689 to 2.360 ms on an EPYC 9V45 and 0.787 to 1.049 ms on a Xeon Platinum 8370C",
+  "number": "0.345",
+  "compute": {
+   "op": "max",
+   "args": [
+    {
+     "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+     "path": "runners.*[cpu_model=Intel(R) Xeon(R) 6975P-C].result.rows.*"
+    }
+   ],
+   "where": [
+    [
+     "cell",
+     "==",
+     "sleep-engine-25000"
+    ],
+    [
+     "perf",
+     "==",
+     false
+    ],
+    [
+     "arm",
+     "==",
+     "change"
+    ]
+   ],
+   "each": {
+    "op": "upper_edge",
+    "args": [
+     {
+      "field": "loadgen.rtt.p99_ns"
+     }
+    ]
+   }
+  },
+  "favourable": "low",
+  "scale": 1e-06
+ },
+ {
+  "context": "0.263 to 0.345 ms on four Xeon 6975P-C, 0.689 to 2.360 ms on an EPYC 9V45 and 0.787 to 1.049 ms on a Xeon Platinum 8370C",
+  "number": "0.689",
+  "compute": {
+   "op": "min",
+   "args": [
+    {
+     "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+     "path": "runners.*[cpu_model=AMD EPYC 9V45 96-Core Processor].result.rows.*"
+    }
+   ],
+   "where": [
+    [
+     "cell",
+     "==",
+     "sleep-engine-25000"
+    ],
+    [
+     "perf",
+     "==",
+     false
+    ],
+    [
+     "arm",
+     "==",
+     "change"
+    ]
+   ],
+   "each": {
+    "op": "upper_edge",
+    "args": [
+     {
+      "field": "loadgen.rtt.p99_ns"
+     }
+    ]
+   }
+  },
+  "favourable": "low",
+  "scale": 1e-06
+ },
+ {
+  "context": "0.263 to 0.345 ms on four Xeon 6975P-C, 0.689 to 2.360 ms on an EPYC 9V45 and 0.787 to 1.049 ms on a Xeon Platinum 8370C",
+  "number": "2.360",
+  "compute": {
+   "op": "max",
+   "args": [
+    {
+     "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+     "path": "runners.*[cpu_model=AMD EPYC 9V45 96-Core Processor].result.rows.*"
+    }
+   ],
+   "where": [
+    [
+     "cell",
+     "==",
+     "sleep-engine-25000"
+    ],
+    [
+     "perf",
+     "==",
+     false
+    ],
+    [
+     "arm",
+     "==",
+     "change"
+    ]
+   ],
+   "each": {
+    "op": "upper_edge",
+    "args": [
+     {
+      "field": "loadgen.rtt.p99_ns"
+     }
+    ]
+   }
+  },
+  "favourable": "low",
+  "scale": 1e-06
+ },
+ {
+  "context": "0.263 to 0.345 ms on four Xeon 6975P-C, 0.689 to 2.360 ms on an EPYC 9V45 and 0.787 to 1.049 ms on a Xeon Platinum 8370C",
+  "number": "0.787",
+  "compute": {
+   "op": "min",
+   "args": [
+    {
+     "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+     "path": "runners.*[cpu_model=Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz].result.rows.*"
+    }
+   ],
+   "where": [
+    [
+     "cell",
+     "==",
+     "sleep-engine-25000"
+    ],
+    [
+     "perf",
+     "==",
+     false
+    ],
+    [
+     "arm",
+     "==",
+     "change"
+    ]
+   ],
+   "each": {
+    "op": "upper_edge",
+    "args": [
+     {
+      "field": "loadgen.rtt.p99_ns"
+     }
+    ]
+   }
+  },
+  "favourable": "low",
+  "scale": 1e-06
+ },
+ {
+  "context": "0.263 to 0.345 ms on four Xeon 6975P-C, 0.689 to 2.360 ms on an EPYC 9V45 and 0.787 to 1.049 ms on a Xeon Platinum 8370C",
+  "number": "1.049",
+  "compute": {
+   "op": "max",
+   "args": [
+    {
+     "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+     "path": "runners.*[cpu_model=Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz].result.rows.*"
+    }
+   ],
+   "where": [
+    [
+     "cell",
+     "==",
+     "sleep-engine-25000"
+    ],
+    [
+     "perf",
+     "==",
+     false
+    ],
+    [
+     "arm",
+     "==",
+     "change"
+    ]
+   ],
+   "each": {
+    "op": "upper_edge",
+    "args": [
+     {
+      "field": "loadgen.rtt.p99_ns"
+     }
+    ]
+   }
+  },
+  "favourable": "low",
+  "scale": 1e-06
+ },
+ {
+  "context": "0.185 to 0.313 of the previous replication path's in the same runs",
+  "number": "0.185",
+  "compute": {
+   "op": "min",
+   "args": [
+    {
+     "op": "div",
+     "args": [
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.0.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "change"
+        ],
+        [
+         "first",
+         "==",
+         "base"
+        ]
+       ],
+       "each": {
+        "op": "upper_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      },
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.0.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "base"
+        ],
+        [
+         "first",
+         "==",
+         "base"
+        ]
+       ],
+       "each": {
+        "op": "lower_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.0.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "change"
+        ],
+        [
+         "first",
+         "==",
+         "change"
+        ]
+       ],
+       "each": {
+        "op": "upper_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      },
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.0.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "base"
+        ],
+        [
+         "first",
+         "==",
+         "change"
+        ]
+       ],
+       "each": {
+        "op": "lower_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.1.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "change"
+        ],
+        [
+         "first",
+         "==",
+         "base"
+        ]
+       ],
+       "each": {
+        "op": "upper_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      },
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.1.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "base"
+        ],
+        [
+         "first",
+         "==",
+         "base"
+        ]
+       ],
+       "each": {
+        "op": "lower_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.1.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "change"
+        ],
+        [
+         "first",
+         "==",
+         "change"
+        ]
+       ],
+       "each": {
+        "op": "upper_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      },
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.1.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "base"
+        ],
+        [
+         "first",
+         "==",
+         "change"
+        ]
+       ],
+       "each": {
+        "op": "lower_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.2.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "change"
+        ],
+        [
+         "first",
+         "==",
+         "base"
+        ]
+       ],
+       "each": {
+        "op": "upper_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      },
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.2.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "base"
+        ],
+        [
+         "first",
+         "==",
+         "base"
+        ]
+       ],
+       "each": {
+        "op": "lower_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.2.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "change"
+        ],
+        [
+         "first",
+         "==",
+         "change"
+        ]
+       ],
+       "each": {
+        "op": "upper_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      },
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.2.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "base"
+        ],
+        [
+         "first",
+         "==",
+         "change"
+        ]
+       ],
+       "each": {
+        "op": "lower_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.3.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "change"
+        ],
+        [
+         "first",
+         "==",
+         "base"
+        ]
+       ],
+       "each": {
+        "op": "upper_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      },
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.3.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "base"
+        ],
+        [
+         "first",
+         "==",
+         "base"
+        ]
+       ],
+       "each": {
+        "op": "lower_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.3.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "change"
+        ],
+        [
+         "first",
+         "==",
+         "change"
+        ]
+       ],
+       "each": {
+        "op": "upper_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      },
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.3.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "base"
+        ],
+        [
+         "first",
+         "==",
+         "change"
+        ]
+       ],
+       "each": {
+        "op": "lower_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.4.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "change"
+        ],
+        [
+         "first",
+         "==",
+         "base"
+        ]
+       ],
+       "each": {
+        "op": "upper_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      },
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.4.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "base"
+        ],
+        [
+         "first",
+         "==",
+         "base"
+        ]
+       ],
+       "each": {
+        "op": "lower_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.4.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "change"
+        ],
+        [
+         "first",
+         "==",
+         "change"
+        ]
+       ],
+       "each": {
+        "op": "upper_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      },
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.4.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "base"
+        ],
+        [
+         "first",
+         "==",
+         "change"
+        ]
+       ],
+       "each": {
+        "op": "lower_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.5.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "change"
+        ],
+        [
+         "first",
+         "==",
+         "base"
+        ]
+       ],
+       "each": {
+        "op": "upper_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      },
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.5.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "base"
+        ],
+        [
+         "first",
+         "==",
+         "base"
+        ]
+       ],
+       "each": {
+        "op": "lower_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.5.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "change"
+        ],
+        [
+         "first",
+         "==",
+         "change"
+        ]
+       ],
+       "each": {
+        "op": "upper_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      },
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.5.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "base"
+        ],
+        [
+         "first",
+         "==",
+         "change"
+        ]
+       ],
+       "each": {
+        "op": "lower_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "favourable": "low"
+ },
+ {
+  "context": "0.185 to 0.313 of the previous replication path's in the same runs",
+  "number": "0.313",
+  "compute": {
+   "op": "max",
+   "args": [
+    {
+     "op": "div",
+     "args": [
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.0.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "change"
+        ],
+        [
+         "first",
+         "==",
+         "base"
+        ]
+       ],
+       "each": {
+        "op": "upper_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      },
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.0.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "base"
+        ],
+        [
+         "first",
+         "==",
+         "base"
+        ]
+       ],
+       "each": {
+        "op": "lower_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.0.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "change"
+        ],
+        [
+         "first",
+         "==",
+         "change"
+        ]
+       ],
+       "each": {
+        "op": "upper_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      },
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.0.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "base"
+        ],
+        [
+         "first",
+         "==",
+         "change"
+        ]
+       ],
+       "each": {
+        "op": "lower_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.1.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "change"
+        ],
+        [
+         "first",
+         "==",
+         "base"
+        ]
+       ],
+       "each": {
+        "op": "upper_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      },
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.1.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "base"
+        ],
+        [
+         "first",
+         "==",
+         "base"
+        ]
+       ],
+       "each": {
+        "op": "lower_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.1.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "change"
+        ],
+        [
+         "first",
+         "==",
+         "change"
+        ]
+       ],
+       "each": {
+        "op": "upper_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      },
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.1.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "base"
+        ],
+        [
+         "first",
+         "==",
+         "change"
+        ]
+       ],
+       "each": {
+        "op": "lower_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.2.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "change"
+        ],
+        [
+         "first",
+         "==",
+         "base"
+        ]
+       ],
+       "each": {
+        "op": "upper_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      },
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.2.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "base"
+        ],
+        [
+         "first",
+         "==",
+         "base"
+        ]
+       ],
+       "each": {
+        "op": "lower_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.2.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "change"
+        ],
+        [
+         "first",
+         "==",
+         "change"
+        ]
+       ],
+       "each": {
+        "op": "upper_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      },
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.2.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "base"
+        ],
+        [
+         "first",
+         "==",
+         "change"
+        ]
+       ],
+       "each": {
+        "op": "lower_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.3.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "change"
+        ],
+        [
+         "first",
+         "==",
+         "base"
+        ]
+       ],
+       "each": {
+        "op": "upper_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      },
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.3.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "base"
+        ],
+        [
+         "first",
+         "==",
+         "base"
+        ]
+       ],
+       "each": {
+        "op": "lower_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.3.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "change"
+        ],
+        [
+         "first",
+         "==",
+         "change"
+        ]
+       ],
+       "each": {
+        "op": "upper_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      },
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.3.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "base"
+        ],
+        [
+         "first",
+         "==",
+         "change"
+        ]
+       ],
+       "each": {
+        "op": "lower_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.4.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "change"
+        ],
+        [
+         "first",
+         "==",
+         "base"
+        ]
+       ],
+       "each": {
+        "op": "upper_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      },
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.4.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "base"
+        ],
+        [
+         "first",
+         "==",
+         "base"
+        ]
+       ],
+       "each": {
+        "op": "lower_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.4.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "change"
+        ],
+        [
+         "first",
+         "==",
+         "change"
+        ]
+       ],
+       "each": {
+        "op": "upper_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      },
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.4.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "base"
+        ],
+        [
+         "first",
+         "==",
+         "change"
+        ]
+       ],
+       "each": {
+        "op": "lower_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.5.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "change"
+        ],
+        [
+         "first",
+         "==",
+         "base"
+        ]
+       ],
+       "each": {
+        "op": "upper_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      },
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.5.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "base"
+        ],
+        [
+         "first",
+         "==",
+         "base"
+        ]
+       ],
+       "each": {
+        "op": "lower_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.5.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "change"
+        ],
+        [
+         "first",
+         "==",
+         "change"
+        ]
+       ],
+       "each": {
+        "op": "upper_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      },
+      {
+       "op": "median",
+       "args": [
+        {
+         "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+         "path": "runners.5.result.rows"
+        }
+       ],
+       "where": [
+        [
+         "cell",
+         "==",
+         "sleep-engine-25000"
+        ],
+        [
+         "perf",
+         "==",
+         false
+        ],
+        [
+         "arm",
+         "==",
+         "base"
+        ],
+        [
+         "first",
+         "==",
+         "change"
+        ]
+       ],
+       "each": {
+        "op": "lower_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "favourable": "low"
+ },
+ {
+  "context": "The worst of the 24 pairs on the four Xeon 6975P-C runners was 4.2x (runner 0, run 49334040036, pair 6;",
+  "number": "24",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+     "path": "runners.*[cpu_model=Intel(R) Xeon(R) 6975P-C].result.rows.*"
+    }
+   ],
+   "where": [
+    [
+     "cell",
+     "==",
+     "sleep-engine-25000"
+    ],
+    [
+     "perf",
+     "==",
+     false
+    ]
+   ],
+   "pair": {
+    "by": [
+     "pair"
+    ],
+    "side": "arm",
+    "sides": [
+     "base",
+     "change"
+    ]
+   },
+   "each": {
+    "op": "div",
+    "args": [
+     {
+      "op": "lower_edge",
+      "args": [
+       {
+        "field": "loadgen.rtt.p99_ns",
+        "side": "base"
+       }
+      ]
+     },
+     {
+      "op": "upper_edge",
+      "args": [
+       {
+        "field": "loadgen.rtt.p99_ns",
+        "side": "change"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "context": "The worst of the 24 pairs on the four Xeon 6975P-C runners was 4.2x (runner 0, run 49334040036, pair 6;",
+  "number": "4.2",
+  "compute": {
+   "op": "min",
+   "args": [
+    {
+     "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+     "path": "runners.*[cpu_model=Intel(R) Xeon(R) 6975P-C].result.rows.*"
+    }
+   ],
+   "where": [
+    [
+     "cell",
+     "==",
+     "sleep-engine-25000"
+    ],
+    [
+     "perf",
+     "==",
+     false
+    ]
+   ],
+   "pair": {
+    "by": [
+     "pair"
+    ],
+    "side": "arm",
+    "sides": [
+     "base",
+     "change"
+    ]
+   },
+   "each": {
+    "op": "div",
+    "args": [
+     {
+      "op": "lower_edge",
+      "args": [
+       {
+        "field": "loadgen.rtt.p99_ns",
+        "side": "base"
+       }
+      ]
+     },
+     {
+      "op": "upper_edge",
+      "args": [
+       {
+        "field": "loadgen.rtt.p99_ns",
+        "side": "change"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "favourable": "high"
+ },
+ {
+  "context": "no change p99 there exceeded 0.35 ms",
+  "number": "0.35",
+  "compute": {
+   "op": "max",
+   "args": [
+    {
+     "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+     "path": "runners.*[cpu_model=Intel(R) Xeon(R) 6975P-C].result.rows.*"
+    }
+   ],
+   "where": [
+    [
+     "cell",
+     "==",
+     "sleep-engine-25000"
+    ],
+    [
+     "perf",
+     "==",
+     false
+    ],
+    [
+     "arm",
+     "==",
+     "change"
+    ]
+   ],
+   "each": {
+    "op": "upper_edge",
+    "args": [
+     {
+      "field": "loadgen.rtt.p99_ns"
+     }
+    ]
+   }
+  },
+  "favourable": "low",
+  "scale": 1e-06
  }
  ],
  "quoted": [
