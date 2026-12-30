@@ -917,8 +917,9 @@ def _ns_leaves(x, path: str = ""):
         for i, v in enumerate(x):
             yield from _ns_leaves(v, f"{path}.{i}")
     elif isinstance(x, int | float) and not isinstance(x, bool):
-        last = path.rsplit(".", 1)[-1]
-        parent = path.rsplit(".", 2)[-2] if path.count(".") else ""
+        keys = [k for k in path.split(".") if not k.isdigit()]  # list indices: per-repeat values
+        last = keys[-1] if keys else ""
+        parent = keys[-2] if len(keys) > 1 else ""
         if NS_PERCENTILE.search(last) or (parent.endswith("_ns") and re.fullmatch(r"p\d+", last)):
             yield path, x
 

@@ -759,6 +759,9 @@ def test_a_file_declared_histogram_holds_only_bucket_lower_edges(tmp_path):
     assert any("rows.2.rtt.p99_ns = 327681 is declared histogram" in e for e in errs), errs
     split = [decl(fields=["rows.2.*"], derived=True), decl()]  # an earlier declaration claims it
     assert p99_repo(tmp_path, ok, split, data=bad) == []
+    ratios = {"rows": HIST["rows"], "ratio": {"rtt_p99_ns": [0.65, 0.66]}}  # per-repeat list
+    errs = p99_repo(tmp_path, ok, [decl()], data=ratios)
+    assert any("ratio.rtt_p99_ns.0 = 0.65 is declared histogram" in e for e in errs), errs
     assert p99_repo(tmp_path, ok, [decl("exact", text="nearest_rank(v, 9900)")], data=bad) == []
 
 
