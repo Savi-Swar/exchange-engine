@@ -29,6 +29,14 @@ RESULT = {
 }
 
 
+FIXTURE_INSTRUMENT = {
+    "files": ["bench/results/r.json"],
+    "instrument": "exact",
+    "chain": "a test fixture's numbers",
+    "producer": [{"file": "site.py", "text": "X = 1"}],
+}
+
+
 def make_repo(tmp: Path, readme: str, manifest: dict, files: dict | None = None) -> list[str]:
     (tmp / "bench" / "results").mkdir(parents=True, exist_ok=True)
     (tmp / "README.md").write_text(readme)
@@ -37,6 +45,7 @@ def make_repo(tmp: Path, readme: str, manifest: dict, files: dict | None = None)
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(content if isinstance(content, str) else json.dumps(content))
     manifest.setdefault("unsourced_literal_ceiling", unsourced(manifest))
+    manifest.setdefault("instruments", [FIXTURE_INSTRUMENT])  # r.json's p99s: a fixture
     (tmp / "readme-numbers.json").write_text(json.dumps(manifest))
     (tmp / "site.py").write_text("X = 1\n")
     if "quoted" in manifest:  # quoted files must be tracked by git
@@ -644,3 +653,110 @@ def test_the_literal_table_flags_a_number_found_in_a_result_the_paragraph_reads(
     rows = table.splitlines()[2:]
     assert "| config | 4 | yes (r.json) |" in rows[0]
     assert "| config | 7 |  |" in rows[1]
+
+
+# -- percentile instruments --------------------------------------------------------
+
+LG = "src/loadgen.cpp"
+LG_SRC = "out << h.percentile(99);\nexact = nearest_rank(v, 9900);\n"
+HIST = {
+    "rows": [
+        {"arm": "change", "rtt": {"p99_ns": 327680}},
+        {"arm": "base", "rtt": {"p99_ns": 1245184}},
+    ]
+}
+RES = "are histogram bucket lower edges, up to 6.25% below the true value"
+
+
+def decl(kind="histogram", text="h.percentile(99)", **kw):
+    d = {"files": ["bench/results/h.json"], "instrument": kind, "chain": "loadgen histogram"}
+    d["producer"] = [{"file": LG, "text": text}]
+    return {**d, **kw}
+
+
+def p99_repo(tmp, readme, decls, entry=None, data=HIST):
+    entry = entry or {
+        "context": "p99 0.328 ms",
+        "number": "0.328",
+        "file": "bench/results/h.json",
+        "path": "rows.0.rtt.p99_ns",
+        "scale": 1e-6,
+        "favourable": "low",
+    }
+    sec = "measured" if "file" in entry else "computed"
+    width = {
+        "context": "up to 6.25% below",
+        "number": "6.25",
+        "reason": "bucket width",
+        "kind": "config",
+    }
+    m = {sec: [entry], "instruments": decls, "literal": [width] if "6.25" in readme else []}
+    files = {"bench/results/h.json": data, LG: LG_SRC}
+    return make_repo(tmp, readme, m, files)
+
+
+def test_a_percentile_figure_needs_an_instrument_declaration(tmp_path):
+    errs = p99_repo(tmp_path, f"## A\n\nRTT p99s here {RES}.\n\np99 0.328 ms\n", [])
+    assert any("has no instruments declaration" in e for e in errs), errs
+    assert p99_repo(tmp_path, f"## A\n\nRTT p99s here {RES}.\n\np99 0.328 ms\n", [decl()]) == []
+
+
+def test_a_histogram_figure_needs_the_resolution_in_its_section_or_an_edge(tmp_path):
+    errs = p99_repo(tmp_path, f"## A\n\nRTT p99s here {RES}.\n\n## B\n\np99 0.328 ms\n", [decl()])
+    assert any("print it from the bucket edge" in e for e in errs), errs
+    up = {
+        "op": "upper_edge",
+        "args": [{"file": "bench/results/h.json", "path": "rows.0.rtt.p99_ns"}],
+    }
+    edge = {
+        "context": "p99 0.345 ms",
+        "number": "0.345",
+        "compute": up,
+        "scale": 1e-6,
+        "favourable": "low",
+    }
+    assert p99_repo(tmp_path, "## B\n\np99 0.345 ms\n", [decl()], edge) == []
+    exact = decl("exact", text="nearest_rank(v, 9900)")
+    assert p99_repo(tmp_path, "## B\n\np99 0.328 ms\n", [exact]) == []
+
+
+def test_an_unknown_instrument_needs_may_be(tmp_path):
+    unk = {
+        "files": ["bench/results/h.json"],
+        "instrument": "unknown",
+        "chain": "no committed writer",
+    }
+    errs = p99_repo(tmp_path, f"## A\n\nRTT p99s {RES}.\n\np99 0.328 ms\n", [unk])
+    assert any("may be" in e for e in errs), errs
+    assert (
+        p99_repo(
+            tmp_path,
+            f"## A\n\nRTT p99s may be {RES.removeprefix('are ')}.\n\np99 0.328 ms\n",
+            [unk],
+        )
+        == []
+    )
+
+
+def test_declarations_cite_real_code(tmp_path):
+    ok = f"## A\n\nRTT p99s {RES}.\n\np99 0.328 ms\n"
+    errs = p99_repo(tmp_path, ok, [decl(text="h.percentile(50)")])
+    assert any("is not in src/loadgen.cpp" in e for e in errs), errs
+    errs = p99_repo(tmp_path, ok, [decl(producer=[{"file": "src/nope.cpp", "text": "x"}])])
+    assert any("does not exist" in e for e in errs), errs
+    errs = p99_repo(tmp_path, ok, [decl(text="nearest_rank(v, 9900)")])
+    assert any("must cite a LatencyHistogram percentile() call" in e for e in errs), errs
+    errs = p99_repo(tmp_path, ok, [decl(chain="")])
+    assert any("needs a 'chain'" in e for e in errs), errs
+    errs = p99_repo(tmp_path, ok, [decl("guess")])
+    assert any("is not one of" in e for e in errs), errs
+
+
+def test_a_file_declared_histogram_holds_only_bucket_lower_edges(tmp_path):
+    ok = f"## A\n\nRTT p99s {RES}.\n\np99 0.328 ms\n"
+    bad = {"rows": [*HIST["rows"], {"arm": "x", "rtt": {"p99_ns": 327681}}]}
+    errs = p99_repo(tmp_path, ok, [decl()], data=bad)
+    assert any("rows.2.rtt.p99_ns = 327681 is declared histogram" in e for e in errs), errs
+    split = [decl(fields=["rows.2.*"], derived=True), decl()]  # an earlier declaration claims it
+    assert p99_repo(tmp_path, ok, split, data=bad) == []
+    assert p99_repo(tmp_path, ok, [decl("exact", text="nearest_rank(v, 9900)")], data=bad) == []
