@@ -12,6 +12,8 @@ import re
 import sys
 from pathlib import Path
 
+from exchange_tools.rounding import fmt
+
 REPO = Path(__file__).resolve().parents[2]
 FILE = REPO / "bench/results/ws-target-score-20261225.json"
 PRED = REPO / "bench/predictions/2026-12-25-ws-target.md"
@@ -36,7 +38,8 @@ RUNS = [
     ("51831603179", "18:47:32", "18:50:32"),
 ]
 # per runner, in dispatch order: CPU, new_w4c3 p99 and old_w4c3 p99 (worst of 3, ms)
-TABLE = [
+# The frozen outcome's table rounds to nearest; the README's rounds against the engine.
+TABLE_OUTCOME = [
     ("Xeon Platinum 8573C", "4.320", "4.360"),
     ("Xeon 6975P-C", "3.297", "3.444"),
     ("Xeon 6973P-C", "2.603", "2.889"),
@@ -45,6 +48,17 @@ TABLE = [
     ("EPYC 9V45", "4.249", "4.194"),
     ("Xeon Platinum 8573C", "3.613", "3.741"),
     ("EPYC 9V45", "4.546", "4.128"),
+]
+TABLE = [
+    # the new path's p99 rounds up, the original's (the baseline) down
+    ("Xeon Platinum 8573C", "4.321", "4.359"),
+    ("Xeon 6975P-C", "3.297", "3.444"),
+    ("Xeon 6973P-C", "2.604", "2.889"),
+    ("EPYC 7763", "6.101", "5.751"),
+    ("EPYC 9V45", "4.697", "4.793"),
+    ("EPYC 9V45", "4.249", "4.193"),
+    ("Xeon Platinum 8573C", "3.614", "3.741"),
+    ("EPYC 9V45", "4.546", "4.127"),
 ]
 PUSHED_BYTES = 14300
 K4 = "4_new_cpu_per_delivery_at_least_0_90x_in_each_order"
@@ -150,10 +164,14 @@ def test_eight_runs_at_the_pin_claim_1_missed_claims_2_to_5_held():
 
 def test_quoted_runner_figures_and_medians():
     assert [r["run"] for r in D["runners"]] == [r for r, _, _ in RUNS]
-    for r, (cpu, new, old) in zip(D["runners"], TABLE, strict=True):
+    for r, (cpu, new, old), (_, new_o, old_o) in zip(
+        D["runners"], TABLE, TABLE_OUTCOME, strict=True
+    ):
         assert r["valid"] and not r["under_target"] and not r["old_under_target"]
         assert cpu.split()[-1].lower() in r["cpu_model"].lower()
-        assert f"{r['p99_us'] / 1000:.3f}" == new and f"{r['old_p99_us'] / 1000:.3f}" == old
+        assert fmt(r["p99_us"] / 1000, 3, "low") == new
+        assert fmt(r["old_p99_us"] / 1000, 3, "high") == old
+        assert f"{r['p99_us'] / 1000:.3f}" == new_o and f"{r['old_p99_us'] / 1000:.3f}" == old_o
         assert r["p99_us"] == max(r["exact_p99_us"][ws.NEW])
         assert r["old_p99_us"] == max(r["exact_p99_us"][ws.OLD])
     best = min(D["runners"], key=lambda r: r["p99_us"])
@@ -199,7 +217,7 @@ def test_prediction_is_a_byte_prefix_and_the_outcome_follows_it():
     rows = [ln for ln in tail.splitlines() if re.match(r"\| [1-8] +\| \d{11} ", ln)]
     assert len(rows) == 8
     for i, (ln, (run, created, done), (cpu, new, old)) in enumerate(
-        zip(rows, RUNS, TABLE, strict=True)
+        zip(rows, RUNS, TABLE_OUTCOME, strict=True)
     ):
         cells = [c.strip() for c in ln.strip("|").split("|")]
         assert cells == [str(i + 1), run, created, done, cpu, new, old]
@@ -265,18 +283,18 @@ def test_readme_leads_with_missed_and_gives_no_pass_count():
     verdict = row.split(" | ")[1]
     assert verdict.startswith("**MISSED**: the claim that every runner is under 2 ms was not held")
     assert f"(forecast 0.02); under 2 ms on {D['under_target']} of 8 runners." in verdict
-    assert "2.603 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763" in verdict
+    assert "2.604 ms on a Xeon 6973P-C to 6.101 ms on an EPYC 7763" in verdict
     flat = " ".join(text.split())
     assert "**Websocket fan-out on 8 runners, pre-registered (2026-12-25): MISSED.**" in text
     for cpu, new, old in TABLE:
         assert re.search(rf"\| {re.escape(cpu)} +\| {new} ms +\| {old} ms +\|", text)
     # the order medians, old_first then new_first, as the scorer holds them
     med = [D["claims"][k]["median_ratio"] for k in ("3_new_p99_no_worse_in_each_order", K4)]
-    p99, cpu = (f"{m['old_first']:.3f} and {m['new_first']:.3f}" for m in med)
+    p99, cpu = (f"{fmt(m['old_first'], 3, 'low')} and {fmt(m['new_first'], 3, 'low')}" for m in med)
     assert f"median paired ratio of {p99} in the two run orders (forecast 0.35)" in flat
     assert f"median paired ratio of {cpu} (forecast 0.80)" in flat
     assert "Expected figures (not scored):" in flat
-    assert "2 of the 24 paired CPU ratios were below 0.90 (0.889 and 0.896)" in flat
+    assert "2 of the 24 paired CPU ratios were below 0.90 (0.889 and 0.897)" in flat
     assert "claim 4 is scored on the median of each run order" in flat
     assert "No cause is claimed for any difference between runners." in flat
     # the README's own derived figures and the prediction's four limits
@@ -287,7 +305,7 @@ def test_readme_leads_with_missed_and_gives_no_pass_count():
     low = low_cpu_pairs()
     assert (
         f"{len(low)} of the 24 paired CPU ratios were below 0.90 ("
-        + " and ".join(f"{c:.3f}" for _, _, c in low)
+        + " and ".join(fmt(c, 3, "low") for _, _, c in low)
         + ")"
         in flat
     )

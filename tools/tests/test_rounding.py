@@ -1,0 +1,121 @@
+"""Measured figures round against the engine; readme-check enforces it per measured entry."""
+
+from __future__ import annotations
+
+import json
+import re
+from decimal import Decimal
+
+import pytest
+
+from exchange_tools.readme_check import NUM, prose, rounding_error, run
+from exchange_tools.rounding import DIRECTIONS, fmt, is_exact, rounded
+from tests.test_readme_check import REPO, SITE, copy_repo_docs
+
+
+def test_each_direction_rounds_against_the_engine():
+    assert rounded(2.88826, 2, "high") == Decimal("2.88")  # a rate: down
+    assert rounded(0.2541, 3, "low") == Decimal("0.255")  # a latency: up
+    assert rounded(-0.0853, 3, "small") == Decimal("-0.086")  # a signed error: away from zero
+    assert rounded(0.0853, 3, "small") == Decimal("0.086")
+    assert rounded(36.837, 2, "none") == Decimal("36.84")  # not the engine's: nearest
+    assert rounded(148794.988587, 0, "high") == Decimal("148794")
+
+
+def test_short_decimals_are_not_pushed_off_by_binary_error():
+    # 0.29 * 100 is 28.999999999999996 in binary; the figure 0.29 is exact and stays 0.29
+    assert is_exact(0.29, 2)
+    assert rounded(0.29, 2, "high") == Decimal("0.29")
+    assert rounded(0.29, 2, "low") == Decimal("0.29")
+    assert rounded(1.1, 1, "low") == Decimal("1.1")
+    assert not is_exact(0.291, 2)
+
+
+def test_fmt_prints_the_rounded_figure():
+    assert fmt(1965.4, 0, "low", grouping=True) == "1,966"
+    assert fmt(0.2541, 3, "low") == "0.255"
+    assert fmt(99.96, 1, "low") == "100.0"
+    with pytest.raises(ValueError):
+        fmt(1.0, 1, "up")
+    assert DIRECTIONS == ("high", "low", "small", "none")
+
+
+def entry(number, tag=None, **kw):
+    e = {"context": "x", "number": number, "file": "f", "path": "p", **kw}
+    if tag:
+        e["favourable"] = tag
+    return e
+
+
+def test_rounding_error_cases():
+    assert rounding_error(entry("0.255", "low"), 0.2541) is None
+    assert "rounds the engine's way" in rounding_error(entry("0.254", "low"), 0.2541)
+    assert rounding_error(entry("2.88", "high"), 2.88826) is None
+    assert "rounds the engine's way" in rounding_error(entry("2.89", "high"), 2.88826)
+    assert "tag it favourable" in rounding_error(entry("2.89"), 2.88826)
+    assert rounding_error(entry("3"), 3.0) is None  # exact: no tag needed
+    assert rounding_error(entry("2.70"), 2.7) is None
+    assert rounding_error(entry("7.5"), 7.0) == "!="  # stale, whatever the tag
+    assert rounding_error(entry("7.5", "low"), 7.0) == "!="
+    assert "needs a reason" in rounding_error(entry("36.84", "none"), 36.837)
+    assert rounding_error(entry("36.84", "none", reason="the tunnel's own ping"), 36.837) is None
+    assert "not one of" in rounding_error(entry("1.0", "up"), 1.04)
+    # '0.18 ms under' the probe: printed negated, more 'under' favours the engine, so it rounds down
+    assert rounding_error(entry("0.18", "high", scale=-1), -0.185645) is None
+    assert "rounds the engine's way" in rounding_error(entry("0.19", "high", scale=-1), -0.185645)
+
+
+def test_a_planted_favourable_rounding_fails(tmp_path):
+    """Mutant: one latency printed rounded down (in the engine's favour) must fail the check."""
+    readme, manifest, results = copy_repo_docs(tmp_path)
+    m = json.loads(manifest.read_text())
+    body = prose(readme.read_text())
+    for e in m["measured"]:
+        if e.get("favourable") != "low" or "," in e["number"] or "." not in e["number"]:
+            continue
+        ctx = re.sub(r"\s+", " ", e["context"])
+        if body.count(ctx) == 1 and [t.group(0) for t in NUM.finditer(ctx)].count(e["number"]) == 1:
+            break
+    else:
+        pytest.fail("no single-use 'low' entry to plant on")
+    d = len(e["number"].split(".")[1])
+    planted = str(Decimal(e["number"]) - Decimal(1).scaleb(-d))  # the floor of the same value
+    new_ctx = e["context"].replace(e["number"], planted)
+    readme.write_text(readme.read_text().replace(e["context"], new_ctx))
+    text = manifest.read_text()
+    for x in m["measured"] + m["literal"]:
+        if x["context"] == e["context"]:
+            x["context"] = new_ctx
+    e["number"] = planted
+    manifest.write_text(json.dumps(m))
+    assert text != manifest.read_text()
+    errs = run(readme, results, manifest, SITE)
+    assert any(f"measured '{planted}'" in x and "rounds the engine's way" in x for x in errs), errs
+
+
+def test_an_untagged_rounded_entry_fails(tmp_path):
+    readme, manifest, results = copy_repo_docs(tmp_path)
+    m = json.loads(manifest.read_text())
+    e = next(x for x in m["measured"] if x.get("favourable") in ("high", "low"))
+    del e["favourable"]
+    manifest.write_text(json.dumps(m))
+    errs = run(readme, results, manifest, SITE)
+    assert any("tag it favourable" in x for x in errs), errs
+
+
+def test_every_none_says_why():
+    m = json.loads((REPO / "readme-numbers.json").read_text())
+    nones = [e for e in m["measured"] if e.get("favourable") == "none"]
+    assert nones and all(len(e.get("reason", "")) >= 20 for e in nones)
+
+
+def test_the_review_table_lists_every_tagged_entry():
+    from exchange_tools.readme_check import favourable_table
+
+    m = json.loads((REPO / "readme-numbers.json").read_text())
+    tagged = [e for e in m["measured"] if "favourable" in e]
+    lines = favourable_table(m, REPO).splitlines()
+    assert len(lines) == 2 + len(tagged)
+    assert sum(ln.startswith("| none |") for ln in lines) == sum(
+        e["favourable"] == "none" for e in tagged
+    )

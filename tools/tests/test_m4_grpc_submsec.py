@@ -800,7 +800,7 @@ def test_the_outcome_and_the_readme_use_the_frozen_wording():
     )
     assert text.count(void_figures) == 2
     reference = (
-        "kept engine runs read response p99 1.77 to 3.28 ms and RTT p99 1.11 to 1.51 ms, all over"
+        "kept engine runs read response p99 1.77 to 3.28 ms and RTT p99 1.12 to 1.51 ms, all over"
     )
     assert text.count(reference) == 2
-    assert "983.0 µs (undecided: 983,040 ns straddles 1 ms) and 1.11 ms (over)" in text
+    assert "983.1 µs (undecided: 983,040 ns straddles 1 ms) and 1.12 ms (over)" in text
