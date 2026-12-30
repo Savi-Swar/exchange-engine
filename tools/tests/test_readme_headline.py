@@ -1520,3 +1520,34 @@ def test_our_headline_latencies_print_the_upper_edge():
         assert e["favourable"] in ("high", "none"), (e["number"], e["favourable"])
         seen.add(e["number"])
     assert seen == set(LOWER_EDGE_ONLY)
+
+
+def test_the_bx_day_in_process_tail_is_the_upper_edge_of_one_runs_bucket():
+    """Row 32 prints the BX day's in-process p99 and p99.9 per message as the upper edge
+    of the 9-run median. With 9 runs the median is one run's own value, so it is a
+    bucket lower edge, and since upper_edge is monotone, the median of the runs' upper
+    edges is the upper edge of the median: 216 and 464 ns, against 208 and 448."""
+    score = j(R + "bx-replay-score-20261217.json")
+    src = j(score["inproc"])
+    runs = [
+        run
+        for r in src["rows"]
+        if r["input"] == "bx" and r["kind"] == "latency"
+        for run in r["replay"]["runs"]
+    ]
+    assert len(runs) == score["inproc_summary"]["latency_runs"]["bx"] == 9
+    body, span = _table()
+    table = body[span[0] : span[1]]
+    shown = []
+    for k in ("p99_ns", "p999_ns"):
+        vals = [run[k] for run in runs]
+        med = statistics.median(vals)
+        assert med in vals and med == score["inproc_summary"]["latency_median_ns"]["bx"][k]
+        up = edges(med)[1]
+        assert statistics.median(edges(v)[1] for v in vals) == up
+        shown.append(up)
+    assert shown == [216, 464]
+    assert (
+        "in process the day runs at 11.6 million messages/s, p99 216 ns and p99.9 464 ns "
+        "per message (bucket upper edges, medians of 9 runs)" in table
+    )

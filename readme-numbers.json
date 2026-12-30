@@ -11364,14 +11364,6 @@
    "path": "e2e_summary.blocks"
   },
   {
-   "context": "in process the day runs at 11.6 million messages/s, p99 216 ns per message (a bucket upper edge)",
-   "number": "11.6",
-   "favourable": "high",
-   "file": "bench/results/bx-replay-score-20261217.json",
-   "path": "inproc_summary.throughput_median.bx",
-   "scale": 1e-06
-  },
-  {
    "context": "converted by (DESIGN.md 5.6) into 4,811,565 records",
    "number": "4,811,565",
    "file": "bench/results/bx-inproc-20261217.json",
@@ -18823,6 +18815,20 @@
   "number": "1,000",
   "file": "bench/results/mdfanout-gha-48473394482-20261210T043839Z.json",
   "path": "summary.5.subscribers"
+ },
+ {
+  "context": "in process the day runs at 11.6 million messages/s, p99 216 ns and p99.9 464 ns per message (bucket upper edges, medians of 9 runs)",
+  "number": "11.6",
+  "favourable": "high",
+  "file": "bench/results/bx-replay-score-20261217.json",
+  "path": "inproc_summary.throughput_median.bx",
+  "scale": 1e-06
+ },
+ {
+  "context": "in process the day runs at 11.6 million messages/s, p99 216 ns and p99.9 464 ns per message (bucket upper edges, medians of 9 runs)",
+  "number": "9",
+  "file": "bench/results/bx-replay-score-20261217.json",
+  "path": "inproc_summary.latency_runs.bx"
  }
  ],
  "literal": [
@@ -31043,20 +31049,6 @@
   "favourable": "low"
  },
  {
-  "context": "in process the day runs at 11.6 million messages/s, p99 216 ns per message (a bucket upper edge)",
-  "number": "216",
-  "compute": {
-   "op": "upper_edge",
-   "args": [
-    {
-     "file": "bench/results/bx-replay-score-20261217.json",
-     "path": "inproc_summary.latency_median_ns.bx.p99_ns"
-    }
-   ]
-  },
-  "favourable": "low"
- },
- {
   "context": "With every run started after a cool-down reading of at most 0.5 busy cores (the BX runs read 0.2 to 0.3 just before launch): RTT p99 **73.8 to 77.9 µs**, p99.9 163.9 to 237.6 µs in 3 runs (bucket upper edges)",
   "number": "73.8",
   "compute": {
@@ -32443,6 +32435,34 @@
   },
   "scale": 1e-06,
   "favourable": "high"
+ },
+ {
+  "context": "in process the day runs at 11.6 million messages/s, p99 216 ns and p99.9 464 ns per message (bucket upper edges, medians of 9 runs)",
+  "number": "216",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/bx-replay-score-20261217.json",
+     "path": "inproc_summary.latency_median_ns.bx.p99_ns"
+    }
+   ]
+  },
+  "favourable": "low"
+ },
+ {
+  "context": "in process the day runs at 11.6 million messages/s, p99 216 ns and p99.9 464 ns per message (bucket upper edges, medians of 9 runs)",
+  "number": "464",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/bx-replay-score-20261217.json",
+     "path": "inproc_summary.latency_median_ns.bx.p999_ns"
+    }
+   ]
+  },
+  "favourable": "low"
  }
  ],
  "quoted": [
