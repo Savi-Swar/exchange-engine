@@ -521,8 +521,8 @@ the size it had before, so a deep book gains nothing and pays for the doublings.
 the value the attribution's A7 arm used, not a tuned one. It is the default everywhere
 because a map built for 65,536 orders in every book does not fit a venue with thousands of
 symbols; its costs are measured below. On the server `--initial-orders N` now sets both
-sizes, so `--initial-orders 65536` builds every book as before. What follows is an A/B of main against this change, three offload jobs, not a
-pre-registered claim; a rematch against Liquibook comes later as its own frozen
+sizes, so `--initial-orders 65536` builds every book as before. What follows is an A/B of
+main against this change, three offload jobs, not a pre-registered claim; a rematch against Liquibook comes later as its own frozen
 prediction, and no claim rests on these runs.
 
 - **The BX day, in process, one job on an AMD EPYC 9V45** (offload run `52752828455`):
@@ -537,20 +537,21 @@ prediction, and no claim rests on these runs.
   to 411 ns, 1.14 (1.19 and 1.10 by order; A/A 0.99 and 1.06), and the cancel rate pointed
   the same way, 0.90, inside its A/A spread (1.02 and 0.87). Replay's p99 on a deep
   one-book flow: the change's was in the bucket from 672 to 704 ns in all four processes,
-  main's in that bucket in two of four and in the bucket below in the other two. **In its favour:** the phases bench's add rate, 1.49 (A/A 1.01 and
-  0.91), and replay on the 1M flow, 1.07 (A/A 1.00 and 0.95). The deep-book flow, the
+  main's in that bucket in two of four and in the bucket below in the other two. **In its
+  favour:** the phases bench's add rate, 1.49 (A/A 1.01 and 0.91), and replay on the 1M flow, 1.07 (A/A 1.00 and 0.95). The deep-book flow, the
   phases blended rate and the ptlike stream stayed inside their A/A spread.
 - **How to read the latency figures**: the book_h2h per-op quantiles (phases) are exact
   ranks over every op. The replay and load-generator percentiles are histogram bucket lower
   edges: the true value can be up to 6.25% above the printed one. The server ratios below
   are medians of per-pair ratios of those raw lower edges, so each can be off by up to one
-  bucket, 6.25%, either way.
+  bucket, 6.25%, either way, except the one marked as taken at bucket edges.
 - **The server's binary order entry, 50,000 orders/s on a pinned shard, Intel Xeon
   6975P-C** (offload run `52755509743`; base = the same binary with
   `--initial-orders 65536`, books built as main builds them; 6 pairs with a balanced first
-  arm, A/A of the default 4 pairs; median of per-pair ratios): **RTT p99 rose: 1.16 with the change at its bucket's upper
-  edge over base at its lower edge, 1.10 on the raw lower edges** (raw, 1.13 with base first, 1.07 with the change first; A/A 1.03, by order 1.06 and 1.03),
-  above its A/A in both orders. p99.9 was 1.00 against an A/A of 0.95 (0.95 and 0.95 by
+  arm, A/A of the default 4 pairs; median of per-pair ratios): **RTT p99 rose: 1.16 with
+  the change at its bucket's upper edge over base at its lower edge, 1.10 on the raw lower
+  edges** (raw, 1.13 with base first, 1.07 with the change first; A/A 1.03, by order 1.06
+  and 1.03), above its A/A in both orders. p99.9 was 1.00 against an A/A of 0.95 (0.95 and 0.95 by
   order), which counts against the change under the same rule; p50 did not move. That
   input is the first million messages of the ten-shard sizing's flow, whose books hold at
   least 39,675 live orders each by then, so the change's map doubles several times per
@@ -586,7 +587,7 @@ prediction, and no claim rests on these runs.
   in-process tools `replay`, `book_h2h` and `handoff_bench`, which have no server flags.
 - Jobs: `scripts/idmap_ab_job.sh --stage inproc|server [--only e2e]`; record:
   `bench/results/idmap-ab-20261230.json` (`scripts/idmap_ab_report.py build|check`). A
-  diagnostic A/B, not a claim: no table row.
+  diagnostic A/B, not a claim; its headline row gives the costs beside the gain.
 
 ### A real day: Nasdaq BX, 2019-12-30
 
