@@ -369,11 +369,16 @@ void time_mode(A& arm, const Args& a, const Loaded& L, Json& j) {
   j.arr("wall");
   for (int p = 0; p < a.passes; ++p) {
     const Usage u0 = usage();
+    const uint64_t q0 = wall_ns();
     const WallPass w = wall_pass(arm, L.segs);
+    const uint64_t q1 = wall_ns();
     const Usage u1 = usage();
     j.obj().num("ops", w.ops);
     if (!a.blind) {
+      // window_ns: the whole pass (resets and untimed segments included), the span the
+      // rusage counters cover; ns: the timed segments only.
       j.num("ns", w.ns)
+          .num("window_ns", q1 - q0)
           .dbl("ops_per_s", 1e9 * static_cast<double>(w.ops) / static_cast<double>(w.ns));
       j.arr("segment_ns");
       for (uint64_t s : w.segment_ns) j.num("", s);

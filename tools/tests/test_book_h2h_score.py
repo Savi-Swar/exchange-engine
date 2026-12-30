@@ -53,6 +53,7 @@ def time_json(s: str, arm: str, rate: float) -> dict:
         {
             "ops": ops,
             "ns": int(ops * 1e9 / rate),
+            "window_ns": int(ops * 1e9 / rate),
             "ops_per_s": rate,
             "segment_ns": seg_ns,
             "rusage": {"nivcsw": 1},
@@ -205,6 +206,18 @@ def test_claims_use_unrounded_values(tmp_path):
             "more than one CPU model",
         ),
         (lambda f: f.pop("time-bx-7-ours"), "missing time file bx 7"),
+        (lambda f: f["time-bx-1-liquibook"]["tsc"].pop("residual"), "tsc residual"),
+        (lambda f: f["time-flow-4-ours"]["latency"][2].update(ops=7), "ops per pass"),
+        (lambda f: f["time-flow-5-liquibook"]["latency"].pop(), "pass count: flow 5"),
+        (lambda f: f["time-bx-0-ours"]["wall"][3].pop("window_ns"), "without window_ns"),
+        (
+            lambda f: [
+                t["build"].update(liquibook_commit="0" * 40)
+                for k, t in f.items()
+                if k.startswith("time-")
+            ],
+            "not built against Liquibook",
+        ),
         (
             lambda f: [
                 w["rusage"].update(nivcsw=1000)
@@ -259,7 +272,7 @@ def test_a_long_pass_is_not_hit_for_its_length(tmp_path):
     def long(f):
         for i in (1, 2, 5, 6):
             for w in f[f"time-flow-{i}-liquibook"]["wall"]:
-                w["ns"] = 10_000_000_000
+                w["window_ns"] = 10_000_000_000
                 w["rusage"]["nivcsw"] = 124
 
     assert sc.score(sc.load(make_dispatch(tmp_path, mutate=long)), COMMIT)["void"] == []
@@ -269,7 +282,7 @@ def test_a_long_pass_is_not_hit_for_its_length(tmp_path):
     def brief(f):
         for i in (1, 2):
             for w in f[f"time-flow-{i}-liquibook"]["wall"]:
-                w["ns"] = 100_000_000
+                w["window_ns"] = 100_000_000
                 w["rusage"]["nivcsw"] = 124
 
     v = sc.score(sc.load(make_dispatch(short, mutate=brief)), COMMIT)["void"]
@@ -347,3 +360,116 @@ def test_class_wording_names_each_op_where_liquibook_is_faster(tmp_path):
 
     a = sc.score(sc.load(make_dispatch(tmp_path, mutate=slow_cancel)), COMMIT)
     assert a["class_wording"] == {"cancel": "Liquibook is faster on cancel on the real day"}
+
+
+def test_an_exact_zero_residual_is_not_void(tmp_path):
+    def zero(f):
+        for k, t in f.items():
+            if k.startswith("time-"):
+                t["tsc"]["residual"] = 0.0
+
+    assert sc.score(sc.load(make_dispatch(tmp_path, mutate=zero)), COMMIT)["void"] == []
+
+
+def hits(n: int):
+    """n Liquibook bx wall passes at 1,000 switches in 1 s each (1,000/s: hit)."""
+
+    def mutate(f):
+        passes = [w for i in (1, 2, 5, 6) for w in f[f"time-bx-{i}-liquibook"]["wall"]]
+        for w in passes[:n]:
+            w["window_ns"] = 1_000_000_000
+            w["rusage"]["nivcsw"] = 1000
+
+    return mutate
+
+
+def test_exactly_the_allowed_hit_passes_is_not_void_and_one_more_is(tmp_path):
+    a = sc.score(sc.load(make_dispatch(tmp_path, mutate=hits(sc.NIVCSW_HIT_MAX))), COMMIT)
+    assert a["void"] == []
+    more = tmp_path / "more"
+    more.mkdir()
+    b = sc.score(sc.load(make_dispatch(more, mutate=hits(sc.NIVCSW_HIT_MAX + 1))), COMMIT)
+    assert any("involuntary switches/s: bx liquibook" in v for v in b["void"]), b["void"]
+
+
+def test_the_switch_rate_uses_the_whole_pass_window_not_the_timed_ns(tmp_path):
+    # 150 switches: over 200/s of a 0.5 s timed span, under it over the 1 s whole pass.
+    def slow_reset(f):
+        for i in (1, 2, 5, 6):
+            for w in f[f"time-bx-{i}-liquibook"]["wall"]:
+                w["ns"] = 500_000_000
+                w["window_ns"] = 1_000_000_000
+                w["rusage"]["nivcsw"] = 150
+
+    assert sc.score(sc.load(make_dispatch(tmp_path, mutate=slow_reset)), COMMIT)["void"] == []
+
+
+def test_a_dispatch_after_the_scored_one_is_void_and_the_first_is_scored(tmp_path):
+    one, two, three = (tmp_path / n for n in ("one", "two", "three"))
+    for d in (one, two, three):
+        d.mkdir()
+    a = make_dispatch(one, {"ours": 1.0e6, "liquibook": 1e6})
+    b = make_dispatch(two, {"ours": 3.0e6, "liquibook": 1e6})
+    c = make_dispatch(three, mutate=lambda f: f["parity-bx"]["parity"].update(equal=False))
+    out = tmp_path / "out.json"
+    doc = sc.build(out, COMMIT, [a, b, c])
+    assert doc["scored"] == doc["attempts"][0]
+    assert doc["scored"]["claims"]["1_bx_blended"]["ratio"] == pytest.approx(1.0)
+    assert doc["attempts"][1] == {"dir": "d", "void": [sc.AFTER_SCORED]}
+    assert sc.AFTER_SCORED in doc["attempts"][2]["void"]
+    assert "claims" not in doc["attempts"][2]
+    assert sc.main(["x", "check", str(out), str(a), str(b), str(c)]) == 0
+
+
+def test_check_compares_scored_and_the_manifest_hash(tmp_path):
+    g = make_dispatch(tmp_path)
+    out = tmp_path / "out.json"
+    sc.build(out, COMMIT, [g])
+    assert sc.main(["x", "check", str(out), str(g)]) == 0
+    doc = json.loads(out.read_text())
+    doc["scored"]["primary_held"] = not doc["scored"]["primary_held"]
+    out.write_text(json.dumps(doc))
+    assert sc.main(["x", "check", str(out), str(g)]) == 1
+    sc.build(out, COMMIT, [g])
+    doc = json.loads(out.read_text())
+    doc["manifest_sha256"] = "0" * 64
+    out.write_text(json.dumps(doc))
+    assert sc.main(["x", "check", str(out), str(g)]) == 1
+
+
+def test_class_wording_applies_below_one_not_only_far_below(tmp_path):
+    # Liquibook 500 ns per bx cancel; ours 500 / 0.95 ns: ratio 0.95, Liquibook faster.
+    def cancel_095(f):
+        for k, t in f.items():
+            if k.startswith("time-bx-") and k.endswith("-ours"):
+                for lp in t["latency"]:
+                    lp["classes"]["cancel"]["sum_ns"] = 100 * 500 / 0.95
+
+    a = sc.score(sc.load(make_dispatch(tmp_path, mutate=cancel_095)), COMMIT)
+    assert a["claims"]["4b_bx_cancel"]["ratio"] == pytest.approx(0.95)
+    assert a["class_wording"] == {"cancel": "Liquibook is faster on cancel on the real day"}
+
+
+def test_a_group_ratio_is_the_median_of_its_processes(tmp_path):
+    # ours_first pairs (0, 1), (4, 5): ours 10M and 20M, median 15M, Liquibook 2M: 7.5.
+    def rates(s, i, arm):
+        if arm == "liquibook":
+            return 2e6
+        return {0: 10e6, 4: 20e6}.get(i, 15e6)
+
+    a = sc.score(sc.load(make_dispatch(tmp_path, rates)), COMMIT)
+    g = a["figures"]["bx"]["blended"]["groups"]
+    assert g["ours_first"] == pytest.approx(7.5)
+    assert g["liquibook_first"] == pytest.approx(7.5)
+
+
+def test_a_process_rate_is_the_median_of_its_passes(tmp_path):
+    def spread(f):
+        for k, t in f.items():
+            if k.startswith("time-bx-") and k.endswith("-ours"):
+                for w, r in zip(t["wall"], (1e6, 2e6, 3e6, 4e6, 100e6), strict=True):
+                    w["ops_per_s"] = r
+
+    a = sc.score(sc.load(make_dispatch(tmp_path, mutate=spread)), COMMIT)
+    assert a["figures"]["bx"]["blended"]["ours"] == pytest.approx(3e6)
+    assert a["figures"]["bx"]["blended"]["ratio"] == pytest.approx(1.5)

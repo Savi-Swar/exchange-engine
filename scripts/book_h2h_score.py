@@ -7,8 +7,10 @@
   book_h2h_score.py check OUT.json DIR [DIR [DIR]]          recompute from the same DIRs
 
 One dispatch is scored: the first that is not void. A void dispatch counts against the
-3 allowed; offload exit 75 (not dispatched) is not a dispatch. Every figure is a ratio of
-two arms measured in the same job, on the same runner, in alternating processes.
+3 allowed; offload exit 75 (not dispatched) is not a dispatch. A directory after the scored
+one is void ("after the scored dispatch"): the stopping rule allows no further dispatch.
+Every figure is a ratio of two arms measured in the same job, on the same runner, in
+alternating processes.
 
 Printed figures round against this repo (Control's rule, 2026-12-30): a ratio ours/theirs
 rounds down, our latency and allocation counts round up, their throughput rounds up and
@@ -57,7 +59,8 @@ PHASE_SEGMENTS = {
 TSC_RESIDUAL_MAX = 0.002
 # A wall pass is "hit" when it was preempted more than NIVCSW_RATE_CAP times per second of
 # its own wall time (a rate: a long pass collects switches from its length alone; the blind
-# dry run's Liquibook flow passes had about 124 each).
+# dry run's Liquibook flow passes had about 124 each). The time is window_ns, the whole pass
+# that the rusage counters bracket (resets and phases' untimed seed included), not ns.
 NIVCSW_RATE_CAP = 200.0
 NIVCSW_HIT_MAX = 4  # hit passes allowed per stream per arm (of 4 processes x 5 passes)
 EXPECTED_OPS = {  # ops per timed pass, from the blind dry run (stream shape, not timing)
@@ -208,16 +211,18 @@ def void_reasons(D: dict, commit: str) -> list[str]:
             models.add(h.get("cpu_model"))
             if not (h.get("constant_tsc") and h.get("nonstop_tsc")):
                 r.append(f"no invariant TSC: {s} {i}")
-            if (t.get("tsc", {}).get("residual") or 1) > TSC_RESIDUAL_MAX:
+            res = t.get("tsc", {}).get("residual")
+            if res is None or res > TSC_RESIDUAL_MAX:
                 r.append(f"tsc residual over {TSC_RESIDUAL_MAX}: {s} {i}")
             if not t.get("pinned"):
                 r.append(f"not pinned: {s} {i}")
             if len(t.get("wall", [])) != PASSES or len(t.get("latency", [])) != LAT_PASSES:
                 r.append(f"pass count: {s} {i}")
-            if EXPECTED_OPS[s] is not None and any(
-                w.get("ops") != EXPECTED_OPS[s] for w in t.get("wall", [])
-            ):
+            timed = [*t.get("wall", []), *t.get("latency", [])]  # every timed pass
+            if any(p.get("ops") != EXPECTED_OPS[s] for p in timed):
                 r.append(f"ops per pass not {EXPECTED_OPS[s]}: {s} {i}")
+            if any(not w.get("window_ns") for w in t.get("wall", [])):
+                r.append(f"wall pass without window_ns: {s} {i}")
             hashes.add(json.dumps([t.get("hash"), t.get("classes")], sort_keys=True))
         if len(hashes) > 1:
             r.append(f"arms or processes did different work: {s}")
@@ -227,8 +232,8 @@ def void_reasons(D: dict, commit: str) -> list[str]:
                 for i, a in enumerate(ORDER)
                 if a == arm
                 for w in (time_file(D, s, i) or {}).get("wall", [])
-                if w.get("ns")
-                and w.get("rusage", {}).get("nivcsw", 0) * 1e9 / w["ns"] > NIVCSW_RATE_CAP
+                if w.get("window_ns")
+                and w.get("rusage", {}).get("nivcsw", 0) * 1e9 / w["window_ns"] > NIVCSW_RATE_CAP
             )
             if hit > NIVCSW_HIT_MAX:
                 r.append(
@@ -428,16 +433,36 @@ def text(res: dict) -> list[str]:
     return lines
 
 
-def build(out: Path, commit: str, dirs: list[Path]) -> dict:
+AFTER_SCORED = "after the scored dispatch"
+
+
+def score_all(commit: str, dirs: list[Path]) -> tuple[list[dict], dict | None]:
+    """Every attempt in dispatch order, and the scored one: the first that is not void.
+    Any directory after it is void (the stopping rule), whatever its own figures say."""
     if len(dirs) > MAX_ATTEMPTS:
         raise SystemExit(f"at most {MAX_ATTEMPTS} dispatches")
-    attempts = [score(load(d), commit) for d in dirs]
-    scored = next((a for a in attempts if not a["void"]), None)
+    attempts, scored = [], None
+    for d in dirs:
+        a = score(load(d), commit)
+        if scored is not None:
+            a = {"dir": a["dir"], "void": sorted(set(a["void"]) | {AFTER_SCORED})}
+        elif not a["void"]:
+            scored = a
+        attempts.append(a)
+    return attempts, scored
+
+
+def manifest_sha256() -> str:
+    return hashlib.sha256(LB_MANIFEST.read_bytes()).hexdigest()
+
+
+def build(out: Path, commit: str, dirs: list[Path]) -> dict:
+    attempts, scored = score_all(commit, dirs)
     doc = {
         "commit": commit,
         "attempts": attempts,
         "scored": scored,
-        "manifest_sha256": hashlib.sha256(LB_MANIFEST.read_bytes()).hexdigest(),
+        "manifest_sha256": manifest_sha256(),
     }
     out.write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n")
     return json.loads(json.dumps(doc, sort_keys=True))
@@ -453,8 +478,13 @@ def main(argv: list[str]) -> int:
         return 0
     if len(argv) >= 4 and argv[1] == "check":
         doc = json.loads(Path(argv[2]).read_text())
-        again = [score(load(Path(d)), doc["commit"]) for d in argv[3:]]
-        if json.loads(json.dumps(again, sort_keys=True)) != doc["attempts"]:
+        attempts, scored = score_all(doc["commit"], [Path(d) for d in argv[3:]])
+        again = json.loads(json.dumps({"attempts": attempts, "scored": scored}, sort_keys=True))
+        if (
+            again["attempts"] != doc["attempts"]
+            or again["scored"] != doc["scored"]
+            or doc["manifest_sha256"] != manifest_sha256()
+        ):
             print("check: DIFFERENT")
             return 1
         print("check: same")
