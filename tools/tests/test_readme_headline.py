@@ -24,11 +24,13 @@ from __future__ import annotations
 
 import json
 import re
+import statistics
 from functools import cache
 from pathlib import Path
 
 import pytest
 
+from exchange_tools.histogram_edges import edges
 from exchange_tools.readme_check import NUM, prose
 from exchange_tools.rounding import fmt
 
@@ -256,13 +258,48 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "6975",
-        "0.254 to 0.328 ms on four Xeon 6975P-C, 0.655 to 2.228 ms on an EPYC 9V45 and 0.754 to 1.016 ms on a Xeon Platinum 8370C; 0.174 to 0.302 of the previous",
+        "0.263 to 0.345 ms on four Xeon 6975P-C, 0.689 to 2.360 ms on an EPYC 9V45 and 0.787 to 1.049 ms on a Xeon Platinum 8370C; 0.185 to 0.313 of the previous",
         [("MODEL", "part of the CPU model name")],
     ),
     (
         "8370",
-        "0.254 to 0.328 ms on four Xeon 6975P-C, 0.655 to 2.228 ms on an EPYC 9V45 and 0.754 to 1.016 ms on a Xeon Platinum 8370C; 0.174 to 0.302 of the previous",
+        "0.263 to 0.345 ms on four Xeon 6975P-C, 0.689 to 2.360 ms on an EPYC 9V45 and 0.787 to 1.049 ms on a Xeon Platinum 8370C; 0.185 to 0.313 of the previous",
         [("MODEL", "part of the CPU model name")],
+    ),
+    (
+        "6975",
+        "The worst of the 24 pairs on the four Xeon 6975P-C runners was 4.2x (runner 0, run 49334040036, pair 6;",
+        [("MODEL", "part of the CPU model name")],
+    ),
+    (
+        "0,",
+        "The worst of the 24 pairs on the four Xeon 6975P-C runners was 4.2x (runner 0, run 49334040036, pair 6;",
+        [
+            (
+                "LABEL",
+                "the worst pair's place in the result file (runners.0, its run id, pair 6); the 4.2x beside it is computed over all 24 pairs",
+            )
+        ],
+    ),
+    (
+        "49334040036,",
+        "The worst of the 24 pairs on the four Xeon 6975P-C runners was 4.2x (runner 0, run 49334040036, pair 6;",
+        [
+            (
+                "LABEL",
+                "the worst pair's place in the result file (runners.0, its run id, pair 6); the 4.2x beside it is computed over all 24 pairs",
+            )
+        ],
+    ),
+    (
+        "6",
+        "The worst of the 24 pairs on the four Xeon 6975P-C runners was 4.2x (runner 0, run 49334040036, pair 6;",
+        [
+            (
+                "LABEL",
+                "the worst pair's place in the result file (runners.0, its run id, pair 6); the 4.2x beside it is computed over all 24 pairs",
+            )
+        ],
     ),
     (
         "6",
@@ -1167,23 +1204,57 @@ def test_listed_expressions_cover_the_cross_host_engine_and_echo_split():
 
 def test_the_replicated_row_spans_every_scored_runner():
     """A stated range covers every scored run of its configuration (Verifier 4 audit,
-    row 31: the headline gave the best 4 of 6 runners)."""
-    d = j(R + "pipeline-ab-gha-49334040036-20261214.json")
-    runs = [r for r in d["runners"] if r.get("scored")]
-    p99 = [
-        v
-        for r in runs
-        for v in r["scored"]["cells"]["sleep-engine-25000"]["change"]["rtt_ms"]["p99"]
-    ]
-    ratio = [
-        r["scored"]["ratios_by_first_arm"][a]["rtt_p99_25"]
-        for r in runs
-        for a in ("base", "change")
-    ]
-    body, _ = _table()
-    assert f"RTT p99 **{min(p99)} to {max(p99)} ms** on all six scored runners" in body
+    row 31: the headline gave the best 4 of 6 runners). The row prints each change p99
+    at its histogram bucket's upper edge, and each ratio as change at its upper edge
+    over base at its lower edge, so no figure can sit below the true value."""
+    runs = _pipe_runs()
     assert len(runs) == 6
-    assert f"{min(ratio)} to {max(ratio)} of the previous replication path's" in body
+    p99 = [
+        edges(x["loadgen"]["rtt"]["p99_ns"])[1]
+        for rows in runs
+        for x in rows
+        if x["arm"] == "change"
+    ]
+    lo, hi = (fmt(v / 1e6, 3, "low") for v in (min(p99), max(p99)))  # latencies round up
+    body, _ = _table()
+    assert f"RTT p99 **{lo} to {hi} ms** on all six scored runners" in body
+    medians, _ = _edge_ratios()
+    lo, hi = (fmt(v, 3, "low") for v in (min(medians), max(medians)))
+    assert f"{lo} to {hi} of the previous replication path's" in body
+
+
+def _pipe_runs() -> list[list[dict]]:
+    """Each scored runner's rows of the scored cell."""
+    return [
+        [x for x in r["result"]["rows"] if x["cell"] == "sleep-engine-25000" and not x["perf"]]
+        for r in j(R + PIPE)["runners"]
+        if r.get("scored")
+    ]
+
+
+def _edge_ratios() -> tuple[list[float], list[float]]:
+    """Per runner and first arm: median change p99 at its upper edge over median base p99
+    at its lower edge (the scorer's median rule, from edges); and every single pair's
+    ratio on the same edges."""
+    medians, pairs = [], []
+    for rows in _pipe_runs():
+        for a in ("base", "change"):
+            c = [
+                edges(x["loadgen"]["rtt"]["p99_ns"])[1]
+                for x in rows
+                if (x["arm"], x["first"]) == ("change", a)
+            ]
+            b = [
+                edges(x["loadgen"]["rtt"]["p99_ns"])[0]
+                for x in rows
+                if (x["arm"], x["first"]) == ("base", a)
+            ]
+            medians.append(statistics.median(c) / statistics.median(b))
+        by: dict[int, dict] = {}
+        for x in rows:
+            by.setdefault(x["pair"], {})[x["arm"]] = x["loadgen"]["rtt"]["p99_ns"]
+        pairs += [edges(v["change"])[1] / edges(v["base"])[0] for v in by.values() if len(v) == 2]
+    return medians, pairs
 
 
 def _arm_range(rows: list[dict], arm: str, key) -> tuple[float, float]:
@@ -1332,17 +1403,17 @@ def _pipe_ratios() -> tuple[list[float], dict[str, list[float]]]:
 
 
 def test_the_pipeline_ratio_is_labelled_as_medians():
-    """Row 31's 0.174 to 0.302 is a range of per-runner medians, while the RTT range
-    beside it spans single runs, and single pairs reach 0.3148 (an EPYC 9V45): the
-    README must say medians wherever it gives that ratio (Control via the resume
-    session, 12-30)."""
-    medians, pairs = _pipe_ratios()
-    lo, hi = f"{min(medians):.3f}", f"{max(medians):.3f}"
-    worst = max(p for ps in pairs.values() for p in ps)
-    assert (lo, hi) == ("0.174", "0.302") and worst > max(medians)  # the label matters
+    """Row 31's 0.185 to 0.313 is a range of per-runner medians (from bucket edges), while
+    the RTT range beside it spans single runs, and single pairs reach 0.333 on the same
+    edges: the README must say medians wherever it gives that ratio (Control via the
+    resume session, 12-30)."""
+    medians, pairs = _edge_ratios()
+    lo, hi = (fmt(v, 3, "low") for v in (min(medians), max(medians)))
+    assert (lo, hi) == ("0.185", "0.313") and max(pairs) > max(medians)  # the label matters
     flat = " ".join((REPO / "README.md").read_text().split())
     assert (
-        f"{lo} to {hi} of the previous replication path's in the same runs, as medians: "
+        f"{lo} to {hi} of the previous replication path's in the same runs (change at its "
+        "bucket's upper edge over the previous path at its lower edge), as medians: "
         "each runner's median over its pairs that ran the same arm first" in flat
     )
     assert (
