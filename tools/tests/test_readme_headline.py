@@ -42,6 +42,7 @@ CEIL = R + "ceiling-auction-gha-49431811810-20261215.json"
 TEN = R + "ten-shards-gha-50549981570.json"
 RESERVE = R + "tenshard-reserve-gha-51776372289.json"
 MH17 = R + "multihost-cell-gha-50137987544-20261217.json"
+MH24 = R + "multihost-trace-gha-51688010696-20261224.json"
 MH25 = R + "multihost-connect-gha-51816551771-20261225.json"
 SLEEP = R + "m4-3shard-grpc-sleep-20261227.json"
 CATEGORIES = {"DATE", "MODEL", "LABEL", "TARGET", "CONFIG", "DERIVED"}
@@ -484,11 +485,21 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
         "3 shards on one 4 vCPU Actions runner (AMD EPYC 7763)",
         [("MODEL", "CPU model name (shard_machine.cpu_model in the multihost result)")],
     ),
-    ("6", "in all 6 cross-host runs, 0 errors", [("expr", "len(remote(MH17))")]),
+    (
+        "3",
+        "**148,787 to 148,795 orders/s** in the 3 engine runs",
+        [("expr", "len(remote(MH17, 'engine'))")],
+    ),
+    ("6", "orders/s in all 6 cross-host runs; an echo run", [("expr", "len(remote(MH17))")]),
     (
         "0",
-        "in all 6 cross-host runs, 0 errors",
-        [("expr", "max(r['loadgen']['errors'] for r in remote(MH17))")],
+        "an echo run gives the low end), 0 errors",
+        [
+            (
+                "expr",
+                "max([r['loadgen']['errors'] for r in remote(MH17)] + [r['loadgen']['errors'] for r in j(MH24)['rows'] if r['where'] == 'remote'] + [r['loadgen']['errors'] for r in j(MH25)['rows']])",
+            )
+        ],
     ),
     (
         "3",
@@ -532,16 +543,6 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     ("2026", "Rerun on 2026-12-24 on another pair of runners", [("DATE", "date of the run")]),
     ("8573", "Xeon 8573C shards, tunnel p50 53.7 ms", [("MODEL", "part of the CPU model name")]),
-    (
-        "0",
-        "orders/s, 0 errors, every shard log replayed identically;",
-        [
-            (
-                "DERIVED",
-                "every row's loadgen.errors is 0 in bench/results/multihost-trace-gha-51688010696-20261224.json (claim 1 requires it)",
-            )
-        ],
-    ),
     (
         "6",
         "not met in 6 of 6; after the first 2 s,",
@@ -1221,3 +1222,53 @@ def test_the_replicated_row_spans_every_scored_runner():
     assert f"RTT p99 **{min(p99)} to {max(p99)} ms** on all six scored runners" in body
     assert len(runs) == 6
     assert f"{min(ratio)} to {max(ratio)} of the previous replication path's" in body
+
+
+def _arm_range(rows: list[dict], arm: str, key) -> tuple[float, float]:
+    vals = [key(r) for r in rows if arm in ("all", r["arm"])]
+    return min(vals), max(vals)
+
+
+def test_row38_names_the_echo_runs_behind_its_extremes():
+    """Each multi-host run's orders/s and the 12-17 RTT p50 give the engine runs' own range;
+    an extreme set by an echo run is labelled as one (verifier4 audit, coordinator 12-29)."""
+    whole, span = _table()
+    body = whole[span[0] : span[1]]
+    rate = lambda r: r["loadgen"]["achieved_rate"]  # noqa: E731
+    cases = [
+        (
+            remote(MH17),
+            rate,
+            "**148,787 to 148,795 orders/s** in the 3 engine runs (148,776 to 148,795 orders/s in all 6 cross-host runs; an echo run gives the low end)",
+        ),
+        (
+            [r for r in j(MH24)["rows"] if r["where"] == "remote"],
+            rate,
+            "148,609 to 148,612 orders/s in the engine runs (148,596 to 148,612 orders/s with the echo runs; an echo run gives the low end)",
+        ),
+        (
+            j(MH25)["scored"]["rows"],
+            lambda r: r["achieved_rate"],
+            "149,020 orders/s in each engine run (149,014 to 149,020 orders/s with the echo runs; an echo run gives the low end)",
+        ),
+        (
+            remote(MH17),
+            lambda r: r["loadgen"]["rtt"]["p50_ns"] / 1e6,
+            "RTT p50 35.65 ms in each engine run (35.65 to 37.75 ms with the echo runs; an echo run gives the top end)",
+        ),
+    ]
+    for rows, key, text in cases:
+        assert text in body, text
+        nums = [float(m.group(0).replace(",", "")) for m in NUM.finditer(text.replace("**", ""))]
+        nums = [n for n in nums if n not in (3, 6)]
+        e_lo, e_hi = _arm_range(rows, "engine", key)
+        a_lo, a_hi = _arm_range(rows, "all", key)
+        dp = 2 if e_hi < 1000 else 0
+        engine = nums[:-2]  # one figure when every engine run reads the same
+        assert (engine * 2)[:2] == [round(e_lo, dp), round(e_hi, dp)], (text, e_lo, e_hi)
+        assert nums[-2:] == [round(a_lo, dp), round(a_hi, dp)], (text, a_lo, a_hi)
+        end = "low" if "low end" in text else "top"
+        extreme = min(rows, key=key) if end == "low" else max(rows, key=key)
+        assert extreme["arm"] == "echo", text
+        other = max(rows, key=key) if end == "low" else min(rows, key=key)
+        assert round(key(other), dp) == round(e_hi if end == "low" else e_lo, dp), text

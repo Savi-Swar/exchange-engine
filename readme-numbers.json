@@ -2,161 +2,6 @@
  "_doc": "Every number in README.md prose and in site.py page text. 'measured' must match the JSON value at 'path'; 'literal' and 'site_literal' are not measurements and say why. Checked by `uv run readme-check` in CI.",
  "measured": [
   {
-   "context": "RTT p99 **0.254 to 2.228 ms** on all six scored runners, of three CPU models",
-   "number": "0.254",
-   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
-   "path": "runners.0.scored.cells.sleep-engine-25000.change.rtt_ms.p99.0"
-  },
-  {
-   "context": "RTT p99 **0.254 to 2.228 ms** on all six scored runners, of three CPU models",
-   "number": "2.228",
-   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
-   "path": "runners.2.scored.cells.sleep-engine-25000.change.rtt_ms.p99.1"
-  },
-  {
-   "context": "0.254 to 0.328 ms on four Xeon 6975P-C, 0.655 to 2.228 ms on an EPYC 9V45 and 0.754 to 1.016 ms on a Xeon Platinum 8370C; 0.174 to 0.302 of the previous",
-   "number": "0.254",
-   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
-   "path": "runners.0.scored.cells.sleep-engine-25000.change.rtt_ms.p99.0"
-  },
-  {
-   "context": "0.254 to 0.328 ms on four Xeon 6975P-C, 0.655 to 2.228 ms on an EPYC 9V45 and 0.754 to 1.016 ms on a Xeon Platinum 8370C; 0.174 to 0.302 of the previous",
-   "number": "0.328",
-   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
-   "path": "runners.4.scored.cells.sleep-engine-25000.change.rtt_ms.p99.1"
-  },
-  {
-   "context": "0.254 to 0.328 ms on four Xeon 6975P-C, 0.655 to 2.228 ms on an EPYC 9V45 and 0.754 to 1.016 ms on a Xeon Platinum 8370C; 0.174 to 0.302 of the previous",
-   "number": "0.655",
-   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
-   "path": "runners.2.scored.cells.sleep-engine-25000.change.rtt_ms.p99.0"
-  },
-  {
-   "context": "0.254 to 0.328 ms on four Xeon 6975P-C, 0.655 to 2.228 ms on an EPYC 9V45 and 0.754 to 1.016 ms on a Xeon Platinum 8370C; 0.174 to 0.302 of the previous",
-   "number": "2.228",
-   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
-   "path": "runners.2.scored.cells.sleep-engine-25000.change.rtt_ms.p99.1"
-  },
-  {
-   "context": "0.254 to 0.328 ms on four Xeon 6975P-C, 0.655 to 2.228 ms on an EPYC 9V45 and 0.754 to 1.016 ms on a Xeon Platinum 8370C; 0.174 to 0.302 of the previous",
-   "number": "0.754",
-   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
-   "path": "runners.5.scored.cells.sleep-engine-25000.change.rtt_ms.p99.0"
-  },
-  {
-   "context": "0.254 to 0.328 ms on four Xeon 6975P-C, 0.655 to 2.228 ms on an EPYC 9V45 and 0.754 to 1.016 ms on a Xeon Platinum 8370C; 0.174 to 0.302 of the previous",
-   "number": "1.016",
-   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
-   "path": "runners.5.scored.cells.sleep-engine-25000.change.rtt_ms.p99.1"
-  },
-  {
-   "context": "0.254 to 0.328 ms on four Xeon 6975P-C, 0.655 to 2.228 ms on an EPYC 9V45 and 0.754 to 1.016 ms on a Xeon Platinum 8370C; 0.174 to 0.302 of the previous",
-   "number": "0.174",
-   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
-   "path": "runners.1.scored.ratios_by_first_arm.base.rtt_p99_25"
-  },
-  {
-   "context": "0.254 to 0.328 ms on four Xeon 6975P-C, 0.655 to 2.228 ms on an EPYC 9V45 and 0.754 to 1.016 ms on a Xeon Platinum 8370C; 0.174 to 0.302 of the previous",
-   "number": "0.302",
-   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
-   "path": "runners.5.scored.ratios_by_first_arm.base.rtt_p99_25"
-  },
-  {
-   "context": "RTT p99 44.04 to 46.14 ms in the 3 engine runs, 3.40 to 7.11 ms above the tunnel's p99",
-   "number": "44.04",
-   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
-   "path": "rows.7.loadgen.rtt.p99_ns",
-   "scale": 1e-06
-  },
-  {
-   "context": "RTT p99 44.04 to 46.14 ms in the 3 engine runs, 3.40 to 7.11 ms above the tunnel's p99",
-   "number": "46.14",
-   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
-   "path": "rows.0.loadgen.rtt.p99_ns",
-   "scale": 1e-06
-  },
-  {
-   "context": "RTT p99 44.04 to 46.14 ms in the 3 engine runs, 3.40 to 7.11 ms above the tunnel's p99",
-   "number": "3.40",
-   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
-   "path": "scored.summary.rows.0.added_p99_ms"
-  },
-  {
-   "context": "RTT p99 44.04 to 46.14 ms in the 3 engine runs, 3.40 to 7.11 ms above the tunnel's p99",
-   "number": "7.11",
-   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
-   "path": "scored.summary.rows.10.added_p99_ms"
-  },
-  {
-   "context": "with the 3 echo runs, which give both ends, 41.94 to 52.43 ms and 3.28 to 12.63 ms",
-   "number": "41.94",
-   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
-   "path": "rows.2.loadgen.rtt.p99_ns",
-   "scale": 1e-06
-  },
-  {
-   "context": "with the 3 echo runs, which give both ends, 41.94 to 52.43 ms and 3.28 to 12.63 ms",
-   "number": "52.43",
-   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
-   "path": "rows.5.loadgen.rtt.p99_ns",
-   "scale": 1e-06
-  },
-  {
-   "context": "with the 3 echo runs, which give both ends, 41.94 to 52.43 ms and 3.28 to 12.63 ms",
-   "number": "3.28",
-   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
-   "path": "scored.summary.rows.2.added_p99_ms"
-  },
-  {
-   "context": "with the 3 echo runs, which give both ends, 41.94 to 52.43 ms and 3.28 to 12.63 ms",
-   "number": "12.63",
-   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
-   "path": "scored.summary.rows.5.added_p99_ms"
-  },
-  {
-   "context": "from 0.19 ms under (an echo run) to 2.09 ms over the concurrent probe in five runs (the engine runs 0.68 to 2.09 ms over)",
-   "number": "0.19",
-   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
-   "path": "scored.rows.2.added_ms.b3_steady",
-   "scale": -1
-  },
-  {
-   "context": "from 0.19 ms under (an echo run) to 2.09 ms over the concurrent probe in five runs (the engine runs 0.68 to 2.09 ms over)",
-   "number": "2.09",
-   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
-   "path": "scored.rows.4.added_ms.b3_steady"
-  },
-  {
-   "context": "from 0.19 ms under (an echo run) to 2.09 ms over the concurrent probe in five runs (the engine runs 0.68 to 2.09 ms over)",
-   "number": "0.68",
-   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
-   "path": "scored.rows.3.added_ms.b3_steady"
-  },
-  {
-   "context": "RTT p99 6.04 to 7.66 ms over the tunnel's own p99 in the 3 engine runs and 4.62 to 6.71 ms in the 3 echo runs, over 5 ms in 5 of 6 runs, all 3 engine runs among them",
-   "number": "6.04",
-   "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
-   "path": "scored.rows.0.added_ms.b1_idle100"
-  },
-  {
-   "context": "RTT p99 6.04 to 7.66 ms over the tunnel's own p99 in the 3 engine runs and 4.62 to 6.71 ms in the 3 echo runs, over 5 ms in 5 of 6 runs, all 3 engine runs among them",
-   "number": "7.66",
-   "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
-   "path": "scored.rows.3.added_ms.b1_idle100"
-  },
-  {
-   "context": "RTT p99 6.04 to 7.66 ms over the tunnel's own p99 in the 3 engine runs and 4.62 to 6.71 ms in the 3 echo runs, over 5 ms in 5 of 6 runs, all 3 engine runs among them",
-   "number": "4.62",
-   "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
-   "path": "scored.rows.1.added_ms.b1_idle100"
-  },
-  {
-   "context": "RTT p99 6.04 to 7.66 ms over the tunnel's own p99 in the 3 engine runs and 4.62 to 6.71 ms in the 3 echo runs, over 5 ms in 5 of 6 runs, all 3 engine runs among them",
-   "number": "6.71",
-   "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
-   "path": "scored.rows.2.added_ms.b1_idle100"
-  },
-  {
    "context": "ticks every 41 ns (24 MHz)",
    "number": "41",
    "file": "bench/results/2026-12-03T044548+0000.json",
@@ -16765,64 +16610,220 @@
    "number": "514",
    "file": "bench/results/itch-t2t-bx-3-20261229.json",
    "path": "attempts.0.scored.sender.aa_and_scored.late_packets_max_pass"
-  }
- ],
- "literal": [
-  {
-   "context": "the first run's RTT p99 is given against a predicted 2 ms, and the scored rerun of 2026-12-25 is",
-   "number": "2",
-   "reason": "claim 3's bound in bench/predictions/2026-12-18-ten-shards.md"
   },
   {
-   "context": "the first run's RTT p99 is given against a predicted 2 ms, and the scored rerun of 2026-12-25 is",
-   "number": "2026",
-   "reason": "date of the scored rerun (bench/predictions/2026-12-25-tenshard-reserve.md, run 51776372289)"
+   "context": "RTT p99 **0.254 to 2.228 ms** on all six scored runners, of three CPU models",
+   "number": "0.254",
+   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+   "path": "runners.0.scored.cells.sleep-engine-25000.change.rtt_ms.p99.0"
   },
   {
-   "context": "(the sleep-paced gRPC client, 2026-12-27)",
-   "number": "2026",
-   "reason": "date of the sleep-paced client's scored run (bench/results/m4-3shard-grpc-sleep-20261227.json)"
+   "context": "RTT p99 **0.254 to 2.228 ms** on all six scored runners, of three CPU models",
+   "number": "2.228",
+   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+   "path": "runners.2.scored.cells.sleep-engine-25000.change.rtt_ms.p99.1"
   },
   {
    "context": "0.254 to 0.328 ms on four Xeon 6975P-C, 0.655 to 2.228 ms on an EPYC 9V45 and 0.754 to 1.016 ms on a Xeon Platinum 8370C; 0.174 to 0.302 of the previous",
-   "number": "6975",
-   "reason": "part of the CPU model name"
+   "number": "0.254",
+   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+   "path": "runners.0.scored.cells.sleep-engine-25000.change.rtt_ms.p99.0"
   },
   {
    "context": "0.254 to 0.328 ms on four Xeon 6975P-C, 0.655 to 2.228 ms on an EPYC 9V45 and 0.754 to 1.016 ms on a Xeon Platinum 8370C; 0.174 to 0.302 of the previous",
-   "number": "8370",
-   "reason": "part of the CPU model name"
+   "number": "0.328",
+   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+   "path": "runners.4.scored.cells.sleep-engine-25000.change.rtt_ms.p99.1"
+  },
+  {
+   "context": "0.254 to 0.328 ms on four Xeon 6975P-C, 0.655 to 2.228 ms on an EPYC 9V45 and 0.754 to 1.016 ms on a Xeon Platinum 8370C; 0.174 to 0.302 of the previous",
+   "number": "0.655",
+   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+   "path": "runners.2.scored.cells.sleep-engine-25000.change.rtt_ms.p99.0"
+  },
+  {
+   "context": "0.254 to 0.328 ms on four Xeon 6975P-C, 0.655 to 2.228 ms on an EPYC 9V45 and 0.754 to 1.016 ms on a Xeon Platinum 8370C; 0.174 to 0.302 of the previous",
+   "number": "2.228",
+   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+   "path": "runners.2.scored.cells.sleep-engine-25000.change.rtt_ms.p99.1"
+  },
+  {
+   "context": "0.254 to 0.328 ms on four Xeon 6975P-C, 0.655 to 2.228 ms on an EPYC 9V45 and 0.754 to 1.016 ms on a Xeon Platinum 8370C; 0.174 to 0.302 of the previous",
+   "number": "0.754",
+   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+   "path": "runners.5.scored.cells.sleep-engine-25000.change.rtt_ms.p99.0"
+  },
+  {
+   "context": "0.254 to 0.328 ms on four Xeon 6975P-C, 0.655 to 2.228 ms on an EPYC 9V45 and 0.754 to 1.016 ms on a Xeon Platinum 8370C; 0.174 to 0.302 of the previous",
+   "number": "1.016",
+   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+   "path": "runners.5.scored.cells.sleep-engine-25000.change.rtt_ms.p99.1"
+  },
+  {
+   "context": "0.254 to 0.328 ms on four Xeon 6975P-C, 0.655 to 2.228 ms on an EPYC 9V45 and 0.754 to 1.016 ms on a Xeon Platinum 8370C; 0.174 to 0.302 of the previous",
+   "number": "0.174",
+   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+   "path": "runners.1.scored.ratios_by_first_arm.base.rtt_p99_25"
+  },
+  {
+   "context": "0.254 to 0.328 ms on four Xeon 6975P-C, 0.655 to 2.228 ms on an EPYC 9V45 and 0.754 to 1.016 ms on a Xeon Platinum 8370C; 0.174 to 0.302 of the previous",
+   "number": "0.302",
+   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+   "path": "runners.5.scored.ratios_by_first_arm.base.rtt_p99_25"
+  },
+  {
+   "context": "**148,787 to 148,795 orders/s** in the 3 engine runs",
+   "number": "148,787",
+   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+   "path": "rows.10.loadgen.achieved_rate"
+  },
+  {
+   "context": "**148,787 to 148,795 orders/s** in the 3 engine runs",
+   "number": "148,795",
+   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+   "path": "rows.0.loadgen.achieved_rate"
+  },
+  {
+   "context": "RTT p50 35.65 ms in each engine run (35.65 to 37.75 ms with the echo runs; an echo run gives the top end)",
+   "number": "35.65",
+   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+   "path": "rows.0.loadgen.rtt.p50_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "RTT p50 35.65 ms in each engine run (35.65 to 37.75 ms with the echo runs; an echo run gives the top end)",
+   "number": "37.75",
+   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+   "path": "rows.8.loadgen.rtt.p50_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms",
+   "number": "36.84",
+   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+   "path": "rows.0.tunnel_before.p50_ms"
+  },
+  {
+   "context": "against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms",
+   "number": "37.18",
+   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+   "path": "rows.8.tunnel_before.p50_ms"
   },
   {
    "context": "RTT p99 44.04 to 46.14 ms in the 3 engine runs, 3.40 to 7.11 ms above the tunnel's p99",
-   "number": "3",
-   "reason": "remote engine rows in the multihost result (rows 0, 7 and 10: one per block)"
+   "number": "44.04",
+   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+   "path": "rows.7.loadgen.rtt.p99_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "RTT p99 44.04 to 46.14 ms in the 3 engine runs, 3.40 to 7.11 ms above the tunnel's p99",
+   "number": "46.14",
+   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+   "path": "rows.0.loadgen.rtt.p99_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "RTT p99 44.04 to 46.14 ms in the 3 engine runs, 3.40 to 7.11 ms above the tunnel's p99",
+   "number": "3.40",
+   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+   "path": "scored.summary.rows.0.added_p99_ms"
+  },
+  {
+   "context": "RTT p99 44.04 to 46.14 ms in the 3 engine runs, 3.40 to 7.11 ms above the tunnel's p99",
+   "number": "7.11",
+   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+   "path": "scored.summary.rows.10.added_p99_ms"
   },
   {
    "context": "with the 3 echo runs, which give both ends, 41.94 to 52.43 ms and 3.28 to 12.63 ms",
-   "number": "3",
-   "reason": "remote echo rows in the multihost result (rows 2, 5 and 8: one per block)"
+   "number": "41.94",
+   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+   "path": "rows.2.loadgen.rtt.p99_ns",
+   "scale": 1e-06
   },
   {
-   "context": "not met in at least 3 of 6 runs, 1 of them an engine run",
-   "number": "1",
-   "reason": "remote engine rows with added_p99_ms over 5: row 10 (7.11 ms); rows 0 and 7 read 3.40 and 3.53"
+   "context": "with the 3 echo runs, which give both ends, 41.94 to 52.43 ms and 3.28 to 12.63 ms",
+   "number": "52.43",
+   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+   "path": "rows.5.loadgen.rtt.p99_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "with the 3 echo runs, which give both ends, 41.94 to 52.43 ms and 3.28 to 12.63 ms",
+   "number": "3.28",
+   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+   "path": "scored.summary.rows.2.added_p99_ms"
+  },
+  {
+   "context": "with the 3 echo runs, which give both ends, 41.94 to 52.43 ms and 3.28 to 12.63 ms",
+   "number": "12.63",
+   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+   "path": "scored.summary.rows.5.added_p99_ms"
+  },
+  {
+   "context": "148,609 to 148,612 orders/s in the engine runs",
+   "number": "148,609",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "scored.rows.3.achieved_rate"
+  },
+  {
+   "context": "148,609 to 148,612 orders/s in the engine runs",
+   "number": "148,612",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "scored.rows.0.achieved_rate"
+  },
+  {
+   "context": "from 0.19 ms under (an echo run) to 2.09 ms over the concurrent probe in five runs (the engine runs 0.68 to 2.09 ms over)",
+   "number": "0.19",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "scored.rows.2.added_ms.b3_steady",
+   "scale": -1
+  },
+  {
+   "context": "from 0.19 ms under (an echo run) to 2.09 ms over the concurrent probe in five runs (the engine runs 0.68 to 2.09 ms over)",
+   "number": "2.09",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "scored.rows.4.added_ms.b3_steady"
+  },
+  {
+   "context": "from 0.19 ms under (an echo run) to 2.09 ms over the concurrent probe in five runs (the engine runs 0.68 to 2.09 ms over)",
+   "number": "0.68",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "scored.rows.3.added_ms.b3_steady"
+  },
+  {
+   "context": "149,020 orders/s in each engine run (149,014",
+   "number": "149,020",
+   "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+   "path": "scored.rows.0.achieved_rate"
   },
   {
    "context": "RTT p99 6.04 to 7.66 ms over the tunnel's own p99 in the 3 engine runs and 4.62 to 6.71 ms in the 3 echo runs, over 5 ms in 5 of 6 runs, all 3 engine runs among them",
-   "number": "3",
-   "reason": "the 3 scored engine rows and the 3 scored echo rows (3 blocks x engine and echo); all 3 engine rows' b1_idle100 is over 5 (6.04, 7.66, 6.38)"
+   "number": "6.04",
+   "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+   "path": "scored.rows.0.added_ms.b1_idle100"
   },
   {
    "context": "RTT p99 6.04 to 7.66 ms over the tunnel's own p99 in the 3 engine runs and 4.62 to 6.71 ms in the 3 echo runs, over 5 ms in 5 of 6 runs, all 3 engine runs among them",
-   "number": "5",
-   "reason": "the README target and claim 2's bound (bench/predictions/2026-12-25-multihost-connect-first.md), and the count of the 6 scored rows with scored.rows.*.added_ms.b1_idle100 over it in bench/results/multihost-connect-gha-51816551771-20261225.json: all but block 0 echo"
+   "number": "7.66",
+   "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+   "path": "scored.rows.3.added_ms.b1_idle100"
   },
   {
    "context": "RTT p99 6.04 to 7.66 ms over the tunnel's own p99 in the 3 engine runs and 4.62 to 6.71 ms in the 3 echo runs, over 5 ms in 5 of 6 runs, all 3 engine runs among them",
-   "number": "6",
-   "reason": "the 6 scored rows (3 blocks x engine and echo)"
+   "number": "4.62",
+   "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+   "path": "scored.rows.1.added_ms.b1_idle100"
   },
+  {
+   "context": "RTT p99 6.04 to 7.66 ms over the tunnel's own p99 in the 3 engine runs and 4.62 to 6.71 ms in the 3 echo runs, over 5 ms in 5 of 6 runs, all 3 engine runs among them",
+   "number": "6.71",
+   "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+   "path": "scored.rows.2.added_ms.b1_idle100"
+  }
+ ],
+ "literal": [
   {
    "context": "Without matching (the echo server) 2 of its 3",
    "number": "2",
@@ -19433,16 +19434,6 @@
    "reason": "CPU model name (shard_machine.cpu_model in the multihost result)"
   },
   {
-   "context": "in all 6 cross-host runs, 0 errors",
-   "number": "6",
-   "reason": "remote rows in the multihost result (3 blocks x engine/echo)"
-  },
-  {
-   "context": "in all 6 cross-host runs, 0 errors",
-   "number": "0",
-   "reason": "loadgen errors in every remote row; claim 1 of the multihost scorer checks it"
-  },
-  {
    "context": "the predicted at most 5 ms was not met in at least 3 of 6 runs",
    "number": "5",
    "reason": "claim 4's bound in bench/predictions/2026-12-17-multihost-cell.md"
@@ -20662,11 +20653,6 @@
    "reason": "part of the CPU model name"
   },
   {
-   "context": "orders/s, 0 errors, every shard log replayed identically;",
-   "number": "0",
-   "reason": "every row's loadgen.errors is 0 in bench/results/multihost-trace-gha-51688010696-20261224.json (claim 1 requires it)"
-  },
-  {
    "context": "orders/s in all 6 rows, 0 errors",
    "number": "6",
    "reason": "remote rows in the multihost trace result (3 blocks x engine and echo)"
@@ -21220,11 +21206,6 @@
   "context": "Third run on 2026-12-25, with all connections",
   "number": "2026",
   "reason": "date of the run (its prediction and result names)"
- },
- {
-  "context": "149,020 orders/s, 0 errors",
-  "number": "0",
-  "reason": "rows.*.loadgen.errors is 0 in all 6 rows of bench/results/multihost-connect-gha-51816551771-20261225.json (claim 1 requires it); pinned by a test"
  },
  {
   "context": "against at most 50 ms",
@@ -22530,6 +22511,76 @@
    "context": "at the scheduled rate (20 µs spacing, plus the short catch-up bursts of stalls up to 1 ms)",
    "number": "1",
    "reason": "stalls up to 1 ms send their backlog; longer ones re-anchor (50 gaps of 20 us)"
+  },
+  {
+   "context": "the first run's RTT p99 is given against a predicted 2 ms, and the scored rerun of 2026-12-25 is",
+   "number": "2",
+   "reason": "claim 3's bound in bench/predictions/2026-12-18-ten-shards.md"
+  },
+  {
+   "context": "the first run's RTT p99 is given against a predicted 2 ms, and the scored rerun of 2026-12-25 is",
+   "number": "2026",
+   "reason": "date of the scored rerun (bench/predictions/2026-12-25-tenshard-reserve.md, run 51776372289)"
+  },
+  {
+   "context": "(the sleep-paced gRPC client, 2026-12-27)",
+   "number": "2026",
+   "reason": "date of the sleep-paced client's scored run (bench/results/m4-3shard-grpc-sleep-20261227.json)"
+  },
+  {
+   "context": "0.254 to 0.328 ms on four Xeon 6975P-C, 0.655 to 2.228 ms on an EPYC 9V45 and 0.754 to 1.016 ms on a Xeon Platinum 8370C; 0.174 to 0.302 of the previous",
+   "number": "6975",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "0.254 to 0.328 ms on four Xeon 6975P-C, 0.655 to 2.228 ms on an EPYC 9V45 and 0.754 to 1.016 ms on a Xeon Platinum 8370C; 0.174 to 0.302 of the previous",
+   "number": "8370",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "**148,787 to 148,795 orders/s** in the 3 engine runs",
+   "number": "3",
+   "reason": "remote engine rows in the multihost result (rows 0, 7 and 10: one per block)"
+  },
+  {
+   "context": "orders/s in all 6 cross-host runs; an echo run",
+   "number": "6",
+   "reason": "remote rows in the multihost result (3 blocks x engine/echo)"
+  },
+  {
+   "context": "RTT p99 44.04 to 46.14 ms in the 3 engine runs, 3.40 to 7.11 ms above the tunnel's p99",
+   "number": "3",
+   "reason": "remote engine rows in the multihost result (rows 0, 7 and 10: one per block)"
+  },
+  {
+   "context": "with the 3 echo runs, which give both ends, 41.94 to 52.43 ms and 3.28 to 12.63 ms",
+   "number": "3",
+   "reason": "remote echo rows in the multihost result (rows 2, 5 and 8: one per block)"
+  },
+  {
+   "context": "not met in at least 3 of 6 runs, 1 of them an engine run",
+   "number": "1",
+   "reason": "remote engine rows with added_p99_ms over 5: row 10 (7.11 ms); rows 0 and 7 read 3.40 and 3.53"
+  },
+  {
+   "context": "RTT p99 6.04 to 7.66 ms over the tunnel's own p99 in the 3 engine runs and 4.62 to 6.71 ms in the 3 echo runs, over 5 ms in 5 of 6 runs, all 3 engine runs among them",
+   "number": "3",
+   "reason": "the 3 scored engine rows and the 3 scored echo rows (3 blocks x engine and echo); all 3 engine rows' b1_idle100 is over 5 (6.04, 7.66, 6.38)"
+  },
+  {
+   "context": "RTT p99 6.04 to 7.66 ms over the tunnel's own p99 in the 3 engine runs and 4.62 to 6.71 ms in the 3 echo runs, over 5 ms in 5 of 6 runs, all 3 engine runs among them",
+   "number": "5",
+   "reason": "the README target and claim 2's bound (bench/predictions/2026-12-25-multihost-connect-first.md), and the count of the 6 scored rows with scored.rows.*.added_ms.b1_idle100 over it in bench/results/multihost-connect-gha-51816551771-20261225.json: all but block 0 echo"
+  },
+  {
+   "context": "RTT p99 6.04 to 7.66 ms over the tunnel's own p99 in the 3 engine runs and 4.62 to 6.71 ms in the 3 echo runs, over 5 ms in 5 of 6 runs, all 3 engine runs among them",
+   "number": "6",
+   "reason": "the 6 scored rows (3 blocks x engine and echo)"
+  },
+  {
+   "context": "an echo run gives the low end), 0 errors",
+   "number": "0",
+   "reason": "loadgen errors in every row of each cross-host run (12-17 rows.*.loadgen.errors, 12-24 rows.*.loadgen.errors, 12-25 scored rows); claim 1 of each multihost scorer requires 0"
   }
  ],
  "cross_machine": [
