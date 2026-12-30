@@ -783,6 +783,7 @@ class Driver:
             "total": R.TOOL_TOTAL,
             "conns": R.TOOL_CONNS,
             "clients": R.TOOL_CLIENTS,
+            "key_space": R.TOOL_TOTAL,
         }
         root = self.fresh_root()
         c = self.cluster(R.ETCD, root)
@@ -796,7 +797,11 @@ class Driver:
                 str(R.VALUE_BYTES),
                 "--total",
                 str(R.TOOL_TOTAL),
+                # The tool's default key space is 1: every put would overwrite one key.
+                # Arm E writes a new key per request, so the tool does too.
                 "--sequential-keys",
+                "--key-space-size",
+                str(R.TOOL_TOTAL),
             ]
             r = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
             m = re.search(r"Requests/sec:\s*([0-9.]+)", r.stdout)
@@ -979,9 +984,11 @@ class Driver:
         return ok
 
     def stage_fill(self) -> bool:
-        return all(
-            [self.fill(R.OURS_BINARY).get("ok") is True, self.fill(R.ETCD).get("ok") is True]
-        )
+        """Our side only: New-only flow means our books and logs only grow for the length of a
+        rung, so the longest rung at the top rate must fit in memory. etcd is not filled: whether
+        it finishes this many writes inside the phase is a statement about its speed, which no
+        run before the prediction may make."""
+        return self.fill(R.OURS_BINARY).get("ok") is True
 
     def stage_job(self) -> bool:
         """The job: each system's durability check, six blocks in a mirror with etcd's own

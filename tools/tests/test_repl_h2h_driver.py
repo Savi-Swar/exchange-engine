@@ -339,6 +339,7 @@ class Sim:
         per_s = self.tool_per_s[pair] if isinstance(self.tool_per_s, dict) else self.tool_per_s
         rec = {"kind": "tool", "pair": pair, "requests_per_s": per_s, "ok": True}
         rec |= {"total": R.TOOL_TOTAL, "conns": R.TOOL_CONNS, "clients": R.TOOL_CLIENTS}
+        rec |= {"key_space": R.TOOL_TOTAL}
         return self.d.emit(rec)
 
     def serial(self, system, durable):

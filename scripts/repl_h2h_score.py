@@ -240,11 +240,8 @@ def void_reason(job: dict, dispatch: int, commit: str) -> str | None:
         v = r.get("requests_per_s")
         if "error" in r or r.get("ok") is not True or not (isinstance(v, (int, float)) and v > 0):
             return "etcd's own tool did not run in each half"
-        if (r.get("total"), r.get("conns"), r.get("clients")) != (
-            R.TOOL_TOTAL,
-            R.TOOL_CONNS,
-            R.TOOL_CLIENTS,
-        ):
+        plan = (r.get("total"), r.get("conns"), r.get("clients"), r.get("key_space"))
+        if plan != (R.TOOL_TOTAL, R.TOOL_CONNS, R.TOOL_CLIENTS, R.TOOL_TOTAL):
             return "etcd's own tool not run as the plan says"
     # Every block is the ladder the rule produces from its own attempts.
     blocks = blocks_of(raw)

@@ -332,8 +332,9 @@ def test_durability_and_tool_void_rules(good):
     for change in ({"requests_per_s": 0}, {"requests_per_s": None}, {"ok": False}, {"error": "x"}):
         bad = edited(g, lambda x, c=change: first(x, tool).update(c))
         assert void_of(bad) == "etcd's own tool did not run in each half"
-    bad = edited(g, lambda x: first(x, tool).update(clients=10))
-    assert void_of(bad) == "etcd's own tool not run as the plan says"
+    for change in ({"clients": 10}, {"key_space": 1}, {"total": 100_000}):
+        bad = edited(g, lambda x, c=change: first(x, tool).update(c))
+        assert void_of(bad) == "etcd's own tool not run as the plan says"
 
 
 def test_procedure_void_rules(good):

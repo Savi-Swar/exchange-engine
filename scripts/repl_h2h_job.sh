@@ -7,7 +7,8 @@
 #       check with its two negative controls, the hand-written PutRequest against the real
 #       server, and one short rung per arm. No timing figure.
 #   offload -L -t 90 Savi-Swar/exchange-engine <SHA> bash scripts/repl_h2h_job.sh --stage fill
-#       the memory check: the longest rung's writes at the top rate, closed loop. Booleans.
+#       the memory check, our side only: the longest rung's writes at the top rate, closed
+#       loop, in a phase of fixed length. Booleans.
 #   offload -L -t 150 Savi-Swar/exchange-engine <SHA> bash scripts/repl_h2h_job.sh --stage blind
 #       the scored job's whole path at the lowest rate, steered by a made-up capacity. Booleans.
 #   offload -L -t 150 Savi-Swar/exchange-engine <SHA> bash scripts/repl_h2h_job.sh --stage scored --dispatch N
