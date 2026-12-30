@@ -1,6 +1,6 @@
 {
  "_doc": "Every number in README.md prose and in site.py page text. 'measured' must match the JSON value at 'path'; 'computed' must match its compute over committed files; 'quoted' must be in its committed file; 'literal' and 'site_literal' are not measurements and say why, and each literal has a kind (unsourced: no committed source yet, counted against unsourced_literal_ceiling). Checked by `uv run readme-check` in CI.",
- "unsourced_literal_ceiling": 230,
+ "unsourced_literal_ceiling": 221,
  "measured": [
   {
    "context": "ticks every 41 ns (24 MHz)",
@@ -7802,7 +7802,7 @@
    "path": "offered_rates.3"
   },
   {
-   "context": "Server CPU per delivered update at 1,000 subscribers fell 2.9",
+   "context": "Server CPU per delivered update at 1,000 subscribers fell 2.8",
    "number": "1,000",
    "file": "bench/results/mdfanout-gha-48473394482-20261210T043839Z.json",
    "path": "summary.5.subscribers"
@@ -20294,40 +20294,10 @@
    "kind": "config"
   },
   {
-   "context": "fell 2.9 to 4.7 times at 10",
-   "number": "2.9",
-   "reason": "smallest base/change ratio of runs[].cpu.server_cores x drive_s / deliveries at 1,000 subscribers, 10 and 100 orders/s, paired by repeat, in bench/results/mdfanout-gha-48473394482-20261210T043839Z.json (2.86 at 100 orders/s, repeat 0); derived",
-   "kind": "unsourced"
-  },
-  {
-   "context": "fell 2.9 to 4.7 times at 10",
-   "number": "4.7",
-   "reason": "largest of the same paired ratios (4.70 at 10 orders/s, repeat 2); derived",
-   "kind": "unsourced"
-  },
-  {
    "context": "short of the 4 times predicted",
    "number": "4",
    "reason": "prediction 1 of bench/predictions/2026-12-10-md-fanout-callback.md, not a measurement",
    "kind": "target"
-  },
-  {
-   "context": "by up to 3.1 times in one repeat",
-   "number": "3.1",
-   "reason": "largest change/base ratio of runs[].latency_us.p99 for 1 subscriber, paired by repeat (3.07 at 300 orders/s, repeat 2) in bench/results/mdfanout-gha-48473394482-20261210T043839Z.json; derived",
-   "kind": "unsourced"
-  },
-  {
-   "context": "rose by 8 to 48% from",
-   "number": "8",
-   "reason": "smallest rise of 1-subscriber server CPU per delivery, change over base, paired by repeat, at 100, 300 and 1,000 orders/s (8% at 100 orders/s, repeat 2) in bench/results/mdfanout-gha-48473394482-20261210T043839Z.json; derived",
-   "kind": "unsourced"
-  },
-  {
-   "context": "rose by 8 to 48% from",
-   "number": "48",
-   "reason": "largest of the same rises (48% at 300 orders/s, repeat 2); derived",
-   "kind": "unsourced"
   },
   {
    "context": "its 500 streams",
@@ -20348,34 +20318,10 @@
    "kind": "config"
   },
   {
-   "context": "server CPU per delivery fell 2 to 8%",
-   "number": "2",
-   "reason": "smallest of the paired-repeat drops in 1-subscriber server CPU per delivery (runs[].cpu.server_cores x drive_s / deliveries) at 1,000 orders/s in bench/results/mdfanout-gha-48492233500-20261210T070326Z.json (2.1%, repeat 1); derived",
-   "kind": "unsourced"
-  },
-  {
-   "context": "server CPU per delivery fell 2 to 8%",
-   "number": "8",
-   "reason": "largest of the same drops (8.3%, repeat 2); derived",
-   "kind": "unsourced"
-  },
-  {
    "context": "not the 15% predicted",
    "number": "15",
    "reason": "prediction 1 of bench/predictions/2026-12-10-md-fanout-encode-once.md, not a measurement",
    "kind": "target"
-  },
-  {
-   "context": "subscribers is 6.5 to 7.0 µs per delivery",
-   "number": "6.5",
-   "reason": "marginal client CPU per delivery, repeat 2: 6.51 us (client_cpu_s difference over deliveries difference between the base and subs100 runs of the same repeat in bench/results/mdtrace-gha-48491078010-20261210.json); derived",
-   "kind": "unsourced"
-  },
-  {
-   "context": "subscribers is 6.5 to 7.0 µs per delivery",
-   "number": "7.0",
-   "reason": "marginal client CPU per delivery, repeat 1: 6.96 us (client_cpu_s difference over deliveries difference between the base and subs100 runs of the same repeat in bench/results/mdtrace-gha-48491078010-20261210.json); derived",
-   "kind": "unsourced"
   },
   {
    "context": "between 100 and 1,000 subscribers is 6.5",
@@ -30288,6 +30234,746 @@
   },
   "favourable": "low",
   "scale": 1e-06
+ },
+ {
+  "context": "fell 2.8 to 4.7 times at 10",
+  "number": "2.8",
+  "compute": {
+   "op": "min",
+   "args": [
+    {
+     "file": "bench/results/mdfanout-gha-48473394482-20261210T043839Z.json",
+     "path": "runs"
+    }
+   ],
+   "where": [
+    [
+     "subscribers",
+     "==",
+     1000
+    ],
+    [
+     "offered_rate",
+     "<=",
+     100
+    ]
+   ],
+   "pair": {
+    "by": [
+     "subscribers",
+     "offered_rate",
+     "repeat"
+    ],
+    "side": "variant",
+    "sides": [
+     "base",
+     "change"
+    ]
+   },
+   "each": {
+    "op": "div",
+    "args": [
+     {
+      "op": "div",
+      "args": [
+       {
+        "op": "mul",
+        "args": [
+         {
+          "field": "cpu.server_cores",
+          "side": "base"
+         },
+         {
+          "field": "drive_s",
+          "side": "base"
+         }
+        ]
+       },
+       {
+        "field": "deliveries",
+        "side": "base"
+       }
+      ]
+     },
+     {
+      "op": "div",
+      "args": [
+       {
+        "op": "mul",
+        "args": [
+         {
+          "field": "cpu.server_cores",
+          "side": "change"
+         },
+         {
+          "field": "drive_s",
+          "side": "change"
+         }
+        ]
+       },
+       {
+        "field": "deliveries",
+        "side": "change"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "favourable": "high"
+ },
+ {
+  "context": "fell 2.8 to 4.7 times at 10",
+  "number": "4.7",
+  "compute": {
+   "op": "max",
+   "args": [
+    {
+     "file": "bench/results/mdfanout-gha-48473394482-20261210T043839Z.json",
+     "path": "runs"
+    }
+   ],
+   "where": [
+    [
+     "subscribers",
+     "==",
+     1000
+    ],
+    [
+     "offered_rate",
+     "<=",
+     100
+    ]
+   ],
+   "pair": {
+    "by": [
+     "subscribers",
+     "offered_rate",
+     "repeat"
+    ],
+    "side": "variant",
+    "sides": [
+     "base",
+     "change"
+    ]
+   },
+   "each": {
+    "op": "div",
+    "args": [
+     {
+      "op": "div",
+      "args": [
+       {
+        "op": "mul",
+        "args": [
+         {
+          "field": "cpu.server_cores",
+          "side": "base"
+         },
+         {
+          "field": "drive_s",
+          "side": "base"
+         }
+        ]
+       },
+       {
+        "field": "deliveries",
+        "side": "base"
+       }
+      ]
+     },
+     {
+      "op": "div",
+      "args": [
+       {
+        "op": "mul",
+        "args": [
+         {
+          "field": "cpu.server_cores",
+          "side": "change"
+         },
+         {
+          "field": "drive_s",
+          "side": "change"
+         }
+        ]
+       },
+       {
+        "field": "deliveries",
+        "side": "change"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "favourable": "high"
+ },
+ {
+  "context": "by up to 3.1 times in one repeat",
+  "number": "3.1",
+  "compute": {
+   "op": "max",
+   "args": [
+    {
+     "file": "bench/results/mdfanout-gha-48473394482-20261210T043839Z.json",
+     "path": "runs"
+    }
+   ],
+   "where": [
+    [
+     "subscribers",
+     "==",
+     1
+    ]
+   ],
+   "pair": {
+    "by": [
+     "subscribers",
+     "offered_rate",
+     "repeat"
+    ],
+    "side": "variant",
+    "sides": [
+     "base",
+     "change"
+    ]
+   },
+   "each": {
+    "op": "div",
+    "args": [
+     {
+      "field": "latency_us.p99",
+      "side": "change"
+     },
+     {
+      "field": "latency_us.p99",
+      "side": "base"
+     }
+    ]
+   }
+  },
+  "favourable": "low"
+ },
+ {
+  "context": "rose by 8 to 48% from",
+  "number": "8",
+  "compute": {
+   "op": "min",
+   "args": [
+    {
+     "file": "bench/results/mdfanout-gha-48473394482-20261210T043839Z.json",
+     "path": "runs"
+    }
+   ],
+   "where": [
+    [
+     "subscribers",
+     "==",
+     1
+    ],
+    [
+     "offered_rate",
+     ">=",
+     100
+    ]
+   ],
+   "pair": {
+    "by": [
+     "subscribers",
+     "offered_rate",
+     "repeat"
+    ],
+    "side": "variant",
+    "sides": [
+     "base",
+     "change"
+    ]
+   },
+   "each": {
+    "op": "sub",
+    "args": [
+     {
+      "op": "div",
+      "args": [
+       {
+        "op": "div",
+        "args": [
+         {
+          "op": "mul",
+          "args": [
+           {
+            "field": "cpu.server_cores",
+            "side": "change"
+           },
+           {
+            "field": "drive_s",
+            "side": "change"
+           }
+          ]
+         },
+         {
+          "field": "deliveries",
+          "side": "change"
+         }
+        ]
+       },
+       {
+        "op": "div",
+        "args": [
+         {
+          "op": "mul",
+          "args": [
+           {
+            "field": "cpu.server_cores",
+            "side": "base"
+           },
+           {
+            "field": "drive_s",
+            "side": "base"
+           }
+          ]
+         },
+         {
+          "field": "deliveries",
+          "side": "base"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "const": 1
+     }
+    ]
+   }
+  },
+  "favourable": "low",
+  "scale": 100
+ },
+ {
+  "context": "rose by 8 to 48% from",
+  "number": "48",
+  "compute": {
+   "op": "max",
+   "args": [
+    {
+     "file": "bench/results/mdfanout-gha-48473394482-20261210T043839Z.json",
+     "path": "runs"
+    }
+   ],
+   "where": [
+    [
+     "subscribers",
+     "==",
+     1
+    ],
+    [
+     "offered_rate",
+     ">=",
+     100
+    ]
+   ],
+   "pair": {
+    "by": [
+     "subscribers",
+     "offered_rate",
+     "repeat"
+    ],
+    "side": "variant",
+    "sides": [
+     "base",
+     "change"
+    ]
+   },
+   "each": {
+    "op": "sub",
+    "args": [
+     {
+      "op": "div",
+      "args": [
+       {
+        "op": "div",
+        "args": [
+         {
+          "op": "mul",
+          "args": [
+           {
+            "field": "cpu.server_cores",
+            "side": "change"
+           },
+           {
+            "field": "drive_s",
+            "side": "change"
+           }
+          ]
+         },
+         {
+          "field": "deliveries",
+          "side": "change"
+         }
+        ]
+       },
+       {
+        "op": "div",
+        "args": [
+         {
+          "op": "mul",
+          "args": [
+           {
+            "field": "cpu.server_cores",
+            "side": "base"
+           },
+           {
+            "field": "drive_s",
+            "side": "base"
+           }
+          ]
+         },
+         {
+          "field": "deliveries",
+          "side": "base"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "const": 1
+     }
+    ]
+   }
+  },
+  "favourable": "low",
+  "scale": 100
+ },
+ {
+  "context": "server CPU per delivery fell 2 to 8%",
+  "number": "2",
+  "compute": {
+   "op": "min",
+   "args": [
+    {
+     "file": "bench/results/mdfanout-gha-48492233500-20261210T070326Z.json",
+     "path": "runs"
+    }
+   ],
+   "where": [
+    [
+     "subscribers",
+     "==",
+     1
+    ],
+    [
+     "offered_rate",
+     "==",
+     1000
+    ]
+   ],
+   "pair": {
+    "by": [
+     "subscribers",
+     "offered_rate",
+     "repeat"
+    ],
+    "side": "variant",
+    "sides": [
+     "base",
+     "change"
+    ]
+   },
+   "each": {
+    "op": "sub",
+    "args": [
+     {
+      "const": 1
+     },
+     {
+      "op": "div",
+      "args": [
+       {
+        "op": "div",
+        "args": [
+         {
+          "op": "mul",
+          "args": [
+           {
+            "field": "cpu.server_cores",
+            "side": "change"
+           },
+           {
+            "field": "drive_s",
+            "side": "change"
+           }
+          ]
+         },
+         {
+          "field": "deliveries",
+          "side": "change"
+         }
+        ]
+       },
+       {
+        "op": "div",
+        "args": [
+         {
+          "op": "mul",
+          "args": [
+           {
+            "field": "cpu.server_cores",
+            "side": "base"
+           },
+           {
+            "field": "drive_s",
+            "side": "base"
+           }
+          ]
+         },
+         {
+          "field": "deliveries",
+          "side": "base"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "favourable": "high",
+  "scale": 100
+ },
+ {
+  "context": "server CPU per delivery fell 2 to 8%",
+  "number": "8",
+  "compute": {
+   "op": "max",
+   "args": [
+    {
+     "file": "bench/results/mdfanout-gha-48492233500-20261210T070326Z.json",
+     "path": "runs"
+    }
+   ],
+   "where": [
+    [
+     "subscribers",
+     "==",
+     1
+    ],
+    [
+     "offered_rate",
+     "==",
+     1000
+    ]
+   ],
+   "pair": {
+    "by": [
+     "subscribers",
+     "offered_rate",
+     "repeat"
+    ],
+    "side": "variant",
+    "sides": [
+     "base",
+     "change"
+    ]
+   },
+   "each": {
+    "op": "sub",
+    "args": [
+     {
+      "const": 1
+     },
+     {
+      "op": "div",
+      "args": [
+       {
+        "op": "div",
+        "args": [
+         {
+          "op": "mul",
+          "args": [
+           {
+            "field": "cpu.server_cores",
+            "side": "change"
+           },
+           {
+            "field": "drive_s",
+            "side": "change"
+           }
+          ]
+         },
+         {
+          "field": "deliveries",
+          "side": "change"
+         }
+        ]
+       },
+       {
+        "op": "div",
+        "args": [
+         {
+          "op": "mul",
+          "args": [
+           {
+            "field": "cpu.server_cores",
+            "side": "base"
+           },
+           {
+            "field": "drive_s",
+            "side": "base"
+           }
+          ]
+         },
+         {
+          "field": "deliveries",
+          "side": "base"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "favourable": "high",
+  "scale": 100
+ },
+ {
+  "context": "subscribers is 6.5 to 6.9 µs per delivery",
+  "number": "6.5",
+  "compute": {
+   "op": "min",
+   "args": [
+    {
+     "file": "bench/results/mdtrace-gha-48491078010-20261210.json",
+     "path": "runs"
+    }
+   ],
+   "where": [
+    [
+     "config",
+     "!=",
+     "pinned"
+    ],
+    [
+     "config",
+     "!=",
+     "senders4"
+    ]
+   ],
+   "pair": {
+    "by": [
+     "repeat"
+    ],
+    "side": "config",
+    "sides": [
+     "base",
+     "subs100"
+    ]
+   },
+   "each": {
+    "op": "div",
+    "args": [
+     {
+      "op": "sub",
+      "args": [
+       {
+        "field": "fanout.client_cpu_s",
+        "side": "base"
+       },
+       {
+        "field": "fanout.client_cpu_s",
+        "side": "subs100"
+       }
+      ]
+     },
+     {
+      "op": "sub",
+      "args": [
+       {
+        "field": "fanout.deliveries",
+        "side": "base"
+       },
+       {
+        "field": "fanout.deliveries",
+        "side": "subs100"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "favourable": "high",
+  "scale": 1000000.0
+ },
+ {
+  "context": "subscribers is 6.5 to 6.9 µs per delivery",
+  "number": "6.9",
+  "compute": {
+   "op": "max",
+   "args": [
+    {
+     "file": "bench/results/mdtrace-gha-48491078010-20261210.json",
+     "path": "runs"
+    }
+   ],
+   "where": [
+    [
+     "config",
+     "!=",
+     "pinned"
+    ],
+    [
+     "config",
+     "!=",
+     "senders4"
+    ]
+   ],
+   "pair": {
+    "by": [
+     "repeat"
+    ],
+    "side": "config",
+    "sides": [
+     "base",
+     "subs100"
+    ]
+   },
+   "each": {
+    "op": "div",
+    "args": [
+     {
+      "op": "sub",
+      "args": [
+       {
+        "field": "fanout.client_cpu_s",
+        "side": "base"
+       },
+       {
+        "field": "fanout.client_cpu_s",
+        "side": "subs100"
+       }
+      ]
+     },
+     {
+      "op": "sub",
+      "args": [
+       {
+        "field": "fanout.deliveries",
+        "side": "base"
+       },
+       {
+        "field": "fanout.deliveries",
+        "side": "subs100"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "favourable": "high",
+  "scale": 1000000.0
  }
  ],
  "quoted": [
