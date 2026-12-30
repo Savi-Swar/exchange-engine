@@ -41,6 +41,7 @@ from __future__ import annotations
 import argparse
 import ast
 import contextlib
+import fnmatch
 import json
 import re
 import statistics
@@ -355,6 +356,11 @@ EDGES = {  # a histogram percentile (the bucket's lower edge, ns) to either edge
 }
 
 
+class EdgeRead(tuple):
+    """A (file, path) read that a lower_edge / upper_edge operator turned into a bucket
+    edge, so the figure is printed from the instrument's edge, not its reported value."""
+
+
 def _pairs(kept: list, spec: dict) -> list:
     """Group items into pairs: the same list and the same `by` fields, one item per side
     (the value of field `side`, one of `sides`). Each pair becomes one item, a dict from
@@ -472,7 +478,7 @@ def evaluate(
     if op in EDGES:
         if len(vals) != 1 or isinstance(vals[0], Items):
             raise ValueError(f"{op} needs one scalar arg")
-        return EDGES[op](vals[0]), reads
+        return EDGES[op](vals[0]), [EdgeRead(r) for r in reads]
     if op in ARITHMETIC:
         if any(isinstance(v, Items) for v in vals) or not vals:
             raise ValueError(f"{op} needs scalar args")
@@ -872,6 +878,140 @@ def check_machines(text: str, manifest: dict, repo: Path) -> list[str]:
     return errs
 
 
+PERCENTILE = re.compile(r"(?:^|[._])p(?:50|90|99|999|9999)(?:[._]|$)|_p(?:50|90|99|999)(?:_|$)")
+NS_PERCENTILE = re.compile(r"(?:^|[._])p(?:50|90|99|999|9999)_ns$")
+INSTRUMENTS = ("histogram", "histogram-ticks", "exact", "unknown")
+RESOLUTION = "are histogram bucket lower edges, up to 6.25% below the true value"
+RESOLUTION_MAYBE = "may be histogram bucket lower edges, up to 6.25% below the true value"
+
+
+def instrument_of(decls: list, f: str, p: str) -> dict | None:
+    """The first `instruments` declaration whose file globs match `f` and whose field
+    globs (default every field) match the concrete path `p`."""
+    for d in decls:
+        if any(fnmatch.fnmatchcase(f, g) for g in d.get("files", [])) and any(
+            fnmatch.fnmatchcase(p, g) for g in d.get("fields", ["*"])
+        ):
+            return d
+    return None
+
+
+def _ns_leaves(x, path: str = ""):
+    if isinstance(x, dict):
+        for k, v in x.items():
+            yield from _ns_leaves(v, f"{path}.{k}" if path else str(k))
+    elif isinstance(x, list):
+        for i, v in enumerate(x):
+            yield from _ns_leaves(v, f"{path}.{i}")
+    elif isinstance(x, int | float) and not isinstance(x, bool):
+        last = path.rsplit(".", 1)[-1]
+        parent = path.rsplit(".", 2)[-2] if path.count(".") else ""
+        if NS_PERCENTILE.search(last) or (parent.endswith("_ns") and re.fullmatch(r"p\d+", last)):
+            yield path, x
+
+
+def sections(text: str) -> list[str]:
+    """README sections: the text from one heading (## to ####) to the next, prose-normalised."""
+    parts = re.split(r"\n(?=#{2,4} )", text)
+    return [prose(p) for p in parts]
+
+
+def check_instruments(text: str, manifest: dict, repo: Path) -> list[str]:
+    """Percentile figures and the instrument that made them. Every percentile field a
+    figure reads needs an `instruments` declaration naming its instrument and citing the
+    producing code (each cited text must be in its file). A file declared histogram is
+    checked: every ns percentile in it is a bucket lower edge, as LatencyHistogram
+    reports. A figure on a histogram (or histogram-ticks) field must be printed from the
+    bucket's edge (a lower_edge / upper_edge operator on that read) or stand in a README
+    section that states the resolution ("... are histogram bucket lower edges, up to
+    6.25% below the true value"); on an unknown field, the section says they "may be"."""
+    errs: list[str] = []
+    decls = manifest.get("instruments", [])
+    for d in decls:
+        name = f"instruments {d.get('files')} {d.get('fields', ['*'])}"
+        kind = d.get("instrument")
+        if kind not in INSTRUMENTS:
+            errs.append(f"{name}: instrument {kind!r} is not one of {', '.join(INSTRUMENTS)}")
+            continue
+        if not d.get("chain"):
+            errs.append(f"{name}: needs a 'chain' (what computes the value, what copies it)")
+        cites = d.get("producer") or []
+        if kind != "unknown" and not cites:
+            errs.append(f"{name}: a {kind} declaration needs a 'producer' citation")
+        for c in cites:
+            src = repo / c.get("file", "")
+            if not c.get("file") or not src.is_file():
+                errs.append(f"{name}: producer file {c.get('file')!r} does not exist")
+            elif not c.get("text") or c["text"] not in src.read_text():
+                errs.append(f"{name}: producer text {c.get('text')!r} is not in {c['file']}")
+        if kind.startswith("histogram") and not any(
+            ".percentile(" in c.get("text", "") for c in cites
+        ):
+            errs.append(
+                f"{name}: a {kind} declaration must cite a LatencyHistogram percentile() call"
+            )
+    cache: dict = {}
+    checked: set[str] = set()
+    for d in decls:
+        if d.get("instrument") != "histogram" or d.get("derived"):
+            continue
+        for g in d.get("files", []):
+            for path in sorted(repo.glob(g)):
+                f = str(path.relative_to(repo))
+                if f in checked:
+                    continue
+                checked.add(f)
+                if f not in cache:
+                    cache[f] = load(path)
+                for p, v in _ns_leaves(cache[f]):
+                    own = instrument_of(decls, f, p)
+                    if own is d and not (v == int(v) and v >= 0 and _is_edge(int(v))):
+                        errs.append(
+                            f"{f}:{p} = {v} is declared histogram but is not a bucket lower edge"
+                        )
+    secs = sections(text)
+    for e in manifest.get("measured", []) + manifest.get("computed", []):
+        reads = [r for r in entry_reads(e, repo, cache) if PERCENTILE.search(r[1])]
+        if not reads:
+            continue
+        need = set()
+        for r in reads:
+            d = instrument_of(decls, r[0], r[1])
+            if d is None:
+                errs.append(
+                    f"{e['number']!r} in {e['context']!r}: percentile {r[0]}:{r[1]} "
+                    "has no instruments declaration"
+                )
+            elif d["instrument"] in ("histogram", "histogram-ticks") and not isinstance(
+                r, EdgeRead
+            ):
+                need.add(RESOLUTION)
+            elif d["instrument"] == "unknown" and not isinstance(r, EdgeRead):
+                need.add(RESOLUTION_MAYBE)
+        if not need:
+            continue
+        ctx = prose(e["context"])
+        home = [s for s in secs if ctx in s]
+        if not home:
+            continue  # check_numbers reports a context that is not in the README
+        if RESOLUTION_MAYBE in need:
+            ok = all(RESOLUTION_MAYBE in s for s in home)
+        else:
+            ok = all(RESOLUTION in s or RESOLUTION_MAYBE in s for s in home)
+        if not ok:
+            errs.append(
+                f"{e['number']!r} in {e['context']!r} reads histogram percentiles: print it from "
+                f"the bucket edge (lower_edge/upper_edge) or state in its section that they "
+                f"{'may be' if RESOLUTION_MAYBE in need else 'are'} histogram bucket lower edges, "
+                "up to 6.25% below the true value"
+            )
+    return errs
+
+
+def _is_edge(v: int) -> bool:
+    return histogram_edges.lower_bound(histogram_edges.bucket(v)) == v
+
+
 def site_numbers(source: str) -> list[str]:
     """Numbers in the page text site.py writes: string literals that carry HTML, and
     the literal parts of f-strings. Docstrings, file globs and CSS are not page text."""
@@ -914,6 +1054,7 @@ def run(readme: Path, results: Path, manifest_path: Path, site_py: Path) -> list
         + check_numbers(text, manifest, manifest_path.parent)
         + check_ratchet(manifest)
         + check_machines(text, manifest, manifest_path.parent)
+        + check_instruments(text, manifest, manifest_path.parent)
         + check_site(site_py.read_text(), manifest)
     )
 

@@ -30360,6 +30360,2066 @@
   "file": "bench/predictions/2026-12-11-no-sync-grpc.md",
   "quote": "6 of 6 held on both runners.",
   "reason": "the outcome section of the prediction, written after the run"
+ },
+ {
+  "context": "lower edges, up to 6.25% below the true value",
+  "number": "6.25",
+  "file": "src/exchange/histogram.h",
+  "quote": "16 sub-buckets per // power of two, so values are resolved to within 6.25%",
+  "reason": "the histogram's bucket width: 16 sub-buckets per power of two, so a bucket's lower edge is at most 1/16 below any value in it; histogram_edges pins the formula to this header"
+ }
+ ],
+ "instruments": [
+ {
+  "files": [
+   "bench/results/2026-12-04T030443+0000.json"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/replay/main.cpp",
+    "text": "static_cast<unsigned long long>(r.hist.percentile(50)),"
+   },
+   {
+    "file": "src/replay/main.cpp",
+    "text": "static_cast<unsigned long long>(r.hist.percentile(99)),"
+   },
+   {
+    "file": "tools/exchange_tools/bench.py",
+    "text": "s[k + \"_median\"] = statistics.median(vals)"
+   }
+  ],
+  "chain": "replay --json writes each run's r.hist.percentile(p) (LatencyHistogram lower edge) as pX_ns -> tools/exchange_tools/bench.py summarize() takes statistics.median over the repeat runs as pX_ns_median."
+ },
+ {
+  "files": [
+   "bench/results/2026-12-05T215246+0000.json"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/replay/main.cpp",
+    "text": "static_cast<unsigned long long>(r.hist.percentile(50)),"
+   },
+   {
+    "file": "src/replay/main.cpp",
+    "text": "static_cast<unsigned long long>(r.hist.percentile(99)),"
+   },
+   {
+    "file": "tools/exchange_tools/bench.py",
+    "text": "s[k + \"_median\"] = statistics.median(vals)"
+   }
+  ],
+  "chain": "replay --json writes each run's r.hist.percentile(p) (LatencyHistogram lower edge) as pX_ns -> tools/exchange_tools/bench.py summarize() takes statistics.median over the repeat runs as pX_ns_median."
+ },
+ {
+  "files": [
+   "bench/results/binclient-gha-49017094821-20261212.json"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "static_cast<unsigned long long>(h.percentile(99)),"
+   },
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "json += pct(total.rtt, \"rtt\")"
+   },
+   {
+    "file": "scripts/e2e_profile.py",
+    "text": "\"loadgen\": lj,"
+   },
+   {
+    "file": "scripts/binclient_score.py",
+    "text": "return r[\"loadgen\"][\"rtt\"][\"p99_ns\"]"
+   },
+   {
+    "file": "scripts/binclient_score.py",
+    "text": "\"rtt_p99_us\": sorted(round(rtt_p99(r) / 1e3, 1) for r in rs),"
+   },
+   {
+    "file": "scripts/binclient_score.py",
+    "text": "\"rtt_p99_P\": ratio(result, P, rtt_p99, f),"
+   }
+  ],
+  "chain": "loadgen pct() writes h.percentile(99) as rtt.p99_ns; scripts/e2e_profile.py stores lg.json as row.loadgen; scripts/binclient_score.py copies p99_ns/1e3 (round 0.1) into rtt_p99_us and takes median(change)/median(base) of p99_ns for rtt_p99_P."
+ },
+ {
+  "files": [
+   "bench/results/binentry-gha-49010323364-20261212.json"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "static_cast<unsigned long long>(h.percentile(99)),"
+   },
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "static_cast<unsigned long long>(h.percentile(99.9)),"
+   },
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "json += pct(total.rtt, \"rtt\")"
+   },
+   {
+    "file": "scripts/e2e_profile.py",
+    "text": "\"loadgen\": lj,"
+   },
+   {
+    "file": "scripts/binentry_score.py",
+    "text": "\"rtt_p99_us\": sorted(round(rtt_p99(r) / 1e3, 1) for r in rs),"
+   },
+   {
+    "file": "scripts/binentry_score.py",
+    "text": "round(r[\"loadgen\"][\"rtt\"][\"p50_ns\"] / 1e3, 1) for r in rs"
+   },
+   {
+    "file": "scripts/binentry_score.py",
+    "text": "\"rtt_p99_50k\": ratio(result, hi, rtt_p99, f),"
+   }
+  ],
+  "chain": "loadgen h.percentile(50/99/99.9) -> lg.json -> e2e_profile row.loadgen.rtt.*_ns -> scripts/binentry_score.py cell_summary converts to us (round 0.1) and ratio() divides medians of p99_ns."
+ },
+ {
+  "files": [
+   "bench/results/binrepl-ab-gha-49056379841-20261213.json"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "static_cast<unsigned long long>(h.percentile(99)),"
+   },
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "name, static_cast<unsigned long long>(h.percentile(50)),"
+   },
+   {
+    "file": "scripts/e2e_profile.py",
+    "text": "\"loadgen\": lj,"
+   },
+   {
+    "file": "scripts/binrepl_score.py",
+    "text": "\"rtt_p99_us\": sorted(round(rtt_p99(r) / 1e3, 1) for r in rs),"
+   },
+   {
+    "file": "scripts/binrepl_score.py",
+    "text": "\"rtt_p50_us\": sorted(round(r[\"loadgen\"][\"rtt\"][\"p50_ns\"] / 1e3, 1) for r in rs),"
+   }
+  ],
+  "chain": "loadgen h.percentile -> e2e_profile row.loadgen.rtt -> scripts/binrepl_score.py cell_summary divides p50_ns/p99_ns by 1e3."
+ },
+ {
+  "files": [
+   "bench/results/binrepl-campaign-gha-49056414081-20261213.json"
+  ],
+  "fields": [
+   "tail.got.p90"
+  ],
+  "instrument": "exact",
+  "producer": [
+   {
+    "file": "scripts/failover_tail_score.py",
+    "text": "return s[min(len(s) - 1, int(p * len(s)))]"
+   },
+   {
+    "file": "scripts/failover_tail_score.py",
+    "text": "\"p90\": pct(ms, 0.90),"
+   },
+   {
+    "file": "scripts/failover_tail_score.py",
+    "text": "\"p99\": pct(ms, 0.99),"
+   }
+  ],
+  "chain": "Each failover's failover_ms (one measured value per kill, from the chaos campaign runs) -> scripts/failover_tail_score.py pct() sorts the 1,000 values and indexes sorted(v)[min(n-1, int(p*n))]; `write` stores it as tail."
+ },
+ {
+  "files": [
+   "bench/results/book-h2h-bx-20261230.json"
+  ],
+  "fields": [
+   "attempts.*.figures.bx.latency.add.p50_ns.liquibook",
+   "attempts.*.figures.bx.latency.add.p50_ns.ours",
+   "attempts.*.figures.bx.latency.add.p99_ns.liquibook",
+   "attempts.*.figures.bx.latency.add.p99_ns.ours",
+   "attempts.*.figures.bx.latency.cancel.p50_ns.liquibook",
+   "attempts.*.figures.bx.latency.cancel.p50_ns.ours",
+   "attempts.*.figures.bx.latency.cancel.p99_ns.liquibook",
+   "attempts.*.figures.bx.latency.cancel.p99_ns.ours",
+   "attempts.*.figures.bx.latency.match.p50_ns.liquibook",
+   "attempts.*.figures.bx.latency.match.p50_ns.ours",
+   "attempts.*.figures.bx.latency.match.p99_ns.liquibook",
+   "attempts.*.figures.bx.latency.match.p99_ns.ours"
+  ],
+  "instrument": "exact",
+  "producer": [
+   {
+    "file": "src/h2h/harness.h",
+    "text": "inline Quantiles exact_quantiles(std::vector<uint32_t>& v) {"
+   },
+   {
+    "file": "src/h2h/harness.h",
+    "text": "q.p99 = at(0.99);"
+   },
+   {
+    "file": "src/h2h/main.cpp",
+    "text": "j.dbl(\"p50_ns\", ns(q[c].p50))"
+   },
+   {
+    "file": "src/h2h/main.cpp",
+    "text": ".dbl(\"p99_ns\", ns(q[c].p99))"
+   },
+   {
+    "file": "scripts/book_h2h_score.py",
+    "text": "return med([lp[\"classes\"].get(c, {}).get(key) for lp in t.get(\"latency\", [])])"
+   }
+  ],
+  "chain": "h2h harness exact_quantiles (nth_element at rank ceil(q*n) over per-op TSC ticks) -> main.cpp writes ticks/ticks_per_ns as p50_ns/p99_ns per latency pass -> scripts/book_h2h_score.py figures() takes median over passes, then median over each arm's processes."
+ },
+ {
+  "files": [
+   "bench/results/bx-replay-score-20261217.json"
+  ],
+  "fields": [
+   "e2e_summary.post_hoc_by_start_busy.1_or_more.p99_ns.*",
+   "e2e_summary.post_hoc_by_start_busy.under_1.p99_ns.*",
+   "e2e_summary.rtt_range_ns.bx_engine.p50_ns.*",
+   "e2e_summary.rtt_range_ns.bx_engine.p999_ns.*",
+   "e2e_summary.rtt_range_ns.bx_engine.p99_ns.*",
+   "e2e_summary.rtt_range_ns.synthetic_engine.p99_ns.*"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "static_cast<unsigned long long>(h.percentile(99)),"
+   },
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "json += pct(total.rtt, \"rtt\")"
+   },
+   {
+    "file": "scripts/m4_3shard.py",
+    "text": "\"loadgen\": res,"
+   },
+   {
+    "file": "scripts/bx_replay_score.py",
+    "text": "[r[\"loadgen\"][\"rtt\"][k] for r in rows if r[\"client\"] == c and r[\"arm\"] == arm]"
+   },
+   {
+    "file": "scripts/bx_replay_score.py",
+    "text": "\"p99_ns\": known_span([r[\"loadgen\"][\"rtt\"][\"p99_ns\"] for r in grp]),"
+   }
+  ],
+  "chain": "loadgen h.percentile -> scripts/m4_3shard.py row.loadgen (bench/results/m4-3shard-bx-20261217.json) -> scripts/bx_replay_score.py e2e() spans [min, max] of loadgen rtt pX_ns per client/arm and per start-busy group."
+ },
+ {
+  "files": [
+   "bench/results/bx-replay-score-20261217.json"
+  ],
+  "fields": [
+   "inproc_summary.latency_median_ns.bx.p999_ns",
+   "inproc_summary.latency_median_ns.bx.p99_ns",
+   "inproc_summary.latency_median_ns.synthetic.p999_ns",
+   "inproc_summary.latency_median_ns.synthetic.p99_ns",
+   "inproc_summary.latency_ns.bx.p999_ns.*",
+   "e2e_summary.inproc_p99_share_of_rtt_p99"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/replay/main.cpp",
+    "text": "static_cast<unsigned long long>(r.hist.percentile(99)),"
+   },
+   {
+    "file": "src/replay/main.cpp",
+    "text": "static_cast<unsigned long long>(r.hist.percentile(99.9)),"
+   },
+   {
+    "file": "scripts/bx_inproc.py",
+    "text": "\"replay\": res,"
+   },
+   {
+    "file": "scripts/bx_replay_score.py",
+    "text": "n: {k: statistics.median(v) for k, v in q[n].items()} for n in CLIENTS"
+   },
+   {
+    "file": "scripts/bx_replay_score.py",
+    "text": "bx_p99_inproc / bx_eng_med"
+   }
+  ],
+  "chain": "replay --latency --json writes r.hist.percentile(p) per run -> scripts/bx_inproc.py stores it as row.replay (bench/results/bx-inproc-20261217.json) -> scripts/bx_replay_score.py inproc() takes median over latency runs; inproc_p99_share_of_rtt_p99 = that median replay p99 / median loadgen engine RTT p99."
+ },
+ {
+  "files": [
+   "bench/results/cbstream-ab-gha-48645930698-20261210.json"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "static_cast<unsigned long long>(h.percentile(99)),"
+   },
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "json += pct(total.rtt, \"rtt\")"
+   },
+   {
+    "file": "scripts/e2e_profile.py",
+    "text": "\"loadgen\": lj,"
+   }
+  ],
+  "chain": "loadgen h.percentile(99) -> lg.json -> scripts/e2e_profile.py row.loadgen.rtt.p99_ns (runners.N.profile.rows) -> summary rtt_p99_median_us = statistics.median over the arm's runs of p99_ns/1e3 (round 0.1)."
+ },
+ {
+  "files": [
+   "bench/results/cbstream7763-ab-gha-48649472109-20261210.json"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "static_cast<unsigned long long>(h.percentile(99)),"
+   },
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "json += pct(total.rtt, \"rtt\")"
+   },
+   {
+    "file": "scripts/e2e_profile.py",
+    "text": "\"loadgen\": lj,"
+   }
+  ],
+  "chain": "loadgen h.percentile(99) -> lg.json -> scripts/e2e_profile.py row.loadgen.rtt.p99_ns (runners.N.profile.rows) -> summary rtt_p99_median_us = statistics.median over the arm's runs of p99_ns/1e3 (round 0.1)."
+ },
+ {
+  "files": [
+   "bench/results/chaos-20261204T153020Z.json"
+  ],
+  "fields": [
+   "failover_ms.p90"
+  ],
+  "instrument": "exact",
+  "producer": [
+   {
+    "file": "sdk/python/exchange_sdk/chaos.py",
+    "text": "\"p90\": round(sorted(fos)[int(0.9 * (len(fos) - 1))], 1) if fos else None,"
+   }
+  ],
+  "chain": "sdk/python/exchange_sdk/chaos.py collects one failover duration per kill (fos) and writes failover_ms.p90 = sorted(fos)[int(0.9*(n-1))]."
+ },
+ {
+  "files": [
+   "bench/results/confirm50k-gha-48639001259-20261210.json"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "static_cast<unsigned long long>(h.percentile(99)),"
+   },
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "json += pct(total.rtt, \"rtt\")"
+   },
+   {
+    "file": "scripts/e2e_profile.py",
+    "text": "\"loadgen\": lj,"
+   }
+  ],
+  "chain": "loadgen h.percentile(99) -> lg.json -> scripts/e2e_profile.py row.loadgen.rtt.p99_ns (runners.N.profile.rows) -> summary rtt_p99_median_us = statistics.median over the arm's runs of p99_ns/1e3 (round 0.1)."
+ },
+ {
+  "files": [
+   "bench/results/e2e-2026-12-04T022105+0000.json"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "static_cast<unsigned long long>(h.percentile(99)),"
+   },
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "json += pct(total.rtt, \"rtt\")"
+   },
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "json += pct(total.response, \"response_time\")"
+   },
+   {
+    "file": "tools/exchange_tools/e2e.py",
+    "text": "\"rtt_p99_ns\": med(runs, \"loadgen\", \"rtt\", \"p99_ns\"),"
+   },
+   {
+    "file": "tools/exchange_tools/e2e.py",
+    "text": "\"response_p99_ns\": med(runs, \"loadgen\", \"response_time\", \"p99_ns\"),"
+   }
+  ],
+  "chain": "loadgen h.percentile(99) -> tools/exchange_tools/e2e.py run_loadgen json.loads -> summarize() med() = statistics.median over runs."
+ },
+ {
+  "files": [
+   "bench/results/e2e-2026-12-04T025234+0000.json"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "static_cast<unsigned long long>(h.percentile(99)),"
+   },
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "json += pct(total.rtt, \"rtt\")"
+   },
+   {
+    "file": "tools/exchange_tools/e2e.py",
+    "text": "\"rtt_p99_ns\": med(runs, \"loadgen\", \"rtt\", \"p99_ns\"),"
+   },
+   {
+    "file": "tools/exchange_tools/e2e.py",
+    "text": "echo_summary = summarize(echo_runs) if echo_runs else None"
+   }
+  ],
+  "chain": "loadgen h.percentile(99) -> tools/exchange_tools/e2e.py runs[].loadgen; summary/echo_summary = statistics.median over runs."
+ },
+ {
+  "files": [
+   "bench/results/e2e-2026-12-04T025610+0000.json"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "static_cast<unsigned long long>(h.percentile(99)),"
+   },
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "json += pct(total.rtt, \"rtt\")"
+   },
+   {
+    "file": "tools/exchange_tools/e2e.py",
+    "text": "\"rtt_p99_ns\": med(runs, \"loadgen\", \"rtt\", \"p99_ns\"),"
+   }
+  ],
+  "chain": "loadgen h.percentile(99) -> tools/exchange_tools/e2e.py summarize() median over runs."
+ },
+ {
+  "files": [
+   "bench/results/e2eladder-gha-48606489503-20261210.json"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "static_cast<unsigned long long>(h.percentile(99)),"
+   },
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "json += pct(total.rtt, \"rtt\")"
+   },
+   {
+    "file": "tools/exchange_tools/e2e.py",
+    "text": "\"rtt_p99_ns\": med(runs, \"loadgen\", \"rtt\", \"p99_ns\"),"
+   },
+   {
+    "file": "scripts/e2e_ladder.py",
+    "text": "\"echo_summary\": r.get(\"echo_summary\"),"
+   }
+  ],
+  "chain": "loadgen h.percentile(99) -> tools/exchange_tools/e2e.py summarize() (median over runs) -> scripts/e2e_ladder.py copies summary/echo_summary per rung."
+ },
+ {
+  "files": [
+   "bench/results/e2eprof-gha-48615520425-20261210.json"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "static_cast<unsigned long long>(h.percentile(99)),"
+   },
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "json += pct(total.rtt, \"rtt\")"
+   },
+   {
+    "file": "scripts/e2e_profile.py",
+    "text": "\"loadgen\": lj,"
+   }
+  ],
+  "chain": "loadgen h.percentile(99) -> lg.json -> scripts/e2e_profile.py row.loadgen (copied verbatim)."
+ },
+ {
+  "files": [
+   "bench/results/eba1-auction-1m-gha-50266799034-50266822357-50266846485-20261218.json"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/auction/auction_loadgen_main.cpp",
+    "text": "response.percentile(99)"
+   },
+   {
+    "file": "src/auction/auction_loadgen_main.cpp",
+    "text": "\"}, \\\"response_ns\\\": {\\\"p50\\\": \" << response.percentile(50)"
+   },
+   {
+    "file": "scripts/auction_1m_score.py",
+    "text": "(r.get(\"loadgen\") or {}).get(\"response_ns\", {}).get(\"p99\") for r in rs"
+   }
+  ],
+  "chain": "auction_loadgen --json writes response_ns.p99 = response.percentile(99) (LatencyHistogram) -> scripts/auction_1m.py row.loadgen -> scripts/auction_1m_score.py copies response_ns.p99 per run into response_p99_ns lists."
+ },
+ {
+  "files": [
+   "bench/results/failover-ab-score-51657856929.json"
+  ],
+  "fields": [
+   "arms.sync.failover_p99_ms"
+  ],
+  "instrument": "exact",
+  "producer": [
+   {
+    "file": "scripts/failover_ab_score.py",
+    "text": "\"failover_p99_ms\": round(statistics.quantiles(timed, n=100)[98], 1)"
+   }
+  ],
+  "chain": "Per-kill failover durations (timed) -> scripts/failover_ab_score.py statistics.quantiles(n=100)[98] (exclusive-method interpolation over raw values)."
+ },
+ {
+  "files": [
+   "bench/results/failover-row-score-50984031518.json"
+  ],
+  "fields": [
+   "runs.*.failover_p99_ms"
+  ],
+  "instrument": "exact",
+  "producer": [
+   {
+    "file": "scripts/failover_row_score.py",
+    "text": "round(statistics.quantiles(timed, n=100)[98], 1) if len(timed) > 1 else None"
+   }
+  ],
+  "chain": "Per-kill failover durations -> scripts/failover_row_score.py statistics.quantiles(n=100)[98] per run."
+ },
+ {
+  "files": [
+   "bench/results/grpc-shards-gha-50693803425.json"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "static_cast<unsigned long long>(h.percentile(99)),"
+   },
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "name, static_cast<unsigned long long>(h.percentile(50)),"
+   },
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "static_cast<unsigned long long>(h.percentile(99.9)),"
+   },
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "json += pct(total.rtt, \"rtt\")"
+   },
+   {
+    "file": "scripts/ten_shards_cell.py",
+    "text": "row[\"loadgen\"] = json.loads(j.read_text()) if j.exists() else None"
+   },
+   {
+    "file": "scripts/grpc_shards_score.py",
+    "text": "v = (((r or {}).get(\"loadgen\") or {}).get(hist) or {}).get(key)"
+   },
+   {
+    "file": "scripts/grpc_shards_score.py",
+    "text": "\"claim2_rtt_p99_under_1ms\": {\"held\": c2, \"rtt_p99_ns_range\": span(rtt)},"
+   }
+  ],
+  "chain": "loadgen h.percentile -> scripts/ten_shards_cell.py round row.loadgen (raw) -> scripts/grpc_shards_score.py quantile() reads loadgen.rtt/response_time p99_ns and span() gives [min, max]."
+ },
+ {
+  "files": [
+   "bench/results/grpc-shards-smoke-offload-50599062712.json"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "static_cast<unsigned long long>(h.percentile(99)),"
+   },
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "json += pct(total.rtt, \"rtt\")"
+   },
+   {
+    "file": "scripts/ten_shards_cell.py",
+    "text": "row[\"loadgen\"] = json.loads(j.read_text()) if j.exists() else None"
+   }
+  ],
+  "chain": "loadgen h.percentile(99) -> scripts/ten_shards_cell.py row.loadgen copied verbatim."
+ },
+ {
+  "files": [
+   "bench/results/handoff-20261208T173550Z-48118228291.json"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/tools/handoff_bench.cpp",
+    "text": "static_cast<unsigned long long>(h.percentile(99)),"
+   },
+   {
+    "file": "src/tools/handoff_bench.cpp",
+    "text": "kv(\"response_ns\", hist_json(response));"
+   },
+   {
+    "file": "tools/exchange_tools/handoff.py",
+    "text": "s[lat] = {q: spread([r[lat][q] for r in rs]) for q in (\"p50\", \"p99\", \"p999\", \"max\")}"
+   },
+   {
+    "file": "tools/exchange_tools/handoff.py",
+    "text": "\"p99_ns\": spread([x[\"hist_ns\"][\"p99\"] for x in lw]),"
+   }
+  ],
+  "chain": "handoff_bench hist_json() writes h.percentile(p) for rtt_ns, response_ns and lock_wait.hist_ns -> tools/exchange_tools/handoff.py summarize() spread() = median/min/max over repeats."
+ },
+ {
+  "files": [
+   "bench/results/itch-t2t-bx-2-20261224.json"
+  ],
+  "fields": [
+   "attempts.*.result.pooled.inline_first.inline.wire.p99",
+   "attempts.*.result.pooled.inline_first.ring.book_to_decision.p50",
+   "attempts.*.result.pooled.inline_first.ring.book_to_decision.p90",
+   "attempts.*.result.pooled.inline_first.ring.book_to_decision.p99",
+   "attempts.*.result.pooled.inline_first.ring.send.p50",
+   "attempts.*.result.pooled.inline_first.ring.wire.p99",
+   "attempts.*.result.pooled.ring_first.ring.book_to_decision.p50",
+   "attempts.*.result.pooled.ring_first.ring.book_to_decision.p90",
+   "attempts.*.result.pooled.ring_first.ring.book_to_decision.p99",
+   "attempts.*.result.pooled.ring_first.ring.send.p50",
+   "attempts.*.result.pooled.ring_first.ring.wire.p99",
+   "attempts.*.scored.figures.*.inline_p50",
+   "attempts.*.scored.figures.*.inline_p99",
+   "attempts.*.scored.figures.*.ring_p50",
+   "attempts.*.scored.figures.*.ring_p99",
+   "attempts.*.scored.figures.*.ratio_p50",
+   "attempts.*.scored.figures.*.ratio_p99",
+   "attempts.*.scored.figures.*.send_p50",
+   "attempts.*.scored.figures.*.wire_p50"
+  ],
+  "instrument": "exact",
+  "producer": [
+   {
+    "file": "src/itch/t2t_main.cpp",
+    "text": "s.p99 = r.to_ns(exchange::nearest_rank(ticks, 9900));"
+   },
+   {
+    "file": "src/itch/t2t_main.cpp",
+    "text": "s.p50 = r.to_ns(exchange::nearest_rank(ticks, 5000));"
+   },
+   {
+    "file": "src/itch/t2t_main.cpp",
+    "text": "stats_json(exact(book_to_decision, r))"
+   },
+   {
+    "file": "src/itch/t2t_main.cpp",
+    "text": "stats_json(exact(start_to_encoded, r))"
+   },
+   {
+    "file": "scripts/itch_t2t_score_2.py",
+    "text": "\"inline_p50\": i[\"start_to_encoded\"][\"p50\"],"
+   },
+   {
+    "file": "scripts/itch_t2t_score_2.py",
+    "text": "\"wire_p50\": i[\"wire\"][\"p50\"],"
+   }
+  ],
+  "chain": "itch_t2t exact() (nearest_rank over pooled TSC intervals, to_ns) -> pooled.<group>.<arm>.<stage>.pX -> scripts/itch_t2t_score_2.py figures() copies start_to_encoded/send/wire pX (ratio_pX = ring/inline of them)."
+ },
+ {
+  "files": [
+   "bench/results/itch-t2t-bx-2-20261224.json"
+  ],
+  "fields": [
+   "attempts.*.scored.figures.*.per_message_p50",
+   "attempts.*.scored.figures.*.per_message_p99"
+  ],
+  "instrument": "histogram-ticks",
+  "producer": [
+   {
+    "file": "src/itch/t2t_main.cpp",
+    "text": "s.p50 = r.to_ns(h.percentile(50));"
+   },
+   {
+    "file": "src/itch/t2t_main.cpp",
+    "text": "s.p99 = r.to_ns(h.percentile(99));"
+   },
+   {
+    "file": "src/itch/t2t_main.cpp",
+    "text": "stats_json(from_hist(per_msg_scored[g == 0], rate))"
+   },
+   {
+    "file": "scripts/itch_t2t_score_2.py",
+    "text": "\"per_message_p50\": pg[\"per_message_inline\"][\"p50\"],"
+   }
+  ],
+  "chain": "itch_t2t from_hist(): LatencyHistogram of per-message handler TSC ticks, percentile -> r.to_ns -> pooled.<group>.per_message_inline -> scripts/itch_t2t_score_2.py figures() per_message_pX."
+ },
+ {
+  "files": [
+   "bench/results/itch-t2t-bx-20261224.json"
+  ],
+  "fields": [
+   "attempts.*.result.pooled.inline_first.inline.wire.p99",
+   "attempts.*.result.pooled.ring_first.inline.wire.p99"
+  ],
+  "instrument": "exact",
+  "producer": [
+   {
+    "file": "src/itch/t2t_main.cpp",
+    "text": "s.p99 = r.to_ns(exchange::nearest_rank(ticks, 9900));"
+   },
+   {
+    "file": "src/itch/t2t_main.cpp",
+    "text": "stats_json(exact(wire, r))"
+   }
+  ],
+  "chain": "itch_t2t Intervals::json -> exact() = exchange::nearest_rank over the pooled per-order TSC tick intervals, converted with r.to_ns -> pooled.<group>.<arm>.wire.p99."
+ },
+ {
+  "files": [
+   "bench/results/itch-t2t-bx-3-20261229.json"
+  ],
+  "fields": [
+   "attempts.*.result.pooled.inline_first.ring_send.wire.p50",
+   "attempts.*.result.pooled.ring_first.ring_send.wire.p50",
+   "attempts.*.scored.figures.*.inline_feed_wait_p99",
+   "attempts.*.scored.figures.*.inline_p50",
+   "attempts.*.scored.figures.*.inline_p99",
+   "attempts.*.scored.figures.*.inline_wire_p99",
+   "attempts.*.scored.figures.*.ratio_p99",
+   "attempts.*.scored.figures.*.ring_send_p99",
+   "attempts.*.scored.figures.*.ring_send_send_p50",
+   "attempts.*.scored.figures.*.ring_send_send_queue_p50",
+   "attempts.*.scored.figures.*.ring_send_send_queue_p99",
+   "attempts.*.scored.figures.*.ring_send_wire_p99",
+   "attempts.*.scored.figures.*.send_p50",
+   "attempts.*.scored.figures.*.wire_p50"
+  ],
+  "instrument": "exact",
+  "producer": [
+   {
+    "file": "src/itch/t2t_main.cpp",
+    "text": "s.p99 = r.to_ns(exchange::nearest_rank(ticks, 9900));"
+   },
+   {
+    "file": "src/itch/t2t_main.cpp",
+    "text": "s.p50 = r.to_ns(exchange::nearest_rank(ticks, 5000));"
+   },
+   {
+    "file": "src/itch/t2t_main.cpp",
+    "text": "stats_json(exact(feed_wait, r))"
+   },
+   {
+    "file": "src/itch/t2t_main.cpp",
+    "text": "stats_json(exact(send_queue, r))"
+   },
+   {
+    "file": "scripts/itch_t2t_score_3.py",
+    "text": "\"inline_feed_wait_p99\": i[\"feed_wait\"][\"p99\"],"
+   },
+   {
+    "file": "scripts/itch_t2t_score_3.py",
+    "text": "\"inline_wire_p99\": i[\"wire\"][\"p99\"],"
+   }
+  ],
+  "chain": "itch_t2t exact() nearest_rank over pooled TSC intervals -> pooled.<group>.<arm>.<stage>.pX -> scripts/itch_t2t_score_3.py figures() copies them (ratio_p99 = ring_send/inline start_to_encoded p99)."
+ },
+ {
+  "files": [
+   "bench/results/itch-t2t-bx-3-20261229.json"
+  ],
+  "fields": [
+   "attempts.*.scored.figures.inline_first.per_message_p50",
+   "attempts.*.scored.figures.inline_first.per_message_p99"
+  ],
+  "instrument": "histogram-ticks",
+  "producer": [
+   {
+    "file": "src/itch/t2t_main.cpp",
+    "text": "s.p50 = r.to_ns(h.percentile(50));"
+   },
+   {
+    "file": "src/itch/t2t_main.cpp",
+    "text": "s.p99 = r.to_ns(h.percentile(99));"
+   },
+   {
+    "file": "src/itch/t2t_main.cpp",
+    "text": "stats_json(from_hist(per_msg_scored[g == 0], rate))"
+   },
+   {
+    "file": "scripts/itch_t2t_score_3.py",
+    "text": "\"per_message_p99\": pg[\"per_message_inline\"][\"p99\"],"
+   }
+  ],
+  "chain": "itch_t2t from_hist() LatencyHistogram percentile in TSC ticks -> to_ns -> per_message_inline -> scripts/itch_t2t_score_3.py per_message_pX."
+ },
+ {
+  "files": [
+   "bench/results/itch-t2t-queue-model-20261229.json"
+  ],
+  "fields": [
+   "sources.*.variants.*.ring_wait.p99"
+  ],
+  "instrument": "exact",
+  "producer": [
+   {
+    "file": "src/itch/t2t_main.cpp",
+    "text": "exchange::nearest_rank(v, 9000), exchange::nearest_rank(v, 9900),"
+   },
+   {
+    "file": "scripts/itch_t2t_queue_model.py",
+    "text": "r = run_model(binary, day, k)"
+   }
+  ],
+  "chain": "itch_t2t --model replays the day through the deterministic queue model and its agg() lambda writes nearest_rank over the modelled per-order waits -> scripts/itch_t2t_queue_model.py stores each variant's output."
+ },
+ {
+  "files": [
+   "bench/results/m4-3shard-binary-20261216.json"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "static_cast<unsigned long long>(h.percentile(99)),"
+   },
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "static_cast<unsigned long long>(h.percentile(99.9)),"
+   },
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "json += pct(total.rtt, \"rtt\")"
+   },
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "json += pct(total.response, \"response_time\")"
+   },
+   {
+    "file": "scripts/m4_3shard.py",
+    "text": "\"loadgen\": res,"
+   },
+   {
+    "file": "scripts/m4_3shard_score.py",
+    "text": "\"rtt_p99_us\": us(rtt[\"p99_ns\"]),"
+   },
+   {
+    "file": "scripts/m4_3shard_score.py",
+    "text": "\"ranges\": {\"engine\": ranges(eng), \"echo\": ranges(ech)},"
+   }
+  ],
+  "chain": "loadgen h.percentile -> scripts/m4_3shard.py row.loadgen -> scripts/m4_3shard_score.py per-row us() (ns/1e3 round 0.1) -> ranges() [min, max]."
+ },
+ {
+  "files": [
+   "bench/results/m4-3shard-bx-quiet-20261217.json"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "static_cast<unsigned long long>(h.percentile(99)),"
+   },
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "json += pct(total.rtt, \"rtt\")"
+   },
+   {
+    "file": "scripts/m4_3shard.py",
+    "text": "\"loadgen\": res,"
+   },
+   {
+    "file": "scripts/bx_replay_score.py",
+    "text": "return r[\"loadgen\"][\"rtt\"][\"p99_ns\"] if r else None"
+   },
+   {
+    "file": "scripts/bx_replay_score.py",
+    "text": "\"p99_ratio_bx_over_synthetic\": ratio,"
+   },
+   {
+    "file": "scripts/bx_quiet_score.py",
+    "text": "spec = importlib.util.spec_from_file_location(\"bx_replay_score\", p)"
+   }
+  ],
+  "chain": "loadgen h.percentile -> scripts/m4_3shard.py row.loadgen -> scripts/bx_quiet_score.py loads bx_replay_score.py whose e2e() spans loadgen rtt pX_ns and divides bx/synthetic p99_ns per block."
+ },
+ {
+  "files": [
+   "bench/results/m4-3shard-grpc-clients-20261217.json"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "static_cast<unsigned long long>(h.percentile(99)),"
+   },
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "name, static_cast<unsigned long long>(h.percentile(50)),"
+   },
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "json += pct(total.rtt, \"rtt\")"
+   },
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "json += pct(total.response, \"response_time\")"
+   },
+   {
+    "file": "scripts/m4_3shard.py",
+    "text": "\"loadgen\": res,"
+   },
+   {
+    "file": "scripts/m4_grpc_clients_score.py",
+    "text": "\"rtt_p99_us\": us(rtt[\"p99_ns\"]),"
+   },
+   {
+    "file": "scripts/m4_grpc_clients_score.py",
+    "text": "c: {arm: statistics.median(x[\"rtt_p99_us\"] for x in of(c, arm)) for arm in ARMS}"
+   }
+  ],
+  "chain": "loadgen h.percentile -> scripts/m4_3shard.py row.loadgen -> scripts/m4_grpc_clients_score.py us() per row, ranges() [min, max] and statistics.median per client/arm."
+ },
+ {
+  "files": [
+   "bench/results/m4-3shard-grpc-quiet-20261224.json"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "static_cast<unsigned long long>(h.percentile(99)),"
+   },
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "json += pct(total.rtt, \"rtt\")"
+   },
+   {
+    "file": "scripts/m4_3shard.py",
+    "text": "\"loadgen\": res,"
+   },
+   {
+    "file": "scripts/m4_grpc_quiet_score.py",
+    "text": "p99 = rtt.get(\"p99_ns\")"
+   },
+   {
+    "file": "scripts/m4_grpc_quiet_score.py",
+    "text": "\"rtt_p99_ns\": p99,"
+   }
+  ],
+  "chain": "loadgen h.percentile(99) -> scripts/m4_3shard.py row.loadgen -> scripts/m4_grpc_quiet_score.py per_run() copies rtt.p99_ns; ranges() spans them."
+ },
+ {
+  "files": [
+   "bench/results/m4-3shard-grpc-sleep-20261227.json"
+  ],
+  "fields": [
+   "scored.cb1sleep_over_cb1conn.*"
+  ],
+  "instrument": "histogram",
+  "derived": true,
+  "producer": [
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "static_cast<unsigned long long>(h.percentile(99)),"
+   },
+   {
+    "file": "scripts/m4_grpc_sleep_score.py",
+    "text": "def ratio("
+   }
+  ],
+  "chain": "ratio() in scripts/m4_grpc_sleep_score.py divides two histogram p99s (cb1sleep over cb1conn) per block and stores the ratio under keys named rtt_p99_ns; ratios, so not bucket edges"
+ },
+ {
+  "files": [
+   "bench/results/m4-3shard-grpc-sleep-20261227.json"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "static_cast<unsigned long long>(h.percentile(99)),"
+   },
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "json += pct(total.rtt, \"rtt\")"
+   },
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "json += pct(total.response, \"response_time\")"
+   },
+   {
+    "file": "scripts/m4_3shard.py",
+    "text": "\"loadgen\": res,"
+   },
+   {
+    "file": "scripts/m4_grpc_sleep_score.py",
+    "text": "runs = [q.per_run(r, offered, missing) for r in d[\"rows\"]]"
+   },
+   {
+    "file": "scripts/m4_grpc_quiet_score.py",
+    "text": "\"rtt_p99_ns\": p99,"
+   },
+   {
+    "file": "scripts/m4_grpc_quiet_score.py",
+    "text": "\"response_p99_ns\": resp.get(\"p99_ns\"),"
+   }
+  ],
+  "chain": "loadgen h.percentile(99) -> scripts/m4_3shard.py row.loadgen -> scripts/m4_grpc_sleep_score.py score() calls m4_grpc_quiet_score.per_run(), which copies loadgen rtt/response_time p99_ns."
+ },
+ {
+  "files": [
+   "bench/results/m4-3shard-grpc-submsec-20261229.json"
+  ],
+  "fields": [
+   "scored.cb1sleep_over_cb1conn.*"
+  ],
+  "instrument": "histogram",
+  "derived": true,
+  "producer": [
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "static_cast<unsigned long long>(h.percentile(99)),"
+   },
+   {
+    "file": "scripts/m4_grpc_sleep_score.py",
+    "text": "def ratio("
+   }
+  ],
+  "chain": "ratio() in scripts/m4_grpc_sleep_score.py divides two histogram p99s (cb1sleep over cb1conn) per block and stores the ratio under keys named rtt_p99_ns; ratios, so not bucket edges"
+ },
+ {
+  "files": [
+   "bench/results/m4-3shard-grpc-submsec-20261229.json"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "static_cast<unsigned long long>(h.percentile(99)),"
+   },
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "json += pct(total.rtt, \"rtt\")"
+   },
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "json += pct(total.response, \"response_time\")"
+   },
+   {
+    "file": "scripts/m4_3shard.py",
+    "text": "\"loadgen\": res,"
+   },
+   {
+    "file": "scripts/m4_grpc_quiet_score.py",
+    "text": "\"rtt_p99_ns\": p99,"
+   },
+   {
+    "file": "scripts/m4_grpc_submsec_score.py",
+    "text": "rtt = (lg.get(\"rtt\") or {}).get(\"p99_ns\")"
+   },
+   {
+    "file": "scripts/m4_grpc_submsec_score.py",
+    "text": "vf = [figures(i, d[\"rows\"][i]) for i in voids]"
+   }
+  ],
+  "chain": "loadgen h.percentile(99) -> scripts/m4_grpc_submsec.py (m4_3shard run_once) row.loadgen -> scripts/m4_grpc_submsec_score.py: runs via the sleep scorer's quiet per_run(), voided_runs via figures() reading loadgen rtt/response_time p99_ns."
+ },
+ {
+  "files": [
+   "bench/results/mdfanout-cq-gha-48526312120-20261210T104124Z.json"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/server/md_fanout_main.cpp",
+    "text": "us(lat.percentile(99))"
+   }
+  ],
+  "chain": "md_fanout --json latency_us.p99 = us(lat.percentile(99)), copied verbatim into runs[] by tools/exchange_tools/mdfanout.py."
+ },
+ {
+  "files": [
+   "bench/results/mdfanout-gha-48081522418-20261208T142911Z.json"
+  ],
+  "fields": [
+   "runs.*.latency_us.max"
+  ],
+  "instrument": "exact",
+  "producer": [
+   {
+    "file": "src/server/md_fanout_main.cpp",
+    "text": "us(lat.max())"
+   }
+  ],
+  "chain": "md_fanout latency_us.max = LatencyHistogram::max(), the exact largest delivery latency (not a bucket edge), us with 6 significant digits."
+ },
+ {
+  "files": [
+   "bench/results/mdfanout-gha-48081522418-20261208T142911Z.json"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/server/md_fanout_main.cpp",
+    "text": "us(lat.percentile(99))"
+   },
+   {
+    "file": "tools/exchange_tools/mdfanout.py",
+    "text": "\"p99_us\": p99,"
+   },
+   {
+    "file": "tools/exchange_tools/mdfanout.py",
+    "text": "p99 = rng(\"p99\")"
+   },
+   {
+    "file": "src/server/md_fanout_main.cpp",
+    "text": "us(rtt.percentile(50))"
+   },
+   {
+    "file": "src/server/md_fanout_main.cpp",
+    "text": "us(skew.percentile(99))"
+   }
+  ],
+  "chain": "md_fanout --json writes latency_us.p99 = us(lat.percentile(99)) (LatencyHistogram, ns/1000, 6 significant digits) -> tools/exchange_tools/mdfanout.py runs[]; summary() rng() = [min, max] over repeats as p99_us. order_rtt_us.p50 and skew_us.p99 are the same binary's rtt/skew LatencyHistogram percentiles."
+ },
+ {
+  "files": [
+   "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/server/md_fanout_main.cpp",
+    "text": "us(lat.percentile(99))"
+   },
+   {
+    "file": "tools/exchange_tools/mdfanout.py",
+    "text": "\"p99_us\": p99,"
+   },
+   {
+    "file": "tools/exchange_tools/mdfanout.py",
+    "text": "p99 = rng(\"p99\")"
+   }
+  ],
+  "chain": "md_fanout --json writes latency_us.p99 = us(lat.percentile(99)) (LatencyHistogram, ns/1000, 6 significant digits) -> tools/exchange_tools/mdfanout.py runs[]; summary() rng() = [min, max] over repeats as p99_us."
+ },
+ {
+  "files": [
+   "bench/results/mdfanout-gha-48473394482-20261210T043839Z.json"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/server/md_fanout_main.cpp",
+    "text": "us(lat.percentile(99))"
+   },
+   {
+    "file": "tools/exchange_tools/mdfanout.py",
+    "text": "\"p99_us\": p99,"
+   },
+   {
+    "file": "tools/exchange_tools/mdfanout.py",
+    "text": "p99 = rng(\"p99\")"
+   }
+  ],
+  "chain": "md_fanout --json writes latency_us.p99 = us(lat.percentile(99)) (LatencyHistogram, ns/1000, 6 significant digits) -> tools/exchange_tools/mdfanout.py runs[]; summary() rng() = [min, max] over repeats as p99_us."
+ },
+ {
+  "files": [
+   "bench/results/mdfanout-gha-48492233500-20261210T070326Z.json"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/server/md_fanout_main.cpp",
+    "text": "us(lat.percentile(99))"
+   },
+   {
+    "file": "tools/exchange_tools/mdfanout.py",
+    "text": "\"p99_us\": p99,"
+   },
+   {
+    "file": "tools/exchange_tools/mdfanout.py",
+    "text": "p99 = rng(\"p99\")"
+   }
+  ],
+  "chain": "md_fanout --json writes latency_us.p99 = us(lat.percentile(99)) (LatencyHistogram, ns/1000, 6 significant digits) -> tools/exchange_tools/mdfanout.py runs[]; summary() rng() = [min, max] over repeats as p99_us."
+ },
+ {
+  "files": [
+   "bench/results/mdidle-ab-gha-48624853220-20261210.json"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "static_cast<unsigned long long>(h.percentile(99)),"
+   },
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "json += pct(total.rtt, \"rtt\")"
+   },
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "json += pct(total.response, \"response_time\")"
+   },
+   {
+    "file": "scripts/e2e_profile.py",
+    "text": "\"loadgen\": lj,"
+   }
+  ],
+  "chain": "loadgen h.percentile(99) -> lg.json -> scripts/e2e_profile.py row.loadgen; the README 'computed' figure is computed over these loadgen p99_ns values."
+ },
+ {
+  "files": [
+   "bench/results/mdtrace-clientrate-gha-48548253102-20261210.json"
+  ],
+  "fields": [
+   "runs.*.stages_us.client.p50",
+   "runs.*.stages_us.complete.p50",
+   "runs.*.stages_us.issue.p50",
+   "runs.*.stages_us.last.p50",
+   "runs.*.stages_us.order.p50"
+  ],
+  "instrument": "exact",
+  "producer": [
+   {
+    "file": "scripts/md_trace_report.py",
+    "text": "return s[min(len(s) - 1, int(q / 100 * (len(s) - 1) + 0.5))]"
+   },
+   {
+    "file": "scripts/md_trace_report.py",
+    "text": "\"p50\": round(pct(xs, 50), 1),"
+   },
+   {
+    "file": "scripts/md_trace_profile.sh",
+    "text": "\"stages_us\": rep"
+   }
+  ],
+  "chain": "Server/client per-order trace CSVs -> scripts/md_trace_report.py per-stage lists, pct() = sorted-list index round(q/100*(n-1)) -> scripts/md_trace_profile.sh stores each report as runs[].stages_us."
+ },
+ {
+  "files": [
+   "bench/results/mdtrace-corepinned-gha-48553597656-20261210.json"
+  ],
+  "fields": [
+   "runs.*.stages_us.pass_cpu.p50",
+   "runs.*.stages_us.pass_wall.p50"
+  ],
+  "instrument": "exact",
+  "producer": [
+   {
+    "file": "scripts/md_trace_report.py",
+    "text": "return s[min(len(s) - 1, int(q / 100 * (len(s) - 1) + 0.5))]"
+   },
+   {
+    "file": "scripts/md_trace_report.py",
+    "text": "\"p50\": round(pct(xs, 50), 1),"
+   },
+   {
+    "file": "scripts/md_trace_profile.sh",
+    "text": "\"stages_us\": rep"
+   },
+   {
+    "file": "scripts/md_trace_report.py",
+    "text": "stages[\"pass_cpu\"].append(last[\"cpu_pass_ns\"] * us)"
+   }
+  ],
+  "chain": "Server/client per-order trace CSVs -> scripts/md_trace_report.py per-stage lists, pct() = sorted-list index round(q/100*(n-1)) -> scripts/md_trace_profile.sh stores each report as runs[].stages_us."
+ },
+ {
+  "files": [
+   "bench/results/mdtrace-gha-48491078010-20261210.json"
+  ],
+  "fields": [
+   "runs.*.stages_us.encode.p50",
+   "runs.*.stages_us.issue.p50",
+   "runs.*.stages_us.last.p50",
+   "runs.*.stages_us.last.p99",
+   "runs.*.stages_us.order.p50",
+   "runs.*.stages_us.wake.p50"
+  ],
+  "instrument": "exact",
+  "producer": [
+   {
+    "file": "scripts/md_trace_report.py",
+    "text": "return s[min(len(s) - 1, int(q / 100 * (len(s) - 1) + 0.5))]"
+   },
+   {
+    "file": "scripts/md_trace_report.py",
+    "text": "\"p50\": round(pct(xs, 50), 1),"
+   },
+   {
+    "file": "scripts/md_trace_profile.sh",
+    "text": "\"stages_us\": rep"
+   }
+  ],
+  "chain": "Server/client per-order trace CSVs -> scripts/md_trace_report.py per-stage lists, pct() = sorted-list index round(q/100*(n-1)) -> scripts/md_trace_profile.sh stores each report as runs[].stages_us."
+ },
+ {
+  "files": [
+   "bench/results/mdtrace-pinned-gha-48551364404-20261210.json"
+  ],
+  "fields": [
+   "runs.*.stages_us.pass_cpu.p50",
+   "runs.*.stages_us.pass_wall.p50",
+   "runs.*.stages_us.writes_started.p50"
+  ],
+  "instrument": "exact",
+  "producer": [
+   {
+    "file": "scripts/md_trace_report.py",
+    "text": "return s[min(len(s) - 1, int(q / 100 * (len(s) - 1) + 0.5))]"
+   },
+   {
+    "file": "scripts/md_trace_report.py",
+    "text": "\"p50\": round(pct(xs, 50), 1),"
+   },
+   {
+    "file": "scripts/md_trace_profile.sh",
+    "text": "\"stages_us\": rep"
+   },
+   {
+    "file": "scripts/md_trace_report.py",
+    "text": "stages[\"pass_cpu\"].append(last[\"cpu_pass_ns\"] * us)"
+   }
+  ],
+  "chain": "Server/client per-order trace CSVs -> scripts/md_trace_report.py per-stage lists, pct() = sorted-list index round(q/100*(n-1)) -> scripts/md_trace_profile.sh stores each report as runs[].stages_us."
+ },
+ {
+  "files": [
+   "bench/results/multihost-cell-gha-50137987544-20261217.json"
+  ],
+  "fields": [
+   "rows.*.loadgen.rtt.p50_ns",
+   "rows.*.loadgen.rtt.p99_ns"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "static_cast<unsigned long long>(h.percentile(99)),"
+   },
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "name, static_cast<unsigned long long>(h.percentile(50)),"
+   },
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "json += pct(total.rtt, \"rtt\")"
+   },
+   {
+    "file": "scripts/multihost_cell.py",
+    "text": "\"loadgen\": lg,"
+   }
+  ],
+  "chain": "loadgen h.percentile -> scripts/multihost_cell.py loadgen() json -> row.loadgen."
+ },
+ {
+  "files": [
+   "bench/results/multihost-cell-gha-50137987544-20261217.json"
+  ],
+  "fields": [
+   "rows.*.tunnel_before.p50_ms"
+  ],
+  "instrument": "exact",
+  "producer": [
+   {
+    "file": "scripts/multihost_cell.py",
+    "text": "\"p50_ms\": round(statistics.median(q), 3),"
+   },
+   {
+    "file": "scripts/multihost_cell.py",
+    "text": "row[\"tunnel_before\"] = pingpong(SHARD_IP, ECHO_PORT)"
+   }
+  ],
+  "chain": "scripts/multihost_cell.py pingpong(): 100 timed TCP ping-pongs, statistics.median of the raw RTTs in ms."
+ },
+ {
+  "files": [
+   "bench/results/multihost-cell-gha-50137987544-20261217.json"
+  ],
+  "fields": [
+   "scored.summary.rows.*.added_p99_ms"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "static_cast<unsigned long long>(h.percentile(99)),"
+   },
+   {
+    "file": "scripts/multihost_score.py",
+    "text": "out[\"p99\"] = rtt(r, \"p99\") - max(b[\"p99_ms\"], a[\"p99_ms\"])"
+   },
+   {
+    "file": "scripts/multihost_cell.py",
+    "text": "\"p99_ms\": round(q[min(n - 1, int(0.99 * n))], 3),"
+   }
+  ],
+  "chain": "loadgen histogram rtt.p99_ns (as ms) minus the larger of the before/after ping-pong p99 (exact sorted index) -> scripts/multihost_score.py added()."
+ },
+ {
+  "files": [
+   "bench/results/multihost-connect-gha-51816551771-20261225.json"
+  ],
+  "fields": [
+   "rows.*.tunnel_after.p50_ms",
+   "rows.*.tunnel_before.p50_ms"
+  ],
+  "instrument": "exact",
+  "producer": [
+   {
+    "file": "scripts/multihost_cell.py",
+    "text": "\"p50_ms\": round(statistics.median(q), 3),"
+   },
+   {
+    "file": "scripts/multihost_cell.py",
+    "text": "row[\"tunnel_after\"] = pingpong(SHARD_IP, ECHO_PORT)"
+   }
+  ],
+  "chain": "scripts/multihost_cell.py pingpong(): statistics.median of 100 raw ping-pong RTTs (ms)."
+ },
+ {
+  "files": [
+   "bench/results/multihost-trace-gha-51688010696-20261224.json"
+  ],
+  "fields": [
+   "rows.*.trace.per_second.*.p99_ns",
+   "scored.ranges_ms.rtt_p99.*"
+  ],
+  "instrument": "exact",
+  "producer": [
+   {
+    "file": "scripts/multihost_cell.py",
+    "text": "return s[min(max((p_bp * n + 9999) // 10000, 1), n) - 1]"
+   },
+   {
+    "file": "scripts/multihost_cell.py",
+    "text": "if q in (\"p50_ns\", \"p99_ns\", \"max_ns\", \"count\")"
+   },
+   {
+    "file": "scripts/multihost_cell.py",
+    "text": "\"rtt\": quantiles(rtt),"
+   },
+   {
+    "file": "scripts/multihost_trace_score.py",
+    "text": "p99 = ms(get(tr, \"rtt\", \"p99_ns\"))"
+   },
+   {
+    "file": "scripts/multihost_trace_score.py",
+    "text": "\"rtt_p99\": span([x[\"rtt_p99_ms\"] for x in rows]),"
+   }
+  ],
+  "chain": "loadgen --trace binary records (sent, got per order) -> scripts/multihost_cell.py trace_summary() quantiles() = nearest_rank on the sorted raw RTTs (overall and per second) -> scripts/multihost_trace_score.py rtt_p99_ms = trace.rtt.p99_ns/1e6, ranges_ms.rtt_p99 = [min, max]."
+ },
+ {
+  "files": [
+   "bench/results/multihost-trace-gha-51688010696-20261224.json"
+  ],
+  "fields": [
+   "rows.*.tunnel_after.p50_ms",
+   "rows.*.tunnel_before.p50_ms"
+  ],
+  "instrument": "exact",
+  "producer": [
+   {
+    "file": "scripts/multihost_cell.py",
+    "text": "\"p50_ms\": round(statistics.median(q), 3),"
+   }
+  ],
+  "chain": "scripts/multihost_cell.py pingpong(): statistics.median of 100 raw ping-pong RTTs (ms)."
+ },
+ {
+  "files": [
+   "bench/results/noreplace-ab-gha-49200383330-20261214.json"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "static_cast<unsigned long long>(h.percentile(99)),"
+   },
+   {
+    "file": "scripts/e2e_profile.py",
+    "text": "\"loadgen\": lj,"
+   },
+   {
+    "file": "scripts/snapoff_score.py",
+    "text": "return r[\"loadgen\"][\"rtt\"][\"p99_ns\"]"
+   },
+   {
+    "file": "scripts/snapoff_score.py",
+    "text": "\"rtt_p99_ms\": sorted(round(rtt_p99(r) / 1e6, 2) for r in rs),"
+   },
+   {
+    "file": "scripts/noreplace_score.py",
+    "text": "out = ss.cell_summary(result, cell)"
+   }
+  ],
+  "chain": "loadgen h.percentile(99) -> e2e_profile row.loadgen -> scripts/noreplace_score.py cell_summary() via snapoff_score.cell_summary: p99_ns/1e6 round 0.01."
+ },
+ {
+  "files": [
+   "bench/results/nosync-ab-gha-48687228662-20261211.json"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "static_cast<unsigned long long>(h.percentile(99)),"
+   },
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "json += pct(total.rtt, \"rtt\")"
+   },
+   {
+    "file": "scripts/e2e_profile.py",
+    "text": "\"loadgen\": lj,"
+   }
+  ],
+  "chain": "loadgen h.percentile(99) -> lg.json -> scripts/e2e_profile.py row.loadgen.rtt.p99_ns (runners.N.profile.rows) -> profile_summary rtt_p99_median_us = statistics.median over the arm's runs of p99_ns/1e3 (round 0.1)."
+ },
+ {
+  "files": [
+   "bench/results/pipeline-ab-gha-49334040036-20261214.json"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "static_cast<unsigned long long>(h.percentile(99)),"
+   },
+   {
+    "file": "scripts/e2e_profile.py",
+    "text": "\"loadgen\": lj,"
+   },
+   {
+    "file": "scripts/raft_stage_report.py",
+    "text": "\"rtt_ms\": {k: round(rtt[k + \"_ns\"] / 1e6, 3) for k in (\"p50\", \"p99\", \"p999\")},"
+   },
+   {
+    "file": "scripts/raft_stage_report.py",
+    "text": "q: spread([s[\"rtt_ms\"][q] for s in runs]) for q in (\"p50\", \"p99\", \"p999\")"
+   },
+   {
+    "file": "scripts/pipeline_score.py",
+    "text": "out = rs.cell_summary({\"rows\": rows}, cell)"
+   }
+  ],
+  "chain": "loadgen h.percentile(99) -> e2e_profile row.loadgen -> raft_stage_report.run_summary rtt_ms (ns/1e6) -> cell_summary spread() [min, max] -> scripts/pipeline_score.py."
+ },
+ {
+  "files": [
+   "bench/results/rafttcp-ab-gha-49711686121-20261216.json"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "static_cast<unsigned long long>(h.percentile(99)),"
+   },
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "name, static_cast<unsigned long long>(h.percentile(50)),"
+   },
+   {
+    "file": "scripts/e2e_profile.py",
+    "text": "\"loadgen\": lj,"
+   },
+   {
+    "file": "scripts/raft_tcp_score.py",
+    "text": "\"rtt_p99_us\": [round(ss.rtt_p99(r) / 1e3, 1) for r in rows],"
+   },
+   {
+    "file": "scripts/raft_tcp_score.py",
+    "text": "measures = {\"replicas_cpu\": ss.replicas_us, \"rtt_p99\": ss.rtt_p99, \"rtt_p50\": ss.rtt_p50}"
+   }
+  ],
+  "chain": "loadgen h.percentile -> e2e_profile row.loadgen -> scripts/raft_tcp_score.py arm_summary (p99_ns/1e3) and ratio of medians per first arm (snapoff_score.rtt_p99/rtt_p50)."
+ },
+ {
+  "files": [
+   "bench/results/redirect-campaign-gha-49082075045-20261213.json"
+  ],
+  "fields": [
+   "tail.got.p99"
+  ],
+  "instrument": "exact",
+  "producer": [
+   {
+    "file": "scripts/failover_tail_score.py",
+    "text": "return s[min(len(s) - 1, int(p * len(s)))]"
+   },
+   {
+    "file": "scripts/failover_tail_score.py",
+    "text": "\"p90\": pct(ms, 0.90),"
+   },
+   {
+    "file": "scripts/failover_tail_score.py",
+    "text": "\"p99\": pct(ms, 0.99),"
+   }
+  ],
+  "chain": "Each failover's failover_ms (one measured value per kill, from the chaos campaign runs) -> scripts/failover_tail_score.py pct() sorts the 1,000 values and indexes sorted(v)[min(n-1, int(p*n))]; `write` stores it as tail."
+ },
+ {
+  "files": [
+   "bench/results/snapoff2-ab-gha-49147481590-20261213.json"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "static_cast<unsigned long long>(h.percentile(99)),"
+   },
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "name, static_cast<unsigned long long>(h.percentile(50)),"
+   },
+   {
+    "file": "scripts/e2e_profile.py",
+    "text": "\"loadgen\": lj,"
+   },
+   {
+    "file": "scripts/snapoff_score.py",
+    "text": "return r[\"loadgen\"][\"rtt\"][\"p99_ns\"]"
+   },
+   {
+    "file": "scripts/snapoff_score.py",
+    "text": "\"rtt_p99_ms\": sorted(round(rtt_p99(r) / 1e6, 2) for r in rs),"
+   },
+   {
+    "file": "scripts/snapoff_score.py",
+    "text": "\"rtt_p50_25\": ratio(result, C25, rtt_p50, f),"
+   },
+   {
+    "file": "scripts/snapoff_score.py",
+    "text": "def stagger_summary(result: dict) -> dict:"
+   }
+  ],
+  "chain": "loadgen h.percentile -> e2e_profile row.loadgen -> scripts/snapoff_score.py cell_summary (p99_ns/1e6) and ratio() of medians; the stagger block is the same functions over the stagger A/B result."
+ },
+ {
+  "files": [
+   "bench/results/snapoff2-extra-gha-49154418003-20261213.json"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "static_cast<unsigned long long>(h.percentile(99)),"
+   },
+   {
+    "file": "scripts/e2e_profile.py",
+    "text": "\"loadgen\": lj,"
+   },
+   {
+    "file": "scripts/snapoff_score.py",
+    "text": "return r[\"loadgen\"][\"rtt\"][\"p99_ns\"]"
+   },
+   {
+    "file": "scripts/snapoff_score.py",
+    "text": "\"rtt_p99_ms\": sorted(round(rtt_p99(r) / 1e6, 2) for r in rs),"
+   }
+  ],
+  "chain": "loadgen h.percentile(99) -> e2e_profile row.loadgen -> scripts/snapoff_score.py cell_summary p99_ns/1e6."
+ },
+ {
+  "files": [
+   "bench/results/snapoff3-killed-gha-49160651918-20261213.json"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "static_cast<unsigned long long>(h.percentile(99)),"
+   },
+   {
+    "file": "scripts/e2e_profile.py",
+    "text": "f\"{t['rtt']['p99_ns'] / 1e3:.0f} us; errors {t['errors']}; busy \""
+   }
+  ],
+  "chain": "loadgen h.percentile(99) -> e2e_profile prints 'rtt p99 <p99_ns/1e3:.0f> us' per finished run in the job log -> lines transcribed into rows (rtt_p99_us, rtt_p99_ms)."
+ },
+ {
+  "files": [
+   "bench/results/snapoff3-rerun-gha-49160625233-20261213.json"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "static_cast<unsigned long long>(h.percentile(99)),"
+   },
+   {
+    "file": "scripts/e2e_profile.py",
+    "text": "\"loadgen\": lj,"
+   },
+   {
+    "file": "scripts/snapoff_score.py",
+    "text": "return r[\"loadgen\"][\"rtt\"][\"p99_ns\"]"
+   },
+   {
+    "file": "scripts/snapoff_score.py",
+    "text": "\"rtt_p99_ms\": sorted(round(rtt_p99(r) / 1e6, 2) for r in rs),"
+   }
+  ],
+  "chain": "loadgen h.percentile(99) -> e2e_profile row.loadgen -> scripts/snapoff_score.py cell_summary p99_ns/1e6."
+ },
+ {
+  "files": [
+   "bench/results/soaks-kills1000-47753044131.json"
+  ],
+  "fields": [
+   "failover_p99_ms_per_run.*"
+  ],
+  "instrument": "exact",
+  "producer": [
+   {
+    "file": "scripts/summarize_soaks.py",
+    "text": "round(statistics.quantiles(v, n=100)[98], 1) for v in failovers"
+   }
+  ],
+  "chain": "Per-kill failover_ms from each soak run's failovers -> scripts/summarize_soaks.py statistics.quantiles(n=100)[98]."
+ },
+ {
+  "files": [
+   "bench/results/tail-9v45-summary-20261216.json"
+  ],
+  "fields": [
+   "v45_images_off.off.window_p99_us.*",
+   "v45_images_off.on.window_p99_us.*"
+  ],
+  "instrument": "exact",
+  "producer": [
+   {
+    "file": "scripts/e2e_profile.py",
+    "text": "p99 = float(np.percentile(rtt, 99))"
+   },
+   {
+    "file": "scripts/e2e_profile.py",
+    "text": "\"rtt_p99_us\": round(p99, 1),"
+   },
+   {
+    "file": "scripts/tail_study_report.py",
+    "text": "\"window_p99_us\": rng([x[\"cpu_timeline\"][\"rtt_p99_us\"] for x in xs]),"
+   }
+  ],
+  "chain": "loadgen per-order trace (sent, got) -> scripts/e2e_profile.py cpu_timeline() np.percentile(rtt, 99) over the window's raw RTTs -> scripts/tail_study_report.py rng() [min, max] over rows."
+ },
+ {
+  "files": [
+   "bench/results/ten-shards-gha-50549981570.json"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "static_cast<unsigned long long>(h.percentile(99)),"
+   },
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "name, static_cast<unsigned long long>(h.percentile(50)),"
+   },
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "json += pct(total.rtt, \"rtt\")"
+   },
+   {
+    "file": "scripts/ten_shards_cell.py",
+    "text": "row[\"loadgen\"] = json.loads(j.read_text()) if j.exists() else None"
+   }
+  ],
+  "chain": "loadgen h.percentile -> scripts/ten_shards_cell.py row.loadgen, copied into raw by scripts/ten_shards_score.py."
+ },
+ {
+  "files": [
+   "bench/results/tenshard-diag-outcome.json"
+  ],
+  "fields": [
+   "jobs.*.rounds.*.reduced.rtt.p99_us",
+   "jobs.*.verdicts.base_p99_us",
+   "jobs.*.verdicts.buf1m_arm_p99_ratio",
+   "jobs.*.verdicts.reserve_arm_p99_ratio"
+  ],
+  "instrument": "exact",
+  "producer": [
+   {
+    "file": "scripts/tenshard_diag.py",
+    "text": "v = np.percentile(a, qs, method=\"higher\")"
+   },
+   {
+    "file": "scripts/tenshard_diag.py",
+    "text": "out[\"rtt\"] = pct(rtt)"
+   },
+   {
+    "file": "scripts/tenshard_diag.py",
+    "text": "v[\"base_p99_us\"] = round(b, 1)"
+   },
+   {
+    "file": "scripts/tenshard_diag.py",
+    "text": "v[key + \"_p99_ratio\"] = round(ratio, 3)"
+   }
+  ],
+  "chain": "loadgen --trace records (got - sent) -> scripts/tenshard_diag.py reduce() pct() np.percentile(method='higher') -> verdicts: base_p99_us = mean of r1m and r1m-untraced exact p99s, arm ratios = arm p99 / r1m p99."
+ },
+ {
+  "files": [
+   "bench/results/tenshard-reserve-gha-51776372289.json"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "static_cast<unsigned long long>(h.percentile(99)),"
+   },
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "name, static_cast<unsigned long long>(h.percentile(50)),"
+   },
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "json += pct(total.rtt, \"rtt\")"
+   },
+   {
+    "file": "scripts/ten_shards_cell.py",
+    "text": "row[\"loadgen\"] = json.loads(j.read_text()) if j.exists() else None"
+   },
+   {
+    "file": "scripts/tenshard_reserve_score.py",
+    "text": "rtt = lg.get(\"rtt\") or {}"
+   },
+   {
+    "file": "scripts/tenshard_reserve_score.py",
+    "text": "\"rtt_ns\": {k: rtt.get(k) for k in (\"p50_ns\", \"p90_ns\", \"p99_ns\", \"p999_ns\", \"max_ns\")},"
+   }
+  ],
+  "chain": "loadgen h.percentile -> scripts/ten_shards_cell.py round row.loadgen -> scripts/tenshard_reserve_score.py cell() copies rtt pX_ns."
+ },
+ {
+  "files": [
+   "bench/results/udp-target-score-20261221.json"
+  ],
+  "fields": [
+   "raw.*.runs.*.fanout.latency_exact_us.p999",
+   "runners.*.p99_us"
+  ],
+  "instrument": "exact",
+  "producer": [
+   {
+    "file": "src/server/md_fanout_main.cpp",
+    "text": "const uint64_t exact_p99 = exchange::nearest_rank(lat_all, 9900);"
+   },
+   {
+    "file": "src/server/md_fanout_main.cpp",
+    "text": "const uint64_t exact_p999 = exchange::nearest_rank(lat_all, 9990);"
+   },
+   {
+    "file": "scripts/udp_target_score.py",
+    "text": "p99s = [((r.get(\"fanout\") or {}).get(\"latency_exact_us\") or {}).get(\"p99\") for r in runs]"
+   },
+   {
+    "file": "scripts/udp_target_score.py",
+    "text": "\"p99_us\": worst,"
+   }
+  ],
+  "chain": "md_fanout nearest_rank over every delivery latency -> latency_exact_us.p99/p999 -> scripts/udp_target_score.py p99_us = worst exact p99 over the runner's u1000 runs."
+ },
+ {
+  "files": [
+   "bench/results/udpcost-gha-48729214030-20261211.json"
+  ],
+  "fields": [
+   "summary.readers_p50_ms_max",
+   "summary.sendto_p50_ms_max",
+   "summary.sendto_p50_ms_min"
+  ],
+  "instrument": "exact",
+  "producer": [
+   {
+    "file": "scripts/udp_cost_report.py",
+    "text": "return s[min(len(s) - 1, int(q / 100 * (len(s) - 1) + 0.5))]"
+   },
+   {
+    "file": "scripts/udp_cost_report.py",
+    "text": "\"p50\": round(pct(xs, 50), 1),"
+   },
+   {
+    "file": "scripts/udp_cost_report.py",
+    "text": "stages[\"sendto\"].append((s1 - s0) * us)"
+   },
+   {
+    "file": "scripts/udp_cost_report.py",
+    "text": "stages[\"readers\"].append((c[\"t_last_ns\"] - s1) * us)"
+   }
+  ],
+  "chain": "Per-order server/client trace -> scripts/udp_cost_report.py pct() sorted-list index -> runs[].report.{sendto,readers}.p50 (us) -> summary min/max over the 24 u1000 runs, /1000 rounded to 0.01 ms."
+ },
+ {
+  "files": [
+   "bench/results/udpfanout-gha-48723746380-20261211.json"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/server/md_fanout_main.cpp",
+    "text": "us(lat.percentile(99))"
+   },
+   {
+    "file": "src/server/md_fanout_main.cpp",
+    "text": "us(rtt.percentile(50))"
+   }
+  ],
+  "chain": "md_fanout latency_us.p99 = us(lat.percentile(99)) and order_rtt_us.p50 = us(rtt.percentile(50)) (LatencyHistogram) -> result.runs -> scored per cell: p99_ms list min/max and median of order_rtt p50, /1000."
+ },
+ {
+  "files": [
+   "bench/results/udppub-gha-48824014187-20261211.json"
+  ],
+  "fields": [
+   "summary.confirmation_rtt_p50_ratio_max",
+   "summary.confirmation_rtt_p50_ratio_min",
+   "summary.scored_rtt_p50_ratio_max",
+   "summary.scored_rtt_p50_ratio_min",
+   "summary.handover_p50_us_max",
+   "summary.handover_p50_us_min"
+  ],
+  "instrument": "exact",
+  "producer": [
+   {
+    "file": "scripts/udp_cost_report.py",
+    "text": "return s[min(len(s) - 1, int(q / 100 * (len(s) - 1) + 0.5))]"
+   },
+   {
+    "file": "scripts/udp_publisher_score.py",
+    "text": "\"rtt50\": (i[\"report\"][\"rtt\"][\"p50\"], t[\"report\"][\"rtt\"][\"p50\"]),"
+   },
+   {
+    "file": "scripts/udp_publisher_score.py",
+    "text": "\"queue\": t[\"report\"][\"queue\"][\"p50\"],"
+   },
+   {
+    "file": "scripts/udp_cost_report.py",
+    "text": "stages[\"queue\"].append((s0 - p[\"t_enq_ns\"]) * us)"
+   }
+  ],
+  "chain": "scripts/udp_cost_report.py pct() over per-order trace stages (rtt, queue) -> scripts/udp_publisher_score.py pairs: rtt_p50_ratio = thread/inline report.rtt.p50; handover = thread report.queue.p50 -> top-level summary min/max over both rounds."
+ },
+ {
+  "files": [
+   "bench/results/udppub-gha-48824014187-20261211.json"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/server/md_fanout_main.cpp",
+    "text": "us(lat.percentile(99))"
+   },
+   {
+    "file": "scripts/udp_publisher_score.py",
+    "text": "\"deliv99\": (i[\"fanout\"][\"latency_us\"][\"p99\"], t[\"fanout\"][\"latency_us\"][\"p99\"]),"
+   }
+  ],
+  "chain": "md_fanout latency_us.p99 (LatencyHistogram) -> scripts/udp_publisher_score.py median over repeats thread/inline (delivery_p99_ratio_of_medians) -> summary min/max per round."
+ },
+ {
+  "files": [
+   "bench/results/ws-target-score-20261225.json"
+  ],
+  "fields": [
+   "claims.3_new_p99_no_worse_in_each_order.median_ratio.new_first",
+   "claims.3_new_p99_no_worse_in_each_order.median_ratio.old_first",
+   "runners.*.old_p99_us",
+   "runners.*.p99_us"
+  ],
+  "instrument": "exact",
+  "producer": [
+   {
+    "file": "src/server/md_fanout_main.cpp",
+    "text": "const uint64_t exact_p99 = exchange::nearest_rank(lat_all, 9900);"
+   },
+   {
+    "file": "scripts/ws_target_score.py",
+    "text": "return (r.get(\"latency_exact_us\") or {}).get(\"p99\")"
+   },
+   {
+    "file": "scripts/ws_target_score.py",
+    "text": "\"p99_ratio\": p99(w) / p99(o),"
+   },
+   {
+    "file": "scripts/ws_target_score.py",
+    "text": "\"old_p99_us\": worst[OLD],"
+   }
+  ],
+  "chain": "md_fanout exact_p99 = nearest_rank over every delivery -> latency_exact_us.p99 -> scripts/ws_target_score.py worst of 3 repeats per variant (p99_us/old_p99_us) and median per run order of new/old ratios."
+ },
+ {
+  "files": [
+   "bench/results/wsfanout-gha-48857920382-20261211.json"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/server/md_fanout_main.cpp",
+    "text": "us(lat.percentile(99))"
+   },
+   {
+    "file": "src/server/md_fanout_main.cpp",
+    "text": "us(rtt.percentile(50))"
+   },
+   {
+    "file": "scripts/ws_fanout_score.py",
+    "text": "\"p99_ms\": [round(r[\"latency_us\"][\"p99\"] / 1000, 2) for r in rs],"
+   },
+   {
+    "file": "scripts/ws_fanout_score.py",
+    "text": "runs_of(result, \"ws3\", n, rate), lambda r: r[\"order_rtt_us\"][\"p50\"]"
+   }
+  ],
+  "chain": "md_fanout latency_us.p99 / order_rtt_us.p50 (LatencyHistogram) -> scripts/ws_fanout_score.py cell() /1000 and median_of over repeats."
+ },
+ {
+  "files": [
+   "bench/results/wswriters-gha-48936715255-20261212.json"
+  ],
+  "instrument": "histogram",
+  "producer": [
+   {
+    "file": "src/server/md_fanout_main.cpp",
+    "text": "us(lat.percentile(99))"
+   },
+   {
+    "file": "scripts/ws_writers_score.py",
+    "text": "return r[\"latency_us\"][\"p99\"]"
+   },
+   {
+    "file": "scripts/ws_writers_score.py",
+    "text": "\"p99_ms\": [round(p99(r) / 1000, 2) for r in rs],"
+   },
+   {
+    "file": "scripts/ws_writers_score.py",
+    "text": "\"p99_w2_over_w1_c3\": ratio(result, \"w2c3\", \"w1c3\", p99, o),"
+   }
+  ],
+  "chain": "md_fanout latency_us.p99 (LatencyHistogram) -> scripts/ws_writers_score.py cell p99_ms (/1000) and per-order ratios of medians."
  }
  ],
  "cross_machine": [
