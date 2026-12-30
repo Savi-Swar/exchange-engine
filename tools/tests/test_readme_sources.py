@@ -100,6 +100,9 @@ def test_arithmetic_runs_left_to_right_on_scalars(tmp_path):
         ev({"op": "add", "args": [{"file": "r.json", "path": "rows.*.errors"}]}, tmp_path)
     with pytest.raises(ValueError):
         ev({"op": "pow", "args": [{"const": 2}]}, tmp_path)
+    assert ev({"op": "sub", "args": [{"const": 5}, {"const": 0}]}, tmp_path) == 5  # no stray div
+    with pytest.raises(ZeroDivisionError):
+        ev({"op": "div", "args": [{"const": 5}, {"const": 0}]}, tmp_path)
     with pytest.raises(ValueError):
         ev({"op": "max", "args": [R], "where": [["arm", "==", "none"]], "field": "p99"}, tmp_path)
 
@@ -176,6 +179,12 @@ def test_a_wrong_path_fails(tmp_path):
     bad = {**ENGINE_RUNS, "args": [{"file": "bench/results/r.json", "path": "rowz"}]}
     errs = make_repo(tmp_path, "The engine ran 3 times.\n", computed("3", "ran 3 times", bad))
     assert any("cannot compute" in e for e in errs), errs
+
+
+def test_a_division_by_zero_is_reported_not_raised(tmp_path):
+    zero = {"op": "div", "args": [{"const": 3}, {"const": 0}]}
+    errs = make_repo(tmp_path, "The engine ran 3 times.\n", computed("3", "ran 3 times", zero))
+    assert any("cannot compute" in e and "ZeroDivisionError" in e for e in errs), errs
 
 
 def test_a_wrong_op_fails(tmp_path):
@@ -360,6 +369,33 @@ def test_a_computed_figure_over_two_cpu_models_needs_a_label(tmp_path):
         }
     ]
     assert make_repo(tmp_path, "Seen together 3 passes on two runners.\n", m, files) == []
+
+
+def test_a_jsonl_read_takes_its_records_cpu_model(tmp_path):
+    probe = '{"t_ns": 0, "cpu_model": "Intel Xeon 6975P-C"}\n{"t_ns": 120000000000}\n'
+    files = {"bench/results/r.json": RESULT, "bench/results/p.jsonl": probe}
+    mins = {
+        "op": "div",
+        "args": [
+            {
+                "op": "sub",
+                "args": [
+                    {"file": "bench/results/p.jsonl", "path": "-1.t_ns"},
+                    {"file": "bench/results/p.jsonl", "path": "0.t_ns"},
+                ],
+            },
+            {"const": 60000000000},
+        ],
+    }
+    m = computed("2", "for 2 minutes", mins)
+    assert make_repo(tmp_path, "Probed for 2 minutes.\n", m, files) == []
+    m["computed"].append({"context": "and 4 passes", "number": "4", "compute": ENGINE_RUNS})
+    m["computed"][-1]["compute"] = {
+        "op": "count",
+        "args": [{"file": "bench/results/r.json", "path": "passes"}],
+    }
+    errs = make_repo(tmp_path, "Probed for 2 minutes and 4 passes.\n", m, files)
+    assert any("different CPU models without a label" in e for e in errs), errs
 
 
 def test_the_literal_table_flags_a_number_found_in_a_result_the_paragraph_reads(tmp_path):

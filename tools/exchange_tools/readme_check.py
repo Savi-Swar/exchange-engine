@@ -310,7 +310,12 @@ COMPARE = {
     "!=": lambda a, b: a != b,
 }
 AGGREGATES = ("count", "sum", "min", "max", "median")
-ARITHMETIC = ("add", "sub", "mul", "div")
+ARITHMETIC = {
+    "add": lambda a, b: a + b,
+    "sub": lambda a, b: a - b,
+    "mul": lambda a, b: a * b,
+    "div": lambda a, b: a / b,
+}
 
 
 class Items(list):
@@ -402,7 +407,7 @@ def evaluate(node: dict, repo: Path, cache: dict | None = None) -> tuple[object,
             raise ValueError(f"{op} needs scalar args")
         out = vals[0]
         for v in vals[1:]:
-            out = {"add": out + v, "sub": out - v, "mul": out * v, "div": out / v}[op]
+            out = ARITHMETIC[op](out, v)
         return out, reads
     raise ValueError(f"unknown op {op!r}")
 
@@ -512,6 +517,10 @@ def check_ratchet(manifest: dict) -> list[str]:
     return errs
 
 
+# what a wrong path, file, op or operand raises while a figure is computed
+COMPUTE_ERRORS = (KeyError, IndexError, TypeError, ValueError, ArithmeticError, OSError)
+
+
 def entry_value(e: dict, repo: Path, cache: dict):
     """The committed value a measured or computed entry is compared with."""
     if "compute" in e:
@@ -549,7 +558,7 @@ def check_numbers(text: str, manifest: dict, repo: Path) -> list[str]:
             if kind in ("measured", "computed"):
                 try:
                     value = entry_value(e, repo, cache)
-                except (KeyError, IndexError, TypeError, ValueError, OSError) as x:
+                except COMPUTE_ERRORS as x:
                     errs.append(f"{kind} {e['number']!r} in {ctx!r}: cannot compute: {x!r}")
                     covered.update(hits)
                     continue
@@ -698,7 +707,7 @@ def entry_reads(e: dict, repo: Path, cache: dict) -> list[tuple[str, str]]:
         return [(e["file"], e["path"])]
     try:
         return evaluate(e["compute"], repo, cache)[1]
-    except (KeyError, IndexError, TypeError, ValueError, OSError):
+    except COMPUTE_ERRORS:
         return []  # check_numbers reports it
 
 
