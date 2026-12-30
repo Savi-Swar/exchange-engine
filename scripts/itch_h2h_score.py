@@ -17,6 +17,11 @@ runner, ours, base, base, ours. A ratio above 1 means this repo's handler is fas
 
 Printed figures round against this repo: a ratio rounds down, our ns per message rounds
 up, a baseline's rounds down. Claims are judged on the unrounded values.
+
+A void is for the rig (the runner, the download, a mixed CPU model, a harness fault, a
+parity difference that cannot be laid at this repo's handler). A defect of this repo's
+handler that a run exposes is a result: it is scored as a defect, printed, ends the
+dispatching for that day, and no claim on that day is held.
 """
 
 from __future__ import annotations
@@ -200,6 +205,96 @@ def dropped_arms(D: dict, day: dict) -> list[str]:
         if p is not None and (p.get("parity") is not True or p.get("within_limits") is False):
             out.append(arm)
     return out
+
+
+PARITY_FIELDS = (
+    "checkpoints",
+    "mismatched",
+    "first_mismatch",
+    "order_mismatches",
+    "nonempty",
+    "ours_messages",
+    "base_messages",
+    "base_errors",
+    "recycled",
+    "recycle_ok",
+    "ours_at_first_mismatch",
+    "base_at_first_mismatch",
+)
+
+
+def parity_counts(D: dict, day: dict) -> dict:
+    """The counts of every parity gate that did not pass, for printing: totals only."""
+    out = {}
+    for arm in (*day["l3"], *day["l2"]):
+        p = D["files"].get(f"parity-{arm}")
+        if p is None or p.get("parity") is True:
+            continue
+        out[arm] = {
+            "within_limits": p.get("within_limits"),
+            "input_unchanged": p.get("input_unchanged"),
+            "rounds": [
+                {k: rd.get(k) for k in PARITY_FIELDS if k in rd} for rd in p.get("rounds", [])
+            ],
+        }
+    if out:
+        out["attribution"] = (D["files"].get("job") or {}).get("attribution")
+    return out
+
+
+def trusted(D: dict, commit: str, day: dict) -> bool:
+    """The dispatch is this stage on this day, at the pinned commit and sources."""
+    log = D["log"]
+    job = D["files"].get("job") or {}
+    return (
+        commit in (log.splitlines()[0] if log else "")
+        and D["manifest"] is not None
+        and MANIFEST.exists()
+        and D["manifest"] == MANIFEST.read_bytes()
+        and job.get("stage") == day["stage"]
+        and job.get("day") == day["day"]
+        and job.get("pinned") == 1
+    )
+
+
+def defect_of(D: dict, commit: str, day: dict) -> dict | None:
+    """A defect of this repo's handler that the run exposed, or None.
+
+    process: one of this repo's own timed processes exited 2 (it did not parse every
+    message of the day) or died on a signal. A baseline process failing is not this.
+    book: an L3 parity gate failed and the repo's own reference book (the Python
+    converter's, run by the job on the same day at the same checkpoints) differs from this
+    repo's handler. Where the reference agrees with the handler, the difference cannot be
+    laid at the handler and the dispatch is void, with the counts printed."""
+    if not trusted(D, commit, day):
+        return None
+    job = D["files"].get("job") or {}
+    for f in job.get("failed") or []:
+        name, rc = str(f.get("name", "")), f.get("rc")
+        ours = name.startswith("time-") and name.endswith(("-ours", "-" + SMALL))
+        if ours and isinstance(rc, int) and (rc == 2 or rc >= 128):
+            return {"kind": "process", "name": name, "rc": rc}
+    arm = job.get("parity_failed")
+    x = D["files"].get("attribution-crosscheck") or {}
+    if (
+        arm in day["l3"]
+        and (D["files"].get(f"parity-{arm}") or {}).get("parity") is False
+        and x.get("equal") is False
+        and x.get("messages") == day["messages"]
+        and x.get("every") == day["every"]
+        and x.get("checkpoints") == day["checkpoints"]
+        and isinstance(x.get("checkpoints_differing"), int)
+        and x["checkpoints_differing"] >= 1
+    ):
+        return {
+            "kind": "book",
+            "arm": arm,
+            "checkpoints_differing": x["checkpoints_differing"],
+            "checkpoints": x["checkpoints"],
+            "stocks": x.get("stocks"),
+            "parity_counts": parity_counts(D, day),
+        }
+    return None
 
 
 def check_parity(D: dict, arm: str, day: dict, r: list[str]) -> None:
@@ -405,9 +500,15 @@ def needs_reread(F: dict) -> list[str]:
 
 def score(D: dict, commit: str, which: str) -> dict:
     day = DAYS[which]
+    defect = defect_of(D, commit, day)
+    if defect is not None:
+        return {"dir": Path(D["dir"]).name, "void": [], "defect": defect}
     v = void_reasons(D, commit, day)
     res = {"dir": Path(D["dir"]).name, "void": v}
     if v:
+        counts = parity_counts(D, day)
+        if counts:
+            res["parity_counts"] = counts
         return res
     F = figures(D, day)
     res["figures"] = F
@@ -426,15 +527,20 @@ AFTER_STOP = "after the stop"
 
 def score_bx(commit: str, dirs: list[Path]) -> tuple[list[dict], list[dict]]:
     """Every BX attempt in dispatch order, and the scored ones: each that is not void, until
-    they cover two CPU models. Any directory after that is void, whatever its figures say."""
-    attempts, scored, models = [], [], set()
+    they cover two CPU models or one of them is a defect of this repo's handler. Any
+    directory after that is void, whatever its figures say."""
+    attempts, scored, models, stopped = [], [], set(), False
     for d in dirs:
         a = score(load(d), commit, "bx")
-        if len(models) >= MODELS_WANTED:
+        if stopped:
             a = {"dir": a["dir"], "void": sorted(set(a["void"]) | {AFTER_STOP})}
         elif not a["void"]:
             scored.append(a)
-            models.add(a["figures"]["cpu_model"])
+            if "defect" in a:
+                stopped = True
+            else:
+                models.add(a["figures"]["cpu_model"])
+                stopped = len(models) >= MODELS_WANTED
         attempts.append(a)
     return attempts, scored
 
@@ -491,6 +597,28 @@ C4_WORDING = {
 }
 
 
+# A defect of this repo's handler: printed in place of the claim's sentence.
+DEFECT_WORDING = {
+    "book": "no speed is claimed: on {day} this repo's ITCH handler built books that differ "
+    "from the repo's own reference book ({n} of {m} checkpoints, the {stocks} stocks with the "
+    "most add orders)",
+    "process": "no speed is claimed: on {day} this repo's ITCH handler failed under the "
+    "head-to-head's load (a process of its own exited {rc})",
+}
+DAY_NAMES = {"bx": "the Nasdaq BX day (2019-12-30)", "nasdaq": "the full Nasdaq day (2019-12-30)"}
+
+
+def defect_wording(d: dict, which: str) -> str:
+    if d["kind"] == "book":
+        return DEFECT_WORDING["book"].format(
+            day=DAY_NAMES[which],
+            n=d["checkpoints_differing"],
+            m=d["checkpoints"],
+            stocks=d["stocks"],
+        )
+    return DEFECT_WORDING["process"].format(day=DAY_NAMES[which], rc=d["rc"])
+
+
 def fmt(template: str, r: float | None, **kw) -> str:
     return template.format(
         r=against_us(r, "ratio"),
@@ -499,14 +627,20 @@ def fmt(template: str, r: float | None, **kw) -> str:
     )
 
 
-def claims(bx: list[dict], nq: dict | None) -> dict:
+def claims(scored_bx: list[dict], nq: dict | None) -> dict:
     out = {}
+    bx = [a for a in scored_bx if "defect" not in a]
+    defect = next((a["defect"] for a in scored_bx if "defect" in a), None)
     models = sorted({a["figures"]["cpu_model"] for a in bx})
     # C1: every scored BX job, every L3 build, each order group; two CPU models.
-    if bx:
-        r = min(a["l3"]["ratio"] for a in bx)
-        every_job = all(a["l3"]["held"] for a in bx)
-        if every_job and len(models) >= MODELS_WANTED:
+    r = min((a["l3"]["ratio"] for a in bx), default=None)
+    every_job = bool(bx) and all(a["l3"]["held"] for a in bx)
+    if defect is not None:
+        case, sentence = "defect", defect_wording(defect, "bx")
+    else:
+        if not bx:
+            case = "none"
+        elif every_job and len(models) >= MODELS_WANTED:
             case = "held"
         elif every_job:
             case = "one_model"
@@ -514,8 +648,7 @@ def claims(bx: list[dict], nq: dict | None) -> dict:
             case = "faster"
         else:
             case = "slower"
-    else:
-        r, every_job, case = None, False, "none"
+        sentence = fmt(C1_WORDING[case], r, n=len(models))
     out["c1"] = {
         "need": C1_MIN,
         "ratio": r,
@@ -523,7 +656,7 @@ def claims(bx: list[dict], nq: dict | None) -> dict:
         "models": models,
         "held": case == "held",
         "case": case,
-        "wording": fmt(C1_WORDING[case], r, n=len(models)),
+        "wording": sentence,
     }
     # C2: each L2 variant, two-sided; printed whichever way it falls. The figure is the job
     # where this repo does worst.
@@ -531,12 +664,15 @@ def claims(bx: list[dict], nq: dict | None) -> dict:
         rows = [a["l2"][arm] for a in bx]
         got = [x for x in rows if x["measured"]]
         r2 = min((x["ratio"] for x in got), default=None)
-        case2 = "unmeasured" if r2 is None else "faster" if r2 >= 1 else "slower"
+        case2 = "unmeasured" if r2 is None else "faster" if r2 > 1 else "slower"
         out[f"c2_{arm}"] = {
             "lo": C2[arm][0],
             "hi": C2[arm][1],
             "ratio": r2,
-            "held": bool(rows) and len(got) == len(rows) and all(x["held"] for x in got),
+            "held": defect is None
+            and bool(rows)
+            and len(got) == len(rows)
+            and all(x["held"] for x in got),
             "case": case2,
             "wording": fmt(C2_WORDING[case2], r2, name=NAMES[arm]),
         }
@@ -547,22 +683,28 @@ def claims(bx: list[dict], nq: dict | None) -> dict:
         "per_job": [
             {"cpu_model": a["figures"]["cpu_model"], "ours_ns": a["figures"]["ours_ns"]} for a in bx
         ],
-        "held": bool(bx) and all(a["ours_ns_in_band"] for a in bx),
+        "held": defect is None and bool(bx) and all(a["ours_ns_in_band"] for a in bx),
     }
     # C4: the Nasdaq day, one job.
-    if nq is not None:
+    r4 = None
+    if nq is None:
+        case4, sentence4 = "none", C4_WORDING["none"]
+    elif "defect" in nq:
+        case4, sentence4 = "defect", defect_wording(nq["defect"], "nasdaq")
+    else:
         r4 = nq["l3"]["ratio"]
         case4 = "held" if nq["l3"]["held"] else "faster" if r4 > 1 else "slower"
-    else:
-        r4, case4 = None, "none"
+        sentence4 = fmt(C4_WORDING[case4], r4)
     out["c4"] = {
         "need": C4_MIN,
         "ratio": r4,
         "held": case4 == "held",
         "case": case4,
-        "wording": fmt(C4_WORDING[case4], r4),
+        "wording": sentence4,
     }
-    out["reread"] = sorted({x for a in [*bx, *([nq] if nq else [])] for x in a["reread"]})
+    measured = [*bx, *([nq] if nq and "defect" not in nq else [])]
+    out["reread"] = sorted({x for a in measured for x in a["reread"]})
+    out["defect"] = defect is not None or bool(nq and "defect" in nq)
     return out
 
 
@@ -586,6 +728,16 @@ def text(doc: dict) -> list[str]:
         for a in doc[which]["attempts"]:
             if a.get("void"):
                 lines.append(f"{which} {a['dir']}: void: {'; '.join(a['void'])}")
+                if "parity_counts" in a:
+                    lines.append(
+                        f"  parity counts: {json.dumps(a['parity_counts'], sort_keys=True)}"
+                    )
+                continue
+            if "defect" in a:
+                lines.append(
+                    f"{which} {a['dir']}: DEFECT of this repo's handler (a result, not a void): "
+                    f"{json.dumps(a['defect'], sort_keys=True)}"
+                )
                 continue
             F = a["figures"]
             lines.append(

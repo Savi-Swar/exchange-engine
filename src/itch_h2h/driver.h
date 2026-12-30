@@ -377,6 +377,11 @@ bool parity_mode(const Args& a, const Input& in, const Scan& sc, Json& j) {
         .num("base_errors", r.base_errors);
     digest_json(j, "ours_end", r.ours_end);
     digest_json(j, "base_end", r.base_end);
+    if (r.first_mismatch >= 0) {
+      // Whole-day totals of both sides where they first differ: counts, nothing per stock.
+      digest_json(j, "ours_at_first_mismatch", r.ours_at_first);
+      digest_json(j, "base_at_first_mismatch", r.base_at_first);
+    }
     j.end();
   }
   j.end();

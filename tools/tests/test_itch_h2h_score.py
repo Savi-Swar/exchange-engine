@@ -139,7 +139,14 @@ def make_dispatch(
         for i, who in enumerate(sc.SMALL_ORDER):
             ns = OURS_NS * (1.5 if who == sc.SMALL else 1.0)
             files[f"time-small-{i}-{who}"] = time_json(sc.SMALL, who, ns, day, model)
-    files["job"] = {"stage": day["stage"], "day": day["day"], "pinned": 1}
+    files["job"] = {
+        "stage": day["stage"],
+        "day": day["day"],
+        "pinned": 1,
+        "failed": [],
+        "parity_failed": "",
+        "attribution": "",
+    }
     if mutate:
         mutate(files)
     for k, v in files.items():
@@ -232,6 +239,24 @@ def test_a_claim_is_judged_unrounded(tmp_path):
     assert sc.against_us(r["l3"]["ratio"], "ratio") == "1.99"
 
 
+def test_exactly_two_holds(tmp_path):
+    r = one(tmp_path, base_ns={**BASE_NS, "mm_lto_warm": 100.0})
+    assert r["l3"]["ratio"] == 2.0 and r["l3"]["held"] is True
+
+
+def test_an_l2_band_must_hold_in_each_run_order(tmp_path):
+    def base(arm, i):
+        if arm != "opt":
+            return BASE_NS[arm]
+        return 120.0 if i in (1, 5) else 60.0  # 2.4 with ours first, 1.2 the other way
+
+    r = one(tmp_path, base_ns=base)
+    opt = r["l2"]["opt"]
+    assert opt["ratio"] == pytest.approx(1.8)  # pooled: inside [0.5, 2.0]
+    assert opt["groups"]["ours_first"] == pytest.approx(2.4)
+    assert opt["held"] is False
+
+
 def test_a_ratio_above_eight_is_flagged_for_a_reread(tmp_path):
     r = one(tmp_path, base_ns={**BASE_NS, "mm": 450.0})
     assert r["reread"] == ["agg", "mm"]
@@ -244,8 +269,52 @@ def test_l2_bands_are_two_sided(tmp_path):
 
 
 def test_ours_ns_band(tmp_path):
-    slow = one(tmp_path, ours=lambda arm, i: 95.0, base_ns={k: 4 * v for k, v in BASE_NS.items()})
+    x4 = {k: 4 * v for k, v in BASE_NS.items()}
+    slow = one(tmp_path, name="s", ours=lambda arm, i: 95.0, base_ns=x4)
     assert slow["void"] == [] and slow["ours_ns_in_band"] is False
+    fast = one(tmp_path, name="f", ours=lambda arm, i: 25.0)
+    assert fast["void"] == [] and fast["ours_ns_in_band"] is False
+    edge = one(tmp_path, name="e", ours=lambda arm, i: 90.0, base_ns=x4)
+    assert edge["ours_ns_in_band"] is True
+
+
+def test_ours_figure_is_from_the_plain_build_blocks(tmp_path):
+    # This repo's handler built with link-time optimization is not the README's handler.
+    ours = {"mm": 50.0, "mm_warm": 50.0, "opt": 60.0, "agg": 60.0, "mm_lto": 40.0}
+    r = one(tmp_path, ours=lambda arm, i: ours.get(arm, 40.0))
+    assert r["figures"]["ours_ns"] == pytest.approx(55.0)  # over all six blocks it would be 50
+    assert r["figures"]["blocks"]["mm_lto"]["ours_ns"] == pytest.approx(40.0)
+
+
+def test_warm_up_passes_are_not_figures_and_not_hits(tmp_path):
+    def mutate(f):
+        for k, t in f.items():
+            if k.startswith("time-"):
+                t["passes"][0]["ns"] *= 50
+                t["passes"][0]["rusage"]["majflt"] = 9
+
+    r = one(tmp_path, mutate=mutate)
+    assert r["void"] == []
+    assert r["figures"]["blocks"]["mm"]["ratio"] == pytest.approx(4.0)
+
+
+def test_a_process_figure_is_the_median_of_its_passes(tmp_path):
+    def two(f):
+        f["time-mm-1-base"]["passes"][1]["ns"] *= 3  # one slow pass of five
+        for p in f["time-mm-5-base"]["passes"][4:]:  # two slow passes of five
+            p["ns"] = int(p["ns"] * 1.5)
+
+    b = one(tmp_path, name="a", mutate=two)["figures"]["blocks"]["mm"]
+    assert b["ratio"] == pytest.approx(4.0)
+    assert b["groups"]["ours_first"] == pytest.approx(4.0)
+
+    def three(f):
+        for p in f["time-mm-1-base"]["passes"][3:]:  # three of five: the median moves
+            p["ns"] = int(p["ns"] * 1.5)
+
+    g = one(tmp_path, name="b", mutate=three)["figures"]["blocks"]["mm"]["groups"]
+    assert g["ours_first"] == pytest.approx(5.0)  # median(300, 200) / 50
+    assert g["base_first"] == pytest.approx(4.0)
 
 
 # ---------------------------------------------------------------- void rules
@@ -293,6 +362,10 @@ VOIDS = [
         "handler sizes: small 1",
     ),
     (edit("time-mm-0-ours", lambda t: t["passes"].pop()), "pass count: mm 0"),
+    (
+        edit("time-mm-0-ours", lambda t: t["passes"].insert(0, dict(t["passes"][0]))),
+        "pass count: mm 0",  # two warm-up passes: not the frozen run
+    ),
     (
         edit("time-mm-0-ours", lambda t: t["passes"][0].update(timed=True)),
         "pass count: mm 0",
@@ -342,6 +415,24 @@ VOIDS = [
         "parity round 0 does not show the gate passing: opt",
     ),
     (edit("parity-mm", lambda p: p.update(input_unchanged=False)), "parity reuse or input flag"),
+    (
+        edit("parity-mm", lambda p: p["rounds"][0].update(nonempty=28)),  # 30 checkpoints
+        "parity round 0 does not show the gate passing: mm",
+    ),
+    (
+        edit("parity-mm_lto", lambda p: p["rounds"][0].update(ours_messages=5)),
+        "parity round 0 does not show the gate passing: mm_lto",
+    ),
+    (
+        edit("parity-mm_warm", lambda p: p["rounds"][1].update(recycle_ok=False)),
+        "parity round 1 does not show the gate passing: mm_warm",
+    ),
+    (edit("parity-mm_warm", lambda p: p.update(reuse=False)), "parity reuse or input flag"),
+    (edit("parity-mm", lambda p: p["input"].update(messages=3)), "parity on other input"),
+    (edit("parity-mm", lambda p: p["build"].update(base="x")), "parity file is not this arm's"),
+    (edit("parity-mm", lambda p: p.update(ok=False)), "parity not true: mm"),
+    (edit("time-mm-1-base", lambda t: t.update(mode="parity")), "not an ok time file: mm 1"),
+    (edit("job", lambda j: j.update(day="other.gz")), "job file is not this stage"),
     (edit("job", lambda j: j.update(pinned=0)), "job file is not this stage"),
     (edit("job", lambda j: j.update(stage="dry")), "job file is not this stage"),
 ]
@@ -435,6 +526,199 @@ def test_an_l3_arm_is_never_dropped(tmp_path):
         f["parity-mm_warm"] = {"mode": "parity", "ok": False, "parity": False}
 
     assert "parity not true: mm_warm" in one(tmp_path, mutate=mutate)["void"]
+
+
+# ---------------------------------------------------------------- a defect is a result
+
+
+def parity_failure(arm="mm", attribution=None, which="bx"):
+    """The job's files after an L3 gate failed: no time files, the attribution beside it."""
+    day = sc.DAYS[which]
+
+    def go(f):
+        for k in [k for k in f if k.startswith("time-")]:
+            del f[k]
+        f[f"parity-{arm}"].update(parity=False, ok=False)
+        f[f"parity-{arm}"]["rounds"][0].update(
+            mismatched=3,
+            first_mismatch=11,
+            ours_at_first_mismatch={"hash": "aa", "books": 9, "levels": 80, "orders": 500},
+            base_at_first_mismatch={"hash": "bb", "books": 9, "levels": 80, "orders": 501},
+        )
+        f["job"].update(
+            parity_failed=arm,
+            failed=[{"name": f"parity-{arm}", "rc": 2}],
+            attribution={None: "failed", True: "reference_equal", False: "reference_differs"}[
+                attribution
+            ],
+        )
+        if attribution is not None:
+            f["attribution-crosscheck"] = {
+                "equal": attribution,
+                "messages": day["messages"],
+                "every": day["every"],
+                "checkpoints": day["checkpoints"],
+                "checkpoints_differing": 0 if attribution else 4,
+                "stocks": 24,
+                "orders_compared": 27563,
+            }
+
+    return go
+
+
+def failed_log(d: Path, stage="scored"):
+    log = (d / "offload.log").read_text()
+    (d / "offload.log").write_text(
+        log.replace("ok=1 bad=0", "ok=0 why=parity arm=mm").replace("--- rc=0", "--- rc=1")
+    )
+    return d
+
+
+def test_a_parity_difference_the_reference_lays_at_our_handler_is_a_result(tmp_path):
+    d = failed_log(make_dispatch(tmp_path, "a", mutate=parity_failure(attribution=False)))
+    r = sc.score(sc.load(d), COMMIT, "bx")
+    assert r["void"] == []
+    assert r["defect"]["kind"] == "book" and r["defect"]["arm"] == "mm"
+    assert r["defect"]["checkpoints_differing"] == 4
+    assert r["defect"]["parity_counts"]["mm"]["rounds"][0]["first_mismatch"] == 11
+    assert "figures" not in r
+    b = make_dispatch(tmp_path, "b", model="CPU B")
+    doc = all_of(tmp_path, [d, b])
+    assert doc["bx"]["scored"] == ["a"]  # the defect ends the dispatching: never re-run away
+    assert doc["bx"]["attempts"][1]["void"] == [sc.AFTER_STOP]
+    c = doc["claims"]
+    assert c["defect"] is True
+    assert c["c1"]["case"] == "defect" and c["c1"]["held"] is False
+    assert c["c1"]["wording"] == (
+        "no speed is claimed: on the Nasdaq BX day (2019-12-30) this repo's ITCH handler "
+        "built books that differ from the repo's own reference book (4 of 30 checkpoints, "
+        "the 24 stocks with the most add orders)"
+    )
+    assert c["c2_opt"]["held"] is False and c["c3"]["held"] is False
+
+
+def test_a_defect_after_a_good_job_still_fails_the_claims(tmp_path):
+    a = make_dispatch(tmp_path, "a", model="CPU A")
+    d = failed_log(make_dispatch(tmp_path, "d", mutate=parity_failure(attribution=False)))
+    doc = all_of(tmp_path, [a, d])
+    assert doc["bx"]["scored"] == ["a", "d"]
+    c = doc["claims"]
+    assert c["c1"]["case"] == "defect" and c["c1"]["held"] is False
+    assert c["c1"]["ratio"] == pytest.approx(2.8)  # the good job's figure is still recorded
+    assert c["c2_opt"]["held"] is False and c["c2_agg"]["held"] is False
+    assert c["c3"]["held"] is False
+
+
+def test_a_parity_difference_the_reference_does_not_lay_at_us_is_a_void_with_counts(tmp_path):
+    for name, attribution in (("eq", True), ("none", None)):
+        d = failed_log(
+            make_dispatch(tmp_path, name, mutate=parity_failure(attribution=attribution))
+        )
+        r = sc.score(sc.load(d), COMMIT, "bx")
+        assert "defect" not in r
+        assert "parity not true: mm" in r["void"] and "rc not 0" in r["void"]
+        counts = r["parity_counts"]
+        assert sorted(counts) == ["attribution", "mm"]  # only the gates that did not pass
+        assert counts["mm"]["rounds"][0]["mismatched"] == 3
+        assert counts["mm"]["rounds"][0]["base_at_first_mismatch"]["orders"] == 501
+        assert counts["attribution"] == ("reference_equal" if attribution else "failed")
+
+
+@pytest.mark.parametrize(
+    "spoil",
+    [
+        lambda f: f["attribution-crosscheck"].update(messages=5),
+        lambda f: f["attribution-crosscheck"].update(checkpoints=3),
+        lambda f: f["attribution-crosscheck"].update(every=7),
+        lambda f: f["attribution-crosscheck"].update(checkpoints_differing=0),
+        lambda f: f["attribution-crosscheck"].update(equal=None),
+        lambda f: f["job"].update(parity_failed="opt"),
+        lambda f: (f["job"].update(parity_failed="opt"), f["parity-opt"].update(parity=False)),
+        lambda f: f["job"].update(parity_failed=""),
+        lambda f: f["parity-mm"].update(parity=True),
+        lambda f: f["job"].update(pinned=0),
+        lambda f: f["job"].update(stage="dry"),
+    ],
+)
+def test_a_defect_needs_the_whole_reference_check_at_the_pin(tmp_path, spoil):
+    def mutate(f):
+        parity_failure(attribution=False)(f)
+        spoil(f)
+
+    d = failed_log(make_dispatch(tmp_path, mutate=mutate))
+    r = sc.score(sc.load(d), COMMIT, "bx")
+    assert "defect" not in r and r["void"]
+
+
+def test_a_defect_needs_the_pinned_commit_and_sources(tmp_path):
+    d = failed_log(make_dispatch(tmp_path, mutate=parity_failure(attribution=False)))
+    assert "defect" not in sc.score(sc.load(d), "a" * 40, "bx")
+    (d / "cpptrader.sha256").write_bytes(b"other\n")
+    assert "defect" not in sc.score(sc.load(d), COMMIT, "bx")
+
+
+@pytest.mark.parametrize(
+    "name,rc,defect",
+    [
+        ("time-mm-0-ours", 2, True),  # it did not parse every message of the day
+        ("time-mm_lto-3-ours", 139, True),  # it died on a signal
+        ("time-small-1-small", 134, True),
+        ("time-mm-0-ours", 1, False),  # usage or input: the rig
+        ("time-mm-1-base", 139, False),  # the baseline's process: a void
+        ("time-opt-2-base", 2, False),
+        ("parity-mm", 139, False),  # both arms in one process: not attributable
+    ],
+)
+def test_our_own_process_failing_is_a_result_and_theirs_is_a_void(tmp_path, name, rc, defect):
+    def mutate(f):
+        f.pop(name)
+        f["job"]["failed"] = [{"name": name, "rc": rc}]
+
+    d = failed_log(make_dispatch(tmp_path, mutate=mutate))
+    r = sc.score(sc.load(d), COMMIT, "bx")
+    if defect:
+        assert r["void"] == [] and r["defect"] == {"kind": "process", "name": name, "rc": rc}
+        c1 = sc.claims([r], None)["c1"]
+        assert c1["case"] == "defect"
+        assert c1["wording"] == (
+            "no speed is claimed: on the Nasdaq BX day (2019-12-30) this repo's ITCH handler "
+            f"failed under the head-to-head's load (a process of its own exited {rc})"
+        )
+    else:
+        assert "defect" not in r and r["void"]
+
+
+def test_a_defect_on_the_nasdaq_day_is_its_own_result(tmp_path):
+    a = make_dispatch(tmp_path, "a", model="CPU A")
+    b = make_dispatch(tmp_path, "b", model="CPU B")
+    n = failed_log(
+        make_dispatch(
+            tmp_path, "n", which="nasdaq", mutate=parity_failure(attribution=False, which="nasdaq")
+        )
+    )
+    n2 = make_dispatch(tmp_path, "n2", which="nasdaq")
+    doc = all_of(tmp_path, [a, b], [n, n2])
+    assert doc["nasdaq"]["scored"] == "n"
+    assert doc["nasdaq"]["attempts"][1]["void"] == [sc.AFTER_STOP]
+    c = doc["claims"]
+    assert c["c4"]["case"] == "defect" and c["c4"]["held"] is False
+    assert c["c4"]["wording"].startswith(
+        "no speed is claimed: on the full Nasdaq day (2019-12-30) this repo's ITCH handler built"
+    )
+    assert c["c1"]["held"] is True  # the BX day's own jobs passed their own gates
+    assert c["defect"] is True
+
+
+def test_build_prints_a_defect_and_a_voids_counts(tmp_path, capsys):
+    d = failed_log(make_dispatch(tmp_path, "v", mutate=parity_failure(attribution=True)))
+    e = failed_log(make_dispatch(tmp_path, "d", mutate=parity_failure(attribution=False)))
+    out = tmp_path / "out.json"
+    assert sc.main(["x", "build", str(out), COMMIT, "--bx", str(d), str(e)]) == 0
+    printed = capsys.readouterr().out
+    assert "bx v: void:" in printed and "parity counts:" in printed
+    assert "bx d: DEFECT of this repo's handler (a result, not a void)" in printed
+    assert "c1: NOT held: no speed is claimed" in printed
+    assert sc.main(["x", "check", str(out), "--bx", str(d), str(e)]) == 0
 
 
 # ---------------------------------------------------------------- dispatches and the stop
@@ -549,6 +833,53 @@ def test_the_nasdaq_day_is_its_own_claim(tmp_path):
         "(2019-12-30, 268.7M messages), against its fastest build (the 2x target was not met)"
     )
     assert doc["claims"]["c1"]["case"] == "one_model"  # the Nasdaq job adds no BX model
+
+
+def test_only_the_first_good_nasdaq_dispatch_is_scored(tmp_path):
+    n1 = make_dispatch(tmp_path, "n1", which="nasdaq")
+    n2 = make_dispatch(tmp_path, "n2", which="nasdaq", base_ns={k: 10.0 for k in BASE_NS})
+    doc = all_of(tmp_path, [], [n1, n2])
+    assert doc["nasdaq"]["scored"] == "n1"
+    assert doc["nasdaq"]["attempts"][1]["void"] == [sc.AFTER_STOP]
+    assert doc["claims"]["c4"]["held"] is True and doc["claims"]["c4"]["case"] == "held"
+    assert doc["claims"]["c4"]["wording"] == (
+        "2.80x faster than CppTrader's L3 order book (MarketManager) on a full Nasdaq day "
+        "(2019-12-30, 268.7M messages), against its fastest build"
+    )
+
+
+def test_the_nasdaq_day_slower_is_printed_as_slower(tmp_path):
+    n = make_dispatch(tmp_path, "n", which="nasdaq", base_ns={**BASE_NS, "mm_warm": 25.0})
+    c4 = all_of(tmp_path, [], [n])["claims"]["c4"]
+    assert c4["case"] == "slower" and c4["held"] is False
+    assert c4["wording"] == (
+        "CppTrader's L3 order book (MarketManager) is faster on a full Nasdaq day "
+        "(2019-12-30, 268.7M messages): ours takes 2.00x its time"
+    )
+
+
+def test_every_scored_job_must_be_in_the_bands(tmp_path):
+    a = make_dispatch(tmp_path, "a", model="CPU A")
+    b = make_dispatch(
+        tmp_path,
+        "b",
+        model="CPU B",
+        ours=lambda arm, i: 25.0,
+        base_ns={**{k: v / 2 for k, v in BASE_NS.items()}, "opt": 60.0},
+    )
+    c = all_of(tmp_path, [a, b])["claims"]
+    assert c["c3"]["held"] is False  # 25 ns on the second job
+    assert [j["ours_ns"] for j in c["c3"]["per_job"]] == [pytest.approx(50.0), pytest.approx(25.0)]
+    assert c["c2_opt"]["held"] is False  # 1.2 on the first job, 2.4 on the second
+    assert c["c2_opt"]["ratio"] == pytest.approx(1.2)
+    assert c["c2_agg"]["held"] is True
+    assert c["c1"]["held"] is True
+
+
+def test_an_l2_variant_at_exactly_one_is_not_called_faster(tmp_path):
+    a = make_dispatch(tmp_path, "a", base_ns={**BASE_NS, "opt": 50.0})
+    c = all_of(tmp_path, [a])["claims"]["c2_opt"]
+    assert c["case"] == "slower" and "ours takes 1.00x its time" in c["wording"]
 
 
 def test_a_nasdaq_directory_is_not_a_bx_dispatch(tmp_path):

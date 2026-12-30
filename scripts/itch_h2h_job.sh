@@ -330,6 +330,44 @@ sampler=$!
 PLAIN=build/src/itch_h2h
 LTO=build-lto/src/itch_h2h
 bad=0
+failed=()       # every process that did not exit 0, with its exit code
+timed=()
+dropped=()
+attribution=""  # set only when an L3 parity gate fails
+cpu_model=$(lscpu | awk -F: '/Model name/{gsub(/^ +/, "", $2); print $2; exit}')
+# The job's own record: written at the end, and also when a parity gate stops the job.
+write_job_json() {
+  local mem_min
+  mem_min=$(sort -n "$work/mem.log" 2>/dev/null | head -1)
+  local IFS=,
+  cat >"$OUT/job.json" <<JSON
+{"tool":"itch_h2h_job","stage":"$stage","blind":$((blind)),"day":"$name","messages":$messages,
+ "every":$every,"passes":${passes:-0},"warmup":$warmup,"cpu":$cpu,"cpu_model":"$cpu_model",
+ "nproc":$(nproc),"mem_available_kb_min":${mem_min:-0},"timed_arms":"${timed[*]}",
+ "dropped_arms":"${dropped[*]}","bad":$bad,"pinned":$pinned,"failed":[${failed[*]}],
+ "parity_failed":"${1:-}","attribution":"$attribution"}
+JSON
+  ((blind)) && touch -d @0 "$OUT/job.json"
+}
+# Whose book is wrong when an L3 parity gate fails: the repo's own reference book (the
+# Python converter's, tools/exchange_tools/itch_crosscheck.py) against this repo's handler
+# on the same day, the 24 stocks with the most add orders, at the same checkpoints. Its
+# output is aggregates only; its two duration fields are left on the runner.
+attribute() {
+  attribution=failed
+  cmake --build build --target itch_handler >"$work/build-handler.log" 2>&1 || return
+  (cd tools && timeout 3600 uv run --frozen itch-crosscheck "$day" \
+    --handler ../build/src/itch/itch_handler --top 24 --every "$every" \
+    --out "$work/xcheck.json") >"$work/xcheck.log" 2>&1
+  python3 - "$work/xcheck.json" "$OUT/attribution-crosscheck.json" <<'PY' || return
+import json, sys
+d = json.load(open(sys.argv[1]))
+d = {k: v for k, v in d.items() if not k.endswith("_seconds")}
+json.dump(d, open(sys.argv[2], "w"), sort_keys=True)
+PY
+  ((blind)) && touch -d @0 "$OUT/attribution-crosscheck.json"
+  attribution=$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print({True:"reference_equal",False:"reference_differs"}.get(d.get("equal"),"failed"))' "$OUT/attribution-crosscheck.json")
+}
 run() {  # run NAME COMMAND...: aggregates to OUT/NAME.json; the RESULT line held if blind
   local name=$1
   shift
@@ -338,6 +376,7 @@ run() {  # run NAME COMMAND...: aggregates to OUT/NAME.json; the RESULT line hel
   # the job ends: a killed runner loses at most the process that was running.
   line=$("$@" --json "$OUT/$name.json" 2>"$work/$name.err")
   rc=$?
+  ((rc == 0)) || failed+=("{\"name\":\"$name\",\"rc\":$rc}")
   if ((blind)); then
     touch -d @0 "$OUT/$name.json" 2>/dev/null  # no file time to read a duration from
     echo "$name: $line" >>"$held"
@@ -359,8 +398,6 @@ arms=(mm mm_warm mm_lto mm_lto_warm)
 declare -A bin=([mm]=$PLAIN/itch_h2h_mm [mm_warm]=$PLAIN/itch_h2h_mm [mm_lto]=$LTO/itch_h2h_mm
   [mm_lto_warm]=$LTO/itch_h2h_mm [opt]=$PLAIN/itch_h2h_opt [agg]=$PLAIN/itch_h2h_agg)
 declare -A extra=([mm]="" [mm_warm]="--reuse" [mm_lto]="" [mm_lto_warm]="--reuse" [opt]="" [agg]="")
-timed=()
-dropped=()
 for arm in "${arms[@]}"; do
   before=$bad
   # shellcheck disable=SC2086
@@ -368,8 +405,12 @@ for arm in "${arms[@]}"; do
     grep -q '"parity":true' "$OUT/parity-$arm.json"; then
     timed+=("$arm")
   elif [[ $arm == mm* ]]; then
+    attribute
+    kill "$sampler" 2>/dev/null
+    sampler=""
+    write_job_json "$arm"
     finish
-    result "ok=0 why=parity arm=$arm"
+    result "ok=0 why=parity arm=$arm attribution=$attribution"
     exit 1
   else
     dropped+=("$arm")  # its parity file says why; the job itself has not failed
@@ -418,14 +459,7 @@ fi
 rm -f "$day"
 kill "$sampler" 2>/dev/null
 sampler=""
-mem_min=$(sort -n "$work/mem.log" | head -1)
-cpu_model=$(lscpu | awk -F: '/Model name/{gsub(/^ +/, "", $2); print $2; exit}')
-cat >"$OUT/job.json" <<JSON
-{"tool":"itch_h2h_job","stage":"$stage","blind":$((blind)),"day":"$name","messages":$messages,
- "every":$every,"passes":$passes,"warmup":$warmup,"cpu":$cpu,"cpu_model":"$cpu_model",
- "nproc":$(nproc),"mem_available_kb_min":${mem_min:-0},"timed_arms":"${timed[*]}",
- "dropped_arms":"${dropped[*]}","bad":$bad,"pinned":$pinned}
-JSON
+write_job_json
 finish
 echo "cpu: $cpu_model, nproc $(nproc)"
 ok=$((bad == 0 ? 1 : 0))

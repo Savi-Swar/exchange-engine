@@ -24,6 +24,7 @@ struct ParityRound {
   bool recycled = false;  // this round ran on a recycled baseline
   bool recycle_ok = true;
   Digest ours_end, base_end;
+  Digest ours_at_first, base_at_first;  // both sides at the first mismatch (totals only)
 };
 
 struct ParityReport {
@@ -69,7 +70,11 @@ ParityReport parity_run(const uint8_t* data, const Scan& sc, const itch::Config&
       ++pr.checkpoints;
       if (mine != theirs) {
         ++pr.mismatched;
-        if (pr.first_mismatch < 0) pr.first_mismatch = static_cast<int64_t>(k);
+        if (pr.first_mismatch < 0) {
+          pr.first_mismatch = static_cast<int64_t>(k);
+          pr.ours_at_first = mine;
+          pr.base_at_first = theirs;
+        }
       }
       pr.order_mismatches += base.order_mismatches(ours.handler());
       pr.nonempty += full.orders != 0;

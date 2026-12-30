@@ -302,7 +302,10 @@ TEST(ItchH2H, ABaselineThatMissesASliceFailsAtThatCheckpoint) {
   struct Dropping : BaseArm {
     int calls = 0;
     void feed(const uint8_t* p, size_t n) {
-      if (calls++ == 7) return;  // the 8th slice never reaches the baseline
+      // From the 8th slice on nothing reaches the baseline. (Not that slice alone: the
+      // messages after it would name orders the baseline never saw, and CppTrader's L2
+      // variants index their arrays by whatever reference they are given.)
+      if (calls++ >= 7) return;
       BaseArm::feed(p, n);
     }
   };
@@ -313,6 +316,14 @@ TEST(ItchH2H, ABaselineThatMissesASliceFailsAtThatCheckpoint) {
   EXPECT_EQ(rep.rounds[0].first_mismatch, 7);
   EXPECT_GT(rep.rounds[0].mismatched, 0u);
   EXPECT_NE(rep.rounds[0].base_messages + rep.rounds[0].base_errors, sc.frames.messages);
+  // Both sides' totals where they first differ are kept, and they are not the same book.
+  EXPECT_FALSE(rep.rounds[0].ours_at_first == rep.rounds[0].base_at_first);
+  EXPECT_GT(rep.rounds[0].ours_at_first.levels, 0u);
+  // A run that agrees keeps none.
+  const ParityReport good = itch_h2h::parity_run<BaseArm>(day.data(), sc, itch::Config{}, false);
+  EXPECT_TRUE(good.ok);
+  EXPECT_EQ(good.rounds[0].first_mismatch, -1);
+  EXPECT_TRUE(good.rounds[0].ours_at_first == Digest{});
 }
 
 TEST(ItchH2H, CountsAloneFailTheGate) {
@@ -571,6 +582,7 @@ TEST(ItchH2HDriver, AFailedGateIsExitCode2) {
   EXPECT_EQ(run_driver({"--mode", "parity", "--input", day, "--json", out}), 2);
   EXPECT_TRUE(has(slurp(out), "\"parity\":false"));
   EXPECT_TRUE(has(slurp(out), "\"ok\":false"));
+  EXPECT_FALSE(has(slurp(out), "at_first_mismatch"));  // the digests agreed: nothing to show
 }
 
 TEST(ItchH2HDriver, InfoNeedsNoInput) {
