@@ -716,29 +716,42 @@ def cpu_model(d, depth: int = 0) -> str | None:
     return None
 
 
-def own_cpu(node) -> str | None:
-    """A CPU key on this object itself, or the one CPU its direct sub-objects agree on
-    (`machine`). Sub-objects naming different CPUs (say `base` and `head` measured on
-    different runners) give None here, so the caller looks further out."""
-    if not isinstance(node, dict):
-        return None
+LIST_CPU_KEYS = ("cpu_models", "cpu_model", "models")  # a record of several jobs' CPUs
+
+
+def _cpus_here(node: dict) -> set[str]:
+    """CPU models named by this object's own keys: a string under `CPU_KEYS`, or a list
+    of strings under `LIST_CPU_KEYS`. A list stands for the whole object: a figure under
+    it is taken to rest on every model listed (the conservative reading; a list does not
+    say which job ran where)."""
     for k in CPU_KEYS:
         if isinstance(node.get(k), str):
-            return node[k].strip()
-    found = {
-        v[k].strip()
-        for v in node.values()
-        if isinstance(v, dict)
-        for k in CPU_KEYS
-        if isinstance(v.get(k), str)
-    }
-    return found.pop() if len(found) == 1 else None
+            return {node[k].strip()}
+    out: set[str] = set()
+    for k in LIST_CPU_KEYS:
+        v = node.get(k)
+        if isinstance(v, list) and v and all(isinstance(x, str) for x in v):
+            out |= {x.strip() for x in v}
+    return out
+
+
+def own_cpu(node) -> set[str]:
+    """CPU keys on this object itself, or the one CPU its direct sub-objects agree on
+    (`machine`). Sub-objects naming different CPUs (say `base` and `head` measured on
+    different runners) give nothing here, so the caller looks further out."""
+    if not isinstance(node, dict):
+        return set()
+    here = _cpus_here(node)
+    if here:
+        return here
+    found = set().union(*(_cpus_here(v) for v in node.values() if isinstance(v, dict)))
+    return found if len(found) == 1 else set()
 
 
 def all_cpus(x) -> set[str]:
     """Every CPU model recorded anywhere under x, in objects and lists."""
     if isinstance(x, dict):
-        out = {x[k].strip() for k in CPU_KEYS if isinstance(x.get(k), str)}
+        out = _cpus_here(x)
         for v in x.values():
             out |= all_cpus(v)
         return out
@@ -766,7 +779,7 @@ def cpu_models_at(d: dict | list, path: str) -> set[str]:
     for n in reversed(nodes):
         m = own_cpu(n)
         if m:
-            return {m}
+            return m
         run = n.get("run") if isinstance(n, dict) else None
         if isinstance(run, str) and isinstance(runs, dict) and run in runs:
             return all_cpus(runs[run])

@@ -760,3 +760,28 @@ def test_a_file_declared_histogram_holds_only_bucket_lower_edges(tmp_path):
     split = [decl(fields=["rows.2.*"], derived=True), decl()]  # an earlier declaration claims it
     assert p99_repo(tmp_path, ok, split, data=bad) == []
     assert p99_repo(tmp_path, ok, [decl("exact", text="nearest_rank(v, 9900)")], data=bad) == []
+
+
+def test_a_list_of_cpu_models_counts_every_model_it_names(tmp_path):
+    """A record keeping its CPUs only as a list (`cpu_models`: one per job) gives every
+    listed model to the figures under it, so a paragraph citing it needs a label."""
+    from exchange_tools.readme_check import all_cpus, cpu_models_at
+
+    jobs = {"cpu_models": ["Xeon 8370C", "EPYC 7763"], "attribution": {"share": 0.4}}
+    assert cpu_models_at(jobs, "attribution.share") == {"Xeon 8370C", "EPYC 7763"}
+    assert all_cpus({"runs": [jobs]}) == {"Xeon 8370C", "EPYC 7763"}
+    assert cpu_models_at({"cpu_model": ["A", "A"], "x": 1}, "x") == {"A"}
+    assert cpu_models_at({"models": ["A", 3], "x": 1}, "x") == set()  # not a list of names
+    files = {"bench/results/a.json": jobs}
+    m = {
+        "measured": [
+            {
+                "context": "a share of 0.4",
+                "number": "0.4",
+                "file": "bench/results/a.json",
+                "path": "attribution.share",
+            }
+        ]
+    }
+    errs = make_repo(tmp_path, "## A\n\nThe split was a share of 0.4.\n", m, files)
+    assert any("different CPU models without a label" in e for e in errs), errs
