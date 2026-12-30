@@ -1,5 +1,6 @@
 {
- "_doc": "Every number in README.md prose and in site.py page text. 'measured' must match the JSON value at 'path'; 'literal' and 'site_literal' are not measurements and say why. Checked by `uv run readme-check` in CI.",
+ "_doc": "Every number in README.md prose and in site.py page text. 'measured' must match the JSON value at 'path'; 'computed' must match its compute over committed files; 'quoted' must be in its committed file; 'literal' and 'site_literal' are not measurements and say why, and each literal has a kind (unsourced: no committed source yet, counted against unsourced_literal_ceiling). Checked by `uv run readme-check` in CI.",
+ "unsourced_literal_ceiling": 1282,
  "measured": [
   {
    "context": "ticks every 41 ns (24 MHz)",

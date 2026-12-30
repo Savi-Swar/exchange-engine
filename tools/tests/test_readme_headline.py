@@ -1218,8 +1218,9 @@ def _covered(body: str, span: tuple[int, int], number: str, context: str) -> set
 def _measured_positions(body: str, span: tuple[int, int]) -> set[int]:
     manifest = json.loads((REPO / "readme-numbers.json").read_text())
     out: set[int] = set()
-    for e in manifest["measured"]:
-        out |= _covered(body, span, e["number"], e["context"])
+    for kind in ("measured", "computed", "quoted"):  # each has a committed source
+        for e in manifest.get(kind, []):
+            out |= _covered(body, span, e["number"], e["context"])
     return out
 
 
