@@ -1,6 +1,6 @@
 {
  "_doc": "Every number in README.md prose and in site.py page text. 'measured' must match the JSON value at 'path'; 'computed' must match its compute over committed files; 'quoted' must be in its committed file; 'literal' and 'site_literal' are not measurements and say why, and each literal has a kind (unsourced: no committed source yet, counted against unsourced_literal_ceiling). Checked by `uv run readme-check` in CI.",
- "unsourced_literal_ceiling": 220,
+ "unsourced_literal_ceiling": 219,
  "measured": [
   {
    "context": "ticks every 41 ns (24 MHz)",
@@ -384,14 +384,6 @@
    "file": "bench/results/e2e-2026-12-04T025234+0000.json",
    "path": "runs.2.loadgen.rtt.p99_ns",
    "scale": 0.001
-  },
-  {
-   "context": "the p99 is the 125.9 ms in the block above",
-   "number": "125.9",
-   "favourable": "low",
-   "file": "bench/results/e2e-2026-12-04T025610+0000.json",
-   "path": "summary.rtt_p99_ns",
-   "scale": 1e-06
   },
   {
    "context": "The 1,000-kill chaos run below",
@@ -10793,30 +10785,6 @@
    "path": "symbols"
   },
   {
-   "context": "engine RTT p99 131.1 to 155.6 µs and response p99 163.8 to 196.6 µs in 3 runs",
-   "number": "131.1",
-   "file": "bench/results/m4-3shard-binary-20261216.json",
-   "path": "scored.ranges.engine.rtt_p99_us.0"
-  },
-  {
-   "context": "engine RTT p99 131.1 to 155.6 µs and response p99 163.8 to 196.6 µs in 3 runs",
-   "number": "155.6",
-   "file": "bench/results/m4-3shard-binary-20261216.json",
-   "path": "scored.ranges.engine.rtt_p99_us.1"
-  },
-  {
-   "context": "engine RTT p99 131.1 to 155.6 µs and response p99 163.8 to 196.6 µs in 3 runs",
-   "number": "163.8",
-   "file": "bench/results/m4-3shard-binary-20261216.json",
-   "path": "scored.ranges.engine.response_p99_us.0"
-  },
-  {
-   "context": "engine RTT p99 131.1 to 155.6 µs and response p99 163.8 to 196.6 µs in 3 runs",
-   "number": "196.6",
-   "file": "bench/results/m4-3shard-binary-20261216.json",
-   "path": "scored.ranges.engine.response_p99_us.1"
-  },
-  {
    "context": "the echo server's RTT p99 was 98.3 to 139.3 µs in 3 runs between them",
    "number": "98.3",
    "file": "bench/results/m4-3shard-binary-20261216.json",
@@ -10867,18 +10835,6 @@
    "number": "0.999",
    "file": "bench/results/m4-3shard-binary-20261216.json",
    "path": "scored.ranges.engine.busiest_thread_cores.1"
-  },
-  {
-   "context": "inside the 163.8 to 196.6 µs above",
-   "number": "163.8",
-   "file": "bench/results/m4-3shard-binary-20261216.json",
-   "path": "scored.ranges.engine.response_p99_us.0"
-  },
-  {
-   "context": "inside the 163.8 to 196.6 µs above",
-   "number": "196.6",
-   "file": "bench/results/m4-3shard-binary-20261216.json",
-   "path": "scored.ranges.engine.response_p99_us.1"
   },
   {
    "context": "paces each of the 24 symbols' connections at 6,250 orders/s",
@@ -10949,14 +10905,6 @@
    "path": "shards"
   },
   {
-   "context": "most of the 125.9 ms above was the load generator",
-   "number": "125.9",
-   "favourable": "low",
-   "file": "bench/results/e2e-2026-12-04T025610+0000.json",
-   "path": "summary.rtt_p99_ns",
-   "scale": 0.000001
-  },
-  {
    "context": "62 threads for 24 symbols, which used 5.38 to 5.63 of the M4's 10 cores",
    "number": "62",
    "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
@@ -10999,38 +10947,6 @@
    "number": "24",
    "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
    "path": "symbols"
-  },
-  {
-   "context": "Engine RTT p99 fell from 184.6 to 209.8 ms to 1.05 to 1.25 ms.",
-   "number": "184.6",
-   "favourable": "low",
-   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
-   "path": "scored.ranges.sync.engine.rtt_p99_us.0",
-   "scale": 0.001
-  },
-  {
-   "context": "Engine RTT p99 fell from 184.6 to 209.8 ms to 1.05 to 1.25 ms.",
-   "number": "209.8",
-   "favourable": "low",
-   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
-   "path": "scored.ranges.sync.engine.rtt_p99_us.1",
-   "scale": 0.001
-  },
-  {
-   "context": "Engine RTT p99 fell from 184.6 to 209.8 ms to 1.05 to 1.25 ms.",
-   "number": "1.05",
-   "favourable": "low",
-   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
-   "path": "scored.ranges.cb1conn.engine.rtt_p99_us.0",
-   "scale": 0.001
-  },
-  {
-   "context": "Engine RTT p99 fell from 184.6 to 209.8 ms to 1.05 to 1.25 ms.",
-   "number": "1.25",
-   "favourable": "low",
-   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
-   "path": "scored.ranges.cb1conn.engine.rtt_p99_us.1",
-   "scale": 0.001
   },
   {
    "context": "RTT p50 was 245.8 to 254.0 µs and its response p99 1.97 to 2.10 ms",
@@ -11091,12 +11007,6 @@
    "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
    "path": "scored.ranges.cbsleep.engine.rtt_p99_us.1",
    "scale": 0.001
-  },
-  {
-   "context": "median engine run was 1,179.6 µs",
-   "number": "1,179.6",
-   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
-   "path": "scored.median_rtt_p99_us.cb1conn.engine"
   },
   {
    "context": "runs were under 1 ms, 0.81 to 1.24 ms; with matching, none were",
@@ -11208,30 +11118,6 @@
    "path": "scored.machine.over_half_core_before.spotlightknowledged.pcpu.1"
   },
   {
-   "context": "It was 125.9 ms with the earlier stream client and is 1.05 to 1.25 ms with the callback client",
-   "number": "125.9",
-   "favourable": "low",
-   "file": "bench/results/e2e-2026-12-04T025610+0000.json",
-   "path": "summary.rtt_p99_ns",
-   "scale": 0.000001
-  },
-  {
-   "context": "It was 125.9 ms with the earlier stream client and is 1.05 to 1.25 ms with the callback client",
-   "number": "1.05",
-   "favourable": "low",
-   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
-   "path": "scored.ranges.cb1conn.engine.rtt_p99_us.0",
-   "scale": 0.001
-  },
-  {
-   "context": "It was 125.9 ms with the earlier stream client and is 1.05 to 1.25 ms with the callback client",
-   "number": "1.25",
-   "favourable": "low",
-   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
-   "path": "scored.ranges.cb1conn.engine.rtt_p99_us.1",
-   "scale": 0.001
-  },
-  {
    "context": "with a system indexing process at 0.30 cores, over the 0.25 limit), so the miss",
    "number": "0.30",
    "favourable": "none",
@@ -11268,22 +11154,6 @@
    "path": "scored.runs.0.foreign_cores"
   },
   {
-   "context": "Engine RTT p99 was 1.05 to 1.18 ms in its 3 runs, every one over 1 ms",
-   "number": "1.05",
-   "favourable": "low",
-   "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
-   "path": "scored.ranges.cb1conn.engine.rtt_p99_ns.0",
-   "scale": 0.000001
-  },
-  {
-   "context": "Engine RTT p99 was 1.05 to 1.18 ms in its 3 runs, every one over 1 ms",
-   "number": "1.18",
-   "favourable": "low",
-   "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
-   "path": "scored.ranges.cb1conn.engine.rtt_p99_ns.1",
-   "scale": 0.000001
-  },
-  {
    "context": "with the echo server, 0.79 to 0.86 ms",
    "number": "0.79",
    "favourable": "low",
@@ -11306,30 +11176,6 @@
    "reason": "another process's CPU on the machine (a system indexer): machine state",
    "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
    "path": "scored.ranges.cb1conn.engine.spotlight_cores.1"
-  },
-  {
-   "context": "That run was the lowest of the three (1.05 ms); the two quiet engine runs read 1.12 and 1.18 ms",
-   "number": "1.05",
-   "favourable": "low",
-   "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
-   "path": "scored.runs.7.rtt_p99_ns",
-   "scale": 0.000001
-  },
-  {
-   "context": "That run was the lowest of the three (1.05 ms); the two quiet engine runs read 1.12 and 1.18 ms",
-   "number": "1.12",
-   "favourable": "low",
-   "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
-   "path": "scored.runs.8.rtt_p99_ns",
-   "scale": 0.000001
-  },
-  {
-   "context": "That run was the lowest of the three (1.05 ms); the two quiet engine runs read 1.12 and 1.18 ms",
-   "number": "1.18",
-   "favourable": "low",
-   "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
-   "path": "scored.runs.0.rtt_p99_ns",
-   "scale": 0.000001
   },
   {
    "context": "The cell itself uses 8.4 to 8.5 of the M4's 10 cores",
@@ -11430,82 +11276,6 @@
    "path": "e2e_summary.rate"
   },
   {
-   "context": "the real day's RTT p50 was 20.5 to 22.6 µs, p99 63.5 to 360.5 µs and p99.9 0.28 to 2.76 ms in 3 runs",
-   "number": "20.5",
-   "favourable": "low",
-   "file": "bench/results/bx-replay-score-20261217.json",
-   "path": "e2e_summary.rtt_range_ns.bx_engine.p50_ns.0",
-   "scale": 0.001
-  },
-  {
-   "context": "the real day's RTT p50 was 20.5 to 22.6 µs, p99 63.5 to 360.5 µs and p99.9 0.28 to 2.76 ms in 3 runs",
-   "number": "22.6",
-   "favourable": "low",
-   "file": "bench/results/bx-replay-score-20261217.json",
-   "path": "e2e_summary.rtt_range_ns.bx_engine.p50_ns.1",
-   "scale": 0.001
-  },
-  {
-   "context": "the real day's RTT p50 was 20.5 to 22.6 µs, p99 63.5 to 360.5 µs and p99.9 0.28 to 2.76 ms in 3 runs",
-   "number": "63.5",
-   "favourable": "low",
-   "file": "bench/results/bx-replay-score-20261217.json",
-   "path": "e2e_summary.rtt_range_ns.bx_engine.p99_ns.0",
-   "scale": 0.001
-  },
-  {
-   "context": "the real day's RTT p50 was 20.5 to 22.6 µs, p99 63.5 to 360.5 µs and p99.9 0.28 to 2.76 ms in 3 runs",
-   "number": "360.5",
-   "favourable": "low",
-   "file": "bench/results/bx-replay-score-20261217.json",
-   "path": "e2e_summary.rtt_range_ns.bx_engine.p99_ns.1",
-   "scale": 0.001
-  },
-  {
-   "context": "the real day's RTT p50 was 20.5 to 22.6 µs, p99 63.5 to 360.5 µs and p99.9 0.28 to 2.76 ms in 3 runs",
-   "number": "0.28",
-   "favourable": "low",
-   "file": "bench/results/bx-replay-score-20261217.json",
-   "path": "e2e_summary.rtt_range_ns.bx_engine.p999_ns.0",
-   "scale": 1e-06
-  },
-  {
-   "context": "the real day's RTT p50 was 20.5 to 22.6 µs, p99 63.5 to 360.5 µs and p99.9 0.28 to 2.76 ms in 3 runs",
-   "number": "2.76",
-   "favourable": "low",
-   "file": "bench/results/bx-replay-score-20261217.json",
-   "path": "e2e_summary.rtt_range_ns.bx_engine.p999_ns.1",
-   "scale": 1e-06
-  },
-  {
-   "context": "the real day's RTT p50 was 20.5 to 22.6 µs, p99 63.5 to 360.5 µs and p99.9 0.28 to 2.76 ms in 3 runs",
-   "number": "3",
-   "file": "bench/results/bx-replay-score-20261217.json",
-   "path": "e2e_summary.blocks"
-  },
-  {
-   "context": "Synthetic flow's p99 was 82.0 to 426.0 µs, a 5.2x spread",
-   "number": "82.0",
-   "favourable": "low",
-   "file": "bench/results/bx-replay-score-20261217.json",
-   "path": "e2e_summary.rtt_range_ns.synthetic_engine.p99_ns.0",
-   "scale": 0.001
-  },
-  {
-   "context": "Synthetic flow's p99 was 82.0 to 426.0 µs, a 5.2x spread",
-   "number": "426.0",
-   "favourable": "low",
-   "file": "bench/results/bx-replay-score-20261217.json",
-   "path": "e2e_summary.rtt_range_ns.synthetic_engine.p99_ns.1",
-   "scale": 0.001
-  },
-  {
-   "context": "Synthetic flow's p99 was 82.0 to 426.0 µs, a 5.2x spread",
-   "number": "5.2",
-   "file": "bench/results/bx-replay-score-20261217.json",
-   "path": "e2e_summary.synthetic_engine_spread"
-  },
-  {
    "context": "the 5 runs whose cool-down ended at 0.5 to 0.8 busy cores (0.5 to 1.1 just before launch) had p99 57.4 to 82.0 µs, and the 7 whose cool-down ended at 1.4 to 1.5 (1.4 to 4.6 before launch) had 155.7 to 426.0 µs",
    "number": "0.5",
    "file": "bench/results/bx-replay-score-20261217.json",
@@ -11598,76 +11368,6 @@
    "number": "0.5",
    "file": "bench/results/m4-3shard-bx-quiet-20261217.json",
    "path": "gate.busy_cores"
-  },
-  {
-   "context": "The real day's RTT p50 was 21.6 to 22.6 µs, p99 69.7 to 73.8 µs and p99.9 155.7 to 229.4 µs in 3 runs",
-   "number": "21.6",
-   "favourable": "low",
-   "file": "bench/results/m4-3shard-bx-quiet-20261217.json",
-   "path": "scored.summary.rtt_range_ns.bx_engine.p50_ns.0",
-   "scale": 0.001
-  },
-  {
-   "context": "The real day's RTT p50 was 21.6 to 22.6 µs, p99 69.7 to 73.8 µs and p99.9 155.7 to 229.4 µs in 3 runs",
-   "number": "22.6",
-   "favourable": "low",
-   "file": "bench/results/m4-3shard-bx-quiet-20261217.json",
-   "path": "scored.summary.rtt_range_ns.bx_engine.p50_ns.1",
-   "scale": 0.001
-  },
-  {
-   "context": "The real day's RTT p50 was 21.6 to 22.6 µs, p99 69.7 to 73.8 µs and p99.9 155.7 to 229.4 µs in 3 runs",
-   "number": "69.7",
-   "favourable": "low",
-   "file": "bench/results/m4-3shard-bx-quiet-20261217.json",
-   "path": "scored.summary.rtt_range_ns.bx_engine.p99_ns.0",
-   "scale": 0.001
-  },
-  {
-   "context": "The real day's RTT p50 was 21.6 to 22.6 µs, p99 69.7 to 73.8 µs and p99.9 155.7 to 229.4 µs in 3 runs",
-   "number": "73.8",
-   "favourable": "low",
-   "file": "bench/results/m4-3shard-bx-quiet-20261217.json",
-   "path": "scored.summary.rtt_range_ns.bx_engine.p99_ns.1",
-   "scale": 0.001
-  },
-  {
-   "context": "The real day's RTT p50 was 21.6 to 22.6 µs, p99 69.7 to 73.8 µs and p99.9 155.7 to 229.4 µs in 3 runs",
-   "number": "155.7",
-   "favourable": "low",
-   "file": "bench/results/m4-3shard-bx-quiet-20261217.json",
-   "path": "scored.summary.rtt_range_ns.bx_engine.p999_ns.0",
-   "scale": 0.001
-  },
-  {
-   "context": "The real day's RTT p50 was 21.6 to 22.6 µs, p99 69.7 to 73.8 µs and p99.9 155.7 to 229.4 µs in 3 runs",
-   "number": "229.4",
-   "favourable": "low",
-   "file": "bench/results/m4-3shard-bx-quiet-20261217.json",
-   "path": "scored.summary.rtt_range_ns.bx_engine.p999_ns.1",
-   "scale": 0.001
-  },
-  {
-   "context": "The synthetic engine runs now spread 1.09x (94.3 to 102.4 µs)",
-   "number": "1.09",
-   "favourable": "low",
-   "file": "bench/results/m4-3shard-bx-quiet-20261217.json",
-   "path": "scored.summary.synthetic_engine_spread"
-  },
-  {
-   "context": "The synthetic engine runs now spread 1.09x (94.3 to 102.4 µs)",
-   "number": "94.3",
-   "favourable": "low",
-   "file": "bench/results/m4-3shard-bx-quiet-20261217.json",
-   "path": "scored.summary.rtt_range_ns.synthetic_engine.p99_ns.0",
-   "scale": 0.001
-  },
-  {
-   "context": "The synthetic engine runs now spread 1.09x (94.3 to 102.4 µs)",
-   "number": "102.4",
-   "file": "bench/results/m4-3shard-bx-quiet-20261217.json",
-   "path": "scored.summary.rtt_range_ns.synthetic_engine.p99_ns.1",
-   "scale": 0.001
   },
   {
    "context": "the real day's p99 was 0.71 to 0.78 of synthetic's with matching and 0.76 to 0.81 without (the echo arm)",
@@ -11768,68 +11468,6 @@
    "favourable": "high",
    "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
    "path": "rows.0.loadgen.achieved_rate"
-  },
-  {
-   "context": "RTT p50 35.66 to 37.75 ms against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms",
-   "number": "35.66",
-   "favourable": "low",
-   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
-   "path": "rows.0.loadgen.rtt.p50_ns",
-   "scale": 1e-06
-  },
-  {
-   "context": "RTT p50 35.66 to 37.75 ms against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms",
-   "number": "37.75",
-   "favourable": "low",
-   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
-   "path": "rows.8.loadgen.rtt.p50_ns",
-   "scale": 1e-06
-  },
-  {
-   "context": "RTT p50 35.66 to 37.75 ms against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms",
-   "number": "36.84",
-   "favourable": "none",
-   "reason": "the network tunnel's own ping-pong, measured beside the run: the network's figure, not the engine's",
-   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
-   "path": "rows.0.tunnel_before.p50_ms"
-  },
-  {
-   "context": "RTT p50 35.66 to 37.75 ms against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms",
-   "number": "37.18",
-   "favourable": "none",
-   "reason": "the network tunnel's own ping-pong, measured beside the run: the network's figure, not the engine's",
-   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
-   "path": "rows.8.tunnel_before.p50_ms"
-  },
-  {
-   "context": "p99 41.95 to 52.43 ms, 3.28 to 12.64 ms above the tunnel's p99",
-   "number": "41.95",
-   "favourable": "low",
-   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
-   "path": "rows.2.loadgen.rtt.p99_ns",
-   "scale": 1e-06
-  },
-  {
-   "context": "p99 41.95 to 52.43 ms, 3.28 to 12.64 ms above the tunnel's p99",
-   "number": "52.43",
-   "favourable": "low",
-   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
-   "path": "rows.5.loadgen.rtt.p99_ns",
-   "scale": 1e-06
-  },
-  {
-   "context": "p99 41.95 to 52.43 ms, 3.28 to 12.64 ms above the tunnel's p99",
-   "number": "3.28",
-   "favourable": "low",
-   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
-   "path": "scored.summary.rows.2.added_p99_ms"
-  },
-  {
-   "context": "p99 41.95 to 52.43 ms, 3.28 to 12.64 ms above the tunnel's p99",
-   "number": "12.64",
-   "favourable": "low",
-   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
-   "path": "scored.summary.rows.5.added_p99_ms"
   },
   {
    "context": "WireGuard tunnel, 150,000 orders/s offered",
@@ -12069,50 +11707,6 @@
    "scale": 8e-07
   },
   {
-   "context": "RTT p99 at 1M/s per shard was 63.0 to 218.2 ms over the 17 shard-rounds on the 10 runners of 5 CPU models, against a predicted 2 ms, while p50 was 91 to 1,311 µs.",
-   "number": "63.0",
-   "favourable": "low",
-   "file": "bench/results/ten-shards-gha-50549981570.json",
-   "path": "raw.9.rounds.3.loadgen.rtt.p99_ns",
-   "scale": 1e-06
-  },
-  {
-   "context": "RTT p99 at 1M/s per shard was 63.0 to 218.2 ms over the 17 shard-rounds on the 10 runners of 5 CPU models, against a predicted 2 ms, while p50 was 91 to 1,311 µs.",
-   "number": "218.2",
-   "favourable": "low",
-   "file": "bench/results/ten-shards-gha-50549981570.json",
-   "path": "raw.3.rounds.2.loadgen.rtt.p99_ns",
-   "scale": 1e-06
-  },
-  {
-   "context": "RTT p99 at 1M/s per shard was 63.0 to 218.2 ms over the 17 shard-rounds on the 10 runners of 5 CPU models, against a predicted 2 ms, while p50 was 91 to 1,311 µs.",
-   "number": "17",
-   "file": "bench/results/ten-shards-gha-50549981570.json",
-   "path": "claims.1_cell_sustains_1m.cell_rounds_present"
-  },
-  {
-   "context": "RTT p99 at 1M/s per shard was 63.0 to 218.2 ms over the 17 shard-rounds on the 10 runners of 5 CPU models, against a predicted 2 ms, while p50 was 91 to 1,311 µs.",
-   "number": "10",
-   "file": "bench/results/ten-shards-gha-50549981570.json",
-   "path": "cells_expected"
-  },
-  {
-   "context": "RTT p99 at 1M/s per shard was 63.0 to 218.2 ms over the 17 shard-rounds on the 10 runners of 5 CPU models, against a predicted 2 ms, while p50 was 91 to 1,311 µs.",
-   "number": "91",
-   "favourable": "low",
-   "file": "bench/results/ten-shards-gha-50549981570.json",
-   "path": "raw.9.rounds.3.loadgen.rtt.p50_ns",
-   "scale": 0.001
-  },
-  {
-   "context": "RTT p99 at 1M/s per shard was 63.0 to 218.2 ms over the 17 shard-rounds on the 10 runners of 5 CPU models, against a predicted 2 ms, while p50 was 91 to 1,311 µs.",
-   "number": "1,311",
-   "favourable": "low",
-   "file": "bench/results/ten-shards-gha-50549981570.json",
-   "path": "raw.8.rounds.3.loadgen.rtt.p50_ns",
-   "scale": 0.001
-  },
-  {
    "context": "never more than 1.3 ms behind its schedule",
    "number": "1.3",
    "favourable": "low",
@@ -12235,70 +11829,6 @@
    "number": "49,739.8",
    "file": "bench/results/grpc-shards-gha-50693803425.json",
    "path": "claims.claim1_all_answered_at_50k.answered_rate_range.1"
-  },
-  {
-   "context": "RTT p50 | 98.4 to 106.5 µs",
-   "number": "98.4",
-   "favourable": "low",
-   "file": "bench/results/grpc-shards-gha-50693803425.json",
-   "path": "raw.1.rounds.3.loadgen.rtt.p50_ns",
-   "scale": 0.001
-  },
-  {
-   "context": "RTT p50 | 98.4 to 106.5 µs",
-   "number": "106.5",
-   "favourable": "low",
-   "file": "bench/results/grpc-shards-gha-50693803425.json",
-   "path": "raw.0.rounds.0.loadgen.rtt.p50_ns",
-   "scale": 0.001
-  },
-  {
-   "context": "RTT p99 | 221.2 to 524.3 µs",
-   "number": "221.2",
-   "favourable": "low",
-   "file": "bench/results/grpc-shards-gha-50693803425.json",
-   "path": "claims.claim2_rtt_p99_under_1ms.rtt_p99_ns_range.0",
-   "scale": 0.001
-  },
-  {
-   "context": "RTT p99 | 221.2 to 524.3 µs",
-   "number": "524.3",
-   "favourable": "low",
-   "file": "bench/results/grpc-shards-gha-50693803425.json",
-   "path": "claims.claim2_rtt_p99_under_1ms.rtt_p99_ns_range.1",
-   "scale": 0.001
-  },
-  {
-   "context": "RTT p99.9 | 426.0 µs to 2.36 ms",
-   "number": "426.0",
-   "favourable": "low",
-   "file": "bench/results/grpc-shards-gha-50693803425.json",
-   "path": "raw.2.rounds.0.loadgen.rtt.p999_ns",
-   "scale": 0.001
-  },
-  {
-   "context": "RTT p99.9 | 426.0 µs to 2.36 ms",
-   "number": "2.36",
-   "favourable": "low",
-   "file": "bench/results/grpc-shards-gha-50693803425.json",
-   "path": "raw.2.rounds.4.loadgen.rtt.p999_ns",
-   "scale": 1e-06
-  },
-  {
-   "context": "from the intended send | 327.7 to 720.9 µs",
-   "number": "327.7",
-   "favourable": "low",
-   "file": "bench/results/grpc-shards-gha-50693803425.json",
-   "path": "claims.claim3_response_p99_under_1ms.response_p99_ns_range.0",
-   "scale": 0.001
-  },
-  {
-   "context": "from the intended send | 327.7 to 720.9 µs",
-   "number": "720.9",
-   "favourable": "low",
-   "file": "bench/results/grpc-shards-gha-50693803425.json",
-   "path": "claims.claim3_response_p99_under_1ms.response_p99_ns_range.1",
-   "scale": 0.001
   },
   {
    "context": "All 3 shards together, one window per round | 149,218.2 to 149,219.1 orders/s",
@@ -13294,18 +12824,6 @@
   "number": "2,520",
   "file": "bench/results/week100m-score-gha-51413915693.json",
   "path": "raw.week.check.reconciled_account_days"
- },
- {
-  "context": "message**: p50 150 ns, p99 419 ns",
-  "number": "150",
-  "file": "bench/results/itch-t2t-bx-2-20261224.json",
-  "path": "attempts.0.scored.figures.inline_first.per_message_p50"
- },
- {
-  "context": "message**: p50 150 ns, p99 419 ns",
-  "number": "419",
-  "file": "bench/results/itch-t2t-bx-2-20261224.json",
-  "path": "attempts.0.scored.figures.inline_first.per_message_p99"
  },
  {
   "context": "encoded**: p50 230 and 220 ns, p99 481 ns",
@@ -14539,86 +14057,6 @@
   "file": "bench/results/tenshard-diag-outcome.json",
   "path": "jobs.51717784966.verdicts.buf1m_arm_p99_ratio"
  },
-  {
-   "context": "**Claim 1 MISSED.** It needed RTT p99 at or under 1,900,544 ns in every cell. Cell 0's p99 was 113.3 ms, against 0.27 to 1.38 ms in the other nine cells (the run's 10 runners of six CPU models). Cell 0 is the only cell over the bound:",
-   "number": "113.3",
-   "favourable": "low",
-   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
-   "path": "cells.0.rtt_ns.p99_ns",
-   "scale": 1e-06
-  },
-  {
-   "context": "**Claim 1 MISSED.** It needed RTT p99 at or under 1,900,544 ns in every cell. Cell 0's p99 was 113.3 ms, against 0.27 to 1.38 ms in the other nine cells (the run's 10 runners of six CPU models). Cell 0 is the only cell over the bound:",
-   "number": "0.27",
-   "favourable": "low",
-   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
-   "path": "cells.7.rtt_ns.p99_ns",
-   "scale": 1e-06
-  },
-  {
-   "context": "**Claim 1 MISSED.** It needed RTT p99 at or under 1,900,544 ns in every cell. Cell 0's p99 was 113.3 ms, against 0.27 to 1.38 ms in the other nine cells (the run's 10 runners of six CPU models). Cell 0 is the only cell over the bound:",
-   "number": "1.38",
-   "favourable": "low",
-   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
-   "path": "cells.3.rtt_ns.p99_ns",
-   "scale": 1e-06
-  },
-  {
-   "context": "p50 0.89 ms, p90 46.2 ms, p99 113.3 ms, p99.9 125.9 ms, max 131.9 ms.",
-   "number": "0.89",
-   "favourable": "low",
-   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
-   "path": "cells.0.rtt_ns.p50_ns",
-   "scale": 1e-06
-  },
-  {
-   "context": "p50 0.89 ms, p90 46.2 ms, p99 113.3 ms, p99.9 125.9 ms, max 131.9 ms.",
-   "number": "46.2",
-   "favourable": "low",
-   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
-   "path": "cells.0.rtt_ns.p90_ns",
-   "scale": 1e-06
-  },
-  {
-   "context": "p50 0.89 ms, p90 46.2 ms, p99 113.3 ms, p99.9 125.9 ms, max 131.9 ms.",
-   "number": "113.3",
-   "favourable": "low",
-   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
-   "path": "cells.0.rtt_ns.p99_ns",
-   "scale": 1e-06
-  },
-  {
-   "context": "p50 0.89 ms, p90 46.2 ms, p99 113.3 ms, p99.9 125.9 ms, max 131.9 ms.",
-   "number": "125.9",
-   "favourable": "low",
-   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
-   "path": "cells.0.rtt_ns.p999_ns",
-   "scale": 1e-06
-  },
-  {
-   "context": "p50 0.89 ms, p90 46.2 ms, p99 113.3 ms, p99.9 125.9 ms, max 131.9 ms.",
-   "number": "131.9",
-   "favourable": "low",
-   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
-   "path": "cells.0.rtt_ns.max_ns",
-   "scale": 1e-06
-  },
-  {
-   "context": "a Xeon 6973P-C and a Xeon 6975P-C, were inside its 0.25 to 1.25 ms band, at 0.59 and 0.27 ms.",
-   "number": "0.59",
-   "favourable": "low",
-   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
-   "path": "cells.2.rtt_ns.p99_ns",
-   "scale": 1e-06
-  },
-  {
-   "context": "a Xeon 6973P-C and a Xeon 6975P-C, were inside its 0.25 to 1.25 ms band, at 0.59 and 0.27 ms.",
-   "number": "0.27",
-   "favourable": "low",
-   "file": "bench/results/tenshard-reserve-gha-51776372289.json",
-   "path": "cells.7.rtt_ns.p99_ns",
-   "scale": 1e-06
-  },
   {
    "context": "server CPU 10.03 s over the round (10.00 to 10.01 s)",
    "number": "10.03",
@@ -16878,36 +16316,6 @@
    "scale": -1.0
   },
   {
-   "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0291, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013 |",
-   "number": "23",
-   "file": "bench/results/fill-grade-nasdaq-20261226.json",
-   "path": "outcome.report.large_tick.stocks"
-  },
-  {
-   "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0291, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013 |",
-   "number": "0.0072",
-   "favourable": "none",
-   "reason": "QV, the queue value of the market data: the effect the claims test, not a figure of merit",
-   "file": "bench/results/fill-grade-nasdaq-20261226.json",
-   "path": "outcome.report.large_tick.qv.h60.value",
-   "scale": -1.0
-  },
-  {
-   "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0291, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013 |",
-   "number": "0.0291",
-   "favourable": "low",
-   "file": "bench/results/fill-grade-nasdaq-20261226.json",
-   "path": "outcome.report.large_tick.qv.h60.ci95.0",
-   "scale": -1.0
-  },
-  {
-   "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0291, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013 |",
-   "number": "0.0165",
-   "favourable": "low",
-   "file": "bench/results/fill-grade-nasdaq-20261226.json",
-   "path": "outcome.report.large_tick.qv.h60.ci95.1"
-  },
-  {
    "context": "| peak live orders in the book | 1,924,078 |",
    "number": "1,924,078",
    "file": "bench/results/fill-grade-nasdaq-20261226.json",
@@ -17173,37 +16581,6 @@
    "scale": -1.0
   },
   {
-   "context": "under the 950,272 ns bound in 3 of 3 runs, 819.2, 852.0 and 819.2 µs, and its RTT p99 688.2, 688.2 and 655.4 µs;",
-   "number": "819.2",
-   "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
-   "path": "scored.runs.3.response_p99_ns",
-   "scale": 0.001
-  },
-  {
-   "context": "under the 950,272 ns bound in 3 of 3 runs, 819.2, 852.0 and 819.2 µs, and its RTT p99 688.2, 688.2 and 655.4 µs;",
-   "number": "852.0",
-   "favourable": "low",
-   "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
-   "path": "scored.runs.4.response_p99_ns",
-   "scale": 0.001
-  },
-  {
-   "context": "under the 950,272 ns bound in 3 of 3 runs, 819.2, 852.0 and 819.2 µs, and its RTT p99 688.2, 688.2 and 655.4 µs;",
-   "number": "688.2",
-   "favourable": "low",
-   "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
-   "path": "scored.runs.3.rtt_p99_ns",
-   "scale": 0.001
-  },
-  {
-   "context": "under the 950,272 ns bound in 3 of 3 runs, 819.2, 852.0 and 819.2 µs, and its RTT p99 688.2, 688.2 and 655.4 µs;",
-   "number": "655.4",
-   "favourable": "low",
-   "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
-   "path": "scored.runs.11.rtt_p99_ns",
-   "scale": 0.001
-  },
-  {
    "context": "with the echo server, response p99 655.4, 655.4 and 720.9 µs",
    "number": "655.4",
    "favourable": "low",
@@ -17254,12 +16631,6 @@
    "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
    "path": "scored.runs.4.response_p99_ns",
    "scale": 0.001
-  },
-  {
-   "context": "read 852.0 µs (under the 950,272 ns bound), 983.1 µs (undecided: 983,040 ns straddles 1 ms) and 1.12 ms (over)",
-   "number": "983,040",
-   "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
-   "path": "scored.runs.4.response_p99_ns"
   },
   {
    "context": "read 852.0 µs (under the 950,272 ns bound), 983.1 µs (undecided: 983,040 ns straddles 1 ms) and 1.12 ms (over)",
@@ -18799,6 +18170,122 @@
   "number": "9",
   "file": "bench/results/bx-replay-score-20261217.json",
   "path": "inproc_summary.latency_runs.bx"
+ },
+ {
+  "context": "rate): the real day's RTT p50 was 21.6 to 23.6 µs, p99 65.6 to 376.9 µs and p99.9 0.30 to 2.89 ms in 3 runs (bucket upper edges), and every shard log replayed identically. Synthetic flow's p99 was 82.0 to 426.0 µs (bucket lower edges, as for the baseline input), a 5.2x spread",
+  "number": "3",
+  "file": "bench/results/bx-replay-score-20261217.json",
+  "path": "e2e_summary.blocks"
+ },
+ {
+  "context": "rate): the real day's RTT p50 was 21.6 to 23.6 µs, p99 65.6 to 376.9 µs and p99.9 0.30 to 2.89 ms in 3 runs (bucket upper edges), and every shard log replayed identically. Synthetic flow's p99 was 82.0 to 426.0 µs (bucket lower edges, as for the baseline input), a 5.2x spread",
+  "number": "82.0",
+  "favourable": "low",
+  "file": "bench/results/bx-replay-score-20261217.json",
+  "path": "e2e_summary.rtt_range_ns.synthetic_engine.p99_ns.0",
+  "scale": 0.001
+ },
+ {
+  "context": "rate): the real day's RTT p50 was 21.6 to 23.6 µs, p99 65.6 to 376.9 µs and p99.9 0.30 to 2.89 ms in 3 runs (bucket upper edges), and every shard log replayed identically. Synthetic flow's p99 was 82.0 to 426.0 µs (bucket lower edges, as for the baseline input), a 5.2x spread",
+  "number": "426.0",
+  "favourable": "low",
+  "file": "bench/results/bx-replay-score-20261217.json",
+  "path": "e2e_summary.rtt_range_ns.synthetic_engine.p99_ns.1",
+  "scale": 0.001
+ },
+ {
+  "context": "rate): the real day's RTT p50 was 21.6 to 23.6 µs, p99 65.6 to 376.9 µs and p99.9 0.30 to 2.89 ms in 3 runs (bucket upper edges), and every shard log replayed identically. Synthetic flow's p99 was 82.0 to 426.0 µs (bucket lower edges, as for the baseline input), a 5.2x spread",
+  "number": "5.2",
+  "file": "bench/results/bx-replay-score-20261217.json",
+  "path": "e2e_summary.synthetic_engine_spread"
+ },
+ {
+  "context": "The real day's RTT p50 was 22.6 to 23.6 µs, p99 73.8 to 77.9 µs and p99.9 163.9 to 237.6 µs in 3 runs (bucket upper edges), every shard log replayed identically. The synthetic engine runs now spread 1.09x (94.3 to 102.4 µs, bucket lower edges, as for the baseline input), so",
+  "number": "1.09",
+  "favourable": "low",
+  "file": "bench/results/m4-3shard-bx-quiet-20261217.json",
+  "path": "scored.summary.synthetic_engine_spread"
+ },
+ {
+  "context": "The real day's RTT p50 was 22.6 to 23.6 µs, p99 73.8 to 77.9 µs and p99.9 163.9 to 237.6 µs in 3 runs (bucket upper edges), every shard log replayed identically. The synthetic engine runs now spread 1.09x (94.3 to 102.4 µs, bucket lower edges, as for the baseline input), so",
+  "number": "94.3",
+  "favourable": "low",
+  "file": "bench/results/m4-3shard-bx-quiet-20261217.json",
+  "path": "scored.summary.rtt_range_ns.synthetic_engine.p99_ns.0",
+  "scale": 0.001
+ },
+ {
+  "context": "The real day's RTT p50 was 22.6 to 23.6 µs, p99 73.8 to 77.9 µs and p99.9 163.9 to 237.6 µs in 3 runs (bucket upper edges), every shard log replayed identically. The synthetic engine runs now spread 1.09x (94.3 to 102.4 µs, bucket lower edges, as for the baseline input), so",
+  "number": "102.4",
+  "file": "bench/results/m4-3shard-bx-quiet-20261217.json",
+  "path": "scored.summary.rtt_range_ns.synthetic_engine.p99_ns.1",
+  "scale": 0.001
+ },
+ {
+  "context": "network's: RTT p50 37.75 to 39.85 ms (bucket upper edges) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms. Buckets at this RTT are 2.10 ms wide,",
+  "number": "36.84",
+  "favourable": "none",
+  "reason": "the network tunnel's own ping-pong, measured beside the run: the network's figure, not the engine's",
+  "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+  "path": "rows.0.tunnel_before.p50_ms"
+ },
+ {
+  "context": "network's: RTT p50 37.75 to 39.85 ms (bucket upper edges) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms. Buckets at this RTT are 2.10 ms wide,",
+  "number": "37.18",
+  "favourable": "none",
+  "reason": "the network tunnel's own ping-pong, measured beside the run: the network's figure, not the engine's",
+  "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+  "path": "rows.8.tunnel_before.p50_ms"
+ },
+ {
+  "context": "RTT p99 at 1M/s per shard was 65.1 to 226.5 ms over the 17 shard-rounds on the 10 runners of 5 CPU models, against a predicted 2 ms, while p50 was 95 to 1,377 µs (bucket upper edges).",
+  "number": "17",
+  "file": "bench/results/ten-shards-gha-50549981570.json",
+  "path": "claims.1_cell_sustains_1m.cell_rounds_present"
+ },
+ {
+  "context": "RTT p99 at 1M/s per shard was 65.1 to 226.5 ms over the 17 shard-rounds on the 10 runners of 5 CPU models, against a predicted 2 ms, while p50 was 95 to 1,377 µs (bucket upper edges).",
+  "number": "10",
+  "file": "bench/results/ten-shards-gha-50549981570.json",
+  "path": "cells_expected"
+ },
+ {
+  "context": "p50 0.92 ms, p90 48.3 ms, p99 117.5 ms, p99.9 130.1 ms (bucket upper edges), max 131.9 ms.",
+  "number": "131.9",
+  "favourable": "low",
+  "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+  "path": "cells.0.rtt_ns.max_ns",
+  "scale": 1e-06
+ },
+ {
+  "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0291, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013; their values count Nasdaq's 0.3-tick rebate in an order's premium (half-spread plus rebate), ours count none (D28), so the two are not like for like |",
+  "number": "23",
+  "file": "bench/results/fill-grade-nasdaq-20261226.json",
+  "path": "outcome.report.large_tick.stocks"
+ },
+ {
+  "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0291, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013; their values count Nasdaq's 0.3-tick rebate in an order's premium (half-spread plus rebate), ours count none (D28), so the two are not like for like |",
+  "number": "0.0072",
+  "favourable": "none",
+  "reason": "QV, the queue value of the market data: the effect the claims test, not a figure of merit",
+  "file": "bench/results/fill-grade-nasdaq-20261226.json",
+  "path": "outcome.report.large_tick.qv.h60.value",
+  "scale": -1.0
+ },
+ {
+  "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0291, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013; their values count Nasdaq's 0.3-tick rebate in an order's premium (half-spread plus rebate), ours count none (D28), so the two are not like for like |",
+  "number": "0.0291",
+  "favourable": "low",
+  "file": "bench/results/fill-grade-nasdaq-20261226.json",
+  "path": "outcome.report.large_tick.qv.h60.ci95.0",
+  "scale": -1.0
+ },
+ {
+  "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0291, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013; their values count Nasdaq's 0.3-tick rebate in an order's premium (half-spread plus rebate), ours count none (D28), so the two are not like for like |",
+  "number": "0.0165",
+  "favourable": "low",
+  "file": "bench/results/fill-grade-nasdaq-20261226.json",
+  "path": "outcome.report.large_tick.qv.h60.ci95.1"
  }
  ],
  "literal": [
@@ -18909,12 +18396,6 @@
    "number": "2026",
    "reason": "date of the rerun (its prediction and result names)",
    "kind": "date"
-  },
-  {
-   "context": "Engine RTT p99 was 1.05 to 1.18 ms in its 3 runs, every one over 1 ms",
-   "number": "1",
-   "reason": "the roadmap's 1 ms RTT p99 target",
-   "kind": "target"
   },
   {
    "context": "All 12 runs were sound",
@@ -21243,12 +20724,6 @@
    "kind": "label"
   },
   {
-   "context": "engine RTT p99 131.1 to 155.6 µs and response p99 163.8 to 196.6 µs in 3 runs",
-   "number": "3",
-   "reason": "the prediction ran 3 engine runs; the range spans all of them (scored.ranges.engine)",
-   "kind": "unsourced"
-  },
-  {
    "context": "the echo server's RTT p99 was 98.3 to 139.3 µs in 3 runs between them",
    "number": "3",
    "reason": "the prediction ran 3 echo runs, interleaved with the engine runs (engine, echo, echo, engine, engine, echo); the range spans all of them",
@@ -21489,12 +20964,6 @@
    "kind": "unsourced"
   },
   {
-   "context": "too, each up to 2.10 ms more",
-   "number": "2.10",
-   "reason": "src/exchange/histogram.h: 16 sub-buckets per power of two, so between 2^25 and 2^26 ns a bucket is 2^21 ns = 2.097 ms",
-   "kind": "unsourced"
-  },
-  {
    "context": "One run, 12 rows of 2,000,000",
    "number": "12",
    "reason": "rows in the multihost result (3 blocks x 4 cells)",
@@ -21523,12 +20992,6 @@
    "number": "48",
    "reason": "probe.MSG in scripts/multihost_probe.py: the ping-pong message size",
    "kind": "config"
-  },
-  {
-   "context": "buckets at this RTT are 2.10 ms wide",
-   "number": "2.10",
-   "reason": "src/exchange/histogram.h: 16 sub-buckets per power of two, so between 2^25 and 2^26 ns a bucket is 2^21 ns = 2.097 ms",
-   "kind": "unsourced"
   },
   {
    "context": "at least 3 of 6 rows went over the predicted at most 5 ms and the other 3 cannot be decided",
@@ -21709,24 +21172,6 @@
    "number": "7763",
    "reason": "the CPU model name AMD EPYC 7763 (cells 3 and 8)",
    "kind": "name"
-  },
-  {
-   "context": "RTT p99 at 1M/s per shard was 63.0 to 218.2 ms over the 17 shard-rounds on the 10 runners of 5 CPU models, against a predicted 2 ms, while p50 was 91 to 1,311 µs.",
-   "number": "1",
-   "reason": "the per-shard offered rate of rounds 0 to 3, 1,000,000/s (bench/predictions/2026-12-18-ten-shards.md)",
-   "kind": "config"
-  },
-  {
-   "context": "RTT p99 at 1M/s per shard was 63.0 to 218.2 ms over the 17 shard-rounds on the 10 runners of 5 CPU models, against a predicted 2 ms, while p50 was 91 to 1,311 µs.",
-   "number": "5",
-   "reason": "the result's cpu_models lists 5 models (EPYC 7763, EPYC 9V45, EPYC 9V74, Xeon Platinum 8573C, Xeon 6975P-C)",
-   "kind": "unsourced"
-  },
-  {
-   "context": "RTT p99 at 1M/s per shard was 63.0 to 218.2 ms over the 17 shard-rounds on the 10 runners of 5 CPU models, against a predicted 2 ms, while p50 was 91 to 1,311 µs.",
-   "number": "2",
-   "reason": "claim 3's bound in bench/predictions/2026-12-18-ten-shards.md",
-   "kind": "target"
   },
   {
    "context": "that the 10 runners of 5 CPU models the pool handed out",
@@ -23069,52 +22514,10 @@
    "kind": "unsourced"
   },
   {
-   "context": "**Claim 1 MISSED.** It needed RTT p99 at or under 1,900,544 ns in every cell. Cell 0's p99 was 113.3 ms, against 0.27 to 1.38 ms in the other nine cells (the run's 10 runners of six CPU models). Cell 0 is the only cell over the bound:",
-   "number": "1",
-   "reason": "claim number in bench/predictions/2026-12-25-tenshard-reserve.md",
-   "kind": "label"
-  },
-  {
-   "context": "**Claim 1 MISSED.** It needed RTT p99 at or under 1,900,544 ns in every cell. Cell 0's p99 was 113.3 ms, against 0.27 to 1.38 ms in the other nine cells (the run's 10 runners of six CPU models). Cell 0 is the only cell over the bound:",
-   "number": "1,900,544",
-   "reason": "claim 1's bound: the last 65,536 ns bucket wholly under 2 ms (bench/predictions/2026-12-25-tenshard-reserve.md)",
-   "kind": "target"
-  },
-  {
-   "context": "**Claim 1 MISSED.** It needed RTT p99 at or under 1,900,544 ns in every cell. Cell 0's p99 was 113.3 ms, against 0.27 to 1.38 ms in the other nine cells (the run's 10 runners of six CPU models). Cell 0 is the only cell over the bound:",
-   "number": "0",
-   "reason": "the cell's number (cells are 0 to 9)",
-   "kind": "label"
-  },
-  {
    "context": "Its runner was an Intel Xeon Platinum 8370C.",
    "number": "8370",
    "reason": "part of the CPU model name",
    "kind": "name"
-  },
-  {
-   "context": "a Xeon 6973P-C and a Xeon 6975P-C, were inside its 0.25 to 1.25 ms band, at 0.59 and 0.27 ms.",
-   "number": "6973",
-   "reason": "part of the CPU model name",
-   "kind": "name"
-  },
-  {
-   "context": "a Xeon 6973P-C and a Xeon 6975P-C, were inside its 0.25 to 1.25 ms band, at 0.59 and 0.27 ms.",
-   "number": "6975",
-   "reason": "part of the CPU model name",
-   "kind": "name"
-  },
-  {
-   "context": "a Xeon 6973P-C and a Xeon 6975P-C, were inside its 0.25 to 1.25 ms band, at 0.59 and 0.27 ms.",
-   "number": "0.25",
-   "reason": "claim 1's band for the three arm-job models (bench/predictions/2026-12-25-tenshard-reserve.md)",
-   "kind": "target"
-  },
-  {
-   "context": "a Xeon 6973P-C and a Xeon 6975P-C, were inside its 0.25 to 1.25 ms band, at 0.59 and 0.27 ms.",
-   "number": "1.25",
-   "reason": "claim 1's band for the three arm-job models (bench/predictions/2026-12-25-tenshard-reserve.md)",
-   "kind": "target"
   },
   {
    "context": "had no band, and the plan scored them against 2 ms like every cell.",
@@ -24365,18 +23768,6 @@
    "kind": "target"
   },
   {
-   "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0291, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013 |",
-   "number": "60",
-   "reason": "the 60 s markout, the primary horizon (D28)",
-   "kind": "target"
-  },
-  {
-   "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0291, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013 |",
-   "number": "0",
-   "reason": "zero, the bound the frozen rule compares the interval with",
-   "kind": "target"
-  },
-  {
    "context": "**The two days side by side**, one run each on the same date, the same metric names. The design is the same except the venue, and BX's thin-stock limit (stocks with under 10 truth fills) does not apply to this day.",
    "number": "10",
    "reason": "the thin-stock threshold, under 10 truth fills, as in the BX section",
@@ -24473,30 +23864,6 @@
    "kind": "config"
   },
   {
-   "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0291, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013 |",
-   "number": "3",
-   "reason": "Moallemi and Yuan's Table 3, quoted from the frozen prediction's 'Reported, not scored'",
-   "kind": "name"
-  },
-  {
-   "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0291, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013 |",
-   "number": "0.05",
-   "reason": "Moallemi and Yuan's Table 3 range, low end (gap in ticks), quoted from the frozen prediction",
-   "kind": "name"
-  },
-  {
-   "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0291, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013 |",
-   "number": "0.17",
-   "reason": "Moallemi and Yuan's Table 3 range, high end (gap in ticks), quoted from the frozen prediction",
-   "kind": "name"
-  },
-  {
-   "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0291, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013 |",
-   "number": "2013",
-   "reason": "the year of Moallemi and Yuan's Table 3 sample, quoted from the frozen prediction",
-   "kind": "name"
-  },
-  {
    "context": "Not decided: the Mac was not quiet in 1 of 12 runs (a system indexing process over its 0.25-core limit)",
    "number": "1",
    "reason": "the scorer's unquiet_runs has one entry (block 1, cb1conn, engine)",
@@ -24533,28 +23900,10 @@
    "kind": "date"
   },
   {
-   "context": "under the 950,272 ns bound in 3 of 3 runs, 819.2, 852.0 and 819.2 µs, and its RTT p99 688.2, 688.2 and 655.4 µs;",
-   "number": "950,272",
-   "reason": "the prediction's claim 4 bound, the histogram bucket under 1 ms (bench/predictions/2026-12-24-m4-grpc-sleep-pacing.md)",
-   "kind": "target"
-  },
-  {
-   "context": "over the bound in 3 of 3 (1.71, 1.84 and 1.58 ms) and RTT p99 over, over and undecided (1.05, 1.05 and 0.99 ms; 983,040 ns straddles 1 ms)",
-   "number": "1",
-   "reason": "the roadmap's 1 ms target; the prediction's reading rule says 983,040 ns straddles it",
-   "kind": "target"
-  },
-  {
    "context": "RTT p99 688.1 to 917.5 µs is under 1 ms, but response p99 from the intended send is 0.85 to 1.11 ms",
    "number": "1",
    "reason": "the roadmap's 1 ms target",
    "kind": "target"
-  },
-  {
-   "context": "engine run in block 1, response p99 2.23 ms and RTT p99 1.25 ms, both over the bound",
-   "number": "1,",
-   "reason": "block index in the harness's rotated ABBA order",
-   "kind": "label"
   },
   {
    "context": "single host, 2026-12-29: a new pre-registered attempt",
@@ -25233,34 +24582,147 @@
   "number": "5",
   "reason": "claim 4's bound in bench/predictions/2026-12-17-multihost-cell.md",
   "kind": "target"
+ },
+ {
+  "context": "Engine RTT p99 was 1.12 to 1.25 ms in its 3 runs (bucket upper edges), every one over 1 ms;",
+  "number": "1",
+  "reason": "the roadmap's 1 ms RTT p99 target",
+  "kind": "target"
+ },
+ {
+  "context": "engine RTT p99 139.3 to 163.9 µs and response p99 172.1 to 204.8 µs in 3 runs (bucket upper edges);",
+  "number": "3",
+  "reason": "the prediction ran 3 engine runs; the range spans all of them (scored.ranges.engine)",
+  "kind": "unsourced"
+ },
+ {
+  "context": "network's: RTT p50 37.75 to 39.85 ms (bucket upper edges) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms. Buckets at this RTT are 2.10 ms wide,",
+  "number": "2.10",
+  "reason": "src/exchange/histogram.h: 16 sub-buckets per power of two, so between 2^25 and 2^26 ns a bucket is 2^21 ns = 2.097 ms",
+  "kind": "unsourced"
+ },
+ {
+  "context": "RTT p99 at 1M/s per shard was 65.1 to 226.5 ms over the 17 shard-rounds on the 10 runners of 5 CPU models, against a predicted 2 ms, while p50 was 95 to 1,377 µs (bucket upper edges).",
+  "number": "1",
+  "reason": "the per-shard offered rate of rounds 0 to 3, 1,000,000/s (bench/predictions/2026-12-18-ten-shards.md)",
+  "kind": "config"
+ },
+ {
+  "context": "RTT p99 at 1M/s per shard was 65.1 to 226.5 ms over the 17 shard-rounds on the 10 runners of 5 CPU models, against a predicted 2 ms, while p50 was 95 to 1,377 µs (bucket upper edges).",
+  "number": "5",
+  "reason": "the result's cpu_models lists 5 models (EPYC 7763, EPYC 9V45, EPYC 9V74, Xeon Platinum 8573C, Xeon 6975P-C)",
+  "kind": "unsourced"
+ },
+ {
+  "context": "RTT p99 at 1M/s per shard was 65.1 to 226.5 ms over the 17 shard-rounds on the 10 runners of 5 CPU models, against a predicted 2 ms, while p50 was 95 to 1,377 µs (bucket upper edges).",
+  "number": "2",
+  "reason": "claim 3's bound in bench/predictions/2026-12-18-ten-shards.md",
+  "kind": "target"
+ },
+ {
+  "context": "**Claim 1 MISSED.** It needed RTT p99 at or under 1,900,544 ns in every cell. Cell 0's p99 was 117.5 ms, against 0.28 to 1.45 ms in the other nine cells (bucket upper edges) (the run's 10 runners of six CPU models). Cell 0 is the only cell over the bound:",
+  "number": "1",
+  "reason": "claim number in bench/predictions/2026-12-25-tenshard-reserve.md",
+  "kind": "label"
+ },
+ {
+  "context": "**Claim 1 MISSED.** It needed RTT p99 at or under 1,900,544 ns in every cell. Cell 0's p99 was 117.5 ms, against 0.28 to 1.45 ms in the other nine cells (bucket upper edges) (the run's 10 runners of six CPU models). Cell 0 is the only cell over the bound:",
+  "number": "1,900,544",
+  "reason": "claim 1's bound: the last 65,536 ns bucket wholly under 2 ms (bench/predictions/2026-12-25-tenshard-reserve.md)",
+  "kind": "target"
+ },
+ {
+  "context": "**Claim 1 MISSED.** It needed RTT p99 at or under 1,900,544 ns in every cell. Cell 0's p99 was 117.5 ms, against 0.28 to 1.45 ms in the other nine cells (bucket upper edges) (the run's 10 runners of six CPU models). Cell 0 is the only cell over the bound:",
+  "number": "0",
+  "reason": "the cell's number (cells are 0 to 9)",
+  "kind": "label"
+ },
+ {
+  "context": "a Xeon 6973P-C and a Xeon 6975P-C, were inside its 0.25 to 1.25 ms band, at 0.63 and 0.28 ms (bucket upper edges; their lower edges are inside it too).",
+  "number": "6973",
+  "reason": "part of the CPU model name",
+  "kind": "name"
+ },
+ {
+  "context": "a Xeon 6973P-C and a Xeon 6975P-C, were inside its 0.25 to 1.25 ms band, at 0.63 and 0.28 ms (bucket upper edges; their lower edges are inside it too).",
+  "number": "6975",
+  "reason": "part of the CPU model name",
+  "kind": "name"
+ },
+ {
+  "context": "a Xeon 6973P-C and a Xeon 6975P-C, were inside its 0.25 to 1.25 ms band, at 0.63 and 0.28 ms (bucket upper edges; their lower edges are inside it too).",
+  "number": "0.25",
+  "reason": "claim 1's band for the three arm-job models (bench/predictions/2026-12-25-tenshard-reserve.md)",
+  "kind": "target"
+ },
+ {
+  "context": "a Xeon 6973P-C and a Xeon 6975P-C, were inside its 0.25 to 1.25 ms band, at 0.63 and 0.28 ms (bucket upper edges; their lower edges are inside it too).",
+  "number": "1.25",
+  "reason": "claim 1's band for the three arm-job models (bench/predictions/2026-12-25-tenshard-reserve.md)",
+  "kind": "target"
+ },
+ {
+  "context": "engine response p99 was under the 950,272 ns bound in 3 of 3 runs, 852.0, 884.8 and 852.0 µs, and its RTT p99 720.9, 720.9 and 688.2 µs (bucket upper edges);",
+  "number": "950,272",
+  "reason": "the prediction's claim 4 bound, the histogram bucket under 1 ms (bench/predictions/2026-12-24-m4-grpc-sleep-pacing.md)",
+  "kind": "target"
+ },
+ {
+  "context": "read response p99 over the bound in 3 of 3 (1.77, 1.91 and 1.64 ms) and RTT p99 over, over and undecided (1.12, 1.12 and 1.02 ms; the bucket from 983,040 ns straddles 1 ms), all bucket upper edges; each \"over\" bucket starts above the bound.",
+  "number": "1",
+  "reason": "the roadmap's 1 ms target; the prediction's reading rule says 983,040 ns straddles it",
+  "kind": "target"
+ },
+ {
+  "context": "engine run in block 1, response p99 2.36 ms and RTT p99 1.32 ms (bucket upper edges), both over the bound.",
+  "number": "1,",
+  "reason": "block index in the harness's rotated ABBA order",
+  "kind": "label"
+ },
+ {
+  "context": "at upper edges every row is over 5 ms",
+  "number": "5",
+  "reason": "claim 4's bound in bench/predictions/2026-12-17-multihost-cell.md",
+  "kind": "target"
+ },
+ {
+  "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0291, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013; their values count Nasdaq's 0.3-tick rebate in an order's premium (half-spread plus rebate), ours count none (D28), so the two are not like for like |",
+  "number": "60",
+  "reason": "the 60 s markout, the primary horizon (D28)",
+  "kind": "target"
+ },
+ {
+  "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0291, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013; their values count Nasdaq's 0.3-tick rebate in an order's premium (half-spread plus rebate), ours count none (D28), so the two are not like for like |",
+  "number": "0",
+  "reason": "zero, the bound the frozen rule compares the interval with",
+  "kind": "target"
+ },
+ {
+  "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0291, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013; their values count Nasdaq's 0.3-tick rebate in an order's premium (half-spread plus rebate), ours count none (D28), so the two are not like for like |",
+  "number": "3",
+  "reason": "Moallemi and Yuan's Table 3, quoted from the frozen prediction's 'Reported, not scored'",
+  "kind": "name"
+ },
+ {
+  "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0291, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013; their values count Nasdaq's 0.3-tick rebate in an order's premium (half-spread plus rebate), ours count none (D28), so the two are not like for like |",
+  "number": "0.05",
+  "reason": "Moallemi and Yuan's Table 3 range, low end (gap in ticks), quoted from the frozen prediction",
+  "kind": "name"
+ },
+ {
+  "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0291, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013; their values count Nasdaq's 0.3-tick rebate in an order's premium (half-spread plus rebate), ours count none (D28), so the two are not like for like |",
+  "number": "0.17",
+  "reason": "Moallemi and Yuan's Table 3 range, high end (gap in ticks), quoted from the frozen prediction",
+  "kind": "name"
+ },
+ {
+  "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0291, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013; their values count Nasdaq's 0.3-tick rebate in an order's premium (half-spread plus rebate), ours count none (D28), so the two are not like for like |",
+  "number": "2013",
+  "reason": "the year of Moallemi and Yuan's Table 3 sample, quoted from the frozen prediction",
+  "kind": "name"
  }
  ],
  "computed": [
- {
-  "context": "Engine RTT p99 was 1.05 to 1.18 ms in its 3 runs, every one over 1 ms",
-  "number": "3",
-  "compute": {
-   "op": "count",
-   "args": [
-    {
-     "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
-     "path": "scored.runs"
-    }
-   ],
-   "where": [
-    [
-     "client",
-     "==",
-     "cb1conn"
-    ],
-    [
-     "arm",
-     "==",
-     "engine"
-    ]
-   ]
-  }
- },
  {
   "context": "In one of the 3 engine runs a system indexing process used 0.30 cores, over the prediction's 0.25 limit",
   "number": "3",
@@ -25454,31 +24916,6 @@
  },
  {
   "context": "With every run started after a cool-down reading of at most 0.5 busy cores (the BX runs read 0.2 to 0.3 just before launch): RTT p99 **73.8 to 77.9 µs**, p99.9 163.9 to 237.6 µs in 3 runs (bucket upper edges)",
-  "number": "3",
-  "compute": {
-   "op": "count",
-   "args": [
-    {
-     "file": "bench/results/m4-3shard-bx-quiet-20261217.json",
-     "path": "rows"
-    }
-   ],
-   "where": [
-    [
-     "client",
-     "==",
-     "bx"
-    ],
-    [
-     "arm",
-     "==",
-     "engine"
-    ]
-   ]
-  }
- },
- {
-  "context": "The real day's RTT p50 was 21.6 to 22.6 µs, p99 69.7 to 73.8 µs and p99.9 155.7 to 229.4 µs in 3 runs",
   "number": "3",
   "compute": {
    "op": "count",
@@ -26106,31 +25543,6 @@
   }
  },
  {
-  "context": "under the 950,272 ns bound in 3 of 3 runs, 819.2, 852.0 and 819.2 µs, and its RTT p99 688.2, 688.2 and 655.4 µs;",
-  "number": "3",
-  "compute": {
-   "op": "count",
-   "args": [
-    {
-     "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
-     "path": "scored.runs"
-    }
-   ],
-   "where": [
-    [
-     "client",
-     "==",
-     "cb1sleep"
-    ],
-    [
-     "arm",
-     "==",
-     "engine"
-    ]
-   ]
-  }
- },
- {
   "context": "a pre-registered A/B on 3 runners of two CPU models",
   "number": "3",
   "compute": {
@@ -26641,19 +26053,6 @@
  },
  {
   "context": "No cell was void: all 10 answered 10,000,000 messages",
-  "number": "10",
-  "compute": {
-   "op": "count",
-   "args": [
-    {
-     "file": "bench/results/tenshard-reserve-gha-51776372289.json",
-     "path": "cells_reported"
-    }
-   ]
-  }
- },
- {
-  "context": "**Claim 1 MISSED.** It needed RTT p99 at or under 1,900,544 ns in every cell. Cell 0's p99 was 113.3 ms, against 0.27 to 1.38 ms in the other nine cells (the run's 10 runners of six CPU models). Cell 0 is the only cell over the bound:",
   "number": "10",
   "compute": {
    "op": "count",
@@ -31205,186 +30604,6 @@
   "favourable": "low"
  },
  {
-  "context": "over the bound in 3 of 3 (1.71, 1.84 and 1.58 ms) and RTT p99 over, over and undecided (1.05, 1.05 and 0.99 ms; 983,040 ns straddles 1 ms)",
-  "number": "1.71",
-  "compute": {
-   "op": "lower_edge",
-   "args": [
-    {
-     "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
-     "path": "scored.runs.0.response_p99_ns"
-    }
-   ]
-  },
-  "scale": 1e-06,
-  "favourable": "low"
- },
- {
-  "context": "over the bound in 3 of 3 (1.71, 1.84 and 1.58 ms) and RTT p99 over, over and undecided (1.05, 1.05 and 0.99 ms; 983,040 ns straddles 1 ms)",
-  "number": "1.84",
-  "compute": {
-   "op": "lower_edge",
-   "args": [
-    {
-     "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
-     "path": "scored.runs.7.response_p99_ns"
-    }
-   ]
-  },
-  "scale": 1e-06,
-  "favourable": "low"
- },
- {
-  "context": "over the bound in 3 of 3 (1.71, 1.84 and 1.58 ms) and RTT p99 over, over and undecided (1.05, 1.05 and 0.99 ms; 983,040 ns straddles 1 ms)",
-  "number": "1.58",
-  "compute": {
-   "op": "lower_edge",
-   "args": [
-    {
-     "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
-     "path": "scored.runs.8.response_p99_ns"
-    }
-   ]
-  },
-  "scale": 1e-06,
-  "favourable": "low"
- },
- {
-  "context": "over the bound in 3 of 3 (1.71, 1.84 and 1.58 ms) and RTT p99 over, over and undecided (1.05, 1.05 and 0.99 ms; 983,040 ns straddles 1 ms)",
-  "number": "1.05",
-  "compute": {
-   "op": "lower_edge",
-   "args": [
-    {
-     "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
-     "path": "scored.runs.0.rtt_p99_ns"
-    }
-   ]
-  },
-  "scale": 1e-06,
-  "favourable": "low"
- },
- {
-  "context": "over the bound in 3 of 3 (1.71, 1.84 and 1.58 ms) and RTT p99 over, over and undecided (1.05, 1.05 and 0.99 ms; 983,040 ns straddles 1 ms)",
-  "number": "0.99",
-  "compute": {
-   "op": "lower_edge",
-   "args": [
-    {
-     "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
-     "path": "scored.runs.8.rtt_p99_ns"
-    }
-   ]
-  },
-  "scale": 1e-06,
-  "favourable": "low"
- },
- {
-  "context": "over the bound in 3 of 3 (1.71, 1.84 and 1.58 ms) and RTT p99 over, over and undecided (1.05, 1.05 and 0.99 ms; 983,040 ns straddles 1 ms)",
-  "number": "983,040",
-  "compute": {
-   "op": "lower_edge",
-   "args": [
-    {
-     "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
-     "path": "scored.runs.8.rtt_p99_ns"
-    }
-   ]
-  },
-  "favourable": "none",
-  "reason": "an exact bucket lower edge in ns, printed whole"
- },
- {
-  "context": "engine run in block 1, response p99 2.23 ms and RTT p99 1.25 ms, both over the bound",
-  "number": "2.23",
-  "compute": {
-   "op": "lower_edge",
-   "args": [
-    {
-     "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
-     "path": "scored.voided_runs.0.response_p99_ns"
-    }
-   ]
-  },
-  "scale": 1e-06,
-  "favourable": "low"
- },
- {
-  "context": "engine run in block 1, response p99 2.23 ms and RTT p99 1.25 ms, both over the bound",
-  "number": "1.25",
-  "compute": {
-   "op": "lower_edge",
-   "args": [
-    {
-     "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
-     "path": "scored.voided_runs.0.rtt_p99_ns"
-    }
-   ]
-  },
-  "scale": 1e-06,
-  "favourable": "low"
- },
- {
-  "context": "kept engine runs read response p99 1.77 to 3.28 ms and RTT p99 1.12 to 1.51 ms, all over",
-  "number": "1.77",
-  "compute": {
-   "op": "lower_edge",
-   "args": [
-    {
-     "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
-     "path": "scored.runs.8.response_p99_ns"
-    }
-   ]
-  },
-  "scale": 1e-06,
-  "favourable": "low"
- },
- {
-  "context": "kept engine runs read response p99 1.77 to 3.28 ms and RTT p99 1.12 to 1.51 ms, all over",
-  "number": "3.28",
-  "compute": {
-   "op": "lower_edge",
-   "args": [
-    {
-     "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
-     "path": "scored.runs.0.response_p99_ns"
-    }
-   ]
-  },
-  "scale": 1e-06,
-  "favourable": "low"
- },
- {
-  "context": "kept engine runs read response p99 1.77 to 3.28 ms and RTT p99 1.12 to 1.51 ms, all over",
-  "number": "1.12",
-  "compute": {
-   "op": "lower_edge",
-   "args": [
-    {
-     "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
-     "path": "scored.runs.8.rtt_p99_ns"
-    }
-   ]
-  },
-  "scale": 1e-06,
-  "favourable": "low"
- },
- {
-  "context": "kept engine runs read response p99 1.77 to 3.28 ms and RTT p99 1.12 to 1.51 ms, all over",
-  "number": "1.51",
-  "compute": {
-   "op": "lower_edge",
-   "args": [
-    {
-     "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
-     "path": "scored.runs.0.rtt_p99_ns"
-    }
-   ]
-  },
-  "scale": 1e-06,
-  "favourable": "low"
- },
- {
   "context": "RTT p99 **229.4 to 557.1 µs** in all 15 shard-rounds (bucket upper edges),",
   "number": "229.4",
   "compute": {
@@ -31898,31 +31117,6 @@
   },
   "scale": 1e-06,
   "favourable": "low"
- },
- {
-  "context": "over the bound in 3 of 3 (1.71, 1.84 and 1.58 ms) and RTT p99 over, over and undecided (1.05, 1.05 and 0.99 ms; 983,040 ns straddles 1 ms)",
-  "number": "3",
-  "compute": {
-   "op": "count",
-   "args": [
-    {
-     "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
-     "path": "scored.runs"
-    }
-   ],
-   "where": [
-    [
-     "client",
-     "==",
-     "cb1conn"
-    ],
-    [
-     "arm",
-     "==",
-     "engine"
-    ]
-   ]
-  }
  },
  {
   "context": "over the bound in 3 of 3 (1.77, 1.91 and 1.64 ms) and RTT p99 over, over and undecided (1.12, 1.12 and 1.02 ms; the bucket from 983,040 ns straddles 1 ms) (see",
@@ -32549,6 +31743,1656 @@
   },
   "scale": 1e-06,
   "favourable": "low"
+ },
+ {
+  "context": "Engine RTT p99 was 1.12 to 1.25 ms in its 3 runs (bucket upper edges), every one over 1 ms;",
+  "number": "3",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+     "path": "scored.runs"
+    }
+   ],
+   "where": [
+    [
+     "client",
+     "==",
+     "cb1conn"
+    ],
+    [
+     "arm",
+     "==",
+     "engine"
+    ]
+   ]
+  }
+ },
+ {
+  "context": "The real day's RTT p50 was 22.6 to 23.6 µs, p99 73.8 to 77.9 µs and p99.9 163.9 to 237.6 µs in 3 runs (bucket upper edges), every shard log replayed identically. The synthetic engine runs now spread 1.09x (94.3 to 102.4 µs, bucket lower edges, as for the baseline input), so",
+  "number": "3",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-bx-quiet-20261217.json",
+     "path": "rows"
+    }
+   ],
+   "where": [
+    [
+     "client",
+     "==",
+     "bx"
+    ],
+    [
+     "arm",
+     "==",
+     "engine"
+    ]
+   ]
+  }
+ },
+ {
+  "context": "engine response p99 was under the 950,272 ns bound in 3 of 3 runs, 852.0, 884.8 and 852.0 µs, and its RTT p99 720.9, 720.9 and 688.2 µs (bucket upper edges);",
+  "number": "3",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
+     "path": "scored.runs"
+    }
+   ],
+   "where": [
+    [
+     "client",
+     "==",
+     "cb1sleep"
+    ],
+    [
+     "arm",
+     "==",
+     "engine"
+    ]
+   ]
+  }
+ },
+ {
+  "context": "**Claim 1 MISSED.** It needed RTT p99 at or under 1,900,544 ns in every cell. Cell 0's p99 was 117.5 ms, against 0.28 to 1.45 ms in the other nine cells (bucket upper edges) (the run's 10 runners of six CPU models). Cell 0 is the only cell over the bound:",
+  "number": "10",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+     "path": "cells_reported"
+    }
+   ]
+  }
+ },
+ {
+  "context": "read response p99 over the bound in 3 of 3 (1.77, 1.91 and 1.64 ms) and RTT p99 over, over and undecided (1.12, 1.12 and 1.02 ms; the bucket from 983,040 ns straddles 1 ms), all bucket upper edges; each \"over\" bucket starts above the bound.",
+  "number": "983,040",
+  "compute": {
+   "op": "lower_edge",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
+     "path": "scored.runs.8.rtt_p99_ns"
+    }
+   ]
+  },
+  "favourable": "none",
+  "reason": "an exact bucket lower edge in ns, printed whole"
+ },
+ {
+  "context": "read response p99 over the bound in 3 of 3 (1.77, 1.91 and 1.64 ms) and RTT p99 over, over and undecided (1.12, 1.12 and 1.02 ms; the bucket from 983,040 ns straddles 1 ms), all bucket upper edges; each \"over\" bucket starts above the bound.",
+  "number": "3",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
+     "path": "scored.runs"
+    }
+   ],
+   "where": [
+    [
+     "client",
+     "==",
+     "cb1conn"
+    ],
+    [
+     "arm",
+     "==",
+     "engine"
+    ]
+   ]
+  }
+ },
+ {
+  "context": "- **Handler cost per message**: p50 158 ns, p99 445 ns (both groups; tick bucket upper edges).",
+  "number": "158",
+  "compute": {
+   "op": "tick_upper_edge",
+   "args": [
+    {
+     "file": "bench/results/itch-t2t-bx-2-20261224.json",
+     "path": "attempts.0.scored.figures.inline_first.per_message_p50"
+    },
+    {
+     "file": "bench/results/itch-t2t-bx-2-20261224.json",
+     "path": "attempts.0.result.tsc.ticks_per_ns"
+    }
+   ]
+  },
+  "favourable": "low"
+ },
+ {
+  "context": "- **Handler cost per message**: p50 158 ns, p99 445 ns (both groups; tick bucket upper edges).",
+  "number": "445",
+  "compute": {
+   "op": "tick_upper_edge",
+   "args": [
+    {
+     "file": "bench/results/itch-t2t-bx-2-20261224.json",
+     "path": "attempts.0.scored.figures.inline_first.per_message_p99"
+    },
+    {
+     "file": "bench/results/itch-t2t-bx-2-20261224.json",
+     "path": "attempts.0.result.tsc.ticks_per_ns"
+    }
+   ]
+  },
+  "favourable": "low"
+ },
+ {
+  "context": "rate): the real day's RTT p50 was 21.6 to 23.6 µs, p99 65.6 to 376.9 µs and p99.9 0.30 to 2.89 ms in 3 runs (bucket upper edges), and every shard log replayed identically. Synthetic flow's p99 was 82.0 to 426.0 µs (bucket lower edges, as for the baseline input), a 5.2x spread",
+  "number": "21.6",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/bx-replay-score-20261217.json",
+     "path": "e2e_summary.rtt_range_ns.bx_engine.p50_ns.0"
+    }
+   ]
+  },
+  "scale": 0.001,
+  "favourable": "low"
+ },
+ {
+  "context": "rate): the real day's RTT p50 was 21.6 to 23.6 µs, p99 65.6 to 376.9 µs and p99.9 0.30 to 2.89 ms in 3 runs (bucket upper edges), and every shard log replayed identically. Synthetic flow's p99 was 82.0 to 426.0 µs (bucket lower edges, as for the baseline input), a 5.2x spread",
+  "number": "23.6",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/bx-replay-score-20261217.json",
+     "path": "e2e_summary.rtt_range_ns.bx_engine.p50_ns.1"
+    }
+   ]
+  },
+  "scale": 0.001,
+  "favourable": "low"
+ },
+ {
+  "context": "rate): the real day's RTT p50 was 21.6 to 23.6 µs, p99 65.6 to 376.9 µs and p99.9 0.30 to 2.89 ms in 3 runs (bucket upper edges), and every shard log replayed identically. Synthetic flow's p99 was 82.0 to 426.0 µs (bucket lower edges, as for the baseline input), a 5.2x spread",
+  "number": "65.6",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/bx-replay-score-20261217.json",
+     "path": "e2e_summary.rtt_range_ns.bx_engine.p99_ns.0"
+    }
+   ]
+  },
+  "scale": 0.001,
+  "favourable": "low"
+ },
+ {
+  "context": "rate): the real day's RTT p50 was 21.6 to 23.6 µs, p99 65.6 to 376.9 µs and p99.9 0.30 to 2.89 ms in 3 runs (bucket upper edges), and every shard log replayed identically. Synthetic flow's p99 was 82.0 to 426.0 µs (bucket lower edges, as for the baseline input), a 5.2x spread",
+  "number": "376.9",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/bx-replay-score-20261217.json",
+     "path": "e2e_summary.rtt_range_ns.bx_engine.p99_ns.1"
+    }
+   ]
+  },
+  "scale": 0.001,
+  "favourable": "low"
+ },
+ {
+  "context": "rate): the real day's RTT p50 was 21.6 to 23.6 µs, p99 65.6 to 376.9 µs and p99.9 0.30 to 2.89 ms in 3 runs (bucket upper edges), and every shard log replayed identically. Synthetic flow's p99 was 82.0 to 426.0 µs (bucket lower edges, as for the baseline input), a 5.2x spread",
+  "number": "0.30",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/bx-replay-score-20261217.json",
+     "path": "e2e_summary.rtt_range_ns.bx_engine.p999_ns.0"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "rate): the real day's RTT p50 was 21.6 to 23.6 µs, p99 65.6 to 376.9 µs and p99.9 0.30 to 2.89 ms in 3 runs (bucket upper edges), and every shard log replayed identically. Synthetic flow's p99 was 82.0 to 426.0 µs (bucket lower edges, as for the baseline input), a 5.2x spread",
+  "number": "2.89",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/bx-replay-score-20261217.json",
+     "path": "e2e_summary.rtt_range_ns.bx_engine.p999_ns.1"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "The real day's RTT p50 was 22.6 to 23.6 µs, p99 73.8 to 77.9 µs and p99.9 163.9 to 237.6 µs in 3 runs (bucket upper edges), every shard log replayed identically. The synthetic engine runs now spread 1.09x (94.3 to 102.4 µs, bucket lower edges, as for the baseline input), so",
+  "number": "73.8",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-bx-quiet-20261217.json",
+     "path": "scored.summary.rtt_range_ns.bx_engine.p99_ns.0"
+    }
+   ]
+  },
+  "scale": 0.001,
+  "favourable": "low"
+ },
+ {
+  "context": "The real day's RTT p50 was 22.6 to 23.6 µs, p99 73.8 to 77.9 µs and p99.9 163.9 to 237.6 µs in 3 runs (bucket upper edges), every shard log replayed identically. The synthetic engine runs now spread 1.09x (94.3 to 102.4 µs, bucket lower edges, as for the baseline input), so",
+  "number": "77.9",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-bx-quiet-20261217.json",
+     "path": "scored.summary.rtt_range_ns.bx_engine.p99_ns.1"
+    }
+   ]
+  },
+  "scale": 0.001,
+  "favourable": "low"
+ },
+ {
+  "context": "The real day's RTT p50 was 22.6 to 23.6 µs, p99 73.8 to 77.9 µs and p99.9 163.9 to 237.6 µs in 3 runs (bucket upper edges), every shard log replayed identically. The synthetic engine runs now spread 1.09x (94.3 to 102.4 µs, bucket lower edges, as for the baseline input), so",
+  "number": "163.9",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-bx-quiet-20261217.json",
+     "path": "scored.summary.rtt_range_ns.bx_engine.p999_ns.0"
+    }
+   ]
+  },
+  "scale": 0.001,
+  "favourable": "low"
+ },
+ {
+  "context": "The real day's RTT p50 was 22.6 to 23.6 µs, p99 73.8 to 77.9 µs and p99.9 163.9 to 237.6 µs in 3 runs (bucket upper edges), every shard log replayed identically. The synthetic engine runs now spread 1.09x (94.3 to 102.4 µs, bucket lower edges, as for the baseline input), so",
+  "number": "237.6",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-bx-quiet-20261217.json",
+     "path": "scored.summary.rtt_range_ns.bx_engine.p999_ns.1"
+    }
+   ]
+  },
+  "scale": 0.001,
+  "favourable": "low"
+ },
+ {
+  "context": "The real day's RTT p50 was 22.6 to 23.6 µs, p99 73.8 to 77.9 µs and p99.9 163.9 to 237.6 µs in 3 runs (bucket upper edges), every shard log replayed identically. The synthetic engine runs now spread 1.09x (94.3 to 102.4 µs, bucket lower edges, as for the baseline input), so",
+  "number": "22.6",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-bx-quiet-20261217.json",
+     "path": "scored.summary.rtt_range_ns.bx_engine.p50_ns.0"
+    }
+   ]
+  },
+  "scale": 0.001,
+  "favourable": "low"
+ },
+ {
+  "context": "The real day's RTT p50 was 22.6 to 23.6 µs, p99 73.8 to 77.9 µs and p99.9 163.9 to 237.6 µs in 3 runs (bucket upper edges), every shard log replayed identically. The synthetic engine runs now spread 1.09x (94.3 to 102.4 µs, bucket lower edges, as for the baseline input), so",
+  "number": "23.6",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-bx-quiet-20261217.json",
+     "path": "scored.summary.rtt_range_ns.bx_engine.p50_ns.1"
+    }
+   ]
+  },
+  "scale": 0.001,
+  "favourable": "low"
+ },
+ {
+  "context": "RTT p99 at 1M/s per shard was 65.1 to 226.5 ms over the 17 shard-rounds on the 10 runners of 5 CPU models, against a predicted 2 ms, while p50 was 95 to 1,377 µs (bucket upper edges).",
+  "number": "65.1",
+  "compute": {
+   "op": "min",
+   "args": [
+    {
+     "file": "bench/results/ten-shards-gha-50549981570.json",
+     "path": "raw.*.rounds.*"
+    }
+   ],
+   "where": [
+    [
+     "rate",
+     "==",
+     1000000
+    ],
+    [
+     "idle",
+     "==",
+     false
+    ]
+   ],
+   "each": {
+    "op": "upper_edge",
+    "args": [
+     {
+      "field": "loadgen.rtt.p99_ns"
+     }
+    ]
+   }
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "RTT p99 at 1M/s per shard was 65.1 to 226.5 ms over the 17 shard-rounds on the 10 runners of 5 CPU models, against a predicted 2 ms, while p50 was 95 to 1,377 µs (bucket upper edges).",
+  "number": "226.5",
+  "compute": {
+   "op": "max",
+   "args": [
+    {
+     "file": "bench/results/ten-shards-gha-50549981570.json",
+     "path": "raw.*.rounds.*"
+    }
+   ],
+   "where": [
+    [
+     "rate",
+     "==",
+     1000000
+    ],
+    [
+     "idle",
+     "==",
+     false
+    ]
+   ],
+   "each": {
+    "op": "upper_edge",
+    "args": [
+     {
+      "field": "loadgen.rtt.p99_ns"
+     }
+    ]
+   }
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "RTT p99 at 1M/s per shard was 65.1 to 226.5 ms over the 17 shard-rounds on the 10 runners of 5 CPU models, against a predicted 2 ms, while p50 was 95 to 1,377 µs (bucket upper edges).",
+  "number": "95",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/ten-shards-gha-50549981570.json",
+     "path": "raw.9.rounds.3.loadgen.rtt.p50_ns"
+    }
+   ]
+  },
+  "scale": 0.001,
+  "favourable": "low"
+ },
+ {
+  "context": "RTT p99 at 1M/s per shard was 65.1 to 226.5 ms over the 17 shard-rounds on the 10 runners of 5 CPU models, against a predicted 2 ms, while p50 was 95 to 1,377 µs (bucket upper edges).",
+  "number": "1,377",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/ten-shards-gha-50549981570.json",
+     "path": "raw.8.rounds.3.loadgen.rtt.p50_ns"
+    }
+   ]
+  },
+  "scale": 0.001,
+  "favourable": "low"
+ },
+ {
+  "context": "**Claim 1 MISSED.** It needed RTT p99 at or under 1,900,544 ns in every cell. Cell 0's p99 was 117.5 ms, against 0.28 to 1.45 ms in the other nine cells (bucket upper edges) (the run's 10 runners of six CPU models). Cell 0 is the only cell over the bound:",
+  "number": "117.5",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+     "path": "cells.0.rtt_ns.p99_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "**Claim 1 MISSED.** It needed RTT p99 at or under 1,900,544 ns in every cell. Cell 0's p99 was 117.5 ms, against 0.28 to 1.45 ms in the other nine cells (bucket upper edges) (the run's 10 runners of six CPU models). Cell 0 is the only cell over the bound:",
+  "number": "0.28",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+     "path": "cells.7.rtt_ns.p99_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "**Claim 1 MISSED.** It needed RTT p99 at or under 1,900,544 ns in every cell. Cell 0's p99 was 117.5 ms, against 0.28 to 1.45 ms in the other nine cells (bucket upper edges) (the run's 10 runners of six CPU models). Cell 0 is the only cell over the bound:",
+  "number": "1.45",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+     "path": "cells.3.rtt_ns.p99_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "p50 0.92 ms, p90 48.3 ms, p99 117.5 ms, p99.9 130.1 ms (bucket upper edges), max 131.9 ms.",
+  "number": "117.5",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+     "path": "cells.0.rtt_ns.p99_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "p50 0.92 ms, p90 48.3 ms, p99 117.5 ms, p99.9 130.1 ms (bucket upper edges), max 131.9 ms.",
+  "number": "0.92",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+     "path": "cells.0.rtt_ns.p50_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "p50 0.92 ms, p90 48.3 ms, p99 117.5 ms, p99.9 130.1 ms (bucket upper edges), max 131.9 ms.",
+  "number": "48.3",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+     "path": "cells.0.rtt_ns.p90_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "p50 0.92 ms, p90 48.3 ms, p99 117.5 ms, p99.9 130.1 ms (bucket upper edges), max 131.9 ms.",
+  "number": "130.1",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+     "path": "cells.0.rtt_ns.p999_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "a Xeon 6973P-C and a Xeon 6975P-C, were inside its 0.25 to 1.25 ms band, at 0.63 and 0.28 ms (bucket upper edges; their lower edges are inside it too).",
+  "number": "0.28",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+     "path": "cells.7.rtt_ns.p99_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "a Xeon 6973P-C and a Xeon 6975P-C, were inside its 0.25 to 1.25 ms band, at 0.63 and 0.28 ms (bucket upper edges; their lower edges are inside it too).",
+  "number": "0.63",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+     "path": "cells.2.rtt_ns.p99_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "| RTT p50 | 102.4 to 110.6 µs (bucket upper edges) | | RTT p99 | 229.4 to 557.1 µs (bucket upper edges) | | RTT p99.9 | 442.4 µs to 2.50 ms (bucket upper edges) | | Response p99, from the intended send | 344.1 to 753.7 µs (bucket upper edges) |",
+  "number": "229.4",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/grpc-shards-gha-50693803425.json",
+     "path": "claims.claim2_rtt_p99_under_1ms.rtt_p99_ns_range.0"
+    }
+   ]
+  },
+  "scale": 0.001,
+  "favourable": "low"
+ },
+ {
+  "context": "| RTT p50 | 102.4 to 110.6 µs (bucket upper edges) | | RTT p99 | 229.4 to 557.1 µs (bucket upper edges) | | RTT p99.9 | 442.4 µs to 2.50 ms (bucket upper edges) | | Response p99, from the intended send | 344.1 to 753.7 µs (bucket upper edges) |",
+  "number": "557.1",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/grpc-shards-gha-50693803425.json",
+     "path": "claims.claim2_rtt_p99_under_1ms.rtt_p99_ns_range.1"
+    }
+   ]
+  },
+  "scale": 0.001,
+  "favourable": "low"
+ },
+ {
+  "context": "| RTT p50 | 102.4 to 110.6 µs (bucket upper edges) | | RTT p99 | 229.4 to 557.1 µs (bucket upper edges) | | RTT p99.9 | 442.4 µs to 2.50 ms (bucket upper edges) | | Response p99, from the intended send | 344.1 to 753.7 µs (bucket upper edges) |",
+  "number": "102.4",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/grpc-shards-gha-50693803425.json",
+     "path": "raw.1.rounds.3.loadgen.rtt.p50_ns"
+    }
+   ]
+  },
+  "scale": 0.001,
+  "favourable": "low"
+ },
+ {
+  "context": "| RTT p50 | 102.4 to 110.6 µs (bucket upper edges) | | RTT p99 | 229.4 to 557.1 µs (bucket upper edges) | | RTT p99.9 | 442.4 µs to 2.50 ms (bucket upper edges) | | Response p99, from the intended send | 344.1 to 753.7 µs (bucket upper edges) |",
+  "number": "110.6",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/grpc-shards-gha-50693803425.json",
+     "path": "raw.0.rounds.0.loadgen.rtt.p50_ns"
+    }
+   ]
+  },
+  "scale": 0.001,
+  "favourable": "low"
+ },
+ {
+  "context": "| RTT p50 | 102.4 to 110.6 µs (bucket upper edges) | | RTT p99 | 229.4 to 557.1 µs (bucket upper edges) | | RTT p99.9 | 442.4 µs to 2.50 ms (bucket upper edges) | | Response p99, from the intended send | 344.1 to 753.7 µs (bucket upper edges) |",
+  "number": "442.4",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/grpc-shards-gha-50693803425.json",
+     "path": "raw.2.rounds.0.loadgen.rtt.p999_ns"
+    }
+   ]
+  },
+  "scale": 0.001,
+  "favourable": "low"
+ },
+ {
+  "context": "| RTT p50 | 102.4 to 110.6 µs (bucket upper edges) | | RTT p99 | 229.4 to 557.1 µs (bucket upper edges) | | RTT p99.9 | 442.4 µs to 2.50 ms (bucket upper edges) | | Response p99, from the intended send | 344.1 to 753.7 µs (bucket upper edges) |",
+  "number": "2.50",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/grpc-shards-gha-50693803425.json",
+     "path": "raw.2.rounds.4.loadgen.rtt.p999_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "| RTT p50 | 102.4 to 110.6 µs (bucket upper edges) | | RTT p99 | 229.4 to 557.1 µs (bucket upper edges) | | RTT p99.9 | 442.4 µs to 2.50 ms (bucket upper edges) | | Response p99, from the intended send | 344.1 to 753.7 µs (bucket upper edges) |",
+  "number": "344.1",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/grpc-shards-gha-50693803425.json",
+     "path": "claims.claim3_response_p99_under_1ms.response_p99_ns_range.0"
+    }
+   ]
+  },
+  "scale": 0.001,
+  "favourable": "low"
+ },
+ {
+  "context": "| RTT p50 | 102.4 to 110.6 µs (bucket upper edges) | | RTT p99 | 229.4 to 557.1 µs (bucket upper edges) | | RTT p99.9 | 442.4 µs to 2.50 ms (bucket upper edges) | | Response p99, from the intended send | 344.1 to 753.7 µs (bucket upper edges) |",
+  "number": "753.7",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/grpc-shards-gha-50693803425.json",
+     "path": "claims.claim3_response_p99_under_1ms.response_p99_ns_range.1"
+    }
+   ]
+  },
+  "scale": 0.001,
+  "favourable": "low"
+ },
+ {
+  "context": "At the target's rate the p99 is the 130.1 ms in the block above (a bucket upper edge)",
+  "number": "130.1",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/e2e-2026-12-04T025610+0000.json",
+     "path": "summary.rtt_p99_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "It was 130.1 ms with the earlier stream client and is 1.12 to 1.32 ms with the callback client (bucket upper edges; the section above).",
+  "number": "130.1",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/e2e-2026-12-04T025610+0000.json",
+     "path": "summary.rtt_p99_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "- **Engine RTT p99 fell from 184.5 to 209.7 ms to 1.12 to 1.32 ms.** The first is the sync client (bucket lower edges, as for any comparator), the second",
+  "number": "184.5",
+  "compute": {
+   "op": "min",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+     "path": "rows"
+    }
+   ],
+   "where": [
+    [
+     "client",
+     "==",
+     "sync"
+    ],
+    [
+     "arm",
+     "==",
+     "engine"
+    ]
+   ],
+   "each": {
+    "op": "lower_edge",
+    "args": [
+     {
+      "field": "loadgen.rtt.p99_ns"
+     }
+    ]
+   }
+  },
+  "scale": 1e-06,
+  "favourable": "high"
+ },
+ {
+  "context": "- **Engine RTT p99 fell from 184.5 to 209.7 ms to 1.12 to 1.32 ms.** The first is the sync client (bucket lower edges, as for any comparator), the second",
+  "number": "209.7",
+  "compute": {
+   "op": "max",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+     "path": "rows"
+    }
+   ],
+   "where": [
+    [
+     "client",
+     "==",
+     "sync"
+    ],
+    [
+     "arm",
+     "==",
+     "engine"
+    ]
+   ],
+   "each": {
+    "op": "lower_edge",
+    "args": [
+     {
+      "field": "loadgen.rtt.p99_ns"
+     }
+    ]
+   }
+  },
+  "scale": 1e-06,
+  "favourable": "high"
+ },
+ {
+  "context": "- **Engine RTT p99 fell from 184.5 to 209.7 ms to 1.12 to 1.32 ms.** The first is the sync client (bucket lower edges, as for any comparator), the second",
+  "number": "1.12",
+  "compute": {
+   "op": "min",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+     "path": "rows"
+    }
+   ],
+   "where": [
+    [
+     "client",
+     "==",
+     "cb1conn"
+    ],
+    [
+     "arm",
+     "==",
+     "engine"
+    ]
+   ],
+   "each": {
+    "op": "upper_edge",
+    "args": [
+     {
+      "field": "loadgen.rtt.p99_ns"
+     }
+    ]
+   }
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "- **Engine RTT p99 fell from 184.5 to 209.7 ms to 1.12 to 1.32 ms.** The first is the sync client (bucket lower edges, as for any comparator), the second",
+  "number": "1.32",
+  "compute": {
+   "op": "max",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+     "path": "rows"
+    }
+   ],
+   "where": [
+    [
+     "client",
+     "==",
+     "cb1conn"
+    ],
+    [
+     "arm",
+     "==",
+     "engine"
+    ]
+   ],
+   "each": {
+    "op": "upper_edge",
+    "args": [
+     {
+      "field": "loadgen.rtt.p99_ns"
+     }
+    ]
+   }
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "It was 130.1 ms with the earlier stream client and is 1.12 to 1.32 ms with the callback client (bucket upper edges; the section above).",
+  "number": "1.12",
+  "compute": {
+   "op": "min",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+     "path": "rows"
+    }
+   ],
+   "where": [
+    [
+     "client",
+     "==",
+     "cb1conn"
+    ],
+    [
+     "arm",
+     "==",
+     "engine"
+    ]
+   ],
+   "each": {
+    "op": "upper_edge",
+    "args": [
+     {
+      "field": "loadgen.rtt.p99_ns"
+     }
+    ]
+   }
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "It was 130.1 ms with the earlier stream client and is 1.12 to 1.32 ms with the callback client (bucket upper edges; the section above).",
+  "number": "1.32",
+  "compute": {
+   "op": "max",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+     "path": "rows"
+    }
+   ],
+   "where": [
+    [
+     "client",
+     "==",
+     "cb1conn"
+    ],
+    [
+     "arm",
+     "==",
+     "engine"
+    ]
+   ],
+   "each": {
+    "op": "upper_edge",
+    "args": [
+     {
+      "field": "loadgen.rtt.p99_ns"
+     }
+    ]
+   }
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "median engine run was 1,245.2 µs (a bucket upper edge).",
+  "number": "1,245.2",
+  "compute": {
+   "op": "median",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+     "path": "rows"
+    }
+   ],
+   "where": [
+    [
+     "client",
+     "==",
+     "cb1conn"
+    ],
+    [
+     "arm",
+     "==",
+     "engine"
+    ]
+   ],
+   "each": {
+    "op": "upper_edge",
+    "args": [
+     {
+      "field": "loadgen.rtt.p99_ns"
+     }
+    ]
+   }
+  },
+  "scale": 0.001,
+  "favourable": "low"
+ },
+ {
+  "context": "Engine RTT p99 was 1.12 to 1.25 ms in its 3 runs (bucket upper edges), every one over 1 ms;",
+  "number": "1.12",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+     "path": "scored.ranges.cb1conn.engine.rtt_p99_ns.0"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "Engine RTT p99 was 1.12 to 1.25 ms in its 3 runs (bucket upper edges), every one over 1 ms;",
+  "number": "1.25",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+     "path": "scored.ranges.cb1conn.engine.rtt_p99_ns.1"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "That run was the lowest of the three (1.12 ms); the two quiet engine runs read 1.18 and 1.25 ms (bucket upper edges).",
+  "number": "1.12",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+     "path": "scored.runs.7.rtt_p99_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "That run was the lowest of the three (1.12 ms); the two quiet engine runs read 1.18 and 1.25 ms (bucket upper edges).",
+  "number": "1.18",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+     "path": "scored.runs.8.rtt_p99_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "That run was the lowest of the three (1.12 ms); the two quiet engine runs read 1.18 and 1.25 ms (bucket upper edges).",
+  "number": "1.25",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+     "path": "scored.runs.0.rtt_p99_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "engine response p99 was under the 950,272 ns bound in 3 of 3 runs, 852.0, 884.8 and 852.0 µs, and its RTT p99 720.9, 720.9 and 688.2 µs (bucket upper edges);",
+  "number": "852.0",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
+     "path": "scored.runs.3.response_p99_ns"
+    }
+   ]
+  },
+  "scale": 0.001,
+  "favourable": "low"
+ },
+ {
+  "context": "engine response p99 was under the 950,272 ns bound in 3 of 3 runs, 852.0, 884.8 and 852.0 µs, and its RTT p99 720.9, 720.9 and 688.2 µs (bucket upper edges);",
+  "number": "884.8",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
+     "path": "scored.runs.4.response_p99_ns"
+    }
+   ]
+  },
+  "scale": 0.001,
+  "favourable": "low"
+ },
+ {
+  "context": "engine response p99 was under the 950,272 ns bound in 3 of 3 runs, 852.0, 884.8 and 852.0 µs, and its RTT p99 720.9, 720.9 and 688.2 µs (bucket upper edges);",
+  "number": "720.9",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
+     "path": "scored.runs.3.rtt_p99_ns"
+    }
+   ]
+  },
+  "scale": 0.001,
+  "favourable": "low"
+ },
+ {
+  "context": "engine response p99 was under the 950,272 ns bound in 3 of 3 runs, 852.0, 884.8 and 852.0 µs, and its RTT p99 720.9, 720.9 and 688.2 µs (bucket upper edges);",
+  "number": "688.2",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
+     "path": "scored.runs.11.rtt_p99_ns"
+    }
+   ]
+  },
+  "scale": 0.001,
+  "favourable": "low"
+ },
+ {
+  "context": "read response p99 over the bound in 3 of 3 (1.77, 1.91 and 1.64 ms) and RTT p99 over, over and undecided (1.12, 1.12 and 1.02 ms; the bucket from 983,040 ns straddles 1 ms), all bucket upper edges; each \"over\" bucket starts above the bound.",
+  "number": "1.77",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
+     "path": "scored.runs.0.response_p99_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "read response p99 over the bound in 3 of 3 (1.77, 1.91 and 1.64 ms) and RTT p99 over, over and undecided (1.12, 1.12 and 1.02 ms; the bucket from 983,040 ns straddles 1 ms), all bucket upper edges; each \"over\" bucket starts above the bound.",
+  "number": "1.91",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
+     "path": "scored.runs.7.response_p99_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "read response p99 over the bound in 3 of 3 (1.77, 1.91 and 1.64 ms) and RTT p99 over, over and undecided (1.12, 1.12 and 1.02 ms; the bucket from 983,040 ns straddles 1 ms), all bucket upper edges; each \"over\" bucket starts above the bound.",
+  "number": "1.64",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
+     "path": "scored.runs.8.response_p99_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "read response p99 over the bound in 3 of 3 (1.77, 1.91 and 1.64 ms) and RTT p99 over, over and undecided (1.12, 1.12 and 1.02 ms; the bucket from 983,040 ns straddles 1 ms), all bucket upper edges; each \"over\" bucket starts above the bound.",
+  "number": "1.12",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
+     "path": "scored.runs.0.rtt_p99_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "read response p99 over the bound in 3 of 3 (1.77, 1.91 and 1.64 ms) and RTT p99 over, over and undecided (1.12, 1.12 and 1.02 ms; the bucket from 983,040 ns straddles 1 ms), all bucket upper edges; each \"over\" bucket starts above the bound.",
+  "number": "1.02",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
+     "path": "scored.runs.8.rtt_p99_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "engine run in block 1, response p99 2.36 ms and RTT p99 1.32 ms (bucket upper edges), both over the bound.",
+  "number": "2.36",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
+     "path": "scored.voided_runs.0.response_p99_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "engine run in block 1, response p99 2.36 ms and RTT p99 1.32 ms (bucket upper edges), both over the bound.",
+  "number": "1.32",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
+     "path": "scored.voided_runs.0.rtt_p99_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "The spinning client's kept engine runs read response p99 1.84 to 3.41 ms and RTT p99 1.18 to 1.58 ms (bucket upper edges), all over the bound.",
+  "number": "1.84",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
+     "path": "scored.runs.8.response_p99_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "The spinning client's kept engine runs read response p99 1.84 to 3.41 ms and RTT p99 1.18 to 1.58 ms (bucket upper edges), all over the bound.",
+  "number": "3.41",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
+     "path": "scored.runs.0.response_p99_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "The spinning client's kept engine runs read response p99 1.84 to 3.41 ms and RTT p99 1.18 to 1.58 ms (bucket upper edges), all over the bound.",
+  "number": "1.18",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
+     "path": "scored.runs.8.rtt_p99_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "The spinning client's kept engine runs read response p99 1.84 to 3.41 ms and RTT p99 1.18 to 1.58 ms (bucket upper edges), all over the bound.",
+  "number": "1.58",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
+     "path": "scored.runs.0.rtt_p99_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "engine RTT p99 139.3 to 163.9 µs and response p99 172.1 to 204.8 µs in 3 runs (bucket upper edges);",
+  "number": "139.3",
+  "compute": {
+   "op": "min",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-binary-20261216.json",
+     "path": "rows"
+    }
+   ],
+   "where": [
+    [
+     "arm",
+     "==",
+     "engine"
+    ]
+   ],
+   "each": {
+    "op": "upper_edge",
+    "args": [
+     {
+      "field": "loadgen.rtt.p99_ns"
+     }
+    ]
+   }
+  },
+  "scale": 0.001,
+  "favourable": "low"
+ },
+ {
+  "context": "engine RTT p99 139.3 to 163.9 µs and response p99 172.1 to 204.8 µs in 3 runs (bucket upper edges);",
+  "number": "163.9",
+  "compute": {
+   "op": "max",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-binary-20261216.json",
+     "path": "rows"
+    }
+   ],
+   "where": [
+    [
+     "arm",
+     "==",
+     "engine"
+    ]
+   ],
+   "each": {
+    "op": "upper_edge",
+    "args": [
+     {
+      "field": "loadgen.rtt.p99_ns"
+     }
+    ]
+   }
+  },
+  "scale": 0.001,
+  "favourable": "low"
+ },
+ {
+  "context": "engine RTT p99 139.3 to 163.9 µs and response p99 172.1 to 204.8 µs in 3 runs (bucket upper edges);",
+  "number": "172.1",
+  "compute": {
+   "op": "min",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-binary-20261216.json",
+     "path": "rows"
+    }
+   ],
+   "where": [
+    [
+     "arm",
+     "==",
+     "engine"
+    ]
+   ],
+   "each": {
+    "op": "upper_edge",
+    "args": [
+     {
+      "field": "loadgen.response_time.p99_ns"
+     }
+    ]
+   }
+  },
+  "scale": 0.001,
+  "favourable": "low"
+ },
+ {
+  "context": "engine RTT p99 139.3 to 163.9 µs and response p99 172.1 to 204.8 µs in 3 runs (bucket upper edges);",
+  "number": "204.8",
+  "compute": {
+   "op": "max",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-binary-20261216.json",
+     "path": "rows"
+    }
+   ],
+   "where": [
+    [
+     "arm",
+     "==",
+     "engine"
+    ]
+   ],
+   "each": {
+    "op": "upper_edge",
+    "args": [
+     {
+      "field": "loadgen.response_time.p99_ns"
+     }
+    ]
+   }
+  },
+  "scale": 0.001,
+  "favourable": "low"
+ },
+ {
+  "context": "network's: RTT p50 37.75 to 39.85 ms (bucket upper edges) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms. Buckets at this RTT are 2.10 ms wide,",
+  "number": "37.75",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+     "path": "rows.0.loadgen.rtt.p50_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "network's: RTT p50 37.75 to 39.85 ms (bucket upper edges) against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms. Buckets at this RTT are 2.10 ms wide,",
+  "number": "39.85",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+     "path": "rows.8.loadgen.rtt.p50_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "The tail adds more: RTT p99 44.05 to 54.53 ms, 6.63 to 16.97 ms above the tunnel's p99 (bucket upper edges, less the lower of the tunnel's p99 before and after the row). Scored from bucket lower edges, at least 3 of 6 rows went over the predicted at most 5 ms and the other 3 cannot be decided; at upper edges every row is over 5 ms, so none is shown to have met it.",
+  "number": "44.05",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+     "path": "rows.2.loadgen.rtt.p99_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "The tail adds more: RTT p99 44.05 to 54.53 ms, 6.63 to 16.97 ms above the tunnel's p99 (bucket upper edges, less the lower of the tunnel's p99 before and after the row). Scored from bucket lower edges, at least 3 of 6 rows went over the predicted at most 5 ms and the other 3 cannot be decided; at upper edges every row is over 5 ms, so none is shown to have met it.",
+  "number": "54.53",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+     "path": "rows.5.loadgen.rtt.p99_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "The tail adds more: RTT p99 44.05 to 54.53 ms, 6.63 to 16.97 ms above the tunnel's p99 (bucket upper edges, less the lower of the tunnel's p99 before and after the row). Scored from bucket lower edges, at least 3 of 6 rows went over the predicted at most 5 ms and the other 3 cannot be decided; at upper edges every row is over 5 ms, so none is shown to have met it.",
+  "number": "6.63",
+  "compute": {
+   "op": "min",
+   "args": [
+    {
+     "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+     "path": "rows"
+    }
+   ],
+   "where": [
+    [
+     "where",
+     "==",
+     "remote"
+    ]
+   ],
+   "each": {
+    "op": "sub",
+    "args": [
+     {
+      "op": "mul",
+      "args": [
+       {
+        "op": "upper_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       },
+       {
+        "const": 1e-06
+       }
+      ]
+     },
+     {
+      "op": "min",
+      "args": [
+       {
+        "field": "tunnel_before.p99_ms"
+       },
+       {
+        "field": "tunnel_after.p99_ms"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "favourable": "low"
+ },
+ {
+  "context": "The tail adds more: RTT p99 44.05 to 54.53 ms, 6.63 to 16.97 ms above the tunnel's p99 (bucket upper edges, less the lower of the tunnel's p99 before and after the row). Scored from bucket lower edges, at least 3 of 6 rows went over the predicted at most 5 ms and the other 3 cannot be decided; at upper edges every row is over 5 ms, so none is shown to have met it.",
+  "number": "16.97",
+  "compute": {
+   "op": "max",
+   "args": [
+    {
+     "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+     "path": "rows"
+    }
+   ],
+   "where": [
+    [
+     "where",
+     "==",
+     "remote"
+    ]
+   ],
+   "each": {
+    "op": "sub",
+    "args": [
+     {
+      "op": "mul",
+      "args": [
+       {
+        "op": "upper_edge",
+        "args": [
+         {
+          "field": "loadgen.rtt.p99_ns"
+         }
+        ]
+       },
+       {
+        "const": 1e-06
+       }
+      ]
+     },
+     {
+      "op": "min",
+      "args": [
+       {
+        "field": "tunnel_before.p99_ms"
+       },
+       {
+        "field": "tunnel_after.p99_ms"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "favourable": "low"
+ },
+ {
+  "context": "This run suggests that most of the 130.1 ms above (a bucket upper edge) was the load generator",
+  "number": "130.1",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/e2e-2026-12-04T025610+0000.json",
+     "path": "summary.rtt_p99_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "there was is inside the 172.1 to 204.8 µs above (bucket upper edges).",
+  "number": "172.1",
+  "compute": {
+   "op": "min",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-binary-20261216.json",
+     "path": "rows"
+    }
+   ],
+   "where": [
+    [
+     "arm",
+     "==",
+     "engine"
+    ]
+   ],
+   "each": {
+    "op": "upper_edge",
+    "args": [
+     {
+      "field": "loadgen.response_time.p99_ns"
+     }
+    ]
+   }
+  },
+  "scale": 0.001,
+  "favourable": "low"
+ },
+ {
+  "context": "there was is inside the 172.1 to 204.8 µs above (bucket upper edges).",
+  "number": "204.8",
+  "compute": {
+   "op": "max",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-binary-20261216.json",
+     "path": "rows"
+    }
+   ],
+   "where": [
+    [
+     "arm",
+     "==",
+     "engine"
+    ]
+   ],
+   "each": {
+    "op": "upper_edge",
+    "args": [
+     {
+      "field": "loadgen.response_time.p99_ns"
+     }
+    ]
+   }
+  },
+  "scale": 0.001,
+  "favourable": "low"
+ },
+ {
+  "context": "read 852.0 µs (under the 950,272 ns bound), 983.1 µs (undecided: 983,040 ns straddles 1 ms) and 1.12 ms (over)",
+  "number": "983,040",
+  "compute": {
+   "op": "lower_edge",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
+     "path": "scored.runs.4.response_p99_ns"
+    }
+   ]
+  },
+  "favourable": "none",
+  "reason": "an exact bucket lower edge in ns, printed whole"
  }
  ],
  "quoted": [
@@ -32656,6 +33500,13 @@
   "file": "bench/predictions/2026-12-29-m4-grpc-submsec.md",
   "quote": "response p99 from the intended send is 0.85 to 1.11 ms",
   "reason": "the frozen verdict of the pre-registered attempt, quoted in the row; the figures are bucket lower edges, as the record writes them"
+ },
+ {
+  "context": "count Nasdaq's 0.3-tick rebate",
+  "number": "0.3",
+  "file": "DECISIONS.md",
+  "quote": "their 0.3-tick rebate",
+  "reason": "D28: Moallemi and Yuan's rebate, not taken here; their section 4 sets the liquidity premium to half-spread plus this rebate"
  }
  ],
  "instruments": [

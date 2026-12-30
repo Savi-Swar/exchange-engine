@@ -613,7 +613,10 @@ def test_the_readme_states_the_scored_run_as_scored():
     for name, cl in d["claims"].items():
         assert f"{name}: {'held' if cl['held'] else 'MISSED'}\n" in text
     assert "claim 1 MISSED; claims 2 and 3 held." in text
-    assert "Cell 0's p99 was 113.3 ms, against 0.27 to 1.38 ms in the other nine cells" in text
+    assert (
+        "Cell 0's p99 was 117.5 ms, against 0.28 to 1.45 ms in the other nine cells "
+        "(bucket upper edges)" in text
+    )
     assert "Cell 0 is the only cell over the bound" in text
     assert "Cell 0's tail is unexplained by any recorded field." in text
     assert "The ten-shard p99 row stays missed" in text

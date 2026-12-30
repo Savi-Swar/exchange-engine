@@ -322,6 +322,37 @@ def test_a_wrong_figure_fails_against_its_compute(tmp_path):
     assert any("computed '4'" in e and "its compute = 3" in e for e in errs), errs
 
 
+def test_measured_and_computed_entries_read_only_bench_results(tmp_path):
+    """A figure from a frozen prediction or any other committed file is a quote, so
+    readme-check refuses a measured or computed entry that reads outside bench/results/,
+    including a path that climbs out of it."""
+    pred = {"rows": [{"arm": "engine"}] * 3}
+    files = {"bench/predictions/p.json": pred, "bench/results/r.json": pred}
+    for f in ("bench/predictions/p.json", "bench/results/../predictions/p.json"):
+        node = {**ENGINE_RUNS, "args": [{"file": f, "path": "rows"}]}
+        errs = make_repo(
+            tmp_path, "The engine ran 3 times.\n", computed("3", "ran 3 times", node), files
+        )
+        assert any("read only bench/results/" in e and repr(f) in e for e in errs), errs
+    m = {
+        "measured": [
+            {
+                "context": "ran 3 times",
+                "number": "3",
+                "file": "bench/predictions/p.json",
+                "path": "n",
+            }
+        ]
+    }
+    errs = make_repo(
+        tmp_path, "The engine ran 3 times.\n", m, {"bench/predictions/p.json": {"n": 3}}
+    )
+    assert any("measured '3'" in e and "read only bench/results/" in e for e in errs), errs
+    assert (
+        make_repo(tmp_path, "The engine ran 3 times.\n", computed("3", "ran 3 times"), files) == []
+    )
+
+
 def test_a_wrong_path_fails(tmp_path):
     bad = {**ENGINE_RUNS, "args": [{"file": "bench/results/r.json", "path": "rowz"}]}
     errs = make_repo(tmp_path, "The engine ran 3 times.\n", computed("3", "ran 3 times", bad))
@@ -739,7 +770,8 @@ def test_a_histogram_figure_needs_the_resolution_in_its_section_or_an_edge(tmp_p
         "scale": 1e-6,
         "favourable": "low",
     }
-    assert p99_repo(tmp_path, "## B\n\np99 0.345 ms\n", [decl()], edge) == []
+    labelled = "## B\n\np99 0.345 ms (a bucket upper edge)\n"
+    assert p99_repo(tmp_path, labelled, [decl()], edge) == []
     exact = decl("exact", text="nearest_rank(v, 9900)")
     assert p99_repo(tmp_path, "## B\n\np99 0.328 ms\n", [exact]) == []
 
@@ -764,7 +796,8 @@ def test_each_histogram_kind_takes_its_own_family_of_edge_op(tmp_path):
         }
 
     ticks = decl("histogram-ticks")
-    ok = p99_repo(tmp_path, "## B\n\np99 445 ns\n", [ticks], entry("tick_upper_edge", "445"), data)
+    readme = "## B\n\np99 445 ns (a tick bucket upper edge)\n"
+    ok = p99_repo(tmp_path, readme, [ticks], entry("tick_upper_edge", "445"), data)
     assert ok == [], ok
     errs = p99_repo(
         tmp_path, "## B\n\np99 1,088 ns\n", [ticks], entry("upper_edge", "1,088"), ns_edge
@@ -774,6 +807,93 @@ def test_each_histogram_kind_takes_its_own_family_of_edge_op(tmp_path):
         tmp_path, "## B\n\np99 445 ns\n", [decl()], entry("tick_upper_edge", "445"), data
     )
     assert any("its edge op is lower_edge/upper_edge" in e for e in errs), errs
+
+
+# -- edge labels -------------------------------------------------------------------
+
+READ = {"file": "bench/results/h.json", "path": "rows.0.rtt.p99_ns"}
+
+
+def edged(number, context, op="upper_edge"):
+    return {"context": context, "number": number, "compute": {"op": op, "args": [READ]}}
+
+
+def labels(text, *entries, decls=()):
+    m = {
+        "computed": [e for e in entries if "compute" in e],
+        "measured": [e for e in entries if "compute" not in e],
+        "instruments": list(decls),
+    }
+    return readme_check.check_edge_labels(text, m, REPO)
+
+
+def test_an_upper_edge_figure_says_so_in_its_own_paragraph():
+    e = edged("0.345", "p99 0.345 ms")
+    assert labels("## B\n\np99 0.345 ms (a bucket upper edge).\n", e) == []
+    errs = labels("## B\n\np99 0.345 ms.\n", e)
+    assert any("is a bucket upper edge: say so" in x for x in errs), errs
+    elsewhere = "## B\n\nThese are bucket upper edges.\n\np99 0.345 ms.\n"
+    assert labels(elsewhere, e) != [], "a label in another paragraph does not count"
+    item = "- p99 0.345 ms.\n- the other item's bucket upper edge\n"
+    assert labels(item, e) != [], "each list item is its own paragraph"
+    assert labels("p99 0.345 ms (a bucket lower edge).\n", edged("0.345", "p99 0.345 ms")) != []
+
+
+def test_a_table_sentence_carries_the_label_only_when_every_edge_in_the_table_is_upper():
+    up1, up2 = edged("0.345", "| a | 0.345 ms |"), edged("1.31", "| b | 1.31 ms |")
+    pre = f"{readme_check.TABLE_UPPER}.\n\n| | |\n|---|---|\n"
+    assert labels(pre + "| a | 0.345 ms |\n| b | 1.31 ms |\n", up1, up2) == []
+    bare = "Some table.\n\n| | |\n|---|---|\n| a | 0.345 ms |\n| b | 1.31 ms |\n"
+    assert len(labels(bare, up1, up2)) == 2, "no table sentence: each row needs its label"
+    lo = edged("1.24", "| c | 1.24 ms", "lower_edge")
+    mixed = pre + "| a | 0.345 ms |\n| b | 1.31 ms |\n| c | 1.24 ms (a bucket lower edge) |\n"
+    errs = labels(mixed, up1, up2, lo)
+    assert sum("is a bucket upper edge" in x for x in errs) == 2, errs
+    unlabelled = pre + "| a | 0.345 ms (bucket upper edge) |\n| c | 1.24 ms |\n"
+    errs = labels(unlabelled, up1, lo)
+    assert any("reads a bucket lower edge in a table" in x for x in errs), errs
+    assert not any("is a bucket upper edge" in x for x in errs), errs
+
+
+def test_a_headline_row_with_a_bare_histogram_read_states_the_resolution_in_its_row():
+    m = {
+        "context": "| x | p99 0.328 ms |",
+        "number": "0.328",
+        "file": READ["file"],
+        "path": READ["path"],
+    }
+    hist = decl()
+    table = "| | |\n|---|---|\n| x | p99 0.328 ms |\n"
+    head = f"## Headline results\n\nThese {RES}.\n\n{table}\n## Next\n"
+    errs = labels(head, m, decls=[hist])
+    assert any("reads a histogram percentile in a headline row" in x for x in errs), errs
+    row = head.replace("| x | p99 0.328 ms |", f"| x | p99 0.328 ms; these {RES} |")
+    m2 = {**m, "context": "| x | p99 0.328 ms;"}
+    assert labels(row, m2, decls=[hist]) == []
+    body = f"## Headline results\n\nNone.\n\n## Body\n\nThese {RES}.\n\n{table}"
+    assert labels(body, m, decls=[hist]) == [], "the per-row rule is the headline table's"
+    exact = decl("exact", text="nearest_rank(v, 9900)")
+    assert labels(head, m, decls=[exact]) == [], "an exact field needs no resolution"
+
+
+def test_a_lower_edge_sentence_with_no_lower_edge_figure_left_is_stale(tmp_path):
+    """Once every percentile in a section is printed from an edge, its sentence saying they
+    are lower edges is stale; one bare histogram read keeps it true."""
+    up = {
+        "context": "p99 0.345 ms",
+        "number": "0.345",
+        "compute": {"op": "upper_edge", "args": [READ]},
+        "scale": 1e-6,
+        "favourable": "low",
+    }
+    stale = f"## B\n\nThese {RES}.\n\np99 0.345 ms (a bucket upper edge)\n"
+    errs = p99_repo(tmp_path, stale, [decl()], up)
+    assert any("prints none with no edge op" in e for e in errs), errs
+    kept = f"## B\n\nThese {RES}.\n\np99 0.328 ms\n"
+    assert p99_repo(tmp_path, kept, [decl()]) == []
+    other = f"## A\n\nThese {RES}.\n\n## B\n\np99 0.328 ms\n"
+    errs = p99_repo(tmp_path, other, [decl()])
+    assert any("section '## A" in e and "prints none" in e for e in errs), errs
 
 
 def test_an_unknown_instrument_needs_may_be(tmp_path):
@@ -825,7 +945,8 @@ def test_a_file_declared_histogram_holds_only_bucket_lower_edges(tmp_path):
     ratios = {"rows": HIST["rows"], "ratio": {"rtt_p99_ns": [0.65, 0.66]}}  # per-repeat list
     errs = p99_repo(tmp_path, ok, [decl()], data=ratios)
     assert any("ratio.rtt_p99_ns.0 = 0.65 is declared histogram" in e for e in errs), errs
-    assert p99_repo(tmp_path, ok, [decl("exact", text="nearest_rank(v, 9900)")], data=bad) == []
+    exact = [decl("exact", text="nearest_rank(v, 9900)")]  # no lower-edge sentence then
+    assert p99_repo(tmp_path, "## A\n\np99 0.328 ms\n", exact, data=bad) == []
 
 
 def test_a_file_declared_exact_whose_values_are_all_bucket_edges_is_flagged(tmp_path):

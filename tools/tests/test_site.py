@@ -228,16 +228,17 @@ def test_the_newest_is_picked_by_the_recorded_time_not_the_name(tmp_path):
     results.mkdir()
     # by name "z" sorts last; by the recorded time "b" is newer
     (results / "m4-3shard-grpc-z-20261231.json").write_text(
-        json.dumps(_m4_rows("2026-12-01T00:00:00Z", 111_000))
+        json.dumps(_m4_rows("2026-12-01T00:00:00Z", 110_592))
     )
     (results / "m4-3shard-grpc-b-20261201.json").write_text(
-        json.dumps(_m4_rows("2026-12-30T00:00:00Z", 222_000))
+        json.dumps(_m4_rows("2026-12-30T00:00:00Z", 221_184))
     )
     (results / "failover-row-score-9.json").write_text(json.dumps({"run": "9"}))
     (results / "failover-row-score-10.json").write_text(json.dumps({"run": "10"}))
     page = site.section_e2e(results)
     assert '<code class="src" data-kind="e2e-grpc">m4-3shard-grpc-b-20261201.json</code>' in page
-    assert "222.0 µs" in page and "111.0 µs" not in page
+    # bucket lower edges as loadgen writes them; the engine arm prints the upper edge
+    assert "229.4 µs" in page and "114.7 µs" not in page
     assert '<code class="src-earlier">m4-3shard-grpc-z-20261231.json</code>' in page
     assert site.newest(results, "failover-row")["_file"] == "failover-row-score-10.json"
 

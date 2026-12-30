@@ -484,14 +484,15 @@ def test_the_scored_run_is_not_decided_and_quotes_its_figures():
 def test_the_readme_gives_the_scored_runs_verdict_and_readings():
     text = " ".join((REPO / "README.md").read_text().split())
     assert text.count(VERDICT_1227) == 2  # the row and the bullet
-    reference = (
-        "over the bound in 3 of 3 (1.71, 1.84 and 1.58 ms) and RTT p99 over, over and "
-        "undecided (1.05, 1.05 and 0.99 ms; 983,040 ns straddles 1 ms)"
-    )
-    assert text.count(reference) == 1  # the bullet, at bucket lower edges
     row = (
         "over the bound in 3 of 3 (1.77, 1.91 and 1.64 ms) and RTT p99 over, over and "
         "undecided (1.12, 1.12 and 1.02 ms; the bucket from 983,040 ns straddles 1 ms)"
     )
-    assert text.count(row) == 1  # the row, at bucket upper edges (ruling 12-30)
-    assert "under the 950,272 ns bound in 3 of 3 runs, 819.2, 852.0 and 819.2 µs" in text
+    # the row and the bullet, both at bucket upper edges (ruling 12-30; the bullet reads
+    # the headline's edge since the body-equals-headline change)
+    assert text.count(row) == 2
+    assert "lower edges" not in text[text.index(row) : text.index(row) + 400]
+    assert (
+        "engine response p99 was under the 950,272 ns bound in 3 of 3 runs, 852.0, 884.8 and "
+        "852.0 µs, and its RTT p99 720.9, 720.9 and 688.2 µs (bucket upper edges);"
+    ) in text

@@ -26,6 +26,7 @@ from pathlib import Path
 
 from exchange_sdk.ports import free_port
 
+from exchange_tools import histogram_edges
 from exchange_tools.bench import fmt_ns, git_commit, machine_info, sha256
 from exchange_tools.rounding import fmt
 
@@ -210,21 +211,37 @@ def summarize(runs: list[dict]) -> dict:
     }
 
 
-def row(label: str, result: dict, s: dict, control: bool = False) -> str:
+def upper_median(runs: list[dict], *path) -> float:
+    """The median over runs of each run's histogram bucket upper edge (loadgen reports a
+    percentile as its bucket's lower edge; histogram_edges.edges)."""
+    return statistics.median(histogram_edges.edges(med([r], *path))[1] for r in runs)
+
+
+def row(
+    label: str, result: dict, s: dict, control: bool = False, runs: list[dict] | None = None
+) -> str:
     """One block row. The echo row is the control: the README reads matching's cost as
-    engine minus echo, so its rate rounds up and its latencies down (control=True)."""
+    engine minus echo, so its rate rounds up and its latencies down (control=True), and
+    its percentiles are the runs' median bucket lower edges. The engine row's percentiles
+    are the median of the runs' bucket upper edges when `runs` is given; its max is exact."""
     logs = f"{s['logs_reproduced']}/{s['logs_total']}" if s["logs_total"] else "n/a"
     rate, lat = ("low", "high") if control else ("high", "low")
+
+    def pct(hist: str, key: str) -> float:
+        if control or not runs:
+            return s[f"{'rtt' if hist == 'rtt' else 'response'}_{key}"]
+        return upper_median(runs, "loadgen", hist, key)
+
     cells = [
         label,
         str(result["shards"]),
         fmt(result["rate"], 0, "none", grouping=True),  # offered: a config value
         fmt(s["achieved_rate_median"], 0, rate, grouping=True),
-        fmt_ns(s["rtt_p50_ns"], lat),
-        fmt_ns(s["rtt_p99_ns"], lat),
-        fmt_ns(s["rtt_p999_ns"], lat),
+        fmt_ns(pct("rtt", "p50_ns"), lat),
+        fmt_ns(pct("rtt", "p99_ns"), lat),
+        fmt_ns(pct("rtt", "p999_ns"), lat),
         fmt_ns(s["rtt_max_ns"], lat),
-        fmt_ns(s["response_p99_ns"], lat),
+        fmt_ns(pct("response_time", "p99_ns"), lat),
         str(s["errors"]),
         str(s["rejects"]),
         logs,
@@ -254,7 +271,7 @@ def markdown(result: dict) -> str:
         "| Server | Shards | Offered (msgs/s) | Achieved | RTT p50 | RTT p99 | RTT p99.9 "
         "| RTT max | Response p99 | Errors | Rejects | Shard logs reproduced by replay |",
         "|---|---|---|---|---|---|---|---|---|---|---|---|",
-        row("matching engine", result, s),
+        row("matching engine", result, s, runs=result.get("runs")),
     ]
     if result.get("echo_summary"):
         lines.append(
@@ -266,6 +283,18 @@ def markdown(result: dict) -> str:
             "without touching the engine or the logs, so it is the cost of gRPC, TCP loopback "
             "and the client threads alone. The difference between the rows is what matching "
             "plus the mutex plus the log append cost end to end.",
+        ]
+    if result.get("runs"):
+        lines += [
+            "",
+            "The matching engine's RTT and response percentiles are histogram bucket upper "
+            "edges (the median of the runs' upper edges), so the true value is below them"
+            + (
+                "; the echo row's are bucket lower edges, as for a control"
+                if result.get("echo_summary")
+                else ""
+            )
+            + ". Max is exact.",
         ]
     return "\n".join(lines)
 

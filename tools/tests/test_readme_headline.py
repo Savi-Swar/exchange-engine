@@ -1579,3 +1579,105 @@ def test_our_matching_latency_reads_the_same_everywhere_in_the_readme():
     with_208 = [ln for ln in lines if re.search(r"\b208 ns\b", ln)]
     assert len(with_208) == 1 and with_208[0].startswith("| map |"), with_208
     assert not re.search(r"\b448 ns\b", text)
+
+
+# A body figure may read a lower edge where the headline reads the same record's upper
+# edge only when it is one of these, and its paragraph says it is a lower edge.
+BODY_LOWER_EDGE_READINGS = {
+    ("| 150 / 150 | 419 / 419 |", "150"): "the 12-24 tick-to-trade claim table, as scored",
+    ("| 150 / 150 | 419 / 419 |", "419"): "the 12-24 tick-to-trade claim table, as scored",
+    ("983.1 µs (undecided", "983.1"): "the 12-29 verdict's per-run readings",
+}
+
+
+def _record_key(f: str, p: str, v: float) -> tuple:
+    """One histogram percentile of one record, however a figure reaches it: the file,
+    whether it is a response time, which percentile, the arm a path names (echo or sync,
+    the controls) and the bucket its value falls in (ns, µs and ms fields alike)."""
+    from exchange_tools.histogram_edges import bucket, lower_bound
+
+    pct = re.findall(r"p(50|90|99|999|9999)(?![0-9])", p)
+    arm = next((a for a in ("echo", "sync") if re.search(rf"\b{a}\b|[._]{a}[._]", p)), "")
+    unit = re.search(r"_(ns|us|ms)(?:\.\d+)?$", p)
+    ns = round(v * {"ns": 1, "us": 1e3, "ms": 1e6}[unit.group(1)] if unit else v)
+    return (
+        f,
+        "response" in p,
+        pct[-1] if pct else None,
+        arm,
+        lower_bound(bucket(ns)) if ns > 0 else ns,
+    )
+
+
+def test_our_headline_latencies_read_the_same_edge_in_the_body():
+    """Every headline figure of ours that the body prints again, for the same record and
+    percentile, is printed from the same edge and rounded the same way: a headline upper
+    edge is an upper edge in the body too, by the same compute or one equal to it. Only
+    the scorer's own readings listed above may stay lower edges, labelled as such."""
+    from exchange_tools import readme_check as rc
+
+    text = (REPO / "README.md").read_text()
+    man = json.loads((REPO / "readme-numbers.json").read_text())
+    flat = prose(text)
+    h0 = flat.index("## Headline results")
+    h1 = flat.index(" ## ", h0 + 5)
+    cache: dict = {}
+    decls = man["instruments"]
+
+    def hist_reads(e):
+        return [
+            r
+            for r in rc.entry_reads(e, REPO, cache)
+            if rc.PERCENTILE.search(r[1])
+            and (rc.instrument_of(decls, *r) or {}).get("instrument", "").startswith("histogram")
+        ]
+
+    def value(f, p):
+        return rc.lookup(cache.setdefault(f, rc.load(REPO / f)), p)
+
+    head: dict = {}
+    body = []
+    for e in man["measured"] + man["computed"]:
+        i = flat.find(prose(e["context"]))
+        if i < 0:
+            continue
+        side = rc.edge_side(e) or "lower"
+        if side == "mixed":
+            continue
+        reads = hist_reads(e)
+        if h0 <= i < h1:
+            for f, p in reads:
+                v = value(f, p)
+                if isinstance(v, (int, float)) and not isinstance(v, bool):
+                    head.setdefault(_record_key(f, p, v), set()).add(
+                        (side, e.get("favourable"), e["number"])
+                    )
+        else:  # a range or median over runs is checked against each run it reads
+            body += [(e, side, r) for r in reads]
+    checked, wrong = 0, []
+    for e, side, (f, p) in body:
+        v = value(f, p)
+        if isinstance(v, bool) or not isinstance(v, (int, float)):
+            continue  # a row a `where` filter reads, not a percentile
+        prints = head.get(_record_key(f, p, v))
+        if not prints:
+            continue
+        checked += 1
+        want = {(s, t) for s, t, _ in prints if s == "upper"} or {(s, t) for s, t, _ in prints}
+        # a bucket's own edge stated as such ("the bucket from 983,040 ns", favourable none)
+        # is not a reading of the percentile, so the headline's same statement matches it
+        want |= {(s, t) for s, t, _ in prints if t == "none"}
+        if (side, e.get("favourable")) in want:
+            continue
+        key = next(
+            (k for k in BODY_LOWER_EDGE_READINGS if k[0] in e["context"] and k[1] == e["number"]),
+            None,
+        )
+        ctx = prose(e["context"])
+        unit = next(u for u, _, _ in rc.label_units(text) if ctx in u)
+        section = next(x for x in rc.sections(text) if ctx in x)
+        if key and side == "lower" and ("lower edge" in unit or rc.RESOLUTION in section):
+            continue
+        wrong.append((e["number"], side, sorted(prints), e["context"][:70]))
+    assert wrong == [], wrong
+    assert checked >= 45, checked  # the BX day, gRPC, ten-shard, cross-host and sleep figures
