@@ -315,7 +315,7 @@ def test_unblind_time_mode_reports_per_class_figures(tmp_path, h2h_bin):
     assert r.returncode == 0, r.stdout + r.stderr
     w0 = j["wall"][0]
     assert w0["ops"] == 20000 and w0["ns"] > 0 and w0["ops_per_s"] > 0
-    assert w0["window_ns"] >= w0["ns"]  # the whole pass, reset included
+    assert w0["window_ns"] > w0["ns"]  # the whole pass: the book reset is in it
     cls = j["latency"][0]["classes"]
     assert cls["match"]["n"] > 0 and cls["match"]["p99_ns"] >= cls["match"]["p50_ns"]
 
