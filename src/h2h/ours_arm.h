@@ -3,6 +3,7 @@
 // reads back what the op did from the events, for the parity gate.
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -19,14 +20,43 @@ class OursArm {
   // them out; here they are only counted), so its vector stays in cache.
   static constexpr size_t kFlush = 4096;
 
-  void reset(size_t symbols, uint64_t /*max_id*/, size_t /*news*/) {
+  void reset(size_t symbols, [[maybe_unused]] uint64_t max_id, size_t /*news*/) {
+#if H2H_ABLATE & 32
+    h2h::set_direct_ids(max_id);  // ablation A6: one table for every book, sized here
+#endif
+#if H2H_ABLATE & 64
+    exchange::BookConfig cfg;
+    cfg.initial_orders = 1024;  // ablation A7: a small id map (and order pool) to start
+    engine_ = std::make_unique<EngineT>(symbols, cfg);
+#else
     engine_ = std::make_unique<EngineT>(symbols);
+#endif
     sink_ = exchange::EventSink{};
     sink_.events.reserve(2 * kFlush);
     events_ = 0;
   }
 
+#if H2H_ABLATE & 128
+  // Ablation A8: the harness names the segment it is applying, and apply() prefetches the
+  // id-map slot of the op kPrefetchAhead later (an oracle no live book has).
+  static constexpr size_t kPrefetchAhead = 8;
+  void segment(const std::vector<Message>& ops) {
+    seg_ = ops.data();
+    seg_end_ = ops.data() + ops.size();
+  }
+#endif
+
   void apply(const Message& m) {
+#if H2H_ABLATE & 16
+    sink_.drop = true;  // ablation A5: the timed path keeps no event
+#endif
+#if H2H_ABLATE & 128
+    if (&m >= seg_ && &m < seg_end_ && seg_end_ - &m > static_cast<ptrdiff_t>(kPrefetchAhead)) {
+      const Message& f = (&m)[kPrefetchAhead];
+      // order_id: a New's or Replace's fresh id (the duplicate check's probe), a Cancel's own
+      if (f.symbol < engine_->num_symbols()) engine_->book(f.symbol).prefetch_id(f.order_id);
+    }
+#endif
     engine_->apply(m, sink_);
     if (sink_.events.size() >= kFlush) {
       events_ += sink_.events.size();
@@ -35,6 +65,9 @@ class OursArm {
   }
 
   OpResult apply_checked(const Message& m, std::vector<Fill>* fills) {
+#if H2H_ABLATE & 16
+    sink_.drop = false;  // the hash pass sees every event
+#endif
     const size_t mark = sink_.events.size();
     engine_->apply(m, sink_);
     OpResult r;
@@ -79,6 +112,10 @@ class OursArm {
   std::unique_ptr<EngineT> engine_;
   exchange::EventSink sink_;
   uint64_t events_ = 0;
+#if H2H_ABLATE & 128
+  const Message* seg_ = nullptr;
+  const Message* seg_end_ = nullptr;
+#endif
 };
 
 }  // namespace h2h

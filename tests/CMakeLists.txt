@@ -1,6 +1,7 @@
 add_executable(exchange_tests
   id_map_test.cpp
   id_history_test.cpp
+  ablate_default_test.cpp
   histogram_test.cpp
   order_book_test.cpp
   engine_test.cpp
