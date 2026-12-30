@@ -19224,6 +19224,20 @@
    "favourable": "high",
    "file": "bench/results/book-h2h-attribution-20261230.json",
    "path": "combined.add.interaction.1"
+  },
+  {
+   "context": "G differed by machine too: on add 88.835 ns on the forward job's Xeon and 73.574 ns on the reverse job's EPYC, against 84.9 ns in the scored run on the AMD EPYC 9V74",
+   "number": "88.835",
+   "favourable": "low",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.add.G.0"
+  },
+  {
+   "context": "G differed by machine too: on add 88.835 ns on the forward job's Xeon and 73.574 ns on the reverse job's EPYC, against 84.9 ns in the scored run on the AMD EPYC 9V74",
+   "number": "73.574",
+   "favourable": "low",
+   "file": "bench/results/book-h2h-attribution-20261230.json",
+   "path": "combined.add.G.1"
   }
  ],
  "literal": [
@@ -27593,7 +27607,42 @@
     }
    ]
   }
- }
+ },
+  {
+   "context": "G differed by machine too: on add 88.835 ns on the forward job's Xeon and 73.574 ns on the reverse job's EPYC, against 84.9 ns in the scored run on the AMD EPYC 9V74",
+   "number": "84.9",
+   "favourable": "low",
+   "reason": "the scored run's add gap in ns per op: 1e9 / ours class rate minus 1e9 / Liquibook class rate",
+   "compute": {
+    "op": "sub",
+    "args": [
+     {
+      "op": "div",
+      "args": [
+       {
+        "const": 1000000000.0
+       },
+       {
+        "file": "bench/results/book-h2h-bx-20261230.json",
+        "path": "attempts.0.figures.bx.class_rate.add.ours"
+       }
+      ]
+     },
+     {
+      "op": "div",
+      "args": [
+       {
+        "const": 1000000000.0
+       },
+       {
+        "file": "bench/results/book-h2h-bx-20261230.json",
+        "path": "attempts.0.figures.bx.class_rate.add.liquibook"
+       }
+      ]
+     }
+    ]
+   }
+  }
  ],
  "cross_machine": [
   {
