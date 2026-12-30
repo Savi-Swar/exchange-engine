@@ -979,17 +979,29 @@ printed as one. Nothing is built or fetched yet.
     stricter. For each file: the HEAD size, ETag and Last-Modified equal the table's (D30
     compared the last two only between dispatches); the size on disk; every gzip member's
     CRC-32 and length, which the tool checks by reading the stream to its end; the sha256,
-    logged, and equal in every dispatch that reads the file; no handler anomaly; no
-    placement after the input's end. "Verified" means undamaged and the file listed here,
-    not authenticated against a hash Nasdaq published. ITCH messages carry no date, so
-    each day's date rests on its file name.
+    logged, and equal in every dispatch that reads the file. "Verified" means undamaged
+    and the file listed here, not authenticated against a hash Nasdaq published. ITCH
+    messages carry no date, so each day's date rests on its file name.
+  - **A void is for the rig, not for our code.** Void, and open to another dispatch: the
+    runner, the download, a HEAD that differs from the table, a file that fails its size
+    or CRC check on both fetches. Not a void: a handler anomaly, a placement after the
+    input's end, or a failure of the tool or the reduction on a file that passed every
+    integrity check. One more dispatch tells the two apart. If it repeats the same thing
+    on the same sha256 (the same counts, the same message), that is a finding about the
+    handler or the data: the day is not measured, the claim is undefined, the finding is
+    printed, nothing is dispatched after it, and it is no reason to use a spare day. If
+    two dispatches that passed size and CRC log different sha256s, or the same sha256 and
+    different figures, the run is not a fixed function of the file: the scorer refuses,
+    and the cause is found before anything is scored.
   - **Held out.** The repository names no file but D17's and D30's as an input; D30
-    mentions `01302019` as an alternative it did not fetch. The job's held-out mode makes no
-    request for any of the five unless the commit it runs equals the commit the annotated
-    tag `fill-grade-heldout-pin` points to on the remote; with no tag, or another commit, it
-    stops first. The five URLs exist only in that mode. Runs before the pin read the
-    synthetic day or D30's day. All five are run whatever the first ones show. The claim
-    is held out only if no other work reads these days before the pin tag exists.
+    mentions `01302019` as an alternative it did not fetch. The job's scored mode sends no
+    request at all unless the commit it runs equals the commit the annotated tag
+    `fill-grade-heldout-pin` points to on the remote; with no tag, or another commit, it
+    stops first. Before the pin the only requests that name the five are HEADs (the
+    listing above and the preflight's); no byte of a body is asked for. Runs before the
+    pin read the synthetic day or D30's day. All five are run whatever the first ones
+    show. The claim is held out only if no other work reads these days before the pin tag
+    exists.
   - **The sample: each day's 50 most active large-tick stocks.** D26's ranking (E and C
     executions from 09:30 to 10:00, a best bid of $1.00 or more at every sample, state `T`)
     and D26's large-tick rule, unchanged (the venue's own spread exactly $0.01 at half or
@@ -1062,8 +1074,8 @@ printed as one. Nothing is built or fetched yet.
     refuses. The outcome is a fixed function of the pinned commit and the five files, so a
     repeat after a failure lets no choice in. Three dispatches without a result: not
     measured. A listed day that fails an integrity check in every dispatch makes the claim
-    undefined; there is no spare day unless one is approved and written into the
-    prediction before the pin.
+    undefined, as does a finding repeated in two dispatches (above); there is no spare
+    day unless one is approved and written into the prediction before the pin.
   - **Before the pin,** each by its own dispatch and none reading a held-out day: a
     synthetic dry run; a preflight (build, the five HEADs against the table, disk, and the
     pin gate refusing); and one calibration run on D30's day, a second read of the one
