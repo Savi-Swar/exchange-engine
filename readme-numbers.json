@@ -2359,13 +2359,13 @@
    "scale": 0.001
   },
   {
-   "context": "it reached 599 to 609 orders/s at 100 subscribers and 136 to 269 orders/s at 1,000",
+   "context": "it reached 598 to 608 orders/s at 100 subscribers and 136 to 269 orders/s at 1,000",
    "number": "100",
    "file": "bench/results/mdfanout-gha-48081522418-20261208T142911Z.json",
    "path": "runs.0.subscribers"
   },
   {
-   "context": "it reached 599 to 609 orders/s at 100 subscribers and 136 to 269 orders/s at 1,000",
+   "context": "it reached 598 to 608 orders/s at 100 subscribers and 136 to 269 orders/s at 1,000",
    "number": "1,000",
    "file": "bench/results/mdfanout-gha-48081522418-20261208T142911Z.json",
    "path": "runs.1.subscribers"
@@ -27297,8 +27297,8 @@
   "scale": 1e-06
  },
  {
-  "context": "it reached 599 to 609 orders/s at 100 subscribers and 136 to 269 orders/s at 1,000",
-  "number": "599",
+  "context": "it reached 598 to 608 orders/s at 100 subscribers and 136 to 269 orders/s at 1,000",
+  "number": "598",
   "compute": {
    "op": "min",
    "args": [
@@ -27326,11 +27326,11 @@
     ]
    }
   },
-  "favourable": "low"
+  "favourable": "high"
  },
  {
-  "context": "it reached 599 to 609 orders/s at 100 subscribers and 136 to 269 orders/s at 1,000",
-  "number": "609",
+  "context": "it reached 598 to 608 orders/s at 100 subscribers and 136 to 269 orders/s at 1,000",
+  "number": "608",
   "compute": {
    "op": "max",
    "args": [
@@ -27358,10 +27358,10 @@
     ]
    }
   },
-  "favourable": "low"
+  "favourable": "high"
  },
  {
-  "context": "it reached 599 to 609 orders/s at 100 subscribers and 136 to 269 orders/s at 1,000",
+  "context": "it reached 598 to 608 orders/s at 100 subscribers and 136 to 269 orders/s at 1,000",
   "number": "136",
   "compute": {
    "op": "min",
@@ -27393,7 +27393,7 @@
   "favourable": "low"
  },
  {
-  "context": "it reached 599 to 609 orders/s at 100 subscribers and 136 to 269 orders/s at 1,000",
+  "context": "it reached 598 to 608 orders/s at 100 subscribers and 136 to 269 orders/s at 1,000",
   "number": "269",
   "compute": {
    "op": "max",
@@ -27451,8 +27451,8 @@
   }
  },
  {
-  "context": "reach only 609 to 637 orders/s",
-  "number": "609",
+  "context": "reach only 608 to 636 orders/s",
+  "number": "608",
   "compute": {
    "op": "min",
    "args": [
@@ -27490,11 +27490,11 @@
     ]
    }
   },
-  "favourable": "low"
+  "favourable": "high"
  },
  {
-  "context": "reach only 609 to 637 orders/s",
-  "number": "637",
+  "context": "reach only 608 to 636 orders/s",
+  "number": "636",
   "compute": {
    "op": "max",
    "args": [
@@ -27532,7 +27532,7 @@
     ]
    }
   },
-  "favourable": "low"
+  "favourable": "high"
  },
  {
   "context": "which kept 780 to 921 orders/s",

@@ -417,6 +417,17 @@ def test_quoted_entries_outside_a_git_checkout_check_content_and_say_so(tmp_path
     assert any("not a committed file" in e for e in readme_check.run(*paths))
 
 
+def test_a_checkout_whose_index_git_cannot_read_fails_closed(tmp_path):
+    files = {PRED: "Claim 4: every echo p99 <= 950272 ns.\n", "bench/results/r.json": RESULT}
+    m = quoted("950,272", "under 950,272 ns", "p99 <= 950272 ns")
+    make_repo(tmp_path, "all under 950,272 ns.\n", m, files)
+    (tmp_path / ".git/index").write_text("garbage")  # rev-parse still works, ls-files fails
+    readme_check._TRACKED.clear()
+    assert readme_check.tracked_files(tmp_path) == set()
+    paths = [tmp_path / n for n in ("README.md", "bench/results", "readme-numbers.json", "site.py")]
+    assert any("not a committed file" in e for e in readme_check.run(*paths))
+
+
 def test_a_directory_inside_another_repo_is_not_a_checkout(tmp_path):
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
     inner = tmp_path / "export"

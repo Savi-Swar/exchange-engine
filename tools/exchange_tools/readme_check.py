@@ -515,8 +515,8 @@ def tracked_files(repo: Path) -> set[str] | None:
         if top.returncode != 0 or Path(top.stdout.strip()).resolve() != Path(key):
             _TRACKED[key] = None  # not a checkout, or a directory inside another repo
         else:
-            r = git("ls-files", "-z")
-            _TRACKED[key] = set(r.stdout.split("\0")) - {""} if r.returncode == 0 else None
+            r = git("ls-files", "-z")  # a checkout whose index git cannot read: fail closed
+            _TRACKED[key] = set(r.stdout.split("\0")) - {""} if r.returncode == 0 else set()
     return _TRACKED[key]
 
 
