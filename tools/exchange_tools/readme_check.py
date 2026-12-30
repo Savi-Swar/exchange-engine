@@ -501,14 +501,29 @@ CEILING = "unsourced_literal_ceiling"
 
 def tracked_files(repo: Path) -> set[str] | None:
     """The files git tracks in `repo` (its index), relative paths; None when `repo` is
-    not a git checkout (a tarball, an export), where no quote can be verified."""
+    not the top of a git checkout: a `git archive` export (the pre-push gate runs the
+    check on one) or a tarball."""
     key = str(repo.resolve())
     if key not in _TRACKED:
-        r = subprocess.run(
-            ["git", "-C", key, "ls-files", "-z"], capture_output=True, text=True, check=False
-        )
-        _TRACKED[key] = set(r.stdout.split("\0")) - {""} if r.returncode == 0 else None
+
+        def git(*args: str) -> subprocess.CompletedProcess:
+            return subprocess.run(
+                ["git", "-C", key, *args], capture_output=True, text=True, check=False
+            )
+
+        top = git("rev-parse", "--show-toplevel")
+        if top.returncode != 0 or Path(top.stdout.strip()).resolve() != Path(key):
+            _TRACKED[key] = None  # not a checkout, or a directory inside another repo
+        else:
+            r = git("ls-files", "-z")
+            _TRACKED[key] = set(r.stdout.split("\0")) - {""} if r.returncode == 0 else None
     return _TRACKED[key]
+
+
+NO_CHECKOUT = (
+    "readme-check: not a git checkout: quoted files are checked for presence and "
+    "content only; whether git tracks them is checked in a clone (CI)"
+)
 
 
 _TRACKED: dict[str, set[str] | None] = {}  # per run: run() clears it
@@ -525,10 +540,8 @@ def quoted_error(e: dict, repo: Path) -> str | None:
         return f"file {rel!r} must be a path inside the repo"
     if not path.is_relative_to(repo.resolve()):
         return f"file {rel!r} resolves outside the repo"
-    tracked = tracked_files(repo)
-    if tracked is None:
-        return "not a git checkout: quoted entries can't be verified (run readme-check in a clone)"
-    if not path.is_file() or rel not in tracked:
+    tracked = tracked_files(repo)  # None in an export, whose files are the commit's own
+    if not path.is_file() or (tracked is not None and rel not in tracked):
         return f"file {rel!r} is not a committed file (git ls-files does not list it)"
     flat = " ".join(path.read_text().split())
     quote = " ".join(e.get("quote", "").split())
@@ -848,6 +861,8 @@ def run(readme: Path, results: Path, manifest_path: Path, site_py: Path) -> list
     _TRACKED.clear()  # git's index is read once per run
     text = readme.read_text()
     manifest = json.loads(manifest_path.read_text())
+    if manifest.get("quoted") and tracked_files(manifest_path.parent) is None:
+        print(NO_CHECKOUT, file=sys.stderr)
     return (
         check_blocks(text, results)
         + check_numbers(text, manifest, manifest_path.parent)

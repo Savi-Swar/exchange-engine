@@ -400,15 +400,31 @@ def test_a_quoted_file_must_be_inside_the_repo_and_tracked(tmp_path):
     assert any("git ls-files does not list it" in e for e in errs), errs  # on disk, untracked
 
 
-def test_quoted_entries_outside_a_git_checkout_say_so(tmp_path):
+def test_quoted_entries_outside_a_git_checkout_check_content_and_say_so(tmp_path, capsys):
+    """The pre-push gate runs readme-check on a `git archive` export: every file in it
+    is the commit's own, so quotes are checked for presence and content, tracking is
+    left to a clone (CI), and the run says so."""
     files = {PRED: "Claim 4: every echo p99 <= 950272 ns.\n", "bench/results/r.json": RESULT}
     m = quoted("950,272", "under 950,272 ns", "p99 <= 950272 ns")
     make_repo(tmp_path, "all under 950,272 ns.\n", m, files)
     subprocess.run(["rm", "-rf", str(tmp_path / ".git")], check=True)  # an export, not a clone
-    errs = readme_check.run(
-        *(tmp_path / n for n in ("README.md", "bench/results", "readme-numbers.json", "site.py"))
-    )
-    assert any("not a git checkout" in e for e in errs), errs
+    paths = [tmp_path / n for n in ("README.md", "bench/results", "readme-numbers.json", "site.py")]
+    assert readme_check.run(*paths) == []
+    assert "not a git checkout" in capsys.readouterr().err
+    (tmp_path / PRED).write_text("Claim 4: every echo p99 <= 950273 ns.\n")  # content still checked
+    assert any("is not in" in e for e in readme_check.run(*paths))
+    (tmp_path / PRED).unlink()
+    assert any("not a committed file" in e for e in readme_check.run(*paths))
+
+
+def test_a_directory_inside_another_repo_is_not_a_checkout(tmp_path):
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    inner = tmp_path / "export"
+    inner.mkdir()
+    readme_check._TRACKED.clear()
+    assert readme_check.tracked_files(inner) is None
+    assert readme_check.tracked_files(tmp_path) == set()
+    readme_check._TRACKED.clear()
 
 
 # -- literal kinds and the ratchet -----------------------------------------------
