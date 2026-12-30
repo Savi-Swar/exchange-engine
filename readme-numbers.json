@@ -1,6 +1,6 @@
 {
  "_doc": "Every number in README.md prose and in site.py page text. 'measured' must match the JSON value at 'path'; 'computed' must match its compute over committed files; 'quoted' must be in its committed file; 'literal' and 'site_literal' are not measurements and say why, and each literal has a kind (unsourced: no committed source yet, counted against unsourced_literal_ceiling). Checked by `uv run readme-check` in CI.",
- "unsourced_literal_ceiling": 330,
+ "unsourced_literal_ceiling": 296,
  "measured": [
   {
    "context": "ticks every 41 ns (24 MHz)",
@@ -18746,7 +18746,13 @@
    "file": "bench/results/book-h2h-run-20261230.json",
    "path": "window_ns_min",
    "scale": 1e-06
-  }
+  },
+ {
+  "context": "as 623,271 MoldUDP64 packets",
+  "number": "623,271",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.result.passes.0.packets_sent"
+ }
  ],
  "literal": [
   {
@@ -18846,12 +18852,6 @@
    "kind": "date"
   },
   {
-   "context": "engine RTT p99 1.05 to 1.18 ms in 3 runs (one of them",
-   "number": "3",
-   "reason": "the prediction's run set: 3 blocks x 2 clients x 2 arms, 12 runs (the scorer refuses any other); 3 cb1conn engine runs",
-   "kind": "unsourced"
-  },
-  {
    "context": "with a system indexing process at 0.30 cores, over the 0.25 limit), so the miss",
    "number": "0.25",
    "reason": "the prediction's indexing-process bound, claim 2 (bench/predictions/2026-12-24-m4-grpc-quiet.md)",
@@ -18865,12 +18865,6 @@
   },
   {
    "context": "Engine RTT p99 was 1.05 to 1.18 ms in its 3 runs, every one over 1 ms",
-   "number": "3",
-   "reason": "the prediction's run set: 3 blocks x 2 clients x 2 arms, 12 runs (the scorer refuses any other); 3 cb1conn engine runs",
-   "kind": "unsourced"
-  },
-  {
-   "context": "Engine RTT p99 was 1.05 to 1.18 ms in its 3 runs, every one over 1 ms",
    "number": "1",
    "reason": "the roadmap's 1 ms RTT p99 target",
    "kind": "target"
@@ -18879,12 +18873,6 @@
    "context": "All 12 runs were sound",
    "number": "12",
    "reason": "the prediction's run set: 3 blocks x 2 clients x 2 arms, 12 runs (the scorer refuses any other)",
-   "kind": "unsourced"
-  },
-  {
-   "context": "In one of the 3 engine runs a system indexing process used 0.30 cores, over the prediction's 0.25 limit",
-   "number": "3",
-   "reason": "the prediction's run set: 3 blocks x 2 clients x 2 arms, 12 runs (the scorer refuses any other); 3 cb1conn engine runs",
    "kind": "unsourced"
   },
   {
@@ -21314,12 +21302,6 @@
    "kind": "unsourced"
   },
   {
-   "context": "carry about 48,000 auctions/s",
-   "number": "48,000",
-   "reason": "4 CPUs / 82.8 µs (the cheapest server plus load-generator CPU per auction in the ceiling result) = 48,309, rounded down; pinned by tools/tests/test_auction_ceiling_result.py",
-   "kind": "unsourced"
-  },
-  {
    "context": "so 1M/s over unary gRPC",
    "number": "1",
    "reason": "roadmap target (~/Projects/career/roadmap-2027.md section 2), not a measurement",
@@ -21342,12 +21324,6 @@
    "number": "1",
    "reason": "the restated target, not a measurement",
    "kind": "target"
-  },
-  {
-   "context": "at most about 100,000/s by the cheapest measured CPU cost",
-   "number": "100,000",
-   "reason": "4 CPUs / 38.9 µs (the cheapest server plus load-generator CPU per auction measured on the callback server, run 49620531214) = 102,8xx, rounded down; pinned by tools/tests/test_auction_callback_result.py",
-   "kind": "unsourced"
   },
   {
    "context": "24 to 35 µs at the ceiling on the 3 A/B runners",
@@ -21377,18 +21353,6 @@
    "context": "raised the rate at most 8%",
    "number": "8",
    "reason": "54,052.6 / 50,320.6 = 1.074, the larger rise of the two thread-cell runners (change arm, 256 vs 64 threads); pinned by tools/tests/test_auction_callback_result.py",
-   "kind": "unsourced"
-  },
-  {
-   "context": "(38.9 µs of server and client CPU per auction)",
-   "number": "38.9",
-   "reason": "the smallest server plus load-generator CPU per auction over the change's rounds at 40,000/s and up (run 49620531214); pinned by tools/tests/test_auction_callback_result.py",
-   "kind": "unsourced"
-  },
-  {
-   "context": "4 CPUs carry about 100,000/s",
-   "number": "100,000",
-   "reason": "4 CPUs / 38.9 µs = 102,8xx, rounded down; pinned by tools/tests/test_auction_callback_result.py",
    "kind": "unsourced"
   },
   {
@@ -21714,12 +21678,6 @@
    "kind": "unsourced"
   },
   {
-   "context": "RTT p99 **131.1 to 155.6 µs** in all 3 runs, every shard log replayed identically",
-   "number": "3",
-   "reason": "the prediction ran 3 engine runs; claim 2 held in each (scored.claims)",
-   "kind": "unsourced"
-  },
-  {
    "context": "Under 1 ms for binary on a single host only",
    "number": "1",
    "reason": "the roadmap target, RTT p99 under 1 ms (claim 2 of the prediction)",
@@ -21729,12 +21687,6 @@
    "context": "did not slip; the 0.4% shortfall is the input's uneven split",
    "number": "0.4",
    "reason": "100% minus the 99.62% achieved (scored.ranges.engine.achieved_share), rounded",
-   "kind": "unsourced"
-  },
-  {
-   "context": "RTT p99 **1.05 to 1.25 ms** in 3 runs, every shard log replayed identically; the earlier",
-   "number": "3",
-   "reason": "the run has 3 blocks and each client runs once per arm in each (scored.blocks lists 0, 1, 2; the scorer refuses a missing or doubled cell)",
    "kind": "unsourced"
   },
   {
@@ -21760,18 +21712,6 @@
    "number": "2026",
    "reason": "a date",
    "kind": "date"
-  },
-  {
-   "context": "with four clients, 3 engine and 3 echo runs each",
-   "number": "3",
-   "reason": "the run has 3 blocks and each client runs once per arm in each (scored.blocks lists 0, 1, 2; the scorer refuses a missing or doubled cell)",
-   "kind": "unsourced"
-  },
-  {
-   "context": "3 runs each in the same blocks",
-   "number": "3",
-   "reason": "the run has 3 blocks and each client runs once per arm in each (scored.blocks lists 0, 1, 2; the scorer refuses a missing or doubled cell)",
-   "kind": "unsourced"
   },
   {
    "context": "The roadmap's 1 ms is still not met over gRPC",
@@ -21922,18 +21862,6 @@
    "number": "3",
    "reason": "the shards of the cell (scripts/m4_3shard.py)",
    "kind": "config"
-  },
-  {
-   "context": "With every run started after a cool-down reading of at most 0.5 busy cores (the BX runs read 0.2 to 0.3 just before launch): RTT p99 **69.7 to 73.8 µs**, p99.9 155.7 to 229.4 µs in 3 runs",
-   "number": "3",
-   "reason": "runs: one per rotated block of the cell",
-   "kind": "unsourced"
-  },
-  {
-   "context": "The real day's RTT p50 was 21.6 to 22.6 µs, p99 69.7 to 73.8 µs and p99.9 155.7 to 229.4 µs in 3 runs",
-   "number": "3",
-   "reason": "runs: one per rotated block of the cell",
-   "kind": "unsourced"
   },
   {
    "context": "Prediction (6 of 8 held)",
@@ -22596,22 +22524,10 @@
    "kind": "target"
   },
   {
-   "context": "Failover, kill to the next accepted order (3 x 1,000 kills on Actions); target",
-   "number": "3",
-   "reason": "run count of each set the row gives: kills_runs=3 in both the scored fsync-on run and the fsync-off run (the score file lists the three run files)",
-   "kind": "unsourced"
-  },
-  {
    "context": "median 65.8 to 68.3 ms, p99 93.4 to 99.8 ms; **2,986 of 3,000** under 100 ms, 12 of the 14 slower ones",
    "number": "100",
    "reason": "the failover target in ms, a threshold",
    "kind": "target"
-  },
-  {
-   "context": "median 65.8 to 68.3 ms, p99 93.4 to 99.8 ms; **2,986 of 3,000** under 100 ms, 12 of the 14 slower ones",
-   "number": "12",
-   "reason": "12 of the 14: the kills over 100 ms with a survivor's dropped ticks, 0 + 9 + 3 over the three runs (over_100ms_dropped_ticks in bench/results/failover-prevote-50984031518.json; tools/tests/test_failover_rerun_result.py pins it)",
-   "kind": "unsourced"
   },
   {
    "context": "the code of 2026-12-22 ( , pre-registered",
@@ -22645,33 +22561,15 @@
   },
   {
    "context": "12 of the 14 kills over 100 ms had a surviving replica",
-   "number": "12",
-   "reason": "12 of the 14: the kills over 100 ms with a survivor's dropped ticks, 0 + 9 + 3 over the three runs (over_100ms_dropped_ticks in bench/results/failover-prevote-50984031518.json; tools/tests/test_failover_rerun_result.py pins it)",
-   "kind": "unsourced"
-  },
-  {
-   "context": "12 of the 14 kills over 100 ms had a surviving replica",
-   "number": "100",
-   "reason": "the failover target in ms, a threshold",
-   "kind": "target"
-  },
-  {
-   "context": "The worst was 1,065.6 ms, early in a run, with the two survivors 51 and 108 ticks behind. The other 2 (104.5 and 105.2 ms",
-   "number": "2",
-   "reason": "14 kills over 100 ms less the 12 with a stalled survivor",
-   "kind": "unsourced"
-  },
-  {
-   "context": "put 2,986 of 3,000 kills under 100 ms; 12 of the 14 over it",
    "number": "100",
    "reason": "the failover target in ms, a threshold",
    "kind": "target"
   },
   {
    "context": "put 2,986 of 3,000 kills under 100 ms; 12 of the 14 over it",
-   "number": "12",
-   "reason": "12 of the 14: the kills over 100 ms with a survivor's dropped ticks, 0 + 9 + 3 over the three runs (over_100ms_dropped_ticks in bench/results/failover-prevote-50984031518.json; tools/tests/test_failover_rerun_result.py pins it)",
-   "kind": "unsourced"
+   "number": "100",
+   "reason": "the failover target in ms, a threshold",
+   "kind": "target"
   },
   {
    "context": "The extra pre-vote rounds of 2026-12-21 had",
@@ -22862,12 +22760,6 @@
   "number": "2019",
   "reason": "date of the BX day",
   "kind": "date"
- },
- {
-  "context": "as 623,271 MoldUDP64 packets",
-  "number": "623,271",
-  "reason": "INPUT_PACKETS in scripts/itch_t2t_score_2.py (itch_t2t --count on the Mac copy)",
-  "kind": "unsourced"
  },
  {
   "context": "packets, one every 20 µs over",
@@ -23230,24 +23122,6 @@
   "kind": "target"
  },
  {
-  "context": "and one Azure EPYC 7763 (Virtual Disk), none with the MSFT NVMe Accelerator disk that all three scored runners of the Raft files A/B (predicted 2026-12-23, run 2026-12-24) had (the 2026-12-22 run's disk model is not recorded); the fsync probe saw 2, 0 and 7 syncs of 20 ms or more in 66 to 68 minutes of probing each.",
-  "number": "66",
-  "reason": "probe spans by the probe files' own first and last records: 66.3, 66.0 and 68.1 minutes (bench/results/failover-ab-51657856929/kills-ab-probe-{0,1,2}.jsonl, t_ns of the start and stop lines)",
-  "kind": "unsourced"
- },
- {
-  "context": "had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B, all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
-  "number": "13",
-  "reason": "kills of 100 ms or more in the v2 arm of the Raft files A/B (predicted 2026-12-23, run 2026-12-24): F2's 3 + 10 (bench/predictions/2026-12-23-raft-files-ab.md, Outcome), all 13 in dispatch 3's raw file (bench/results/raft-files-ab-gha-3e55b61/03-51518343797/raft-files-ab.json)",
-  "kind": "unsourced"
- },
- {
-  "context": "had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B, all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
-  "number": "600",
-  "reason": "kills in that A/B's v2 arm: 3 scored runners x 4 v2 blocks x 50 kills",
-  "kind": "unsourced"
- },
- {
   "context": "had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B, all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
   "number": "100",
   "reason": "the failover target in ms, a threshold",
@@ -23302,12 +23176,6 @@
   "kind": "target"
  },
  {
-  "context": "its fsync probe saw 2, 0 and 7 syncs of 20 ms or more in 66 to 68 minutes of probing each. In the Raft files A/B",
-  "number": "66",
-  "reason": "probe spans by the probe files' own first and last records: 66.3, 66.0 and 68.1 minutes (bench/results/failover-ab-51657856929/kills-ab-probe-{0,1,2}.jsonl, t_ns of the start and stop lines)",
-  "kind": "unsourced"
- },
- {
   "context": "With v2 Raft files ( , 2026-12-24) a run on three other runners (two AWS Xeon 6975P-C, one Azure EPYC 7763), none with the MSFT NVMe Accelerator disk, put 3,000 of 3,000 under 100 ms, while the same server, store and fsync flags had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B (predicted 2026-12-23), all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
   "number": "2026",
   "reason": "date of the run (2026-12-24 failover A/B; the Raft files A/B, predicted 2026-12-23, run 2026-12-24; 2026-12-22 rerun)",
@@ -23318,18 +23186,6 @@
   "number": "100",
   "reason": "the failover target in ms, a threshold",
   "kind": "target"
- },
- {
-  "context": "With v2 Raft files ( , 2026-12-24) a run on three other runners (two AWS Xeon 6975P-C, one Azure EPYC 7763), none with the MSFT NVMe Accelerator disk, put 3,000 of 3,000 under 100 ms, while the same server, store and fsync flags had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B (predicted 2026-12-23), all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
-  "number": "13",
-  "reason": "kills of 100 ms or more in the v2 arm of the Raft files A/B (predicted 2026-12-23, run 2026-12-24): F2's 3 + 10 (bench/predictions/2026-12-23-raft-files-ab.md, Outcome), all 13 in dispatch 3's raw file (bench/results/raft-files-ab-gha-3e55b61/03-51518343797/raft-files-ab.json)",
-  "kind": "unsourced"
- },
- {
-  "context": "With v2 Raft files ( , 2026-12-24) a run on three other runners (two AWS Xeon 6975P-C, one Azure EPYC 7763), none with the MSFT NVMe Accelerator disk, put 3,000 of 3,000 under 100 ms, while the same server, store and fsync flags had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B (predicted 2026-12-23), all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
-  "number": "600",
-  "reason": "kills in that A/B's v2 arm: 3 scored runners x 4 v2 blocks x 50 kills",
-  "kind": "unsourced"
  },
  {
   "context": "a run on three other runners (two AWS Xeon 6975P-C, one Azure EPYC 7763), none with",
@@ -23362,40 +23218,16 @@
   "kind": "date"
  },
  {
-  "context": "and one Azure EPYC 7763 (Virtual Disk), none with the MSFT NVMe Accelerator disk that all three scored runners of the Raft files A/B (predicted 2026-12-23, run 2026-12-24) had (the 2026-12-22 run's disk model is not recorded); the fsync probe saw 2, 0 and 7 syncs of 20 ms or more in 66 to 68 minutes of probing each.",
-  "number": "68",
-  "reason": "probe spans by the probe files' own first and last records: 66.3, 66.0 and 68.1 minutes (bench/results/failover-ab-51657856929/kills-ab-probe-{0,1,2}.jsonl, t_ns of the start and stop lines)",
-  "kind": "unsourced"
- },
- {
-  "context": "its fsync probe saw 2, 0 and 7 syncs of 20 ms or more in 66 to 68 minutes of probing each. In the Raft files A/B",
-  "number": "68",
-  "reason": "probe spans by the probe files' own first and last records: 66.3, 66.0 and 68.1 minutes (bench/results/failover-ab-51657856929/kills-ab-probe-{0,1,2}.jsonl, t_ns of the start and stop lines)",
-  "kind": "unsourced"
- },
- {
   "context": "had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B, all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
   "number": "8573",
   "reason": "part of the CPU model name (Intel Xeon Platinum 8573C)",
   "kind": "name"
  },
  {
-  "context": "had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B, all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
-  "number": "200",
-  "reason": "v2 kills per runner in the Raft files A/B; Raft files A/B outcome (bench/results/raft-files-ab-gha-3e55b61/0{3,4,6}-*/raft-files-ab.json): v2 kills of 100 ms or more 13, 0, 0 of 200 each; CPU 9V74, 9V74, 8573C; disk_model MSFT NVMe Accelerator v1.0 in all three",
-  "kind": "unsourced"
- },
- {
   "context": "With v2 Raft files ( , 2026-12-24) a run on three other runners (two AWS Xeon 6975P-C, one Azure EPYC 7763), none with the MSFT NVMe Accelerator disk, put 3,000 of 3,000 under 100 ms, while the same server, store and fsync flags had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B (predicted 2026-12-23), all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
   "number": "8573",
   "reason": "part of the CPU model name (Intel Xeon Platinum 8573C)",
   "kind": "name"
- },
- {
-  "context": "With v2 Raft files ( , 2026-12-24) a run on three other runners (two AWS Xeon 6975P-C, one Azure EPYC 7763), none with the MSFT NVMe Accelerator disk, put 3,000 of 3,000 under 100 ms, while the same server, store and fsync flags had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B (predicted 2026-12-23), all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
-  "number": "200",
-  "reason": "v2 kills per runner in the Raft files A/B; Raft files A/B outcome (bench/results/raft-files-ab-gha-3e55b61/0{3,4,6}-*/raft-files-ab.json): v2 kills of 100 ms or more 13, 0, 0 of 200 each; CPU 9V74, 9V74, 8573C; disk_model MSFT NVMe Accelerator v1.0 in all three",
-  "kind": "unsourced"
  },
  {
   "context": "(predicted 2026-12-23, run 2026-12-24) all 13 slow kills were on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each, and none of the three had the probe. By inference, this run did not draw a runner like the one behind those 13 slow kills",
@@ -23405,21 +23237,9 @@
  },
  {
   "context": "(predicted 2026-12-23, run 2026-12-24) all 13 slow kills were on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each, and none of the three had the probe. By inference, this run did not draw a runner like the one behind those 13 slow kills",
-  "number": "13",
-  "reason": "Raft files A/B outcome (bench/results/raft-files-ab-gha-3e55b61/0{3,4,6}-*/raft-files-ab.json): v2 kills of 100 ms or more 13, 0, 0 of 200 each; CPU 9V74, 9V74, 8573C; disk_model MSFT NVMe Accelerator v1.0 in all three",
-  "kind": "unsourced"
- },
- {
-  "context": "(predicted 2026-12-23, run 2026-12-24) all 13 slow kills were on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each, and none of the three had the probe. By inference, this run did not draw a runner like the one behind those 13 slow kills",
   "number": "8573",
   "reason": "part of the CPU model name (Intel Xeon Platinum 8573C)",
   "kind": "name"
- },
- {
-  "context": "(predicted 2026-12-23, run 2026-12-24) all 13 slow kills were on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each, and none of the three had the probe. By inference, this run did not draw a runner like the one behind those 13 slow kills",
-  "number": "200",
-  "reason": "Raft files A/B outcome (bench/results/raft-files-ab-gha-3e55b61/0{3,4,6}-*/raft-files-ab.json): v2 kills of 100 ms or more 13, 0, 0 of 200 each; CPU 9V74, 9V74, 8573C; disk_model MSFT NVMe Accelerator v1.0 in all three",
-  "kind": "unsourced"
  },
   {
    "context": "Rerun on 2026-12-24 on another pair of runners",
@@ -25282,12 +25102,6 @@
    "kind": "name"
   },
   {
-   "context": "engine response p99 819.2, 852.0 and 819.2 µs and RTT p99 688.2, 688.2 and 655.4 µs in 3 runs",
-   "number": "3",
-   "reason": "engine runs per client in the prediction's run set (3 blocks)",
-   "kind": "unsourced"
-  },
-  {
    "context": "Not decided: the Mac was not quiet in 1 of 12 runs (a system indexing process over its 0.25-core limit)",
    "number": "1",
    "reason": "the scorer's unquiet_runs has one entry (block 1, cb1conn, engine)",
@@ -25342,12 +25156,6 @@
    "kind": "target"
   },
   {
-   "context": "under the 950,272 ns bound in 3 of 3 runs, 819.2, 852.0 and 819.2 µs, and its RTT p99 688.2, 688.2 and 655.4 µs;",
-   "number": "3",
-   "reason": "engine runs per client in the prediction's run set (3 blocks)",
-   "kind": "unsourced"
-  },
-  {
    "context": "over the bound in 3 of 3 (1.71, 1.84 and 1.58 ms) and RTT p99 over, over and undecided (1.05, 1.05 and 0.99 ms; 983,040 ns straddles 1 ms)",
    "number": "3",
    "reason": "cb1conn engine runs in the prediction's run set (3 blocks), each over the bound by the scorers' reading function",
@@ -25382,12 +25190,6 @@
    "number": "950,272",
    "reason": "the prediction's bound (bench/predictions/2026-12-29-m4-grpc-submsec.md), a lower bucket edge of the latency histogram",
    "kind": "target"
-  },
-  {
-   "context": "(under, undecided and over the 950,272 ns bound in its 3 runs; 983,040 ns straddles 1 ms)",
-   "number": "3",
-   "reason": "the prediction's 3 engine runs per client (ABBA over 3 blocks)",
-   "kind": "unsourced"
   },
   {
    "context": "(under, undecided and over the 950,272 ns bound in its 3 runs; 983,040 ns straddles 1 ms)",
@@ -25930,6 +25732,977 @@
    "kind": "date"
   }
  ],
+ "computed": [
+ {
+  "context": "engine RTT p99 1.05 to 1.18 ms in 3 runs (one of them",
+  "number": "3",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+     "path": "scored.runs"
+    }
+   ],
+   "where": [
+    [
+     "client",
+     "==",
+     "cb1conn"
+    ],
+    [
+     "arm",
+     "==",
+     "engine"
+    ]
+   ]
+  }
+ },
+ {
+  "context": "Engine RTT p99 was 1.05 to 1.18 ms in its 3 runs, every one over 1 ms",
+  "number": "3",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+     "path": "scored.runs"
+    }
+   ],
+   "where": [
+    [
+     "client",
+     "==",
+     "cb1conn"
+    ],
+    [
+     "arm",
+     "==",
+     "engine"
+    ]
+   ]
+  }
+ },
+ {
+  "context": "In one of the 3 engine runs a system indexing process used 0.30 cores, over the prediction's 0.25 limit",
+  "number": "3",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+     "path": "scored.runs"
+    }
+   ],
+   "where": [
+    [
+     "client",
+     "==",
+     "cb1conn"
+    ],
+    [
+     "arm",
+     "==",
+     "engine"
+    ]
+   ]
+  }
+ },
+ {
+  "context": "carry about 48,000 auctions/s",
+  "number": "48,000",
+  "compute": {
+   "op": "div",
+   "args": [
+    {
+     "const": 4000000
+    },
+    {
+     "op": "min",
+     "args": [
+      {
+       "file": "bench/results/ceiling-auction-gha-49431811810-20261215.json",
+       "path": "runners.*.summary.cores_for_1m.grpc_server_and_loadgen"
+      }
+     ]
+    }
+   ]
+  },
+  "step": 1000,
+  "favourable": "high"
+ },
+ {
+  "context": "at most about 100,000/s by the cheapest measured CPU cost",
+  "number": "100,000",
+  "compute": {
+   "op": "div",
+   "args": [
+    {
+     "const": 4000000
+    },
+    {
+     "op": "min",
+     "args": [
+      {
+       "file": "bench/results/callback-auction-ab-gha-49619212732-20261215.json",
+       "path": "runners.*.arm_results.*[arm=change].result.rounds.*"
+      },
+      {
+       "file": "bench/results/callback-auction-ab-gha-49619212732-20261215.json",
+       "path": "unscored_threads.*.arm_results.*[arm=change].result.rounds.*"
+      }
+     ],
+     "where": [
+      [
+       "offered_per_s",
+       ">=",
+       40000
+      ]
+     ],
+     "field": [
+      "server_cpu_us_per_auction",
+      "loadgen_cpu_us_per_auction"
+     ]
+    }
+   ]
+  },
+  "step": 10000,
+  "favourable": "high"
+ },
+ {
+  "context": "(39.0 µs of server and client CPU per auction)",
+  "number": "39.0",
+  "compute": {
+   "op": "min",
+   "args": [
+    {
+     "file": "bench/results/callback-auction-ab-gha-49619212732-20261215.json",
+     "path": "unscored_threads.*[run=49620531214].arm_results.*[arm=change].result.rounds.*"
+    }
+   ],
+   "where": [
+    [
+     "offered_per_s",
+     ">=",
+     40000
+    ]
+   ],
+   "field": [
+    "server_cpu_us_per_auction",
+    "loadgen_cpu_us_per_auction"
+   ]
+  },
+  "favourable": "low"
+ },
+ {
+  "context": "4 CPUs carry about 100,000/s",
+  "number": "100,000",
+  "compute": {
+   "op": "div",
+   "args": [
+    {
+     "const": 4000000
+    },
+    {
+     "op": "min",
+     "args": [
+      {
+       "file": "bench/results/callback-auction-ab-gha-49619212732-20261215.json",
+       "path": "unscored_threads.*[run=49620531214].arm_results.*[arm=change].result.rounds.*"
+      }
+     ],
+     "where": [
+      [
+       "offered_per_s",
+       ">=",
+       40000
+      ]
+     ],
+     "field": [
+      "server_cpu_us_per_auction",
+      "loadgen_cpu_us_per_auction"
+     ]
+    }
+   ]
+  },
+  "step": 10000,
+  "favourable": "high"
+ },
+ {
+  "context": "RTT p99 **131.1 to 155.6 µs** in all 3 runs, every shard log replayed identically",
+  "number": "3",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-binary-20261216.json",
+     "path": "scored.runs"
+    }
+   ],
+   "where": [
+    [
+     "arm",
+     "==",
+     "engine"
+    ]
+   ]
+  }
+ },
+ {
+  "context": "RTT p99 **1.05 to 1.25 ms** in 3 runs, every shard log replayed identically; the earlier",
+  "number": "3",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+     "path": "scored.runs"
+    }
+   ],
+   "where": [
+    [
+     "client",
+     "==",
+     "cb1conn"
+    ],
+    [
+     "arm",
+     "==",
+     "engine"
+    ]
+   ]
+  }
+ },
+ {
+  "context": "with four clients, 3 engine and 3 echo runs each",
+  "number": "3",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+     "path": "scored.blocks"
+    }
+   ]
+  }
+ },
+ {
+  "context": "3 runs each in the same blocks",
+  "number": "3",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+     "path": "scored.blocks"
+    }
+   ]
+  }
+ },
+ {
+  "context": "With every run started after a cool-down reading of at most 0.5 busy cores (the BX runs read 0.2 to 0.3 just before launch): RTT p99 **69.7 to 73.8 µs**, p99.9 155.7 to 229.4 µs in 3 runs",
+  "number": "3",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-bx-quiet-20261217.json",
+     "path": "rows"
+    }
+   ],
+   "where": [
+    [
+     "client",
+     "==",
+     "bx"
+    ],
+    [
+     "arm",
+     "==",
+     "engine"
+    ]
+   ]
+  }
+ },
+ {
+  "context": "The real day's RTT p50 was 21.6 to 22.6 µs, p99 69.7 to 73.8 µs and p99.9 155.7 to 229.4 µs in 3 runs",
+  "number": "3",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-bx-quiet-20261217.json",
+     "path": "rows"
+    }
+   ],
+   "where": [
+    [
+     "client",
+     "==",
+     "bx"
+    ],
+    [
+     "arm",
+     "==",
+     "engine"
+    ]
+   ]
+  }
+ },
+ {
+  "context": "Failover, kill to the next accepted order (3 x 1,000 kills on Actions); target",
+  "number": "3",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/failover-row-score-50984031518.json",
+     "path": "runs"
+    }
+   ]
+  }
+ },
+ {
+  "context": "median 65.8 to 68.3 ms, p99 93.4 to 99.8 ms; **2,986 of 3,000** under 100 ms, 12 of the 14 slower ones",
+  "number": "12",
+  "compute": {
+   "op": "sum",
+   "args": [
+    {
+     "file": "bench/results/failover-prevote-50984031518.json",
+     "path": "sets.scored-fsync-on-3d87352.runs"
+    }
+   ],
+   "field": "over_100ms_dropped_ticks"
+  }
+ },
+ {
+  "context": "12 of the 14 kills over 100 ms had a surviving replica",
+  "number": "12",
+  "compute": {
+   "op": "sum",
+   "args": [
+    {
+     "file": "bench/results/failover-prevote-50984031518.json",
+     "path": "sets.scored-fsync-on-3d87352.runs"
+    }
+   ],
+   "field": "over_100ms_dropped_ticks"
+  }
+ },
+ {
+  "context": "The worst was 1,065.6 ms, early in a run, with the two survivors 51 and 108 ticks behind. The other 2 (104.5 and 105.2 ms",
+  "number": "2",
+  "compute": {
+   "op": "sub",
+   "args": [
+    {
+     "file": "bench/results/failover-prevote-50984031518.json",
+     "path": "sets.scored-fsync-on-3d87352.over_100ms_total"
+    },
+    {
+     "op": "sum",
+     "args": [
+      {
+       "file": "bench/results/failover-prevote-50984031518.json",
+       "path": "sets.scored-fsync-on-3d87352.runs"
+      }
+     ],
+     "field": "over_100ms_dropped_ticks"
+    }
+   ]
+  }
+ },
+ {
+  "context": "put 2,986 of 3,000 kills under 100 ms; 12 of the 14 over it",
+  "number": "12",
+  "compute": {
+   "op": "sum",
+   "args": [
+    {
+     "file": "bench/results/failover-prevote-50984031518.json",
+     "path": "sets.scored-fsync-on-3d87352.runs"
+    }
+   ],
+   "field": "over_100ms_dropped_ticks"
+  }
+ },
+ {
+  "context": "and one Azure EPYC 7763 (Virtual Disk), none with the MSFT NVMe Accelerator disk that all three scored runners of the Raft files A/B (predicted 2026-12-23, run 2026-12-24) had (the 2026-12-22 run's disk model is not recorded); the fsync probe saw 2, 0 and 7 syncs of 20 ms or more in 66 to 68 minutes of probing each.",
+  "number": "66",
+  "compute": {
+   "op": "min",
+   "args": [
+    {
+     "op": "div",
+     "args": [
+      {
+       "op": "sub",
+       "args": [
+        {
+         "file": "bench/results/failover-ab-51657856929/kills-ab-probe-0.jsonl",
+         "path": "-1.t_ns"
+        },
+        {
+         "file": "bench/results/failover-ab-51657856929/kills-ab-probe-0.jsonl",
+         "path": "0.t_ns"
+        }
+       ]
+      },
+      {
+       "const": 60000000000
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "op": "sub",
+       "args": [
+        {
+         "file": "bench/results/failover-ab-51657856929/kills-ab-probe-1.jsonl",
+         "path": "-1.t_ns"
+        },
+        {
+         "file": "bench/results/failover-ab-51657856929/kills-ab-probe-1.jsonl",
+         "path": "0.t_ns"
+        }
+       ]
+      },
+      {
+       "const": 60000000000
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "op": "sub",
+       "args": [
+        {
+         "file": "bench/results/failover-ab-51657856929/kills-ab-probe-2.jsonl",
+         "path": "-1.t_ns"
+        },
+        {
+         "file": "bench/results/failover-ab-51657856929/kills-ab-probe-2.jsonl",
+         "path": "0.t_ns"
+        }
+       ]
+      },
+      {
+       "const": 60000000000
+      }
+     ]
+    }
+   ]
+  },
+  "favourable": "none",
+  "reason": "minutes of probing: wall clock beside the replicas, not the engine's result"
+ },
+ {
+  "context": "had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B, all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
+  "number": "13",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/raft-files-ab-gha-3e55b61/03-51518343797/raft-files-ab.json",
+     "path": "blocks.*[arm=v2].failover.kill_detail.*"
+    },
+    {
+     "file": "bench/results/raft-files-ab-gha-3e55b61/04-51521586800/raft-files-ab.json",
+     "path": "blocks.*[arm=v2].failover.kill_detail.*"
+    },
+    {
+     "file": "bench/results/raft-files-ab-gha-3e55b61/06-51524956481/raft-files-ab.json",
+     "path": "blocks.*[arm=v2].failover.kill_detail.*"
+    }
+   ],
+   "where": [
+    [
+     "failover_ms",
+     ">=",
+     100
+    ]
+   ]
+  }
+ },
+ {
+  "context": "had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B, all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
+  "number": "600",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/raft-files-ab-gha-3e55b61/03-51518343797/raft-files-ab.json",
+     "path": "blocks.*[arm=v2].failover.kill_detail.*"
+    },
+    {
+     "file": "bench/results/raft-files-ab-gha-3e55b61/04-51521586800/raft-files-ab.json",
+     "path": "blocks.*[arm=v2].failover.kill_detail.*"
+    },
+    {
+     "file": "bench/results/raft-files-ab-gha-3e55b61/06-51524956481/raft-files-ab.json",
+     "path": "blocks.*[arm=v2].failover.kill_detail.*"
+    }
+   ]
+  }
+ },
+ {
+  "context": "its fsync probe saw 2, 0 and 7 syncs of 20 ms or more in 66 to 68 minutes of probing each. In the Raft files A/B",
+  "number": "66",
+  "compute": {
+   "op": "min",
+   "args": [
+    {
+     "op": "div",
+     "args": [
+      {
+       "op": "sub",
+       "args": [
+        {
+         "file": "bench/results/failover-ab-51657856929/kills-ab-probe-0.jsonl",
+         "path": "-1.t_ns"
+        },
+        {
+         "file": "bench/results/failover-ab-51657856929/kills-ab-probe-0.jsonl",
+         "path": "0.t_ns"
+        }
+       ]
+      },
+      {
+       "const": 60000000000
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "op": "sub",
+       "args": [
+        {
+         "file": "bench/results/failover-ab-51657856929/kills-ab-probe-1.jsonl",
+         "path": "-1.t_ns"
+        },
+        {
+         "file": "bench/results/failover-ab-51657856929/kills-ab-probe-1.jsonl",
+         "path": "0.t_ns"
+        }
+       ]
+      },
+      {
+       "const": 60000000000
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "op": "sub",
+       "args": [
+        {
+         "file": "bench/results/failover-ab-51657856929/kills-ab-probe-2.jsonl",
+         "path": "-1.t_ns"
+        },
+        {
+         "file": "bench/results/failover-ab-51657856929/kills-ab-probe-2.jsonl",
+         "path": "0.t_ns"
+        }
+       ]
+      },
+      {
+       "const": 60000000000
+      }
+     ]
+    }
+   ]
+  },
+  "favourable": "none",
+  "reason": "minutes of probing: wall clock beside the replicas, not the engine's result"
+ },
+ {
+  "context": "With v2 Raft files ( , 2026-12-24) a run on three other runners (two AWS Xeon 6975P-C, one Azure EPYC 7763), none with the MSFT NVMe Accelerator disk, put 3,000 of 3,000 under 100 ms, while the same server, store and fsync flags had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B (predicted 2026-12-23), all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
+  "number": "13",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/raft-files-ab-gha-3e55b61/03-51518343797/raft-files-ab.json",
+     "path": "blocks.*[arm=v2].failover.kill_detail.*"
+    },
+    {
+     "file": "bench/results/raft-files-ab-gha-3e55b61/04-51521586800/raft-files-ab.json",
+     "path": "blocks.*[arm=v2].failover.kill_detail.*"
+    },
+    {
+     "file": "bench/results/raft-files-ab-gha-3e55b61/06-51524956481/raft-files-ab.json",
+     "path": "blocks.*[arm=v2].failover.kill_detail.*"
+    }
+   ],
+   "where": [
+    [
+     "failover_ms",
+     ">=",
+     100
+    ]
+   ]
+  }
+ },
+ {
+  "context": "With v2 Raft files ( , 2026-12-24) a run on three other runners (two AWS Xeon 6975P-C, one Azure EPYC 7763), none with the MSFT NVMe Accelerator disk, put 3,000 of 3,000 under 100 ms, while the same server, store and fsync flags had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B (predicted 2026-12-23), all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
+  "number": "600",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/raft-files-ab-gha-3e55b61/03-51518343797/raft-files-ab.json",
+     "path": "blocks.*[arm=v2].failover.kill_detail.*"
+    },
+    {
+     "file": "bench/results/raft-files-ab-gha-3e55b61/04-51521586800/raft-files-ab.json",
+     "path": "blocks.*[arm=v2].failover.kill_detail.*"
+    },
+    {
+     "file": "bench/results/raft-files-ab-gha-3e55b61/06-51524956481/raft-files-ab.json",
+     "path": "blocks.*[arm=v2].failover.kill_detail.*"
+    }
+   ]
+  }
+ },
+ {
+  "context": "and one Azure EPYC 7763 (Virtual Disk), none with the MSFT NVMe Accelerator disk that all three scored runners of the Raft files A/B (predicted 2026-12-23, run 2026-12-24) had (the 2026-12-22 run's disk model is not recorded); the fsync probe saw 2, 0 and 7 syncs of 20 ms or more in 66 to 68 minutes of probing each.",
+  "number": "68",
+  "compute": {
+   "op": "max",
+   "args": [
+    {
+     "op": "div",
+     "args": [
+      {
+       "op": "sub",
+       "args": [
+        {
+         "file": "bench/results/failover-ab-51657856929/kills-ab-probe-0.jsonl",
+         "path": "-1.t_ns"
+        },
+        {
+         "file": "bench/results/failover-ab-51657856929/kills-ab-probe-0.jsonl",
+         "path": "0.t_ns"
+        }
+       ]
+      },
+      {
+       "const": 60000000000
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "op": "sub",
+       "args": [
+        {
+         "file": "bench/results/failover-ab-51657856929/kills-ab-probe-1.jsonl",
+         "path": "-1.t_ns"
+        },
+        {
+         "file": "bench/results/failover-ab-51657856929/kills-ab-probe-1.jsonl",
+         "path": "0.t_ns"
+        }
+       ]
+      },
+      {
+       "const": 60000000000
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "op": "sub",
+       "args": [
+        {
+         "file": "bench/results/failover-ab-51657856929/kills-ab-probe-2.jsonl",
+         "path": "-1.t_ns"
+        },
+        {
+         "file": "bench/results/failover-ab-51657856929/kills-ab-probe-2.jsonl",
+         "path": "0.t_ns"
+        }
+       ]
+      },
+      {
+       "const": 60000000000
+      }
+     ]
+    }
+   ]
+  },
+  "favourable": "none",
+  "reason": "minutes of probing: wall clock beside the replicas, not the engine's result"
+ },
+ {
+  "context": "its fsync probe saw 2, 0 and 7 syncs of 20 ms or more in 66 to 68 minutes of probing each. In the Raft files A/B",
+  "number": "68",
+  "compute": {
+   "op": "max",
+   "args": [
+    {
+     "op": "div",
+     "args": [
+      {
+       "op": "sub",
+       "args": [
+        {
+         "file": "bench/results/failover-ab-51657856929/kills-ab-probe-0.jsonl",
+         "path": "-1.t_ns"
+        },
+        {
+         "file": "bench/results/failover-ab-51657856929/kills-ab-probe-0.jsonl",
+         "path": "0.t_ns"
+        }
+       ]
+      },
+      {
+       "const": 60000000000
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "op": "sub",
+       "args": [
+        {
+         "file": "bench/results/failover-ab-51657856929/kills-ab-probe-1.jsonl",
+         "path": "-1.t_ns"
+        },
+        {
+         "file": "bench/results/failover-ab-51657856929/kills-ab-probe-1.jsonl",
+         "path": "0.t_ns"
+        }
+       ]
+      },
+      {
+       "const": 60000000000
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "op": "sub",
+       "args": [
+        {
+         "file": "bench/results/failover-ab-51657856929/kills-ab-probe-2.jsonl",
+         "path": "-1.t_ns"
+        },
+        {
+         "file": "bench/results/failover-ab-51657856929/kills-ab-probe-2.jsonl",
+         "path": "0.t_ns"
+        }
+       ]
+      },
+      {
+       "const": 60000000000
+      }
+     ]
+    }
+   ]
+  },
+  "favourable": "none",
+  "reason": "minutes of probing: wall clock beside the replicas, not the engine's result"
+ },
+ {
+  "context": "had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B, all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
+  "number": "200",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/raft-files-ab-gha-3e55b61/04-51521586800/raft-files-ab.json",
+     "path": "blocks.*[arm=v2].failover.kill_detail.*"
+    }
+   ]
+  }
+ },
+ {
+  "context": "had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B, all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
+  "number": "200",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/raft-files-ab-gha-3e55b61/06-51524956481/raft-files-ab.json",
+     "path": "blocks.*[arm=v2].failover.kill_detail.*"
+    }
+   ]
+  }
+ },
+ {
+  "context": "With v2 Raft files ( , 2026-12-24) a run on three other runners (two AWS Xeon 6975P-C, one Azure EPYC 7763), none with the MSFT NVMe Accelerator disk, put 3,000 of 3,000 under 100 ms, while the same server, store and fsync flags had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B (predicted 2026-12-23), all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
+  "number": "200",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/raft-files-ab-gha-3e55b61/04-51521586800/raft-files-ab.json",
+     "path": "blocks.*[arm=v2].failover.kill_detail.*"
+    }
+   ]
+  }
+ },
+ {
+  "context": "With v2 Raft files ( , 2026-12-24) a run on three other runners (two AWS Xeon 6975P-C, one Azure EPYC 7763), none with the MSFT NVMe Accelerator disk, put 3,000 of 3,000 under 100 ms, while the same server, store and fsync flags had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B (predicted 2026-12-23), all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
+  "number": "200",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/raft-files-ab-gha-3e55b61/06-51524956481/raft-files-ab.json",
+     "path": "blocks.*[arm=v2].failover.kill_detail.*"
+    }
+   ]
+  }
+ },
+ {
+  "context": "(predicted 2026-12-23, run 2026-12-24) all 13 slow kills were on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each, and none of the three had the probe. By inference, this run did not draw a runner like the one behind those 13 slow kills",
+  "number": "13",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/raft-files-ab-gha-3e55b61/03-51518343797/raft-files-ab.json",
+     "path": "blocks.*[arm=v2].failover.kill_detail.*"
+    },
+    {
+     "file": "bench/results/raft-files-ab-gha-3e55b61/04-51521586800/raft-files-ab.json",
+     "path": "blocks.*[arm=v2].failover.kill_detail.*"
+    },
+    {
+     "file": "bench/results/raft-files-ab-gha-3e55b61/06-51524956481/raft-files-ab.json",
+     "path": "blocks.*[arm=v2].failover.kill_detail.*"
+    }
+   ],
+   "where": [
+    [
+     "failover_ms",
+     ">=",
+     100
+    ]
+   ]
+  }
+ },
+ {
+  "context": "(predicted 2026-12-23, run 2026-12-24) all 13 slow kills were on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each, and none of the three had the probe. By inference, this run did not draw a runner like the one behind those 13 slow kills",
+  "number": "200",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/raft-files-ab-gha-3e55b61/04-51521586800/raft-files-ab.json",
+     "path": "blocks.*[arm=v2].failover.kill_detail.*"
+    }
+   ]
+  }
+ },
+ {
+  "context": "(predicted 2026-12-23, run 2026-12-24) all 13 slow kills were on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each, and none of the three had the probe. By inference, this run did not draw a runner like the one behind those 13 slow kills",
+  "number": "200",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/raft-files-ab-gha-3e55b61/06-51524956481/raft-files-ab.json",
+     "path": "blocks.*[arm=v2].failover.kill_detail.*"
+    }
+   ]
+  }
+ },
+ {
+  "context": "engine response p99 819.2, 852.0 and 819.2 µs and RTT p99 688.2, 688.2 and 655.4 µs in 3 runs",
+  "number": "3",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
+     "path": "scored.runs"
+    }
+   ],
+   "where": [
+    [
+     "client",
+     "==",
+     "cb1sleep"
+    ],
+    [
+     "arm",
+     "==",
+     "engine"
+    ]
+   ]
+  }
+ },
+ {
+  "context": "under the 950,272 ns bound in 3 of 3 runs, 819.2, 852.0 and 819.2 µs, and its RTT p99 688.2, 688.2 and 655.4 µs;",
+  "number": "3",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-sleep-20261227.json",
+     "path": "scored.runs"
+    }
+   ],
+   "where": [
+    [
+     "client",
+     "==",
+     "cb1sleep"
+    ],
+    [
+     "arm",
+     "==",
+     "engine"
+    ]
+   ]
+  }
+ },
+ {
+  "context": "(under, undecided and over the 950,272 ns bound in its 3 runs; 983,040 ns straddles 1 ms)",
+  "number": "3",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
+     "path": "scored.runs"
+    }
+   ],
+   "where": [
+    [
+     "client",
+     "==",
+     "cb1sleep"
+    ],
+    [
+     "arm",
+     "==",
+     "engine"
+    ]
+   ]
+  }
+ }
+ ],
  "cross_machine": [
   {
    "label": "EPYC 9V74 client",
@@ -26258,7 +27031,9 @@
    "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
    "AMD EPYC 9V45 96-Core Processor",
    "Intel(R) Xeon(R) 6975P-C",
-   "AMD EPYC 7763 64-Core Processor"
+   "AMD EPYC 7763 64-Core Processor",
+   "AMD EPYC 9V74 80-Core Processor",
+   "INTEL(R) XEON(R) PLATINUM 8573C"
   ]
  },
   {
@@ -26357,7 +27132,17 @@
     "AMD EPYC 9V74 80-Core Processor",
     "Intel(R) Xeon(R) 6975P-C"
    ]
-  }
+  },
+ {
+  "label": "an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C",
+  "reason": "the paragraph sets the 2026-12-24 failover A/B (two Xeon 6975P-C, one EPYC 7763, no MSFT NVMe Accelerator disk) beside the Raft files A/B of the same day (two EPYC 9V74 and one Xeon 8573C, all with that disk), naming each runner; the 13 slow kills and the 200 kills per runner are counted from the Raft files A/B's own raw files, and the paragraph draws no conclusion from the CPU model, only that the failover A/B did not draw a runner like the one behind the slow kills",
+  "models": [
+   "Intel(R) Xeon(R) 6975P-C",
+   "AMD EPYC 7763 64-Core Processor",
+   "AMD EPYC 9V74 80-Core Processor",
+   "INTEL(R) XEON(R) PLATINUM 8573C"
+  ]
+ }
  ],
  "site_literal": [
   {

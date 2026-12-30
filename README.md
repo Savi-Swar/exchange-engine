@@ -1543,7 +1543,7 @@ threads twice raised the rate at most 8% while RTT p50 more than tripled, so a
 stage that does not use more CPU sets the limit. It is either gRPC's two
 callback threads or the one-channel load generator, not yet told apart. One
 unscored run on an EPYC 9V45 reached 72,043/s (one change arm, change first).
-At that run's cheapest round (38.9 µs of server and client CPU per auction),
+At that run's cheapest round (39.0 µs of server and client CPU per auction),
 4 CPUs carry about 100,000/s. On the 3 A/B runners the whole machine's CPU per
 auction at the ceiling puts 4 CPUs at about 64,000/s. Either way 1M/s through
 the service is a fleet number. DESIGN.md section 11.2. These runs, too, sent in bursts of the

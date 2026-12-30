@@ -4,15 +4,17 @@
 The first step of a README-literals test in the pattern of nanoserve's
 tests/test_rl_report.py. Each number token in the headline table (found the way
 readme-check finds them) is either covered by a readme-numbers.json `measured` entry,
-whose JSON file and path readme-check compares to the printed value, or listed in
+whose JSON file and path readme-check compares to the printed value (or by a
+`computed` or `quoted` entry, checked the same way), or listed in
 HEADLINE below under a context that contains it, with each of its meanings:
 
 - ("expr", python over committed results): computed here and compared to the token;
 - ("DATE" | "MODEL" | "LABEL" | "TARGET" | "CONFIG", reason): not a measurement (a
   date, part of a CPU model or protocol name, a claim or prediction number, a bound
-  set before the run, a setup value), and why;
-- ("DERIVED", reason): a count or figure the record supports, checked by hand and
-  not yet an expression. These are the remaining work.
+  set before the run, a setup value), and why.
+
+A count or figure derived from the record is a `computed` entry in readme-numbers.json
+(readme-check evaluates it over the committed files), never a reasoned listing here.
 
 The test fails on an unmapped number, an expression that does not give the printed
 token, or an entry the table no longer uses. Scope: the headline table only.
@@ -47,7 +49,7 @@ MH24 = R + "multihost-trace-gha-51688010696-20261224.json"
 MH25 = R + "multihost-connect-gha-51816551771-20261225.json"
 SLEEP = R + "m4-3shard-grpc-sleep-20261227.json"
 H2H = R + "book-h2h-bx-20261230.json"
-CATEGORIES = {"DATE", "MODEL", "LABEL", "TARGET", "CONFIG", "DERIVED"}
+CATEGORIES = {"DATE", "MODEL", "LABEL", "TARGET", "CONFIG"}
 
 
 @cache
@@ -90,16 +92,6 @@ def evaluate(expr: str):
 HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ("5.0", "Tick to trade, ITCH 5.0 over", [("MODEL", "the ITCH protocol version")]),
     ("2019", "the Nasdaq BX day of 2019-12-30 as", [("DATE", "date of the BX day")]),
-    (
-        "623,271",
-        "as 623,271 MoldUDP64 packets",
-        [
-            (
-                "DERIVED",
-                "INPUT_PACKETS in scripts/itch_t2t_score_2.py (itch_t2t --count on the Mac copy)",
-            )
-        ],
-    ),
     (
         "20",
         "packets, one every 20 µs, into",
@@ -249,11 +241,6 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "3",
-        "With every run started after a cool-down reading of at most 0.5 busy cores (the BX runs read 0.2 to 0.3 just before launch): RTT p99 **69.7 to 73.8 µs**, p99.9 155.7 to 229.4 µs in 3 runs",
-        [("DERIVED", "runs: one per rotated block of the cell")],
-    ),
-    (
-        "3",
         "Replicated order entry, 3 Raft replicas",
         [("CONFIG", "the number of replicas in the configuration measured")],
     ),
@@ -288,24 +275,9 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
         ],
     ),
     (
-        "3",
-        "RTT p99 **131.1 to 155.6 µs** in all 3 runs, every shard log replayed identically",
-        [("DERIVED", "the prediction ran 3 engine runs; claim 2 held in each (scored.claims)")],
-    ),
-    (
         "1",
         "Under 1 ms for binary on a single host only",
         [("TARGET", "the roadmap target, RTT p99 under 1 ms (claim 2 of the prediction)")],
-    ),
-    (
-        "3",
-        "RTT p99 **1.05 to 1.25 ms** in 3 runs, every shard log replayed identically; the earlier",
-        [
-            (
-                "DERIVED",
-                "the run has 3 blocks and each client runs once per arm in each (scored.blocks lists 0, 1, 2; the scorer refuses a missing or doubled cell)",
-            )
-        ],
     ),
     (
         "2026",
@@ -321,16 +293,6 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
         "2026",
         "Rerun on 2026-12-24 with the M4 otherwise quiet",
         [("DATE", "date of the rerun (its prediction and result names)")],
-    ),
-    (
-        "3",
-        "engine RTT p99 1.05 to 1.18 ms in 3 runs (one of them",
-        [
-            (
-                "DERIVED",
-                "the prediction's run set: 3 blocks x 2 clients x 2 arms, 12 runs (the scorer refuses any other); 3 cb1conn engine runs",
-            )
-        ],
     ),
     (
         "0.25",
@@ -376,11 +338,6 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
                 "the prediction's claim 2 bound for the indexing category (bench/predictions/2026-12-24-m4-grpc-sleep-pacing.md)",
             )
         ],
-    ),
-    (
-        "3",
-        "engine response p99 819.2, 852.0 and 819.2 µs and RTT p99 688.2, 688.2 and 655.4 µs in 3 runs",
-        [("DERIVED", "engine runs per client in the prediction's run set (3 blocks)")],
     ),
     (
         "950,272",
@@ -431,11 +388,6 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
                 "the prediction's bound (bench/predictions/2026-12-29-m4-grpc-submsec.md), a lower bucket edge of the latency histogram",
             )
         ],
-    ),
-    (
-        "3",
-        "(under, undecided and over the 950,272 ns bound in its 3 runs; 983,040 ns straddles 1 ms)",
-        [("DERIVED", "the prediction's 3 engine runs per client (ABBA over 3 blocks)")],
     ),
     (
         "1",
@@ -621,16 +573,6 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
         [("expr", "len(j(WEEK)['summary']['parts'])")],
     ),
     (
-        "3",
-        "Failover, kill to the next accepted order (3 x 1,000 kills on Actions); target",
-        [
-            (
-                "DERIVED",
-                "run count of each set the row gives: kills_runs=3 in both the scored fsync-on run and the fsync-off run (the score file lists the three run files)",
-            )
-        ],
-    ),
-    (
         "100",
         "target: every one under 100 ms, **not met**",
         [("TARGET", "the roadmap's failover target in ms, a threshold")],
@@ -640,16 +582,6 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
         "100",
         "median 65.8 to 68.3 ms, p99 93.4 to 99.8 ms; **2,986 of 3,000** under 100 ms, 12 of the 14 slower ones",
         [("TARGET", "the failover target in ms, a threshold")],
-    ),
-    (
-        "12",
-        "median 65.8 to 68.3 ms, p99 93.4 to 99.8 ms; **2,986 of 3,000** under 100 ms, 12 of the 14 slower ones",
-        [
-            (
-                "DERIVED",
-                "12 of the 14: the kills over 100 ms with a survivor's dropped ticks, 0 + 9 + 3 over the three runs (over_100ms_dropped_ticks in bench/results/failover-prevote-50984031518.json; tools/tests/test_failover_rerun_result.py pins it)",
-            )
-        ],
     ),
     (
         "2026",
@@ -690,41 +622,6 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
         "20",
         "and one Azure EPYC 7763 (Virtual Disk), none with the MSFT NVMe Accelerator disk that all three scored runners of the Raft files A/B (predicted 2026-12-23, run 2026-12-24) had (the 2026-12-22 run's disk model is not recorded); the fsync probe saw 2, 0 and 7 syncs of 20 ms or more in 66 to 68 minutes of probing each.",
         [("TARGET", "the probe's stall bound in ms (syncs of 20 ms or more), a threshold")],
-    ),
-    (
-        "66",
-        "and one Azure EPYC 7763 (Virtual Disk), none with the MSFT NVMe Accelerator disk that all three scored runners of the Raft files A/B (predicted 2026-12-23, run 2026-12-24) had (the 2026-12-22 run's disk model is not recorded); the fsync probe saw 2, 0 and 7 syncs of 20 ms or more in 66 to 68 minutes of probing each.",
-        [
-            (
-                "DERIVED",
-                "probe spans by the probe files' own first and last records: 66.3, 66.0 and 68.1 minutes (bench/results/failover-ab-51657856929/kills-ab-probe-{0,1,2}.jsonl, t_ns of the start and stop lines)",
-            )
-        ],
-    ),
-    (
-        "68",
-        "and one Azure EPYC 7763 (Virtual Disk), none with the MSFT NVMe Accelerator disk that all three scored runners of the Raft files A/B (predicted 2026-12-23, run 2026-12-24) had (the 2026-12-22 run's disk model is not recorded); the fsync probe saw 2, 0 and 7 syncs of 20 ms or more in 66 to 68 minutes of probing each.",
-        [
-            (
-                "DERIVED",
-                "probe spans by the probe files' own first and last records: 66.3, 66.0 and 68.1 minutes (bench/results/failover-ab-51657856929/kills-ab-probe-{0,1,2}.jsonl, t_ns of the start and stop lines)",
-            )
-        ],
-    ),
-    (
-        "13",
-        "had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B, all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
-        [
-            (
-                "DERIVED",
-                "kills of 100 ms or more in the v2 arm of the Raft files A/B (predicted 2026-12-23, run 2026-12-24): F2's 3 + 10 (bench/predictions/2026-12-23-raft-files-ab.md, Outcome), all 13 in dispatch 3's raw file (bench/results/raft-files-ab-gha-3e55b61/03-51518343797/raft-files-ab.json)",
-            )
-        ],
-    ),
-    (
-        "600",
-        "had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B, all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
-        [("DERIVED", "kills in that A/B's v2 arm: 3 scored runners x 4 v2 blocks x 50 kills")],
     ),
     (
         "100",
@@ -934,16 +831,6 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
             (
                 "TARGET",
                 "roadmap target (~/Projects/career/roadmap-2027.md section 2), not a measurement",
-            )
-        ],
-    ),
-    (
-        "100,000",
-        "at most about 100,000/s by the cheapest measured CPU cost",
-        [
-            (
-                "DERIVED",
-                "4 CPUs / 38.9 µs (the cheapest server plus load-generator CPU per auction measured on the callback server, run 49620531214) = 102,8xx, rounded down; pinned by tools/tests/test_auction_callback_result.py",
             )
         ],
     ),
