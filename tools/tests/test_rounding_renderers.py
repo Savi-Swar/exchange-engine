@@ -66,7 +66,10 @@ def test_bench_block_rates_down_noise_and_latency_up():
         lo, hi = floor(s["msgs_per_sec_min"]), floor(s["msgs_per_sec_max"])
         assert f"({lo} to {hi})" in row
         assert f"| {ceil(1e9 / s['msgs_per_sec_median'])} ns |" in row  # mean per message
-    assert "15,469,193" in out  # the map book's fastest run, 15,469,193.6/s
+    assert "15,469,193" in out  # the map book's fastest run, 15,469,193.5/s
+    # the committed medians are whole (a median of 11 runs); a half-way one still rounds down
+    d["books"]["fast"]["msgs_per_sec_median"] = 20_363_675.5
+    assert "| fast | 20,363,675 |" in bench.markdown(d)
 
 
 def test_e2e_block_achieved_down_latency_up_echo_too():
