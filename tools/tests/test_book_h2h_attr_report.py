@@ -359,3 +359,20 @@ def test_one_void_arm_with_rc_1_is_still_attributed(tmp_path):
     res = f"RESULT book_h2h_attr_job stage=forward ok=0 bad=1 processes={len(ar.ARMS)}"
     doc = two_jobs(tmp_path, fwd={"result": res, "override": {"A3": lambda d: None}})
     assert doc["attributed"] and not doc["combined"]["add"]["arms"]["A3"]["resolved"]
+
+
+def test_an_arm_slower_than_base_in_both_jobs_is_resolved_not_dominant(tmp_path):
+    t = dict(T)
+    t["A3"] = (160.0, 145.5, 45.5, 90.4)  # add: D = -11 in both jobs, floor 2
+    f = write_job(tmp_path / "f", "forward", t)
+    r = write_job(tmp_path / "r", "reverse", t)
+    a = ar.report(COMMIT, [f, r])["combined"]["add"]["arms"]["A3"]
+    assert a["D"] == [pytest.approx(-11.0), pytest.approx(-11.0)]
+    assert a["resolved"] and not a["dominant"]
+
+
+def test_t_is_the_median_not_the_mean_of_the_latency_passes():
+    p = proc("A1", 1)
+    for lp, v in zip(p["latency"], (100.0, 104.0, 160.0), strict=True):
+        lp["classes"]["add"]["sum_ns"] = v * 1000
+    assert ar.proc_t(p, "add") == pytest.approx(104.0)  # the mean would be 121.33

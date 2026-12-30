@@ -18832,28 +18832,28 @@
   "path": "attempts.0.result.config.gap_us"
  },
   {
-   "context": "**Resolved: the id side.** On add and match, each of three diagnostic builds that change only how this repo's book finds an order by its id removed at least half of the gap to Liquibook in both timed jobs, the plan's rule for **dominant**: the id map replaced by a direct table indexed by id (A6, the lookup the Liquibook adapter uses), the id map and order pool started at 1,024 entries instead of 65,536 (A7), and the id-map slot prefetched eight operations ahead (A8). On match, dropping the id-map lookup from the duplicate check (A1) was dominant too; on add it was not resolved. **Not resolved: most of the add gap, by the five hooked checks.** With A1 to A5 summed, the residual on add was 68.9 and 72.9 ns of a gap of 88.835 and 73.574 ns (forward and reverse job); on add only the id-history half of the duplicate check (A2) was resolved, and it was not dominant. The price band (A3), the self-trade compare (A4) and the event writes (A5) were not resolved on add or match. Level lookup had no arm of its own; its cost stays in the residual.",
+   "context": "**Resolved: the id side.** On add and match, each of three diagnostic builds on how this repo's book finds an order by its id removed at least half of the gap to Liquibook in both timed jobs, the plan's rule for **dominant**: the id map replaced by a direct table indexed by id (A6, the lookup the Liquibook adapter uses), the id map and the order pool both started at 1,024 entries instead of 65,536 (A7, so not the id map alone), and the id-map slot prefetched eight operations ahead (A8). On match, dropping the id-map lookup from the duplicate check (A1) was dominant too; on add it was not resolved. **Not resolved: most of the add gap, by the five hooked checks.** With A1 to A5 summed, the residual on add was 68.9 and 72.9 ns of a gap of 88.835 and 73.574 ns (the forward job on a Xeon 8370C, the reverse job on an EPYC 7763); on add only the id history, its lookup and its write together (A2), was resolved, and it was not dominant. The price band (A3), the self-trade compare (A4) and the event writes (A5) were not resolved on add or match. Level lookup had no arm of its own; its cost stays in the residual.",
    "number": "88.835",
    "favourable": "low",
    "file": "bench/results/book-h2h-attribution-20261230.json",
    "path": "combined.add.G.0"
   },
   {
-   "context": "**Resolved: the id side.** On add and match, each of three diagnostic builds that change only how this repo's book finds an order by its id removed at least half of the gap to Liquibook in both timed jobs, the plan's rule for **dominant**: the id map replaced by a direct table indexed by id (A6, the lookup the Liquibook adapter uses), the id map and order pool started at 1,024 entries instead of 65,536 (A7), and the id-map slot prefetched eight operations ahead (A8). On match, dropping the id-map lookup from the duplicate check (A1) was dominant too; on add it was not resolved. **Not resolved: most of the add gap, by the five hooked checks.** With A1 to A5 summed, the residual on add was 68.9 and 72.9 ns of a gap of 88.835 and 73.574 ns (forward and reverse job); on add only the id-history half of the duplicate check (A2) was resolved, and it was not dominant. The price band (A3), the self-trade compare (A4) and the event writes (A5) were not resolved on add or match. Level lookup had no arm of its own; its cost stays in the residual.",
+   "context": "**Resolved: the id side.** On add and match, each of three diagnostic builds on how this repo's book finds an order by its id removed at least half of the gap to Liquibook in both timed jobs, the plan's rule for **dominant**: the id map replaced by a direct table indexed by id (A6, the lookup the Liquibook adapter uses), the id map and the order pool both started at 1,024 entries instead of 65,536 (A7, so not the id map alone), and the id-map slot prefetched eight operations ahead (A8). On match, dropping the id-map lookup from the duplicate check (A1) was dominant too; on add it was not resolved. **Not resolved: most of the add gap, by the five hooked checks.** With A1 to A5 summed, the residual on add was 68.9 and 72.9 ns of a gap of 88.835 and 73.574 ns (the forward job on a Xeon 8370C, the reverse job on an EPYC 7763); on add only the id history, its lookup and its write together (A2), was resolved, and it was not dominant. The price band (A3), the self-trade compare (A4) and the event writes (A5) were not resolved on add or match. Level lookup had no arm of its own; its cost stays in the residual.",
    "number": "73.574",
    "favourable": "low",
    "file": "bench/results/book-h2h-attribution-20261230.json",
    "path": "combined.add.G.1"
   },
   {
-   "context": "**Resolved: the id side.** On add and match, each of three diagnostic builds that change only how this repo's book finds an order by its id removed at least half of the gap to Liquibook in both timed jobs, the plan's rule for **dominant**: the id map replaced by a direct table indexed by id (A6, the lookup the Liquibook adapter uses), the id map and order pool started at 1,024 entries instead of 65,536 (A7), and the id-map slot prefetched eight operations ahead (A8). On match, dropping the id-map lookup from the duplicate check (A1) was dominant too; on add it was not resolved. **Not resolved: most of the add gap, by the five hooked checks.** With A1 to A5 summed, the residual on add was 68.9 and 72.9 ns of a gap of 88.835 and 73.574 ns (forward and reverse job); on add only the id-history half of the duplicate check (A2) was resolved, and it was not dominant. The price band (A3), the self-trade compare (A4) and the event writes (A5) were not resolved on add or match. Level lookup had no arm of its own; its cost stays in the residual.",
+   "context": "**Resolved: the id side.** On add and match, each of three diagnostic builds on how this repo's book finds an order by its id removed at least half of the gap to Liquibook in both timed jobs, the plan's rule for **dominant**: the id map replaced by a direct table indexed by id (A6, the lookup the Liquibook adapter uses), the id map and the order pool both started at 1,024 entries instead of 65,536 (A7, so not the id map alone), and the id-map slot prefetched eight operations ahead (A8). On match, dropping the id-map lookup from the duplicate check (A1) was dominant too; on add it was not resolved. **Not resolved: most of the add gap, by the five hooked checks.** With A1 to A5 summed, the residual on add was 68.9 and 72.9 ns of a gap of 88.835 and 73.574 ns (the forward job on a Xeon 8370C, the reverse job on an EPYC 7763); on add only the id history, its lookup and its write together (A2), was resolved, and it was not dominant. The price band (A3), the self-trade compare (A4) and the event writes (A5) were not resolved on add or match. Level lookup had no arm of its own; its cost stays in the residual.",
    "number": "68.9",
    "favourable": "low",
    "file": "bench/results/book-h2h-attribution-20261230.json",
    "path": "combined.add.residual.0"
   },
   {
-   "context": "**Resolved: the id side.** On add and match, each of three diagnostic builds that change only how this repo's book finds an order by its id removed at least half of the gap to Liquibook in both timed jobs, the plan's rule for **dominant**: the id map replaced by a direct table indexed by id (A6, the lookup the Liquibook adapter uses), the id map and order pool started at 1,024 entries instead of 65,536 (A7), and the id-map slot prefetched eight operations ahead (A8). On match, dropping the id-map lookup from the duplicate check (A1) was dominant too; on add it was not resolved. **Not resolved: most of the add gap, by the five hooked checks.** With A1 to A5 summed, the residual on add was 68.9 and 72.9 ns of a gap of 88.835 and 73.574 ns (forward and reverse job); on add only the id-history half of the duplicate check (A2) was resolved, and it was not dominant. The price band (A3), the self-trade compare (A4) and the event writes (A5) were not resolved on add or match. Level lookup had no arm of its own; its cost stays in the residual.",
+   "context": "**Resolved: the id side.** On add and match, each of three diagnostic builds on how this repo's book finds an order by its id removed at least half of the gap to Liquibook in both timed jobs, the plan's rule for **dominant**: the id map replaced by a direct table indexed by id (A6, the lookup the Liquibook adapter uses), the id map and the order pool both started at 1,024 entries instead of 65,536 (A7, so not the id map alone), and the id-map slot prefetched eight operations ahead (A8). On match, dropping the id-map lookup from the duplicate check (A1) was dominant too; on add it was not resolved. **Not resolved: most of the add gap, by the five hooked checks.** With A1 to A5 summed, the residual on add was 68.9 and 72.9 ns of a gap of 88.835 and 73.574 ns (the forward job on a Xeon 8370C, the reverse job on an EPYC 7763); on add only the id history, its lookup and its write together (A2), was resolved, and it was not dominant. The price band (A3), the self-trade compare (A4) and the event writes (A5) were not resolved on add or match. Level lookup had no arm of its own; its cost stays in the residual.",
    "number": "72.9",
    "favourable": "low",
    "file": "bench/results/book-h2h-attribution-20261230.json",
@@ -18888,56 +18888,56 @@
    "path": "combined.match.arms.A1.share.1"
   },
   {
-   "context": "| A2 | no id-history lookup in the duplicate check | 19.5 / 6.1 | 0.21 / 0.08 | resolved | 20.4 / 6.2 | 0.22 / 0.07 | resolved |",
+   "context": "| A2 | no id history: its lookup answers never seen and its write keeps nothing | 19.5 / 6.1 | 0.21 / 0.08 | resolved | 20.4 / 6.2 | 0.22 / 0.07 | resolved |",
    "number": "19.5",
    "favourable": "high",
    "file": "bench/results/book-h2h-attribution-20261230.json",
    "path": "combined.add.arms.A2.D.0"
   },
   {
-   "context": "| A2 | no id-history lookup in the duplicate check | 19.5 / 6.1 | 0.21 / 0.08 | resolved | 20.4 / 6.2 | 0.22 / 0.07 | resolved |",
+   "context": "| A2 | no id history: its lookup answers never seen and its write keeps nothing | 19.5 / 6.1 | 0.21 / 0.08 | resolved | 20.4 / 6.2 | 0.22 / 0.07 | resolved |",
    "number": "6.1",
    "favourable": "high",
    "file": "bench/results/book-h2h-attribution-20261230.json",
    "path": "combined.add.arms.A2.D.1"
   },
   {
-   "context": "| A2 | no id-history lookup in the duplicate check | 19.5 / 6.1 | 0.21 / 0.08 | resolved | 20.4 / 6.2 | 0.22 / 0.07 | resolved |",
+   "context": "| A2 | no id history: its lookup answers never seen and its write keeps nothing | 19.5 / 6.1 | 0.21 / 0.08 | resolved | 20.4 / 6.2 | 0.22 / 0.07 | resolved |",
    "number": "0.21",
    "favourable": "high",
    "file": "bench/results/book-h2h-attribution-20261230.json",
    "path": "combined.add.arms.A2.share.0"
   },
   {
-   "context": "| A2 | no id-history lookup in the duplicate check | 19.5 / 6.1 | 0.21 / 0.08 | resolved | 20.4 / 6.2 | 0.22 / 0.07 | resolved |",
+   "context": "| A2 | no id history: its lookup answers never seen and its write keeps nothing | 19.5 / 6.1 | 0.21 / 0.08 | resolved | 20.4 / 6.2 | 0.22 / 0.07 | resolved |",
    "number": "0.08",
    "favourable": "high",
    "file": "bench/results/book-h2h-attribution-20261230.json",
    "path": "combined.add.arms.A2.share.1"
   },
   {
-   "context": "| A2 | no id-history lookup in the duplicate check | 19.5 / 6.1 | 0.21 / 0.08 | resolved | 20.4 / 6.2 | 0.22 / 0.07 | resolved |",
+   "context": "| A2 | no id history: its lookup answers never seen and its write keeps nothing | 19.5 / 6.1 | 0.21 / 0.08 | resolved | 20.4 / 6.2 | 0.22 / 0.07 | resolved |",
    "number": "20.4",
    "favourable": "high",
    "file": "bench/results/book-h2h-attribution-20261230.json",
    "path": "combined.match.arms.A2.D.0"
   },
   {
-   "context": "| A2 | no id-history lookup in the duplicate check | 19.5 / 6.1 | 0.21 / 0.08 | resolved | 20.4 / 6.2 | 0.22 / 0.07 | resolved |",
+   "context": "| A2 | no id history: its lookup answers never seen and its write keeps nothing | 19.5 / 6.1 | 0.21 / 0.08 | resolved | 20.4 / 6.2 | 0.22 / 0.07 | resolved |",
    "number": "6.2",
    "favourable": "high",
    "file": "bench/results/book-h2h-attribution-20261230.json",
    "path": "combined.match.arms.A2.D.1"
   },
   {
-   "context": "| A2 | no id-history lookup in the duplicate check | 19.5 / 6.1 | 0.21 / 0.08 | resolved | 20.4 / 6.2 | 0.22 / 0.07 | resolved |",
+   "context": "| A2 | no id history: its lookup answers never seen and its write keeps nothing | 19.5 / 6.1 | 0.21 / 0.08 | resolved | 20.4 / 6.2 | 0.22 / 0.07 | resolved |",
    "number": "0.22",
    "favourable": "high",
    "file": "bench/results/book-h2h-attribution-20261230.json",
    "path": "combined.match.arms.A2.share.0"
   },
   {
-   "context": "| A2 | no id-history lookup in the duplicate check | 19.5 / 6.1 | 0.21 / 0.08 | resolved | 20.4 / 6.2 | 0.22 / 0.07 | resolved |",
+   "context": "| A2 | no id history: its lookup answers never seen and its write keeps nothing | 19.5 / 6.1 | 0.21 / 0.08 | resolved | 20.4 / 6.2 | 0.22 / 0.07 | resolved |",
    "number": "0.07",
    "favourable": "high",
    "file": "bench/results/book-h2h-attribution-20261230.json",
@@ -19168,35 +19168,35 @@
    "path": "combined.match.arms.A8.share.1"
   },
   {
-   "context": "- **How to read it**: D is the arm's time per op below the base build's (the mean of the job's two base processes), G the base's time per op above Liquibook's, both within one job; each cell is forward / reverse. The floor is the larger difference between a job's two base processes over both jobs: 4.59 ns on add and 5.17 ns on match. An arm is resolved when its D is above the floor in both jobs with the same sign. D and shares are rounded down, toward explaining less; residuals and floors up. On match, G was 89.458 and 84.420 ns, and A1 to A5 summed were larger than it: the residual was below zero by 4.5 and 33.7 ns. The interaction (A1 to A5 removed together, less the sum of each alone) on add was 3.2 and 20.5 ns.",
+   "context": "- **How to read it**: D is the arm's time per op below the base build's (the mean of the job's two base processes), G the base's time per op above Liquibook's, both within one job; each cell and each pair is forward (Xeon 8370C) / reverse (EPYC 7763). The floor is the larger difference between a job's two base processes over both jobs: 4.59 ns on add and 5.17 ns on match. An arm is resolved when its D is above the floor in both jobs with the same sign; the two jobs differ in order and in CPU model, so that rule spans two orders and two CPU models at once. D, shares and the interaction are rounded down, toward explaining less; residuals and floors up. On match, G was 89.458 and 84.420 ns, and A1 to A5 summed were larger than it: the residual was below zero by 4.5 and 33.7 ns. The interaction (A1 to A5 removed together, less the sum of each alone) on add was 3.2 and 20.5 ns.",
    "number": "4.59",
    "favourable": "low",
    "file": "bench/results/book-h2h-attribution-20261230.json",
    "path": "combined.add.floor"
   },
   {
-   "context": "- **How to read it**: D is the arm's time per op below the base build's (the mean of the job's two base processes), G the base's time per op above Liquibook's, both within one job; each cell is forward / reverse. The floor is the larger difference between a job's two base processes over both jobs: 4.59 ns on add and 5.17 ns on match. An arm is resolved when its D is above the floor in both jobs with the same sign. D and shares are rounded down, toward explaining less; residuals and floors up. On match, G was 89.458 and 84.420 ns, and A1 to A5 summed were larger than it: the residual was below zero by 4.5 and 33.7 ns. The interaction (A1 to A5 removed together, less the sum of each alone) on add was 3.2 and 20.5 ns.",
+   "context": "- **How to read it**: D is the arm's time per op below the base build's (the mean of the job's two base processes), G the base's time per op above Liquibook's, both within one job; each cell and each pair is forward (Xeon 8370C) / reverse (EPYC 7763). The floor is the larger difference between a job's two base processes over both jobs: 4.59 ns on add and 5.17 ns on match. An arm is resolved when its D is above the floor in both jobs with the same sign; the two jobs differ in order and in CPU model, so that rule spans two orders and two CPU models at once. D, shares and the interaction are rounded down, toward explaining less; residuals and floors up. On match, G was 89.458 and 84.420 ns, and A1 to A5 summed were larger than it: the residual was below zero by 4.5 and 33.7 ns. The interaction (A1 to A5 removed together, less the sum of each alone) on add was 3.2 and 20.5 ns.",
    "number": "5.17",
    "favourable": "low",
    "file": "bench/results/book-h2h-attribution-20261230.json",
    "path": "combined.match.floor"
   },
   {
-   "context": "- **How to read it**: D is the arm's time per op below the base build's (the mean of the job's two base processes), G the base's time per op above Liquibook's, both within one job; each cell is forward / reverse. The floor is the larger difference between a job's two base processes over both jobs: 4.59 ns on add and 5.17 ns on match. An arm is resolved when its D is above the floor in both jobs with the same sign. D and shares are rounded down, toward explaining less; residuals and floors up. On match, G was 89.458 and 84.420 ns, and A1 to A5 summed were larger than it: the residual was below zero by 4.5 and 33.7 ns. The interaction (A1 to A5 removed together, less the sum of each alone) on add was 3.2 and 20.5 ns.",
+   "context": "- **How to read it**: D is the arm's time per op below the base build's (the mean of the job's two base processes), G the base's time per op above Liquibook's, both within one job; each cell and each pair is forward (Xeon 8370C) / reverse (EPYC 7763). The floor is the larger difference between a job's two base processes over both jobs: 4.59 ns on add and 5.17 ns on match. An arm is resolved when its D is above the floor in both jobs with the same sign; the two jobs differ in order and in CPU model, so that rule spans two orders and two CPU models at once. D, shares and the interaction are rounded down, toward explaining less; residuals and floors up. On match, G was 89.458 and 84.420 ns, and A1 to A5 summed were larger than it: the residual was below zero by 4.5 and 33.7 ns. The interaction (A1 to A5 removed together, less the sum of each alone) on add was 3.2 and 20.5 ns.",
    "number": "89.458",
    "favourable": "low",
    "file": "bench/results/book-h2h-attribution-20261230.json",
    "path": "combined.match.G.0"
   },
   {
-   "context": "- **How to read it**: D is the arm's time per op below the base build's (the mean of the job's two base processes), G the base's time per op above Liquibook's, both within one job; each cell is forward / reverse. The floor is the larger difference between a job's two base processes over both jobs: 4.59 ns on add and 5.17 ns on match. An arm is resolved when its D is above the floor in both jobs with the same sign. D and shares are rounded down, toward explaining less; residuals and floors up. On match, G was 89.458 and 84.420 ns, and A1 to A5 summed were larger than it: the residual was below zero by 4.5 and 33.7 ns. The interaction (A1 to A5 removed together, less the sum of each alone) on add was 3.2 and 20.5 ns.",
+   "context": "- **How to read it**: D is the arm's time per op below the base build's (the mean of the job's two base processes), G the base's time per op above Liquibook's, both within one job; each cell and each pair is forward (Xeon 8370C) / reverse (EPYC 7763). The floor is the larger difference between a job's two base processes over both jobs: 4.59 ns on add and 5.17 ns on match. An arm is resolved when its D is above the floor in both jobs with the same sign; the two jobs differ in order and in CPU model, so that rule spans two orders and two CPU models at once. D, shares and the interaction are rounded down, toward explaining less; residuals and floors up. On match, G was 89.458 and 84.420 ns, and A1 to A5 summed were larger than it: the residual was below zero by 4.5 and 33.7 ns. The interaction (A1 to A5 removed together, less the sum of each alone) on add was 3.2 and 20.5 ns.",
    "number": "84.420",
    "favourable": "low",
    "file": "bench/results/book-h2h-attribution-20261230.json",
    "path": "combined.match.G.1"
   },
   {
-   "context": "- **How to read it**: D is the arm's time per op below the base build's (the mean of the job's two base processes), G the base's time per op above Liquibook's, both within one job; each cell is forward / reverse. The floor is the larger difference between a job's two base processes over both jobs: 4.59 ns on add and 5.17 ns on match. An arm is resolved when its D is above the floor in both jobs with the same sign. D and shares are rounded down, toward explaining less; residuals and floors up. On match, G was 89.458 and 84.420 ns, and A1 to A5 summed were larger than it: the residual was below zero by 4.5 and 33.7 ns. The interaction (A1 to A5 removed together, less the sum of each alone) on add was 3.2 and 20.5 ns.",
+   "context": "- **How to read it**: D is the arm's time per op below the base build's (the mean of the job's two base processes), G the base's time per op above Liquibook's, both within one job; each cell and each pair is forward (Xeon 8370C) / reverse (EPYC 7763). The floor is the larger difference between a job's two base processes over both jobs: 4.59 ns on add and 5.17 ns on match. An arm is resolved when its D is above the floor in both jobs with the same sign; the two jobs differ in order and in CPU model, so that rule spans two orders and two CPU models at once. D, shares and the interaction are rounded down, toward explaining less; residuals and floors up. On match, G was 89.458 and 84.420 ns, and A1 to A5 summed were larger than it: the residual was below zero by 4.5 and 33.7 ns. The interaction (A1 to A5 removed together, less the sum of each alone) on add was 3.2 and 20.5 ns.",
    "number": "4.5",
    "favourable": "high",
    "file": "bench/results/book-h2h-attribution-20261230.json",
@@ -19204,7 +19204,7 @@
    "scale": -1
   },
   {
-   "context": "- **How to read it**: D is the arm's time per op below the base build's (the mean of the job's two base processes), G the base's time per op above Liquibook's, both within one job; each cell is forward / reverse. The floor is the larger difference between a job's two base processes over both jobs: 4.59 ns on add and 5.17 ns on match. An arm is resolved when its D is above the floor in both jobs with the same sign. D and shares are rounded down, toward explaining less; residuals and floors up. On match, G was 89.458 and 84.420 ns, and A1 to A5 summed were larger than it: the residual was below zero by 4.5 and 33.7 ns. The interaction (A1 to A5 removed together, less the sum of each alone) on add was 3.2 and 20.5 ns.",
+   "context": "- **How to read it**: D is the arm's time per op below the base build's (the mean of the job's two base processes), G the base's time per op above Liquibook's, both within one job; each cell and each pair is forward (Xeon 8370C) / reverse (EPYC 7763). The floor is the larger difference between a job's two base processes over both jobs: 4.59 ns on add and 5.17 ns on match. An arm is resolved when its D is above the floor in both jobs with the same sign; the two jobs differ in order and in CPU model, so that rule spans two orders and two CPU models at once. D, shares and the interaction are rounded down, toward explaining less; residuals and floors up. On match, G was 89.458 and 84.420 ns, and A1 to A5 summed were larger than it: the residual was below zero by 4.5 and 33.7 ns. The interaction (A1 to A5 removed together, less the sum of each alone) on add was 3.2 and 20.5 ns.",
    "number": "33.7",
    "favourable": "high",
    "file": "bench/results/book-h2h-attribution-20261230.json",
@@ -19212,14 +19212,14 @@
    "scale": -1
   },
   {
-   "context": "- **How to read it**: D is the arm's time per op below the base build's (the mean of the job's two base processes), G the base's time per op above Liquibook's, both within one job; each cell is forward / reverse. The floor is the larger difference between a job's two base processes over both jobs: 4.59 ns on add and 5.17 ns on match. An arm is resolved when its D is above the floor in both jobs with the same sign. D and shares are rounded down, toward explaining less; residuals and floors up. On match, G was 89.458 and 84.420 ns, and A1 to A5 summed were larger than it: the residual was below zero by 4.5 and 33.7 ns. The interaction (A1 to A5 removed together, less the sum of each alone) on add was 3.2 and 20.5 ns.",
+   "context": "- **How to read it**: D is the arm's time per op below the base build's (the mean of the job's two base processes), G the base's time per op above Liquibook's, both within one job; each cell and each pair is forward (Xeon 8370C) / reverse (EPYC 7763). The floor is the larger difference between a job's two base processes over both jobs: 4.59 ns on add and 5.17 ns on match. An arm is resolved when its D is above the floor in both jobs with the same sign; the two jobs differ in order and in CPU model, so that rule spans two orders and two CPU models at once. D, shares and the interaction are rounded down, toward explaining less; residuals and floors up. On match, G was 89.458 and 84.420 ns, and A1 to A5 summed were larger than it: the residual was below zero by 4.5 and 33.7 ns. The interaction (A1 to A5 removed together, less the sum of each alone) on add was 3.2 and 20.5 ns.",
    "number": "3.2",
    "favourable": "high",
    "file": "bench/results/book-h2h-attribution-20261230.json",
    "path": "combined.add.interaction.0"
   },
   {
-   "context": "- **How to read it**: D is the arm's time per op below the base build's (the mean of the job's two base processes), G the base's time per op above Liquibook's, both within one job; each cell is forward / reverse. The floor is the larger difference between a job's two base processes over both jobs: 4.59 ns on add and 5.17 ns on match. An arm is resolved when its D is above the floor in both jobs with the same sign. D and shares are rounded down, toward explaining less; residuals and floors up. On match, G was 89.458 and 84.420 ns, and A1 to A5 summed were larger than it: the residual was below zero by 4.5 and 33.7 ns. The interaction (A1 to A5 removed together, less the sum of each alone) on add was 3.2 and 20.5 ns.",
+   "context": "- **How to read it**: D is the arm's time per op below the base build's (the mean of the job's two base processes), G the base's time per op above Liquibook's, both within one job; each cell and each pair is forward (Xeon 8370C) / reverse (EPYC 7763). The floor is the larger difference between a job's two base processes over both jobs: 4.59 ns on add and 5.17 ns on match. An arm is resolved when its D is above the floor in both jobs with the same sign; the two jobs differ in order and in CPU model, so that rule spans two orders and two CPU models at once. D, shares and the interaction are rounded down, toward explaining less; residuals and floors up. On match, G was 89.458 and 84.420 ns, and A1 to A5 summed were larger than it: the residual was below zero by 4.5 and 33.7 ns. The interaction (A1 to A5 removed together, less the sum of each alone) on add was 3.2 and 20.5 ns.",
    "number": "20.5",
    "favourable": "high",
    "file": "bench/results/book-h2h-attribution-20261230.json",
@@ -25956,13 +25956,13 @@
    "kind": "date"
   },
   {
-   "context": "**Resolved: the id side.** On add and match, each of three diagnostic builds that change only how this repo's book finds an order by its id removed at least half of the gap to Liquibook in both timed jobs, the plan's rule for **dominant**: the id map replaced by a direct table indexed by id (A6, the lookup the Liquibook adapter uses), the id map and order pool started at 1,024 entries instead of 65,536 (A7), and the id-map slot prefetched eight operations ahead (A8). On match, dropping the id-map lookup from the duplicate check (A1) was dominant too; on add it was not resolved. **Not resolved: most of the add gap, by the five hooked checks.** With A1 to A5 summed, the residual on add was 68.9 and 72.9 ns of a gap of 88.835 and 73.574 ns (forward and reverse job); on add only the id-history half of the duplicate check (A2) was resolved, and it was not dominant. The price band (A3), the self-trade compare (A4) and the event writes (A5) were not resolved on add or match. Level lookup had no arm of its own; its cost stays in the residual.",
+   "context": "**Resolved: the id side.** On add and match, each of three diagnostic builds on how this repo's book finds an order by its id removed at least half of the gap to Liquibook in both timed jobs, the plan's rule for **dominant**: the id map replaced by a direct table indexed by id (A6, the lookup the Liquibook adapter uses), the id map and the order pool both started at 1,024 entries instead of 65,536 (A7, so not the id map alone), and the id-map slot prefetched eight operations ahead (A8). On match, dropping the id-map lookup from the duplicate check (A1) was dominant too; on add it was not resolved. **Not resolved: most of the add gap, by the five hooked checks.** With A1 to A5 summed, the residual on add was 68.9 and 72.9 ns of a gap of 88.835 and 73.574 ns (the forward job on a Xeon 8370C, the reverse job on an EPYC 7763); on add only the id history, its lookup and its write together (A2), was resolved, and it was not dominant. The price band (A3), the self-trade compare (A4) and the event writes (A5) were not resolved on add or match. Level lookup had no arm of its own; its cost stays in the residual.",
    "number": "1,024",
    "reason": "the A7 build's starting BookConfig::initial_orders (src/h2h/ours_arm.h)",
    "kind": "config"
   },
   {
-   "context": "**Resolved: the id side.** On add and match, each of three diagnostic builds that change only how this repo's book finds an order by its id removed at least half of the gap to Liquibook in both timed jobs, the plan's rule for **dominant**: the id map replaced by a direct table indexed by id (A6, the lookup the Liquibook adapter uses), the id map and order pool started at 1,024 entries instead of 65,536 (A7), and the id-map slot prefetched eight operations ahead (A8). On match, dropping the id-map lookup from the duplicate check (A1) was dominant too; on add it was not resolved. **Not resolved: most of the add gap, by the five hooked checks.** With A1 to A5 summed, the residual on add was 68.9 and 72.9 ns of a gap of 88.835 and 73.574 ns (forward and reverse job); on add only the id-history half of the duplicate check (A2) was resolved, and it was not dominant. The price band (A3), the self-trade compare (A4) and the event writes (A5) were not resolved on add or match. Level lookup had no arm of its own; its cost stays in the residual.",
+   "context": "**Resolved: the id side.** On add and match, each of three diagnostic builds on how this repo's book finds an order by its id removed at least half of the gap to Liquibook in both timed jobs, the plan's rule for **dominant**: the id map replaced by a direct table indexed by id (A6, the lookup the Liquibook adapter uses), the id map and the order pool both started at 1,024 entries instead of 65,536 (A7, so not the id map alone), and the id-map slot prefetched eight operations ahead (A8). On match, dropping the id-map lookup from the duplicate check (A1) was dominant too; on add it was not resolved. **Not resolved: most of the add gap, by the five hooked checks.** With A1 to A5 summed, the residual on add was 68.9 and 72.9 ns of a gap of 88.835 and 73.574 ns (the forward job on a Xeon 8370C, the reverse job on an EPYC 7763); on add only the id history, its lookup and its write together (A2), was resolved, and it was not dominant. The price band (A3), the self-trade compare (A4) and the event writes (A5) were not resolved on add or match. Level lookup had no arm of its own; its cost stays in the residual.",
    "number": "65,536",
    "reason": "BookConfig::initial_orders default (src/exchange/order_book.h)",
    "kind": "config"
@@ -26002,6 +26002,42 @@
    "number": "0",
    "reason": "the H2H_ABLATE default in src/exchange/ablate.h",
    "kind": "config"
+  },
+  {
+   "context": "**Resolved: the id side.** On add and match, each of three diagnostic builds on how this repo's book finds an order by its id removed at least half of the gap to Liquibook in both timed jobs, the plan's rule for **dominant**: the id map replaced by a direct table indexed by id (A6, the lookup the Liquibook adapter uses), the id map and the order pool both started at 1,024 entries instead of 65,536 (A7, so not the id map alone), and the id-map slot prefetched eight operations ahead (A8). On match, dropping the id-map lookup from the duplicate check (A1) was dominant too; on add it was not resolved. **Not resolved: most of the add gap, by the five hooked checks.** With A1 to A5 summed, the residual on add was 68.9 and 72.9 ns of a gap of 88.835 and 73.574 ns (the forward job on a Xeon 8370C, the reverse job on an EPYC 7763); on add only the id history, its lookup and its write together (A2), was resolved, and it was not dominant. The price band (A3), the self-trade compare (A4) and the event writes (A5) were not resolved on add or match. Level lookup had no arm of its own; its cost stays in the residual.",
+   "number": "8370",
+   "reason": "CPU model name, Intel Xeon Platinum 8370C (the forward job's runner)",
+   "kind": "name"
+  },
+  {
+   "context": "**Resolved: the id side.** On add and match, each of three diagnostic builds on how this repo's book finds an order by its id removed at least half of the gap to Liquibook in both timed jobs, the plan's rule for **dominant**: the id map replaced by a direct table indexed by id (A6, the lookup the Liquibook adapter uses), the id map and the order pool both started at 1,024 entries instead of 65,536 (A7, so not the id map alone), and the id-map slot prefetched eight operations ahead (A8). On match, dropping the id-map lookup from the duplicate check (A1) was dominant too; on add it was not resolved. **Not resolved: most of the add gap, by the five hooked checks.** With A1 to A5 summed, the residual on add was 68.9 and 72.9 ns of a gap of 88.835 and 73.574 ns (the forward job on a Xeon 8370C, the reverse job on an EPYC 7763); on add only the id history, its lookup and its write together (A2), was resolved, and it was not dominant. The price band (A3), the self-trade compare (A4) and the event writes (A5) were not resolved on add or match. Level lookup had no arm of its own; its cost stays in the residual.",
+   "number": "7763",
+   "reason": "CPU model name, AMD EPYC 7763 (the reverse job's runner)",
+   "kind": "name"
+  },
+  {
+   "context": "| Arm | What the build changes | add: D, ns, Xeon 8370C / EPYC 7763 | add: share of G, Xeon 8370C / EPYC 7763 | add | match: D, ns, Xeon 8370C / EPYC 7763 | match: share of G, Xeon 8370C / EPYC 7763 | match |",
+   "number": "8370",
+   "reason": "CPU model name, Intel Xeon Platinum 8370C (the forward job's runner)",
+   "kind": "name"
+  },
+  {
+   "context": "| Arm | What the build changes | add: D, ns, Xeon 8370C / EPYC 7763 | add: share of G, Xeon 8370C / EPYC 7763 | add | match: D, ns, Xeon 8370C / EPYC 7763 | match: share of G, Xeon 8370C / EPYC 7763 | match |",
+   "number": "7763",
+   "reason": "CPU model name, AMD EPYC 7763 (the reverse job's runner)",
+   "kind": "name"
+  },
+  {
+   "context": "- **How to read it**: D is the arm's time per op below the base build's (the mean of the job's two base processes), G the base's time per op above Liquibook's, both within one job; each cell and each pair is forward (Xeon 8370C) / reverse (EPYC 7763). The floor is the larger difference between a job's two base processes over both jobs: 4.59 ns on add and 5.17 ns on match. An arm is resolved when its D is above the floor in both jobs with the same sign; the two jobs differ in order and in CPU model, so that rule spans two orders and two CPU models at once. D, shares and the interaction are rounded down, toward explaining less; residuals and floors up. On match, G was 89.458 and 84.420 ns, and A1 to A5 summed were larger than it: the residual was below zero by 4.5 and 33.7 ns. The interaction (A1 to A5 removed together, less the sum of each alone) on add was 3.2 and 20.5 ns.",
+   "number": "8370",
+   "reason": "CPU model name, Intel Xeon Platinum 8370C (the forward job's runner)",
+   "kind": "name"
+  },
+  {
+   "context": "- **How to read it**: D is the arm's time per op below the base build's (the mean of the job's two base processes), G the base's time per op above Liquibook's, both within one job; each cell and each pair is forward (Xeon 8370C) / reverse (EPYC 7763). The floor is the larger difference between a job's two base processes over both jobs: 4.59 ns on add and 5.17 ns on match. An arm is resolved when its D is above the floor in both jobs with the same sign; the two jobs differ in order and in CPU model, so that rule spans two orders and two CPU models at once. D, shares and the interaction are rounded down, toward explaining less; residuals and floors up. On match, G was 89.458 and 84.420 ns, and A1 to A5 summed were larger than it: the residual was below zero by 4.5 and 33.7 ns. The interaction (A1 to A5 removed together, less the sum of each alone) on add was 3.2 and 20.5 ns.",
+   "number": "7763",
+   "reason": "CPU model name, AMD EPYC 7763 (the reverse job's runner)",
+   "kind": "name"
   }
  ],
  "computed": [
