@@ -299,6 +299,7 @@ def test_a_missing_ceiling_or_an_unknown_kind_fails(tmp_path):
 def test_the_repo_ceiling_is_the_repo_unsourced_count():
     m = json.loads((REPO / "readme-numbers.json").read_text())
     assert m["unsourced_literal_ceiling"] == unsourced(m)
+    assert all(e.get("kind") in readme_check.LITERAL_KINDS for e in m["literal"])
 
 
 # -- machines and the review table -------------------------------------------------
