@@ -266,20 +266,39 @@ def load(path: Path):
 def resolve(d, path: str) -> list[tuple[str, object]]:
     """(concrete path, value) pairs at `path`. A `*` part stands for every item of a
     list (or every value of an object, by key), so "rows.*.errors" is one pair per row;
-    other parts are walked as `lookup` walks them (negative list indexes allowed)."""
+    `*[field=value]` keeps only the items whose `field` prints as `value`
+    ("blocks.*[arm=v2].kills" is the kills of the v2 blocks). Other parts are walked
+    as `lookup` walks them (negative list indexes allowed)."""
     segments = path.split("*")
     pairs: list[tuple[str, object]] = [("", d)]
     for k, seg in enumerate(segments):
-        seg = seg.strip(".")
         if k > 0:
+            keep = None
+            if seg.startswith("["):
+                cond, seg = seg[1:].split("]", 1)
+                field, want = cond.split("=", 1)
+                keep = (field, want)
             expanded = []
             for p, v in pairs:
                 items = enumerate(v) if isinstance(v, list) else v.items()
-                expanded += [(f"{p}.{key}" if p else str(key), x) for key, x in items]
+                for key, x in items:
+                    if keep and not _prints_as(x, *keep):
+                        continue
+                    expanded.append((f"{p}.{key}" if p else str(key), x))
             pairs = expanded
+        seg = seg.strip(".")
         if seg:
             pairs = [(f"{p}.{seg}" if p else seg, lookup(v, seg)) for p, v in pairs]
     return pairs
+
+
+def _prints_as(item, field: str, want: str) -> bool:
+    try:
+        v = lookup(item, field)
+    except (KeyError, IndexError, TypeError):
+        return False
+    shown = str(v).lower() if isinstance(v, bool) else str(v)
+    return shown == want
 
 
 COMPARE = {
@@ -296,6 +315,13 @@ ARITHMETIC = ("add", "sub", "mul", "div")
 
 class Items(list):
     """The (file, concrete path, value) items a `*` path (or a list) gives an aggregate."""
+
+
+def _has(item, field: str) -> bool:
+    try:
+        return lookup(item, field) is not None
+    except (KeyError, IndexError, TypeError):
+        return False
 
 
 def _keep(item, where: list) -> bool:
@@ -318,7 +344,8 @@ def evaluate(node: dict, repo: Path, cache: dict | None = None) -> tuple[object,
     - {"op": count|sum|min|max|median, "args": [...], "where": [[field, cmp, value]],
       "field": f}: over the items of every arg (lists are flattened one level), keep
       those whose `where` fields compare true (a missing field drops the item), take
-      `field` of each, then count them or aggregate the values;
+      `field` of each (a list of fields: their sum; an item missing one is dropped),
+      then count them or aggregate the values;
     - {"op": add|sub|mul|div, "args": [...]}: arithmetic on scalar args, left to right.
     """
     cache = {} if cache is None else cache
@@ -349,12 +376,15 @@ def evaluate(node: dict, repo: Path, cache: dict | None = None) -> tuple[object,
         for v in vals:
             items += v if isinstance(v, Items) else [(None, None, v)]
         kept = [it for it in items if _keep(it[2], node.get("where", []))]
-        if node.get("field"):
-            kept = [
-                (f, f"{p}.{node['field']}" if f else None, lookup(v, node["field"]))
-                for f, p, v in kept
-            ]
-        reads = [(f, p) for f, p, _ in kept if f is not None] + scalar_reads
+        field = node.get("field")
+        if field:
+            names = field if isinstance(field, list) else [field]
+            kept = [(f, p, v) for f, p, v in kept if all(_has(v, n) for n in names)]
+            reads = [(f, f"{p}.{n}") for f, p, _ in kept if f is not None for n in names]
+            kept = [(f, p, sum(lookup(v, n) for n in names)) for f, p, v in kept]
+        else:
+            reads = [(f, p) for f, p, _ in kept if f is not None]
+        reads += scalar_reads
         xs = [v for _, _, v in kept]
         if op == "count":
             return len(xs), reads
@@ -595,7 +625,7 @@ def all_cpus(x) -> set[str]:
     return set()
 
 
-def cpu_models_at(d: dict, path: str) -> set[str]:
+def cpu_models_at(d: dict | list, path: str) -> set[str]:
     """The CPU model(s) behind the number at `path`: the nearest CPU recorded on the
     path, from the number outwards; else, for a summary naming its run ("run": id),
     the CPUs of that run; else every CPU in the file (a file holding results from
@@ -610,7 +640,7 @@ def cpu_models_at(d: dict, path: str) -> set[str]:
         else:
             break
         nodes.append(node)
-    runs = d.get("runs")
+    runs = d.get("runs") if isinstance(d, dict) else None  # a .jsonl file is a list
     for n in reversed(nodes):
         m = own_cpu(n)
         if m:

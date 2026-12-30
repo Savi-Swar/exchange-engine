@@ -110,6 +110,42 @@ def test_reads_name_only_the_kept_items(tmp_path):
     assert evaluate(node, tmp_path)[1] == [("r.json", "rows.1.p99")]
 
 
+def test_a_filtered_star_keeps_the_items_whose_field_prints_as_the_value(tmp_path):
+    blocks = {
+        "blocks": [
+            {"arm": "v1", "kills": [{"ms": 120}, {"ms": 40}]},
+            {"arm": "v2", "kills": [{"ms": 101}, {"ms": 99}, {"ms": 300}]},
+            {"arm": "v2", "kills": [{"ms": 50}], "held": True},
+            {"kills": [{"ms": 500}]},
+        ]
+    }
+    v2 = {"file": "r.json", "path": "blocks.*[arm=v2].kills.*"}
+    assert ev({"op": "count", "args": [v2]}, tmp_path, blocks) == 4
+    slow = {"op": "count", "args": [v2], "where": [["ms", ">=", 100]]}
+    assert ev(slow, tmp_path, blocks) == 2
+    (tmp_path / "r.json").write_text(json.dumps(blocks))
+    assert [p for _, p in evaluate(slow, tmp_path)[1]] == ["blocks.1.kills.0", "blocks.1.kills.2"]
+    held = {"file": "r.json", "path": "blocks.*[held=true].kills.*.ms"}
+    assert ev({"op": "max", "args": [held]}, tmp_path, blocks) == 50
+    none = {"file": "r.json", "path": "blocks.*[arm=v3].kills.*"}
+    assert ev({"op": "count", "args": [none]}, tmp_path, blocks) == 0
+
+
+def test_a_field_list_adds_the_fields_of_each_item(tmp_path):
+    rounds = {
+        "rounds": [
+            {"server": 24.4, "loadgen": 14.5},
+            {"server": 20.0, "loadgen": 30.0},
+            {"server": 1.0},
+        ]
+    }
+    both = {"op": "min", "args": [{"file": "r.json", "path": "rounds"}]}
+    both["field"] = ["server", "loadgen"]
+    assert ev(both, tmp_path, rounds) == pytest.approx(38.9)  # the round missing one is dropped
+    (tmp_path / "r.json").write_text(json.dumps(rounds))
+    assert len(evaluate(both, tmp_path)[1]) == 4  # both fields of the two kept rounds
+
+
 # -- computed entries ----------------------------------------------------------
 ENGINE_RUNS = {
     "op": "count",
