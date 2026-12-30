@@ -15,6 +15,10 @@
 #       first arm) and an A/A of the default (4 pairs); memory per resting order
 #       (scripts/mem_per_order.py, once per arm); one ten-shard cell at 1M/s for 10 s, ABBA,
 #       with --book-stats
+#   offload -L -t 60 Savi-Swar/exchange-engine <SHA> 'bash scripts/idmap_ab_job.sh --stage server --only e2e'
+#       the binary order-entry A/B alone, 12 pairs, and its A/A, 6 pairs, on new seeds
+#       (20261232, 20261233): the second e2e run, made because the first run's p99 pointed
+#       against the change
 #
 # Liquibook and the BX day are fetched and checked exactly as scripts/book_h2h_job.sh does;
 # only Liquibook's headers are compiled, into the harness. The BX day is read only by
@@ -39,13 +43,16 @@ H2H_ORDER=(main change liquibook liquibook change main change main main change)
 REPLAY_ORDER=(main change change main change main main change)
 
 stage=""
+only=""
 while (($#)); do
   case $1 in
     --stage) stage=$2; shift 2 ;;
+    --only) only=$2; shift 2 ;;
     *) echo "idmap_ab_job: unknown argument $1"; exit 2 ;;
   esac
 done
 case $stage in inproc | server) ;; *) echo "idmap_ab_job: --stage inproc|server"; exit 2 ;; esac
+case $stage/$only in */ | server/e2e) ;; *) echo "idmap_ab_job: --only e2e goes with --stage server"; exit 2 ;; esac
 
 work=$(mktemp -d "${RUNNER_TEMP:-/tmp}/idmap_ab.XXXXXX") || exit 1
 case $work/ in "$(cd "$OUT" && pwd)"/*) echo "work dir inside OUT"; exit 1 ;; esac
@@ -53,7 +60,7 @@ case $work/ in "$(cd "$OUT" && pwd)"/*) echo "work dir inside OUT"; exit 1 ;; es
 # cleanup deletes the work dir (Liquibook, the BX day, flows, logs) and main's worktree.
 trap 'git worktree remove --force "$work/main" 2>/dev/null; rm -rf "$work"' EXIT
 
-result() { echo "RESULT idmap_ab_job stage=$stage $*"; }
+result() { echo "RESULT idmap_ab_job stage=$stage${only:+ only=$only} $*"; }
 cpu_model=$(lscpu | awk -F: '/Model name/{gsub(/^ +/, "", $2); print $2; exit}')
 echo "cpu: $cpu_model, nproc $(nproc)"
 grep -m1 PRETTY_NAME /etc/os-release
@@ -217,11 +224,17 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DEXCHANGE_BUILD_GRPC=ON
 cmake --build build -j "$(nproc)" --target exchange_server loadgen replay >"$work/build.log" 2>&1 ||
   { grep -E 'error|note:' "$work/build.log" | head -30; result "ok=0 why=build"; exit 1; }
 echo "build ok at $(git rev-parse HEAD)"
-flows
-(cd tools && uv run gen-flow "$work/flow_8sym.bin" -n 1000000 -k 8 -s 1 &&
-  uv run gen-flow "$work/flow_10m.bin" -n 10000000 -k 8 -s 1) >"$work/flow2.log" 2>&1 ||
-  { cat "$work/flow2.log"; result "ok=0 why=gen_flow"; exit 1; }
-echo "flow flow_8sym: $(sha256sum "$work/flow_8sym.bin" | cut -c1-64); flow_10m: $(stat -c %s "$work/flow_10m.bin") bytes"
+if [[ -z $only ]]; then
+  flows
+  (cd tools && uv run gen-flow "$work/flow_8sym.bin" -n 1000000 -k 8 -s 1 &&
+    uv run gen-flow "$work/flow_10m.bin" -n 10000000 -k 8 -s 1) >"$work/flow2.log" 2>&1 ||
+    { cat "$work/flow2.log"; result "ok=0 why=gen_flow"; exit 1; }
+  echo "flow flow_8sym: $(sha256sum "$work/flow_8sym.bin" | cut -c1-64); flow_10m: $(stat -c %s "$work/flow_10m.bin") bytes"
+else
+  (cd tools && uv run gen-flow "$work/flow_8sym.bin" -n 1000000 -k 8 -s 1) >"$work/flow2.log" 2>&1 ||
+    { cat "$work/flow2.log"; result "ok=0 why=gen_flow"; exit 1; }
+  echo "flow flow_8sym: $(sha256sum "$work/flow_8sym.bin" | cut -c1-64)"
+fi
 
 OLD="--initial-orders 65536"
 BIN='--binary-port {BPORT}'
@@ -234,6 +247,14 @@ e2e() { # e2e NAME REPEAT SEED BASE_EXTRA CHANGE_EXTRA
     --out "$7" | tee "${7%.json}.stdout" | grep -c ROUND_JSON | sed "s/^/rounds=/"' _ "$work/flow_8sym.bin" "$rep" "$seed" \
     "$BIN $base" "$BIN $change" "$LG" "$OUT/$name.json"
 }
+if [[ $only == e2e ]]; then
+  e2e e2e-ab 12 20261232 "$OLD" ""
+  e2e e2e-aa 6 20261233 "" ""
+  /bin/ls "$OUT" | wc -l
+  result "ok=$((bad == 0 ? 1 : 0)) bad=$bad"
+  ((bad == 0)) || exit 1
+  exit 0
+fi
 e2e e2e-ab 6 20261230 "$OLD" ""
 e2e e2e-aa 4 20261231 "" ""
 

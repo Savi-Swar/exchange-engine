@@ -2,7 +2,7 @@
 """Aggregates of the id-map A/B (scripts/idmap_ab_job.sh): main against the change that
 starts every book's id map at 1,024 orders (BookConfig::initial_ids, 2026-12-30).
 
-  idmap_ab_report.py build OUT.json COMMIT [--inproc DIR] [--server DIR]
+  idmap_ab_report.py build OUT.json COMMIT [--inproc DIR] [--server DIR] [--e2e DIR]
   idmap_ab_report.py check OUT.json        recompute from the same directories, compare
 
 Each DIR is one offload job's folder (offload.log plus the job's JSON files).
@@ -325,26 +325,14 @@ def rows(doc: dict | None) -> list[dict]:
 
 
 def server_parity(D: dict) -> dict:
-    rs = rows(D["files"].get("e2e-ab")) + rows(D["files"].get("e2e-aa"))
-    reproduced = all(r.get("log_reproduced") is True for r in rs) and bool(rs)
-    by_input: dict[str, set] = {}
-    for r in rs:
-        h = r.get("log_sha256") or {}
-        by_input.setdefault(h.get("input"), set()).add(h.get("events"))
-    cross = all(k is not None and len(v) == 1 for k, v in by_input.items()) and bool(by_input)
+    out = e2e_parity(D)
     cells = [D["files"].get(f"cell-{i}-{a}") for i, a in enumerate(CELL_ORDER)]
     cell_ok = all(
         c and c["rounds"] and c["rounds"][0].get("replay", {}).get("identical") is True
         for c in cells
     )
-    return {
-        "e2e_runs": len(rs),
-        "e2e_logs_reproduced": reproduced,
-        "distinct_inputs": len(by_input),
-        "equal_inputs_equal_events": cross,
-        "cells_replay_identical": cell_ok,
-        "ok": reproduced and cross and cell_ok,
-    }
+    ok = out.pop("ok")
+    return {**out, "cells_replay_identical": cell_ok, "ok": ok and cell_ok}
 
 
 def e2e_entry(doc: dict | None, key: str) -> dict:
@@ -377,15 +365,80 @@ def e2e_entry(doc: dict | None, key: str) -> dict:
     }
 
 
-def server_figures(D: dict) -> dict:
+E2E_KEYS = ("p50_ns", "p99_ns", "p999_ns", "max_ns")
+RULE = (
+    "against the change (reproduced) when the A/B median ratio is above the A/A median "
+    "ratio and each A/B order group is above the A/A order group of the same first arm; "
+    "otherwise not reproduced. Fixed before the second run was dispatched."
+)
+
+
+def against(ab: dict, aa: dict) -> bool | None:
+    """The decision rule: the change's A/B ratio above its own A/A floor, overall and in
+    both order groups (the floor = the A/A median ratio and its order groups)."""
+    vals = [ab.get("ratio"), aa.get("ratio")]
+    for g in ("base", "change"):
+        vals += [ab.get("groups", {}).get(g), aa.get("groups", {}).get(g)]
+    if any(v is None for v in vals):
+        return None
+    return ab["ratio"] > aa["ratio"] and all(
+        ab["groups"][g] > aa["groups"][g] for g in ("base", "change")
+    )
+
+
+def e2e_parity(D: dict) -> dict:
+    rs = rows(D["files"].get("e2e-ab")) + rows(D["files"].get("e2e-aa"))
+    reproduced = all(r.get("log_reproduced") is True for r in rs) and bool(rs)
+    by_input: dict[str, set] = {}
+    for r in rs:
+        h = r.get("log_sha256") or {}
+        by_input.setdefault(h.get("input"), set()).add(h.get("events"))
+    cross = all(k is not None and len(v) == 1 for k, v in by_input.items()) and bool(by_input)
+    return {
+        "e2e_runs": len(rs),
+        "e2e_logs_reproduced": reproduced,
+        "distinct_inputs": len(by_input),
+        "equal_inputs_equal_events": cross,
+        "ok": reproduced and cross,
+    }
+
+
+def e2e_figures(D: dict) -> dict:
     F = D["files"]
-    out = {"e2e": {}, "e2e_aa": {}}
-    for key in ("p50_ns", "p99_ns", "p999_ns", "max_ns"):
+    out = {"e2e": {}, "e2e_aa": {}, "against_change": {}}
+    for key in E2E_KEYS:
         out["e2e"][key] = e2e_entry(F.get("e2e-ab"), key)
         out["e2e_aa"][key] = e2e_entry(F.get("e2e-aa"), key)
+        out["against_change"][key] = against(out["e2e"][key], out["e2e_aa"][key])
     out["e2e_errors"] = sum(
         r["loadgen"].get("errors", 0) for r in rows(F.get("e2e-ab")) + rows(F.get("e2e-aa"))
     )
+    return out
+
+
+def pooled(*Ds: dict) -> dict:
+    """Both runs' pairs together (pair ids offset per run). Secondary to each run's own
+    figures: the second run exists because the first run's p99 pointed against the change."""
+    docs = {"e2e-ab": [], "e2e-aa": []}
+    for n, D in enumerate(Ds):
+        for k in docs:
+            for r in rows(D["files"].get(k)):
+                docs[k].append({**r, "pair": n * 1000 + r["pair"]})
+    out = {"e2e": {}, "e2e_aa": {}, "against_change": {}}
+    for key in E2E_KEYS:
+        out["e2e"][key] = e2e_entry({"rows": docs["e2e-ab"]}, key)
+        out["e2e_aa"][key] = e2e_entry({"rows": docs["e2e-aa"]}, key)
+        out["against_change"][key] = against(out["e2e"][key], out["e2e_aa"][key])
+    for v in out["e2e"].values():
+        v.pop("pairs")
+    for v in out["e2e_aa"].values():
+        v.pop("pairs")
+    return out
+
+
+def server_figures(D: dict) -> dict:
+    F = D["files"]
+    out = e2e_figures(D)
     mem = {}
     for i, arm in enumerate(MEM_ARMS):
         m = F.get(f"mem-{i}-{arm}") or {}
@@ -428,7 +481,7 @@ def server_figures(D: dict) -> dict:
 # ---------------------------------------------------------------- build / check
 
 
-def build(commit: str, inproc: Path | None, server: Path | None) -> dict:
+def build(commit: str, inproc: Path | None, server: Path | None, e2e: Path | None = None) -> dict:
     doc = {
         "_source": "scripts/idmap_ab_report.py",
         "commit": commit,
@@ -449,6 +502,16 @@ def build(commit: str, inproc: Path | None, server: Path | None) -> dict:
         if par["ok"]:
             st["figures"] = server_figures(D)
         doc["server"] = st
+    if e2e:
+        E = load(e2e)
+        par = e2e_parity(E)
+        job = job_facts(E, "server only=e2e", commit)
+        st = {"dir": e2e.name, "job": job, "parity": par, "rule": RULE}
+        if par["ok"]:
+            st["figures"] = e2e_figures(E)
+            if server and doc["server"]["parity"]["ok"]:
+                st["pooled_with_server"] = pooled(load(server), E)
+        doc["e2e_second"] = st
     return doc
 
 
@@ -460,19 +523,22 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("commit")
     b.add_argument("--inproc", type=Path)
     b.add_argument("--server", type=Path)
+    b.add_argument("--e2e", type=Path)
     c = sub.add_parser("check")
     c.add_argument("out", type=Path)
     c.add_argument("--inproc", type=Path)
     c.add_argument("--server", type=Path)
+    c.add_argument("--e2e", type=Path)
     a = ap.parse_args(argv)
+    stages = ("inproc", "server", "e2e_second")
     if a.cmd == "build":
-        doc = build(a.commit, a.inproc, a.server)
+        doc = build(a.commit, a.inproc, a.server, a.e2e)
         a.out.write_text(json.dumps(doc, indent=1) + "\n")
-        print(json.dumps({k: doc[k]["parity"]["ok"] for k in ("inproc", "server") if k in doc}))
+        print(json.dumps({k: doc[k]["parity"]["ok"] for k in stages if k in doc}))
         return 0
     doc = json.loads(a.out.read_text())
-    again = build(doc["commit"], a.inproc, a.server)
-    for k in ("inproc", "server"):
+    again = build(doc["commit"], a.inproc, a.server, a.e2e)
+    for k in stages:
         if k in again:
             again[k]["dir"] = doc.get(k, {}).get("dir")
     same = json.dumps(again, sort_keys=True) == json.dumps(doc, sort_keys=True)

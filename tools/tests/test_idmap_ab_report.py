@@ -194,23 +194,39 @@ def e2e_row(arm, pair, first, p99, inp="i1", ev="e1"):
     }
 
 
+def write_e2e(d: Path, ab_change=(110_000, 120_000), aa_change=101_000, pairs=6, aa_pairs=4):
+    ab = []
+    for p in range(pairs):
+        first = ("base", "change")[p % 2]
+        ab += [
+            e2e_row("base", p, first, 100_000),
+            e2e_row("change", p, first, ab_change[0] if first == "base" else ab_change[1]),
+        ]
+    write(d, "e2e-ab", {"rows": ab})
+    aa = []
+    for p in range(aa_pairs):
+        first = ("base", "change")[p % 2]
+        aa += [e2e_row("base", p, first, 100_000), e2e_row("change", p, first, aa_change)]
+    write(d, "e2e-aa", {"rows": aa})
+
+
+def e2e_dir(tmp: Path, **kw) -> Path:
+    d = tmp / "e2e"
+    d.mkdir()
+    (d / "offload.log").write_text(
+        f"offload {COMMIT}\nRESULT idmap_ab_job stage=server only=e2e ok=1 bad=0\n--- rc=0 x\n"
+    )
+    write_e2e(d, pairs=12, aa_pairs=6, **kw)
+    return d
+
+
 def server_dir(tmp: Path, mutate=None) -> Path:
     d = tmp / "server"
     d.mkdir()
     (d / "offload.log").write_text(
         f"offload {COMMIT}\nRESULT idmap_ab_job stage=server ok=1 bad=0\n--- rc=0 x\n"
     )
-    ab = []
-    for p, first in enumerate(["base", "change", "change", "base", "base", "change"]):
-        ab += [
-            e2e_row("base", p, first, 100_000),
-            e2e_row("change", p, first, 110_000 if first == "base" else 120_000),
-        ]
-    write(d, "e2e-ab", {"rows": ab})
-    aa = []
-    for p, first in enumerate(["base", "change", "base", "change"]):
-        aa += [e2e_row("base", p, first, 100_000), e2e_row("change", p, first, 101_000)]
-    write(d, "e2e-aa", {"rows": aa})
+    write_e2e(d)
     for i, arm in enumerate(rep.MEM_ARMS):
         write(
             d,
@@ -345,3 +361,46 @@ def test_soundness_lists_each_scored_run_condition(tmp_path, edit, line):
 
     st = rep.build(COMMIT, inproc_dir(tmp_path, m), None)["inproc"]
     assert line in st["soundness"] and "figures" in st
+
+
+def test_second_e2e_run_decides_each_quantile_by_its_own_aa(tmp_path):
+    s, e = server_dir(tmp_path), e2e_dir(tmp_path)
+    doc = rep.build(COMMIT, None, s, e)
+    assert doc["server"]["figures"]["against_change"]["p99_ns"] is True
+    st = doc["e2e_second"]
+    assert st["job"]["result_ok"] is True and st["parity"]["ok"] is True
+    assert st["figures"]["e2e"]["p99_ns"]["ratio"] == pytest.approx(1.15)
+    assert st["figures"]["against_change"] == {k: True for k in rep.E2E_KEYS}
+    pool = st["pooled_with_server"]
+    assert pool["e2e"]["p99_ns"]["ratio"] == pytest.approx(1.15)
+    assert "pairs" not in pool["e2e"]["p99_ns"]
+
+
+@pytest.mark.parametrize(
+    "kw,why",
+    [
+        ({"ab_change": (100_500, 120_000)}, "base-first group under the A/A"),
+        ({"ab_change": (110_000, 100_500)}, "change-first group under the A/A"),
+        ({"aa_change": 130_000}, "A/A floor above the A/B"),
+    ],
+)
+def test_not_reproduced_when_any_part_is_inside_the_floor(tmp_path, kw, why):
+    st = rep.build(COMMIT, None, None, e2e_dir(tmp_path, **kw))["e2e_second"]
+    assert st["figures"]["against_change"]["p99_ns"] is False, why
+
+
+def test_a_server_job_log_does_not_pass_as_the_e2e_run(tmp_path):
+    d = server_dir(tmp_path)
+    st = rep.build(COMMIT, None, None, d)["e2e_second"]
+    assert st["job"]["result_ok"] is False
+
+
+def test_check_covers_the_second_run(tmp_path):
+    s, e = server_dir(tmp_path), e2e_dir(tmp_path)
+    out = tmp_path / "out.json"
+    assert rep.main(["build", str(out), COMMIT, "--server", str(s), "--e2e", str(e)]) == 0
+    assert rep.main(["check", str(out), "--server", str(s), "--e2e", str(e)]) == 0
+    doc = json.loads(out.read_text())
+    doc["e2e_second"]["figures"]["against_change"]["p99_ns"] = False
+    out.write_text(json.dumps(doc))
+    assert rep.main(["check", str(out), "--server", str(s), "--e2e", str(e)]) == 1
