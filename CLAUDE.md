@@ -425,7 +425,10 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
   before (ten_shards_cell.py/ten-shards.yml `--server-arg`/`server_args`, mem_per_order.py `--server-arg`,
   e2e_profile.py `--base-args`/`--change-args`); harnesses with no pass-through (e2e, m4_3shard, soak, compete-week,
   chaos, multihost) and the in-process tools (replay, book_h2h, handoff_bench) reproduce an older result at its own
-  commit. The A/B and its evidence: `scripts/idmap_ab_job.sh`, `scripts/idmap_ab_report.py build|check`.
+  commit. The A/B and its evidence: `scripts/idmap_ab_job.sh --stage inproc|server [--only e2e]`,
+  `scripts/idmap_ab_report.py build|check` (record `bench/results/idmap-ab-20261230.json`). A cost of the
+  default: mem_per_order's slope at defaults includes each map's doublings (128.6 against 75.0 B per resting
+  order at 24 books x ~39k; final RSS within 1%).
 
 - Order-id namespaces: SDK clients use `(account << 48) | n` with account in
   1..65279; the FIX gateway uses `(0xFF00 | gateway_id) << 48`; synthetic flow

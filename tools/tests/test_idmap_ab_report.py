@@ -404,3 +404,17 @@ def test_check_covers_the_second_run(tmp_path):
     doc["e2e_second"]["figures"]["against_change"]["p99_ns"] = False
     out.write_text(json.dumps(doc))
     assert rep.main(["check", str(out), "--server", str(s), "--e2e", str(e)]) == 1
+
+
+def test_the_second_run_names_its_own_commit(tmp_path):
+    e = e2e_dir(tmp_path)
+    (e / "offload.log").write_text(
+        "offload f00d\nRESULT idmap_ab_job stage=server only=e2e ok=1 bad=0\n--- rc=0 x\n"
+    )
+    out = tmp_path / "out.json"
+    assert rep.main(["build", str(out), COMMIT, "--e2e", str(e), "--e2e-commit", "f00d"]) == 0
+    doc = json.loads(out.read_text())
+    assert doc["e2e_second"]["job"]["names_commit"] is True
+    assert doc["e2e_second"]["commit"] == "f00d"
+    assert rep.main(["check", str(out), "--e2e", str(e)]) == 0
+    assert rep.build(COMMIT, None, None, e)["e2e_second"]["job"]["names_commit"] is False

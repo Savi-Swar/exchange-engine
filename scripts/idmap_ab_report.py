@@ -2,7 +2,8 @@
 """Aggregates of the id-map A/B (scripts/idmap_ab_job.sh): main against the change that
 starts every book's id map at 1,024 orders (BookConfig::initial_ids, 2026-12-30).
 
-  idmap_ab_report.py build OUT.json COMMIT [--inproc DIR] [--server DIR] [--e2e DIR]
+  idmap_ab_report.py build OUT.json COMMIT [--inproc DIR] [--server DIR]
+                    [--e2e DIR [--e2e-commit SHA]]
   idmap_ab_report.py check OUT.json        recompute from the same directories, compare
 
 Each DIR is one offload job's folder (offload.log plus the job's JSON files).
@@ -12,7 +13,10 @@ inproc, every h2h stream equal to Liquibook, main's and the change's fill hash, 
 hash and classes equal on every stream, and replay's event logs equal on every flow
 (the fixture's equal to its committed sha256); server, every run's shard log replayed
 to its events log, and runs whose input logs are equal having equal event logs. A stage
-whose parity fails reports `parity: false` and no timing figure.
+whose parity fails reports `parity: false` and no timing figure. --e2e is the second
+binary order-entry run (`idmap_ab_job.sh --stage server --only e2e`, made because the
+first run's p99 pointed against the change), decided per quantile by `against` (RULE),
+with both runs pooled as a secondary figure.
 
 Ratios are change over main for rates (above 1: the change is faster) and change over
 main for latencies (above 1: the change is slower). Each comes with its order groups
@@ -481,7 +485,13 @@ def server_figures(D: dict) -> dict:
 # ---------------------------------------------------------------- build / check
 
 
-def build(commit: str, inproc: Path | None, server: Path | None, e2e: Path | None = None) -> dict:
+def build(
+    commit: str,
+    inproc: Path | None,
+    server: Path | None,
+    e2e: Path | None = None,
+    e2e_commit: str | None = None,
+) -> dict:
     doc = {
         "_source": "scripts/idmap_ab_report.py",
         "commit": commit,
@@ -505,12 +515,14 @@ def build(commit: str, inproc: Path | None, server: Path | None, e2e: Path | Non
     if e2e:
         E = load(e2e)
         par = e2e_parity(E)
-        job = job_facts(E, "server only=e2e", commit)
+        job = job_facts(E, "server only=e2e", e2e_commit or commit)
         st = {"dir": e2e.name, "job": job, "parity": par, "rule": RULE}
         if par["ok"]:
             st["figures"] = e2e_figures(E)
             if server and doc["server"]["parity"]["ok"]:
                 st["pooled_with_server"] = pooled(load(server), E)
+        if e2e_commit:
+            st["commit"] = e2e_commit  # the job script's commit; the C++ is the same as COMMIT's
         doc["e2e_second"] = st
     return doc
 
@@ -524,6 +536,7 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--inproc", type=Path)
     b.add_argument("--server", type=Path)
     b.add_argument("--e2e", type=Path)
+    b.add_argument("--e2e-commit")
     c = sub.add_parser("check")
     c.add_argument("out", type=Path)
     c.add_argument("--inproc", type=Path)
@@ -532,12 +545,12 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     stages = ("inproc", "server", "e2e_second")
     if a.cmd == "build":
-        doc = build(a.commit, a.inproc, a.server, a.e2e)
+        doc = build(a.commit, a.inproc, a.server, a.e2e, a.e2e_commit)
         a.out.write_text(json.dumps(doc, indent=1) + "\n")
         print(json.dumps({k: doc[k]["parity"]["ok"] for k in stages if k in doc}))
         return 0
     doc = json.loads(a.out.read_text())
-    again = build(doc["commit"], a.inproc, a.server, a.e2e)
+    again = build(doc["commit"], a.inproc, a.server, a.e2e, doc.get("e2e_second", {}).get("commit"))
     for k in stages:
         if k in again:
             again[k]["dir"] = doc.get(k, {}).get("dir")
