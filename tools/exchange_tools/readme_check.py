@@ -964,6 +964,22 @@ def check_instruments(text: str, manifest: dict, repo: Path) -> list[str]:
                 f"{name}: a {kind} declaration must cite a LatencyHistogram percentile() call"
             )
     cache: dict = {}
+    for d in decls:  # exact values are rarely all bucket lower edges: a histogram mislabelled?
+        if d.get("instrument") != "exact":
+            continue
+        for g in d.get("files", []):
+            for path in sorted(repo.glob(g)):
+                f = str(path.relative_to(repo))
+                if f not in cache:
+                    cache[f] = load(path)
+                vals = [v for p, v in _ns_leaves(cache[f]) if instrument_of(decls, f, p) is d]
+                if len(vals) >= 20 and all(
+                    v == int(v) and v >= 0 and _is_edge(int(v)) for v in vals
+                ):
+                    errs.append(
+                        f"{f}: declared exact, but all {len(vals)} of its ns percentiles are "
+                        "histogram bucket lower edges"
+                    )
     checked: set[str] = set()
     for d in decls:
         if d.get("instrument") != "histogram" or d.get("derived"):

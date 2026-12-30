@@ -762,6 +762,16 @@ def test_a_file_declared_histogram_holds_only_bucket_lower_edges(tmp_path):
     assert p99_repo(tmp_path, ok, [decl("exact", text="nearest_rank(v, 9900)")], data=bad) == []
 
 
+def test_a_file_declared_exact_whose_values_are_all_bucket_edges_is_flagged(tmp_path):
+    ok = "## A\n\np99 0.328 ms\n"
+    edges = {"rows": [{"rtt": {"p99_ns": 327680}} for _ in range(20)]}
+    exact = decl("exact", text="nearest_rank(v, 9900)")
+    errs = p99_repo(tmp_path, ok, [exact], data=edges)
+    assert any("declared exact, but all 20" in e for e in errs), errs
+    edges["rows"][3]["rtt"]["p99_ns"] = 327681  # one value off the bucket grid
+    assert p99_repo(tmp_path, ok, [exact], data=edges) == []
+
+
 def test_a_list_of_cpu_models_counts_every_model_it_names(tmp_path):
     """A record keeping its CPUs only as a list (`cpu_models`: one per job) gives every
     listed model to the figures under it, so a paragraph citing it needs a label."""
