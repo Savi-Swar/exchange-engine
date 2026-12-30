@@ -8,7 +8,7 @@ from decimal import Decimal
 
 import pytest
 
-from exchange_tools.readme_check import NUM, prose, rounding_error, run
+from exchange_tools.readme_check import NUM, lookup, prose, rounding_error, run
 from exchange_tools.rounding import DIRECTIONS, fmt, is_exact, rounded
 from tests.test_readme_check import REPO, SITE, copy_repo_docs
 
@@ -66,7 +66,8 @@ def test_rounding_error_cases():
 
 
 def test_a_planted_favourable_rounding_fails(tmp_path):
-    """Mutant: one latency printed rounded down (in the engine's favour) must fail the check."""
+    """Mutant: one latency printed rounded down, to nearest, in the engine's favour (what the
+    README did before the rule) must fail the check."""
     readme, manifest, results = copy_repo_docs(tmp_path)
     m = json.loads(manifest.read_text())
     body = prose(readme.read_text())
@@ -74,21 +75,22 @@ def test_a_planted_favourable_rounding_fails(tmp_path):
         if e.get("favourable") != "low" or "," in e["number"] or "." not in e["number"]:
             continue
         ctx = re.sub(r"\s+", " ", e["context"])
-        if body.count(ctx) == 1 and [t.group(0) for t in NUM.finditer(ctx)].count(e["number"]) == 1:
+        if body.count(ctx) != 1 or [t.group(0) for t in NUM.finditer(ctx)].count(e["number"]) != 1:
+            continue
+        d = len(e["number"].split(".")[1])
+        value = lookup(json.loads((REPO / e["file"]).read_text()), e["path"]) * e.get("scale", 1.0)
+        planted = fmt(value, d, "high")
+        if planted == fmt(value, d, "none"):  # nearest would have printed the favourable figure
             break
     else:
-        pytest.fail("no single-use 'low' entry to plant on")
-    d = len(e["number"].split(".")[1])
-    planted = str(Decimal(e["number"]) - Decimal(1).scaleb(-d))  # the floor of the same value
+        pytest.fail("no single-use 'low' entry whose nearest rounding is the favourable one")
     new_ctx = e["context"].replace(e["number"], planted)
     readme.write_text(readme.read_text().replace(e["context"], new_ctx))
-    text = manifest.read_text()
     for x in m["measured"] + m["literal"]:
         if x["context"] == e["context"]:
             x["context"] = new_ctx
     e["number"] = planted
     manifest.write_text(json.dumps(m))
-    assert text != manifest.read_text()
     errs = run(readme, results, manifest, SITE)
     assert any(f"measured '{planted}'" in x and "rounds the engine's way" in x for x in errs), errs
 
