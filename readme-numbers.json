@@ -16284,6 +16284,356 @@
    "number": "0.78",
    "file": "bench/results/m4-3shard-grpc-submsec-20261229.json",
    "path": "scored.cb1sleep_over_cb1conn.engine.loadgen_cores.2"
+  },
+  {
+   "context": "the send queue's p99 2.34 and 2.25 ms against a band of 20 to 300 µs",
+   "number": "2.34",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.figures.inline_first.ring_send_send_queue_p99",
+   "scale": 0.000001
+  },
+  {
+   "context": "the send queue's p99 2.34 and 2.25 ms against a band of 20 to 300 µs",
+   "number": "2.25",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.figures.ring_first.ring_send_send_queue_p99",
+   "scale": 0.000001
+  },
+  {
+   "context": "loopback p99 2.47 and 2.69 ms against inline's 5.53 and 5.49 ms, same run",
+   "number": "2.47",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.figures.inline_first.ring_send_wire_p99",
+   "scale": 0.000001
+  },
+  {
+   "context": "loopback p99 2.47 and 2.69 ms against inline's 5.53 and 5.49 ms, same run",
+   "number": "2.69",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.figures.ring_first.ring_send_wire_p99",
+   "scale": 0.000001
+  },
+  {
+   "context": "loopback p99 2.47 and 2.69 ms against inline's 5.53 and 5.49 ms, same run",
+   "number": "5.53",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.figures.inline_first.inline_wire_p99",
+   "scale": 0.000001
+  },
+  {
+   "context": "loopback p99 2.47 and 2.69 ms against inline's 5.53 and 5.49 ms, same run",
+   "number": "5.49",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.figures.ring_first.inline_wire_p99",
+   "scale": 0.000001
+  },
+  {
+   "context": "p99 2.34 ms (inline first) and 2.25 ms (ring first)",
+   "number": "2.34",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.figures.inline_first.ring_send_send_queue_p99",
+   "scale": 0.000001
+  },
+  {
+   "context": "p99 2.34 ms (inline first) and 2.25 ms (ring first)",
+   "number": "2.25",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.figures.ring_first.ring_send_send_queue_p99",
+   "scale": 0.000001
+  },
+  {
+   "context": "scored under the frozen rules: 6 of the 7 claims held",
+   "number": "6",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.held_count"
+  },
+  {
+   "context": "p50 10.34 and 10.41 µs, p99 2.34 and 2.25 ms: over the 300 µs edge",
+   "number": "10.34",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.figures.inline_first.ring_send_send_queue_p50",
+   "scale": 0.001
+  },
+  {
+   "context": "p50 10.34 and 10.41 µs, p99 2.34 and 2.25 ms: over the 300 µs edge",
+   "number": "10.41",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.figures.ring_first.ring_send_send_queue_p50",
+   "scale": 0.001
+  },
+  {
+   "context": "p50 10.34 and 10.41 µs, p99 2.34 and 2.25 ms: over the 300 µs edge",
+   "number": "2.34",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.figures.inline_first.ring_send_send_queue_p99",
+   "scale": 0.000001
+  },
+  {
+   "context": "p50 10.34 and 10.41 µs, p99 2.34 and 2.25 ms: over the 300 µs edge",
+   "number": "2.25",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.figures.ring_first.ring_send_send_queue_p99",
+   "scale": 0.000001
+  },
+  {
+   "context": "send call had p50 7,885 and 7,905 ns",
+   "number": "7,885",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.figures.inline_first.ring_send_send_p50"
+  },
+  {
+   "context": "send call had p50 7,885 and 7,905 ns",
+   "number": "7,905",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.figures.ring_first.ring_send_send_p50"
+  },
+  {
+   "context": "at a fixed 8 µs a send the model gave a p99 of 398 µs",
+   "number": "8",
+   "file": "bench/results/itch-t2t-queue-model-20261229.json",
+   "path": "sources.0.variants.9.costs_ns.ring_send",
+   "scale": 0.001
+  },
+  {
+   "context": "at a fixed 8 µs a send the model gave a p99 of 398 µs",
+   "number": "398",
+   "file": "bench/results/itch-t2t-queue-model-20261229.json",
+   "path": "sources.0.variants.9.ring_wait.p99",
+   "scale": 0.001
+  },
+  {
+   "context": "parked 38,152 to 43,483 times a pass",
+   "number": "38,152",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.result.passes.18.send_parks"
+  },
+  {
+   "context": "parked 38,152 to 43,483 times a pass",
+   "number": "43,483",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.result.passes.5.send_parks"
+  },
+  {
+   "context": "(507,323 times over the 12 passes of the changed arm, with 507,379 wakes and 378 cancelled parks)",
+   "number": "507,323",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.threads.ring_send.send_parks"
+  },
+  {
+   "context": "(507,323 times over the 12 passes of the changed arm, with 507,379 wakes and 378 cancelled parks)",
+   "number": "12",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.threads.ring_send.passes"
+  },
+  {
+   "context": "(507,323 times over the 12 passes of the changed arm, with 507,379 wakes and 378 cancelled parks)",
+   "number": "507,379",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.threads.ring_send.send_wakes"
+  },
+  {
+   "context": "(507,323 times over the 12 passes of the changed arm, with 507,379 wakes and 378 cancelled parks)",
+   "number": "378",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.threads.ring_send.send_park_cancels"
+  },
+  {
+   "context": "against 211,221 orders a pass",
+   "number": "211,221",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.result.passes.4.orders"
+  },
+  {
+   "context": "p99 2.47 and 2.69 ms against inline's 5.53 and 5.49 ms in the same run",
+   "number": "2.47",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.figures.inline_first.ring_send_wire_p99",
+   "scale": 0.000001
+  },
+  {
+   "context": "p99 2.47 and 2.69 ms against inline's 5.53 and 5.49 ms in the same run",
+   "number": "2.69",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.figures.ring_first.ring_send_wire_p99",
+   "scale": 0.000001
+  },
+  {
+   "context": "p99 2.47 and 2.69 ms against inline's 5.53 and 5.49 ms in the same run",
+   "number": "5.53",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.figures.inline_first.inline_wire_p99",
+   "scale": 0.000001
+  },
+  {
+   "context": "p99 2.47 and 2.69 ms against inline's 5.53 and 5.49 ms in the same run",
+   "number": "5.49",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.figures.ring_first.inline_wire_p99",
+   "scale": 0.000001
+  },
+  {
+   "context": "The p50 moved the other way: 42.41 and 49.18 µs against inline's 31.20 and 31.26 µs",
+   "number": "42.41",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.result.pooled.inline_first.ring_send.wire.p50",
+   "scale": 0.001
+  },
+  {
+   "context": "The p50 moved the other way: 42.41 and 49.18 µs against inline's 31.20 and 31.26 µs",
+   "number": "49.18",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.result.pooled.ring_first.ring_send.wire.p50",
+   "scale": 0.001
+  },
+  {
+   "context": "The p50 moved the other way: 42.41 and 49.18 µs against inline's 31.20 and 31.26 µs",
+   "number": "31.20",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.figures.inline_first.wire_p50",
+   "scale": 0.001
+  },
+  {
+   "context": "The p50 moved the other way: 42.41 and 49.18 µs against inline's 31.20 and 31.26 µs",
+   "number": "31.26",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.figures.ring_first.wire_p50",
+   "scale": 0.001
+  },
+  {
+   "context": "its p99 is 5.33 and 5.39 µs, 10.43 and 10.35 times inline's, inside the band of 1 to 30",
+   "number": "5.33",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.figures.inline_first.ring_send_p99",
+   "scale": 0.001
+  },
+  {
+   "context": "its p99 is 5.33 and 5.39 µs, 10.43 and 10.35 times inline's, inside the band of 1 to 30",
+   "number": "5.39",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.figures.ring_first.ring_send_p99",
+   "scale": 0.001
+  },
+  {
+   "context": "its p99 is 5.33 and 5.39 µs, 10.43 and 10.35 times inline's, inside the band of 1 to 30",
+   "number": "10.43",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.figures.inline_first.ratio_p99"
+  },
+  {
+   "context": "its p99 is 5.33 and 5.39 µs, 10.43 and 10.35 times inline's, inside the band of 1 to 30",
+   "number": "10.35",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.figures.ring_first.ratio_p99"
+  },
+  {
+   "context": "inline's feed wait p99 is 5.50 and 5.46 ms, at least 0.6 of",
+   "number": "5.50",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.figures.inline_first.inline_feed_wait_p99",
+   "scale": 0.000001
+  },
+  {
+   "context": "inline's feed wait p99 is 5.50 and 5.46 ms, at least 0.6 of",
+   "number": "5.46",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.figures.ring_first.inline_feed_wait_p99",
+   "scale": 0.000001
+  },
+  {
+   "context": "handler p50 157 ns and p99 471 ns per message",
+   "number": "157",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.figures.inline_first.per_message_p50"
+  },
+  {
+   "context": "handler p50 157 ns and p99 471 ns per message",
+   "number": "471",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.figures.inline_first.per_message_p99"
+  },
+  {
+   "context": "inline start to encoded p50 231 ns, p99 511 and 521 ns",
+   "number": "231",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.figures.inline_first.inline_p50"
+  },
+  {
+   "context": "inline start to encoded p50 231 ns, p99 511 and 521 ns",
+   "number": "511",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.figures.inline_first.inline_p99"
+  },
+  {
+   "context": "inline start to encoded p50 231 ns, p99 511 and 521 ns",
+   "number": "521",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.figures.ring_first.inline_p99"
+  },
+  {
+   "context": "inline send call p50 8,265 and 8,286 ns; loopback p50 31,199 and 31,259 ns",
+   "number": "8,265",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.figures.inline_first.send_p50"
+  },
+  {
+   "context": "inline send call p50 8,265 and 8,286 ns; loopback p50 31,199 and 31,259 ns",
+   "number": "8,286",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.figures.ring_first.send_p50"
+  },
+  {
+   "context": "inline send call p50 8,265 and 8,286 ns; loopback p50 31,199 and 31,259 ns",
+   "number": "31,199",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.figures.inline_first.wire_p50"
+  },
+  {
+   "context": "inline send call p50 8,265 and 8,286 ns; loopback p50 31,199 and 31,259 ns",
+   "number": "31,259",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.figures.ring_first.wire_p50"
+  },
+  {
+   "context": "The A/A ratio was 0.963",
+   "number": "0.963",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.aa_ratio"
+  },
+  {
+   "context": "The warm-up lost 0 packets",
+   "number": "0",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.sender.warmup.packets_lost"
+  },
+  {
+   "context": "0 re-anchors in every pass with 0 ns shifted in total",
+   "number": "0",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.sender.aa_and_scored.reanchors"
+  },
+  {
+   "context": "0 re-anchors in every pass with 0 ns shifted in total",
+   "number": "0",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.sender.aa_and_scored.reanchor_ns"
+  },
+  {
+   "context": "6,755 packets went out late",
+   "number": "6,755",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.sender.aa_and_scored.late_under"
+  },
+  {
+   "context": "the 26 A/A and scored passes",
+   "number": "26",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.sender.aa_and_scored.passes"
+  },
+  {
+   "context": "at most 514 in a pass",
+   "number": "514",
+   "file": "bench/results/itch-t2t-bx-3-20261229.json",
+   "path": "attempts.0.scored.sender.aa_and_scored.late_packets_max_pass"
   }
  ],
  "literal": [
@@ -21824,6 +22174,201 @@
    "context": "All 13 runs were sound and the 12 kept runs were quiet",
    "number": "12",
    "reason": "the scored set: one kept run per cell (scored.scored_seq has 12 entries)"
+  },
+  {
+   "context": "prediction 3: a changed ring arm",
+   "number": "3",
+   "reason": "prediction number (bench/predictions/2026-12-29-itch-t2t-3.md is prediction 3; 2026-12-24-itch-t2t-2.md is prediction 2)"
+  },
+  {
+   "context": "GitHub-hosted VM (4 vCPUs), dated 2026-12-29",
+   "number": "4",
+   "reason": "vCPUs on the runner; the prediction requires exactly 4 (2 cores x 2 SMT threads)"
+  },
+  {
+   "context": "GitHub-hosted VM (4 vCPUs), dated 2026-12-29",
+   "number": "2026",
+   "reason": "date of the prediction and the result names"
+  },
+  {
+   "context": "**Primary not held: claim 5 missed**, over its edge",
+   "number": "5",
+   "reason": "claim number in bench/predictions/2026-12-29-itch-t2t-3.md"
+  },
+  {
+   "context": "the send queue's p99 2.34 and 2.25 ms against a band of 20 to 300 µs",
+   "number": "20",
+   "reason": "claim 5's lower edge, 20 us, frozen in bench/predictions/2026-12-29-itch-t2t-3.md"
+  },
+  {
+   "context": "the send queue's p99 2.34 and 2.25 ms against a band of 20 to 300 µs",
+   "number": "300",
+   "reason": "claim 5's upper edge, 300 us, set by the prediction's 2026-12-29 addendum before the pin"
+  },
+  {
+   "context": "Claim 6 held: the changed arm's loopback",
+   "number": "6",
+   "reason": "claim number in bench/predictions/2026-12-29-itch-t2t-3.md"
+  },
+  {
+   "context": "same run. Claim 3's band on the changed arm held",
+   "number": "3",
+   "reason": "claim number in bench/predictions/2026-12-29-itch-t2t-3.md"
+  },
+  {
+   "context": "Prediction 2's claim 3 stays missed (row above)",
+   "number": "2",
+   "reason": "prediction number (bench/predictions/2026-12-29-itch-t2t-3.md is prediction 3; 2026-12-24-itch-t2t-2.md is prediction 2)"
+  },
+  {
+   "context": "Prediction 2's claim 3 stays missed (row above)",
+   "number": "3",
+   "reason": "claim number in bench/predictions/2026-12-24-itch-t2t-2.md"
+  },
+  {
+   "context": "See [prediction 3]",
+   "number": "3",
+   "reason": "prediction number (bench/predictions/2026-12-29-itch-t2t-3.md is prediction 3; 2026-12-24-itch-t2t-2.md is prediction 2)"
+  },
+  {
+   "context": "send moved to a third thread (2026-12-29)",
+   "number": "2026",
+   "reason": "date of the prediction and the result names"
+  },
+  {
+   "context": "**Primary not held: claim 5 missed.** Claim 5 (the send queue's p99 between 20 µs and 300 µs) missed over its 300 µs edge",
+   "number": "5",
+   "reason": "claim number in bench/predictions/2026-12-29-itch-t2t-3.md"
+  },
+  {
+   "context": "**Primary not held: claim 5 missed.** Claim 5 (the send queue's p99 between 20 µs and 300 µs) missed over its 300 µs edge",
+   "number": "20",
+   "reason": "claim 5's lower edge, 20 us, frozen in bench/predictions/2026-12-29-itch-t2t-3.md"
+  },
+  {
+   "context": "**Primary not held: claim 5 missed.** Claim 5 (the send queue's p99 between 20 µs and 300 µs) missed over its 300 µs edge",
+   "number": "300",
+   "reason": "claim 5's upper edge, 300 us, set by the prediction's 2026-12-29 addendum before the pin"
+  },
+  {
+   "context": "(ring first). Claim 6 (the changed arm's",
+   "number": "6",
+   "reason": "claim number in bench/predictions/2026-12-29-itch-t2t-3.md"
+  },
+  {
+   "context": "Prediction 2's claim 3 stays **missed** as written",
+   "number": "2",
+   "reason": "prediction number (bench/predictions/2026-12-29-itch-t2t-3.md is prediction 3; 2026-12-24-itch-t2t-2.md is prediction 2)"
+  },
+  {
+   "context": "Prediction 2's claim 3 stays **missed** as written",
+   "number": "3",
+   "reason": "claim number in bench/predictions/2026-12-24-itch-t2t-2.md"
+  },
+  {
+   "context": "scored under the frozen rules: 6 of the 7 claims held",
+   "number": "7",
+   "reason": "claims in bench/predictions/2026-12-29-itch-t2t-3.md"
+  },
+  {
+   "context": "parks after 50 µs with nothing to send",
+   "number": "50",
+   "reason": "the send thread's park threshold (kSendParkUs), frozen in the prediction"
+  },
+  {
+   "context": "the passes are prediction 2's",
+   "number": "2",
+   "reason": "prediction number (bench/predictions/2026-12-29-itch-t2t-3.md is prediction 3; 2026-12-24-itch-t2t-2.md is prediction 2)"
+  },
+  {
+   "context": "**Claim 5, the send queue",
+   "number": "5,",
+   "reason": "claim number in bench/predictions/2026-12-29-itch-t2t-3.md"
+  },
+  {
+   "context": "p50 10.34 and 10.41 µs, p99 2.34 and 2.25 ms: over the 300 µs edge",
+   "number": "300",
+   "reason": "claim 5's upper edge, 300 us, set by the prediction's 2026-12-29 addendum before the pin"
+  },
+  {
+   "context": "narrowed from 5 ms to 300 µs before the pin",
+   "number": "5",
+   "reason": "claim 5's upper edge as first pushed (bench/predictions/2026-12-29-itch-t2t-3.md), before the addendum"
+  },
+  {
+   "context": "narrowed from 5 ms to 300 µs before the pin",
+   "number": "300",
+   "reason": "claim 5's upper edge, 300 us, set by the prediction's 2026-12-29 addendum before the pin"
+  },
+  {
+   "context": "**Parks and wakes, beside claim 5, not a claim**",
+   "number": "5,",
+   "reason": "claim number in bench/predictions/2026-12-29-itch-t2t-3.md"
+  },
+  {
+   "context": "**Claim 6, loopback",
+   "number": "6,",
+   "reason": "claim number in bench/predictions/2026-12-29-itch-t2t-3.md"
+  },
+  {
+   "context": "**Claim 3's band on the changed arm; holds largely by construction**",
+   "number": "3",
+   "reason": "claim number in bench/predictions/2026-12-29-itch-t2t-3.md"
+  },
+  {
+   "context": "its p99 is 5.33 and 5.39 µs, 10.43 and 10.35 times inline's, inside the band of 1 to 30",
+   "number": "1",
+   "reason": "claim 3's p99 ratio band, 1.0 to 30, frozen in the prediction (prediction 2's band)"
+  },
+  {
+   "context": "its p99 is 5.33 and 5.39 µs, 10.43 and 10.35 times inline's, inside the band of 1 to 30",
+   "number": "30",
+   "reason": "claim 3's p99 ratio band, 1.0 to 30, frozen in the prediction (prediction 2's band)"
+  },
+  {
+   "context": "This is not prediction 2's claim 3, which stays missed",
+   "number": "2",
+   "reason": "prediction number (bench/predictions/2026-12-29-itch-t2t-3.md is prediction 3; 2026-12-24-itch-t2t-2.md is prediction 2)"
+  },
+  {
+   "context": "This is not prediction 2's claim 3, which stays missed",
+   "number": "3,",
+   "reason": "claim number in bench/predictions/2026-12-24-itch-t2t-2.md"
+  },
+  {
+   "context": "**Claim 7, secondary**",
+   "number": "7,",
+   "reason": "claim number in bench/predictions/2026-12-29-itch-t2t-3.md"
+  },
+  {
+   "context": "inline's feed wait p99 is 5.50 and 5.46 ms, at least 0.6 of",
+   "number": "0.6",
+   "reason": "claim 7's share of inline's loopback p99, frozen in the prediction"
+  },
+  {
+   "context": "**The controls, claims 1, 2 and 4, held**",
+   "number": "1,",
+   "reason": "claim number in bench/predictions/2026-12-29-itch-t2t-3.md"
+  },
+  {
+   "context": "**The controls, claims 1, 2 and 4, held**",
+   "number": "2",
+   "reason": "claim number in bench/predictions/2026-12-29-itch-t2t-3.md"
+  },
+  {
+   "context": "**The controls, claims 1, 2 and 4, held**",
+   "number": "4,",
+   "reason": "claim number in bench/predictions/2026-12-29-itch-t2t-3.md"
+  },
+  {
+   "context": "at the scheduled rate (20 µs spacing, plus the short catch-up bursts of stalls up to 1 ms)",
+   "number": "20",
+   "reason": "the sender's packet spacing (gap_us 20 in the config)"
+  },
+  {
+   "context": "at the scheduled rate (20 µs spacing, plus the short catch-up bursts of stalls up to 1 ms)",
+   "number": "1",
+   "reason": "stalls up to 1 ms send their backlog; longer ones re-anchor (50 gaps of 20 us)"
   }
  ],
  "cross_machine": [
