@@ -24,11 +24,13 @@ from __future__ import annotations
 
 import json
 import re
+import statistics
 from functools import cache
 from pathlib import Path
 
 import pytest
 
+from exchange_tools.histogram_edges import edges
 from exchange_tools.readme_check import NUM, prose
 from exchange_tools.rounding import fmt
 
@@ -256,13 +258,48 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "6975",
-        "0.254 to 0.328 ms on four Xeon 6975P-C, 0.655 to 2.228 ms on an EPYC 9V45 and 0.754 to 1.016 ms on a Xeon Platinum 8370C; 0.174 to 0.302 of the previous",
+        "0.263 to 0.345 ms on four Xeon 6975P-C, 0.689 to 2.360 ms on an EPYC 9V45 and 0.787 to 1.049 ms on a Xeon Platinum 8370C; 0.185 to 0.313 of the previous",
         [("MODEL", "part of the CPU model name")],
     ),
     (
         "8370",
-        "0.254 to 0.328 ms on four Xeon 6975P-C, 0.655 to 2.228 ms on an EPYC 9V45 and 0.754 to 1.016 ms on a Xeon Platinum 8370C; 0.174 to 0.302 of the previous",
+        "0.263 to 0.345 ms on four Xeon 6975P-C, 0.689 to 2.360 ms on an EPYC 9V45 and 0.787 to 1.049 ms on a Xeon Platinum 8370C; 0.185 to 0.313 of the previous",
         [("MODEL", "part of the CPU model name")],
+    ),
+    (
+        "6975",
+        "The worst of the 24 pairs on the four Xeon 6975P-C runners was 4.2x (runner 0, run 49334040036, pair 6;",
+        [("MODEL", "part of the CPU model name")],
+    ),
+    (
+        "0,",
+        "The worst of the 24 pairs on the four Xeon 6975P-C runners was 4.2x (runner 0, run 49334040036, pair 6;",
+        [
+            (
+                "LABEL",
+                "the worst pair's place in the result file (runners.0, its run id, pair 6); the 4.2x beside it is computed over all 24 pairs",
+            )
+        ],
+    ),
+    (
+        "49334040036,",
+        "The worst of the 24 pairs on the four Xeon 6975P-C runners was 4.2x (runner 0, run 49334040036, pair 6;",
+        [
+            (
+                "LABEL",
+                "the worst pair's place in the result file (runners.0, its run id, pair 6); the 4.2x beside it is computed over all 24 pairs",
+            )
+        ],
+    ),
+    (
+        "6",
+        "The worst of the 24 pairs on the four Xeon 6975P-C runners was 4.2x (runner 0, run 49334040036, pair 6;",
+        [
+            (
+                "LABEL",
+                "the worst pair's place in the result file (runners.0, its run id, pair 6); the 4.2x beside it is computed over all 24 pairs",
+            )
+        ],
     ),
     (
         "6",
@@ -281,7 +318,7 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "2026",
-        "client measured 184.6 to 209.8 ms in the same run, which suggests most of the 125.9 ms recorded on 2026-12-04 was",
+        "client measured 184.5 to 209.7 ms in the same run (bucket lower edges, as for any comparator), which suggests most of the 130.1 ms (a bucket upper edge) recorded on 2026-12-04 was",
         [("DATE", "date of the earlier gRPC run (e2e-2026-12-04T025610+0000.json)")],
     ),
     (
@@ -351,7 +388,7 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "3",
-        "over the bound in 3 of 3 (1.71, 1.84 and 1.58 ms) and RTT p99 over, over and undecided (1.05, 1.05 and 0.99 ms; 983,040 ns straddles 1 ms)",
+        "over the bound in 3 of 3 (1.77, 1.91 and 1.64 ms) and RTT p99 over, over and undecided (1.12, 1.12 and 1.02 ms; the bucket from 983,040 ns straddles 1 ms) (see",
         [
             (
                 "TARGET",
@@ -361,7 +398,7 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "1",
-        "over the bound in 3 of 3 (1.71, 1.84 and 1.58 ms) and RTT p99 over, over and undecided (1.05, 1.05 and 0.99 ms; 983,040 ns straddles 1 ms)",
+        "over the bound in 3 of 3 (1.77, 1.91 and 1.64 ms) and RTT p99 over, over and undecided (1.12, 1.12 and 1.02 ms; the bucket from 983,040 ns straddles 1 ms) (see",
         [
             (
                 "TARGET",
@@ -381,7 +418,7 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "950,272",
-        "(under, undecided and over the 950,272 ns bound in its 3 runs; 983,040 ns straddles 1 ms)",
+        "(under, undecided and over the 950,272 ns bound in its 3 runs; the bucket from 983,040 ns straddles 1 ms)",
         [
             (
                 "TARGET",
@@ -391,12 +428,22 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "1",
-        "(under, undecided and over the 950,272 ns bound in its 3 runs; 983,040 ns straddles 1 ms)",
+        "(under, undecided and over the 950,272 ns bound in its 3 runs; the bucket from 983,040 ns straddles 1 ms)",
         [("TARGET", "the roadmap's 1 ms target; the reading rule says 983,040 ns straddles it")],
     ),
     (
+        "1",
+        "every kept RTT bucket ends under 1 ms",
+        [
+            (
+                "TARGET",
+                "the roadmap's 1 ms target; the highest kept RTT bucket's upper edge is 950,272 ns",
+            )
+        ],
+    ),
+    (
         "1,",
-        "engine run in block 1, response p99 2.23 ms and RTT p99 1.25 ms, both over the bound",
+        "engine run in block 1, response p99 2.36 ms and RTT p99 1.32 ms, both over the bound",
         [("LABEL", "block index in the harness's rotated ABBA order")],
     ),
     (
@@ -457,12 +504,12 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "3",
-        "RTT p99 44.05 to 46.14 ms in the 3 engine runs, 3.41 to 7.12 ms above the tunnel's p99",
+        "RTT p99 46.14 to 48.24 ms in the 3 engine runs, 8.67 to 10.00 ms above the tunnel's p99",
         [("expr", "len(remote(MH17, 'engine'))")],
     ),
     (
         "3",
-        "with the 3 echo runs, which give both ends, 41.95 to 52.43 ms and 3.28 to 12.64 ms",
+        "with the 3 echo runs, which give both ends, 44.05 to 54.53 ms and 6.63 to 16.97 ms",
         [("expr", "len(remote(MH17, 'echo'))")],
     ),
     (
@@ -478,6 +525,11 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     (
         "5",
         "the predicted at most 5 ms was not met in at least 3 of 6 runs",
+        [("TARGET", "claim 4's bound in bench/predictions/2026-12-17-multihost-cell.md")],
+    ),
+    (
+        "5",
+        "at upper edges every run is over 5 ms",
         [("TARGET", "claim 4's bound in bench/predictions/2026-12-17-multihost-cell.md")],
     ),
     (
@@ -731,7 +783,7 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "2",
-        "RTT p99 63.0 to 218.2 ms at that rate, against a predicted 2 ms",
+        "RTT p99 65.1 to 226.5 ms at that rate (bucket upper edges), against a predicted 2 ms",
         [("TARGET", "claim 3's bound in bench/predictions/2026-12-18-ten-shards.md")],
     ),
     (
@@ -756,7 +808,7 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "2",
-        "RTT p99 **MISSED** again, 113.3 ms on one runner against 0.27 to 1.38 ms on the other nine, where the claim needed every runner under 2 ms",
+        "RTT p99 **MISSED** again, 117.5 ms on one runner against 0.28 to 1.45 ms on the other nine (bucket upper edges), where the claim needed every runner under 2 ms",
         [
             (
                 "CONFIG",
@@ -1075,6 +1127,16 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
         "75.69. 6 of the 8 claims held",
         [("expr", "len(j(H2H)['attempts'][0]['claims'])")],
     ),
+    (
+        "2026",
+        "The id map started small by default** (2026-12-30;",
+        [("DATE", "date of the change and its A/B")],
+    ),
+    (
+        "6975",
+        "Costs, on an Intel Xeon 6975P-C:",
+        [("MODEL", "part of the CPU model name (Intel Xeon 6975P-C)")],
+    ),
 ]
 
 
@@ -1154,7 +1216,7 @@ def test_listed_expressions_cover_the_cross_host_engine_and_echo_split():
     echo = [r["loadgen"]["rtt"]["p99_ns"] for r in remote(MH17, "echo")]
     assert min(echo) < min(eng) and max(echo) > max(eng)
     body, _ = _table()
-    lo, hi = (fmt(x / 1e6, 2, "low") for x in (min(eng), max(eng)))  # latencies round up
+    lo, hi = (fmt(edges(x)[1] / 1e6, 2, "low") for x in (min(eng), max(eng)))  # upper edges
     assert f"RTT p99 {lo} to {hi} ms in the 3 engine runs" in body
     b1 = {
         a: [r["added_ms"]["b1_idle100"] for r in j(MH25)["scored"]["rows"] if r["arm"] == a]
@@ -1167,23 +1229,57 @@ def test_listed_expressions_cover_the_cross_host_engine_and_echo_split():
 
 def test_the_replicated_row_spans_every_scored_runner():
     """A stated range covers every scored run of its configuration (Verifier 4 audit,
-    row 31: the headline gave the best 4 of 6 runners)."""
-    d = j(R + "pipeline-ab-gha-49334040036-20261214.json")
-    runs = [r for r in d["runners"] if r.get("scored")]
-    p99 = [
-        v
-        for r in runs
-        for v in r["scored"]["cells"]["sleep-engine-25000"]["change"]["rtt_ms"]["p99"]
-    ]
-    ratio = [
-        r["scored"]["ratios_by_first_arm"][a]["rtt_p99_25"]
-        for r in runs
-        for a in ("base", "change")
-    ]
-    body, _ = _table()
-    assert f"RTT p99 **{min(p99)} to {max(p99)} ms** on all six scored runners" in body
+    row 31: the headline gave the best 4 of 6 runners). The row prints each change p99
+    at its histogram bucket's upper edge, and each ratio as change at its upper edge
+    over base at its lower edge, so no figure can sit below the true value."""
+    runs = _pipe_runs()
     assert len(runs) == 6
-    assert f"{min(ratio)} to {max(ratio)} of the previous replication path's" in body
+    p99 = [
+        edges(x["loadgen"]["rtt"]["p99_ns"])[1]
+        for rows in runs
+        for x in rows
+        if x["arm"] == "change"
+    ]
+    lo, hi = (fmt(v / 1e6, 3, "low") for v in (min(p99), max(p99)))  # latencies round up
+    body, _ = _table()
+    assert f"RTT p99 **{lo} to {hi} ms** on all six scored runners" in body
+    medians, _ = _edge_ratios()
+    lo, hi = (fmt(v, 3, "low") for v in (min(medians), max(medians)))
+    assert f"{lo} to {hi} of the previous replication path's" in body
+
+
+def _pipe_runs() -> list[list[dict]]:
+    """Each scored runner's rows of the scored cell."""
+    return [
+        [x for x in r["result"]["rows"] if x["cell"] == "sleep-engine-25000" and not x["perf"]]
+        for r in j(R + PIPE)["runners"]
+        if r.get("scored")
+    ]
+
+
+def _edge_ratios() -> tuple[list[float], list[float]]:
+    """Per runner and first arm: median change p99 at its upper edge over median base p99
+    at its lower edge (the scorer's median rule, from edges); and every single pair's
+    ratio on the same edges."""
+    medians, pairs = [], []
+    for rows in _pipe_runs():
+        for a in ("base", "change"):
+            c = [
+                edges(x["loadgen"]["rtt"]["p99_ns"])[1]
+                for x in rows
+                if (x["arm"], x["first"]) == ("change", a)
+            ]
+            b = [
+                edges(x["loadgen"]["rtt"]["p99_ns"])[0]
+                for x in rows
+                if (x["arm"], x["first"]) == ("base", a)
+            ]
+            medians.append(statistics.median(c) / statistics.median(b))
+        by: dict[int, dict] = {}
+        for x in rows:
+            by.setdefault(x["pair"], {})[x["arm"]] = x["loadgen"]["rtt"]["p99_ns"]
+        pairs += [edges(v["change"])[1] / edges(v["base"])[0] for v in by.values() if len(v) == 2]
+    return medians, pairs
 
 
 def _arm_range(rows: list[dict], arm: str, key) -> tuple[float, float]:
@@ -1215,8 +1311,8 @@ def test_row38_names_the_echo_runs_behind_its_extremes():
         ),
         (
             remote(MH17),
-            lambda r: r["loadgen"]["rtt"]["p50_ns"] / 1e6,
-            "RTT p50 35.66 ms in each engine run (35.66 to 37.75 ms with the echo runs; an echo run gives the top end)",
+            lambda r: edges(r["loadgen"]["rtt"]["p50_ns"])[1] / 1e6,  # upper edges
+            "RTT p50 37.75 ms in each engine run (37.75 to 39.85 ms with the echo runs; an echo run gives the top end)",
         ),
     ]
     for rows, key, text in cases:
@@ -1332,17 +1428,17 @@ def _pipe_ratios() -> tuple[list[float], dict[str, list[float]]]:
 
 
 def test_the_pipeline_ratio_is_labelled_as_medians():
-    """Row 31's 0.174 to 0.302 is a range of per-runner medians, while the RTT range
-    beside it spans single runs, and single pairs reach 0.3148 (an EPYC 9V45): the
-    README must say medians wherever it gives that ratio (Control via the resume
-    session, 12-30)."""
-    medians, pairs = _pipe_ratios()
-    lo, hi = f"{min(medians):.3f}", f"{max(medians):.3f}"
-    worst = max(p for ps in pairs.values() for p in ps)
-    assert (lo, hi) == ("0.174", "0.302") and worst > max(medians)  # the label matters
+    """Row 31's 0.185 to 0.313 is a range of per-runner medians (from bucket edges), while
+    the RTT range beside it spans single runs, and single pairs reach 0.333 on the same
+    edges: the README must say medians wherever it gives that ratio (Control via the
+    resume session, 12-30)."""
+    medians, pairs = _edge_ratios()
+    lo, hi = (fmt(v, 3, "low") for v in (min(medians), max(medians)))
+    assert (lo, hi) == ("0.185", "0.313") and max(pairs) > max(medians)  # the label matters
     flat = " ".join((REPO / "README.md").read_text().split())
     assert (
-        f"{lo} to {hi} of the previous replication path's in the same runs, as medians: "
+        f"{lo} to {hi} of the previous replication path's in the same runs (change at its "
+        "bucket's upper edge over the previous path at its lower edge), as medians: "
         "each runner's median over its pairs that ran the same arm first" in flat
     )
     assert (
@@ -1366,3 +1462,130 @@ def test_no_single_6975p_c_pipeline_gain_above_the_worst_pair():
     flat = " ".join(sec.split())
     for m in re.finditer(r"(\d+(?:\.\d+)?)(?:x| times)\b", flat):
         assert float(m.group(1)) <= 1 / max(xeon), m.group(0)
+
+
+def test_headline_histogram_figures_are_printed_from_bucket_edges():
+    """B3b: every headline figure read from a histogram field is printed from its
+    bucket's edge, so the table needs no resolution sentence: lower_edge / upper_edge
+    for histograms kept in ns, tick_lower_edge / tick_upper_edge for the tick-to-trade
+    handler's per-message percentiles, which the record keeps in ns converted from
+    TSC ticks (readme-check refuses the wrong family of edge op for a field)."""
+    from exchange_tools.readme_check import (
+        PERCENTILE,
+        RESOLUTION,
+        EdgeRead,
+        TickEdgeRead,
+        entry_reads,
+        instrument_of,
+    )
+
+    manifest = json.loads((REPO / "readme-numbers.json").read_text())
+    decls = manifest["instruments"]
+    body, span = _table()
+    table = body[span[0] : span[1]]
+    cache: dict = {}
+    bare, ticks = [], []
+    for e in manifest["measured"] + manifest["computed"]:
+        if prose(e["context"]) not in table:
+            continue
+        for r in entry_reads(e, REPO, cache):
+            d = instrument_of(decls, r[0], r[1])
+            if d is None or not PERCENTILE.search(r[1]):
+                continue
+            if d["instrument"] in ("histogram", "histogram-ticks") and not isinstance(r, EdgeRead):
+                bare.append((e["number"], e["context"][:50], r[1]))
+            if isinstance(r, TickEdgeRead):
+                ticks.append(e["number"])
+    assert not bare, bare
+    assert sorted(set(ticks)) == ["158", "445"]
+    assert RESOLUTION not in table
+    assert "Handler **158 ns p50, 445 ns p99 per message** (bucket upper edges" in table
+
+
+# Headline figures printed from a bucket's lower edge alone: each is a comparator,
+# baseline or bound, never our own latency (coordinator ruling 12-30: our latencies
+# print the bucket's upper edge everywhere, misses included).
+LOWER_EDGE_ONLY = {
+    "184.5": "the earlier thread-per-symbol client, a comparator",
+    "209.7": "the earlier thread-per-symbol client, a comparator",
+    "983,040": "the straddling bucket's own lower edge, stated as the bucket",
+}
+
+
+def test_our_headline_latencies_print_the_upper_edge():
+    """Every headline figure that reads a bucket edge reads the upper edge, rounded up
+    (tag low), unless it is listed above as a comparator or a bucket statement; a ratio
+    puts our latency's upper edge over a baseline's lower edge."""
+    manifest = json.loads((REPO / "readme-numbers.json").read_text())
+    body, span = _table()
+    table = body[span[0] : span[1]]
+    seen = set()
+    for e in manifest["computed"]:
+        if prose(e["context"]) not in table:
+            continue
+        ops = re.findall(r'"op": "((?:tick_)?(?:lower|upper)_edge)"', json.dumps(e["compute"]))
+        if not ops:
+            continue
+        if any(o.endswith("upper_edge") for o in ops):
+            if '"op": "div"' not in json.dumps(e["compute"]):  # a ratio's tag is its own
+                assert e["favourable"] == "low", (e["number"], e["context"][:60])
+            continue
+        assert e["number"] in LOWER_EDGE_ONLY, (e["number"], e["context"][:60])
+        assert e["favourable"] in ("high", "none"), (e["number"], e["favourable"])
+        seen.add(e["number"])
+    assert seen == set(LOWER_EDGE_ONLY)
+
+
+def test_the_bx_day_in_process_tail_is_the_upper_edge_of_one_runs_bucket():
+    """Row 32 prints the BX day's in-process p99 and p99.9 per message as the upper edge
+    of the 9-run median. With 9 runs the median is one run's own value, so it is a
+    bucket lower edge, and since upper_edge is monotone, the median of the runs' upper
+    edges is the upper edge of the median: 216 and 464 ns, against 208 and 448."""
+    score = j(R + "bx-replay-score-20261217.json")
+    src = j(score["inproc"])
+    runs = [
+        run
+        for r in src["rows"]
+        if r["input"] == "bx" and r["kind"] == "latency"
+        for run in r["replay"]["runs"]
+    ]
+    assert len(runs) == score["inproc_summary"]["latency_runs"]["bx"] == 9
+    body, span = _table()
+    table = body[span[0] : span[1]]
+    shown = []
+    for k in ("p99_ns", "p999_ns"):
+        vals = [run[k] for run in runs]
+        med = statistics.median(vals)
+        assert med in vals and med == score["inproc_summary"]["latency_median_ns"]["bx"][k]
+        up = edges(med)[1]
+        assert statistics.median(edges(v)[1] for v in vals) == up
+        shown.append(up)
+    assert shown == [216, 464]
+    assert (
+        "in process the day runs at 11.6 million messages/s, p99 216 ns and p99.9 464 ns "
+        "per message (bucket upper edges, medians of 9 runs)" in table
+    )
+
+
+def test_our_matching_latency_reads_the_same_everywhere_in_the_readme():
+    """One quantity, one figure (resume session, 12-30): the synthetic 1M p99 and the BX
+    day's in-process p99 and p99.9 print at bucket upper edges wherever they appear (the
+    headline rows, the results bullet and the generated bench table); 208 ns is left only
+    in the map baseline's row, a lower edge."""
+    text = (REPO / "README.md").read_text()
+    lines = text.splitlines()
+    assert (
+        "| Matching, one shard in process (Apple M4, 1M synthetic messages) | **20,363,675 messages/s**, p99 216 ns per message (a bucket upper edge) |"
+        in lines
+    )
+    assert "p99 216 ns and p99.9 464 ns per message (bucket upper edges, medians of 9 runs)" in text
+    flat = " ".join(text.split())
+    assert (
+        "Per message, p99 216 ns and p99.9 464 ns (bucket upper edges of the medians of 9 runs), against 432 and 736 ns for synthetic flow."
+        in flat
+    )
+    fast = next(ln for ln in lines if ln.startswith("| fast | 20,363,675 |"))
+    assert "| 44 ns | 216 ns | 304 ns |" in fast
+    with_208 = [ln for ln in lines if re.search(r"\b208 ns\b", ln)]
+    assert len(with_208) == 1 and with_208[0].startswith("| map |"), with_208
+    assert not re.search(r"\b448 ns\b", text)

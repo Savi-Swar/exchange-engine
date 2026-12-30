@@ -41,6 +41,7 @@ from __future__ import annotations
 import argparse
 import ast
 import contextlib
+import fnmatch
 import json
 import re
 import statistics
@@ -49,7 +50,7 @@ import sys
 from decimal import Decimal
 from pathlib import Path
 
-from exchange_tools import auction_bench, bench, e2e, mdfanout, scale, soak, zones
+from exchange_tools import auction_bench, bench, e2e, histogram_edges, mdfanout, scale, soak, zones
 from exchange_tools.rounding import DIRECTIONS, fmt, is_exact, rounded, scaled
 from exchange_tools.site import chaos_stats, fmt_int, load_all
 
@@ -349,6 +350,53 @@ def _keep(item, where: list) -> bool:
     return True
 
 
+EDGES = {  # a histogram percentile (the bucket's lower edge, ns) to either edge of its bucket
+    "lower_edge": lambda v: histogram_edges.edges(v)[0],
+    "upper_edge": lambda v: histogram_edges.edges(v)[1],
+}
+
+
+TICK_EDGES = {  # a ns value converted from a tick histogram's lower edge, and ticks per ns
+    "tick_lower_edge": lambda v, r: histogram_edges.tick_edges(v, r)[0],
+    "tick_upper_edge": lambda v, r: histogram_edges.tick_edges(v, r)[1],
+}
+
+
+class EdgeRead(tuple):
+    """A (file, path) read that a lower_edge / upper_edge operator turned into a bucket
+    edge, so the figure is printed from the instrument's edge, not its reported value."""
+
+
+class TickEdgeRead(EdgeRead):
+    """A read a tick_lower_edge / tick_upper_edge operator turned into a bucket edge of a
+    histogram kept in TSC ticks and converted to ns (histogram-ticks)."""
+
+
+def _pairs(kept: list, spec: dict) -> list:
+    """Group items into pairs: the same list and the same `by` fields, one item per side
+    (the value of field `side`, one of `sides`). Each pair becomes one item, a dict from
+    side to (file, path, value), for the aggregate's `each`."""
+    by, side, sides = spec["by"], spec["side"], spec["sides"]
+    groups: dict = {}
+    for f, p, v in kept:
+        if f is None:
+            raise ValueError("'pair' needs items read from a file")
+        s = lookup(v, side)
+        if s not in sides:
+            raise ValueError(f"pair side {side}={s!r} at {f}:{p} is not one of {sides}")
+        key = (f, p.rsplit(".", 1)[0], *(json.dumps(lookup(v, b)) for b in by))
+        g = groups.setdefault(key, {})
+        if s in g:
+            raise ValueError(f"pair {key[1:]} in {f} has two {s!r} items")
+        g[s] = (f, p, v)
+    out = []
+    for key, g in groups.items():
+        if set(g) != set(sides):
+            raise ValueError(f"pair {key[1:]} in {key[0]} lacks {sorted(set(sides) - set(g))}")
+        out.append((key[0], g[sides[0]][1], g))
+    return out
+
+
 def evaluate(
     node: dict, repo: Path, cache: dict | None = None, item: tuple | None = None
 ) -> tuple[object, list]:
@@ -364,7 +412,15 @@ def evaluate(
       then count them or aggregate the values;
     - {"op": add|sub|mul|div, "args": [...]}: arithmetic on scalar args, left to right;
     - an aggregate may give "each" instead of "field": an expression worked out per kept
-      item, in which {"field": f} is that item's field f (orders / drive_s of each run).
+      item, in which {"field": f} is that item's field f (orders / drive_s of each run);
+    - with "pair": {"by": [fields], "side": f, "sides": [a, b]} the kept items are first
+      grouped into pairs (same list, same `by` values, one item per side) and "each" sees
+      one pair, reading {"field": f, "side": a};
+    - {"op": lower_edge|upper_edge, "args": [x]}: the edges of the histogram bucket whose
+      lower edge is x ns (histogram_edges); an error when x is not a lower edge.
+    - {"op": tick_lower_edge|tick_upper_edge, "args": [x, r]}: the same for a histogram
+      kept in TSC ticks whose lower edge was converted to x ns at r ticks per ns
+      (histogram_edges.tick_edges); an error unless exactly one tick bucket fits.
     """
     cache = {} if cache is None else cache
     if "const" in node:
@@ -372,7 +428,9 @@ def evaluate(
     if "field" in node and "op" not in node:
         if item is None:
             raise ValueError(f"{{'field': {node['field']!r}}} is only valid inside 'each'")
-        f, p, v = item
+        if isinstance(item, dict) != ("side" in node):
+            raise ValueError("'side' is given exactly when the aggregate pairs its items")
+        f, p, v = item[node["side"]] if "side" in node else item
         return lookup(v, node["field"]), ([(f, f"{p}.{node['field']}")] if f else [])
     if "file" in node:
         f = node["file"]
@@ -400,10 +458,14 @@ def evaluate(
             items += v if isinstance(v, Items) else [(None, None, v)]
         kept = [it for it in items if _keep(it[2], node.get("where", []))]
         field = node.get("field")
+        if "pair" in node:
+            if "each" not in node:
+                raise ValueError("'pair' needs 'each'")
+            kept = _pairs(kept, node["pair"])
         if "each" in node:  # a per-item expression; {"field": f} reads the item
             done, reads = [], []
             for f, p, v in kept:
-                x, r = evaluate(node["each"], repo, cache, (f, p, v))
+                x, r = evaluate(node["each"], repo, cache, v if "pair" in node else (f, p, v))
                 done.append((f, p, x))
                 reads += r
             kept = done
@@ -427,6 +489,14 @@ def evaluate(
         if op == "max":
             return max(xs), reads
         return statistics.median(xs), reads
+    if op in EDGES:
+        if len(vals) != 1 or isinstance(vals[0], Items):
+            raise ValueError(f"{op} needs one scalar arg")
+        return EDGES[op](vals[0]), [EdgeRead(r) for r in reads]
+    if op in TICK_EDGES:
+        if len(vals) != 2 or any(isinstance(v, Items) for v in vals):
+            raise ValueError(f"{op} needs two scalar args: the ns value and ticks per ns")
+        return TICK_EDGES[op](*vals), [TickEdgeRead(r) for r in reads]
     if op in ARITHMETIC:
         if any(isinstance(v, Items) for v in vals) or not vals:
             raise ValueError(f"{op} needs scalar args")
@@ -664,29 +734,42 @@ def cpu_model(d, depth: int = 0) -> str | None:
     return None
 
 
-def own_cpu(node) -> str | None:
-    """A CPU key on this object itself, or the one CPU its direct sub-objects agree on
-    (`machine`). Sub-objects naming different CPUs (say `base` and `head` measured on
-    different runners) give None here, so the caller looks further out."""
-    if not isinstance(node, dict):
-        return None
+LIST_CPU_KEYS = ("cpu_models", "cpu_model", "models")  # a record of several jobs' CPUs
+
+
+def _cpus_here(node: dict) -> set[str]:
+    """CPU models named by this object's own keys: a string under `CPU_KEYS`, or a list
+    of strings under `LIST_CPU_KEYS`. A list stands for the whole object: a figure under
+    it is taken to rest on every model listed (the conservative reading; a list does not
+    say which job ran where)."""
     for k in CPU_KEYS:
         if isinstance(node.get(k), str):
-            return node[k].strip()
-    found = {
-        v[k].strip()
-        for v in node.values()
-        if isinstance(v, dict)
-        for k in CPU_KEYS
-        if isinstance(v.get(k), str)
-    }
-    return found.pop() if len(found) == 1 else None
+            return {node[k].strip()}
+    out: set[str] = set()
+    for k in LIST_CPU_KEYS:
+        v = node.get(k)
+        if isinstance(v, list) and v and all(isinstance(x, str) for x in v):
+            out |= {x.strip() for x in v}
+    return out
+
+
+def own_cpu(node) -> set[str]:
+    """CPU keys on this object itself, or the one CPU its direct sub-objects agree on
+    (`machine`). Sub-objects naming different CPUs (say `base` and `head` measured on
+    different runners) give nothing here, so the caller looks further out."""
+    if not isinstance(node, dict):
+        return set()
+    here = _cpus_here(node)
+    if here:
+        return here
+    found = set().union(*(_cpus_here(v) for v in node.values() if isinstance(v, dict)))
+    return found if len(found) == 1 else set()
 
 
 def all_cpus(x) -> set[str]:
     """Every CPU model recorded anywhere under x, in objects and lists."""
     if isinstance(x, dict):
-        out = {x[k].strip() for k in CPU_KEYS if isinstance(x.get(k), str)}
+        out = _cpus_here(x)
         for v in x.values():
             out |= all_cpus(v)
         return out
@@ -714,7 +797,7 @@ def cpu_models_at(d: dict | list, path: str) -> set[str]:
     for n in reversed(nodes):
         m = own_cpu(n)
         if m:
-            return {m}
+            return m
         run = n.get("run") if isinstance(n, dict) else None
         if isinstance(run, str) and isinstance(runs, dict) and run in runs:
             return all_cpus(runs[run])
@@ -826,6 +909,169 @@ def check_machines(text: str, manifest: dict, repo: Path) -> list[str]:
     return errs
 
 
+PERCENTILE = re.compile(r"(?:^|[._])p(?:50|90|99|999|9999)(?:[._]|$)|_p(?:50|90|99|999)(?:_|$)")
+NS_PERCENTILE = re.compile(r"(?:^|[._])p(?:50|90|99|999|9999)_ns$")
+INSTRUMENTS = ("histogram", "histogram-ticks", "exact", "unknown")
+RESOLUTION = (
+    "are histogram bucket lower edges: the true value can be up to 6.25% above the printed one"
+)
+RESOLUTION_MAYBE = (
+    "may be histogram bucket lower edges: the true value can be up to 6.25% above the printed one"
+)
+
+
+def instrument_of(decls: list, f: str, p: str) -> dict | None:
+    """The first `instruments` declaration whose file globs match `f` and whose field
+    globs (default every field) match the concrete path `p`."""
+    for d in decls:
+        if any(fnmatch.fnmatchcase(f, g) for g in d.get("files", [])) and any(
+            fnmatch.fnmatchcase(p, g) for g in d.get("fields", ["*"])
+        ):
+            return d
+    return None
+
+
+def _ns_leaves(x, path: str = ""):
+    if isinstance(x, dict):
+        for k, v in x.items():
+            yield from _ns_leaves(v, f"{path}.{k}" if path else str(k))
+    elif isinstance(x, list):
+        for i, v in enumerate(x):
+            yield from _ns_leaves(v, f"{path}.{i}")
+    elif isinstance(x, int | float) and not isinstance(x, bool):
+        keys = [k for k in path.split(".") if not k.isdigit()]  # list indices: per-repeat values
+        last = keys[-1] if keys else ""
+        parent = keys[-2] if len(keys) > 1 else ""
+        if NS_PERCENTILE.search(last) or (parent.endswith("_ns") and re.fullmatch(r"p\d+", last)):
+            yield path, x
+
+
+def sections(text: str) -> list[str]:
+    """README sections: the text from one heading (## to ####) to the next, prose-normalised."""
+    parts = re.split(r"\n(?=#{2,4} )", text)
+    return [prose(p) for p in parts]
+
+
+def check_instruments(text: str, manifest: dict, repo: Path) -> list[str]:
+    """Percentile figures and the instrument that made them. Every percentile field a
+    figure reads needs an `instruments` declaration naming its instrument and citing the
+    producing code (each cited text must be in its file). A file declared histogram is
+    checked: every ns percentile in it is a bucket lower edge, as LatencyHistogram
+    reports. A figure on a histogram (or histogram-ticks) field must be printed from the
+    bucket's edge (lower_edge / upper_edge on a histogram read, tick_lower_edge /
+    tick_upper_edge on a histogram-ticks read; the other family is refused) or stand in a README
+    section that states the resolution ("... are histogram bucket lower edges: the true
+    value can be up to 6.25% above the printed one"); on an unknown field, the section
+    says they "may be"."""
+    errs: list[str] = []
+    decls = manifest.get("instruments", [])
+    for d in decls:
+        name = f"instruments {d.get('files')} {d.get('fields', ['*'])}"
+        kind = d.get("instrument")
+        if kind not in INSTRUMENTS:
+            errs.append(f"{name}: instrument {kind!r} is not one of {', '.join(INSTRUMENTS)}")
+            continue
+        if not d.get("chain"):
+            errs.append(f"{name}: needs a 'chain' (what computes the value, what copies it)")
+        cites = d.get("producer") or []
+        if kind != "unknown" and not cites:
+            errs.append(f"{name}: a {kind} declaration needs a 'producer' citation")
+        for c in cites:
+            src = repo / c.get("file", "")
+            if not c.get("file") or not src.is_file():
+                errs.append(f"{name}: producer file {c.get('file')!r} does not exist")
+            elif not c.get("text") or c["text"] not in src.read_text():
+                errs.append(f"{name}: producer text {c.get('text')!r} is not in {c['file']}")
+        if kind.startswith("histogram") and not any(
+            ".percentile(" in c.get("text", "") for c in cites
+        ):
+            errs.append(
+                f"{name}: a {kind} declaration must cite a LatencyHistogram percentile() call"
+            )
+    cache: dict = {}
+    for d in decls:  # exact values are rarely all bucket lower edges: a histogram mislabelled?
+        if d.get("instrument") != "exact":
+            continue
+        for g in d.get("files", []):
+            for path in sorted(repo.glob(g)):
+                f = str(path.relative_to(repo))
+                if f not in cache:
+                    cache[f] = load(path)
+                vals = [v for p, v in _ns_leaves(cache[f]) if instrument_of(decls, f, p) is d]
+                if len(vals) >= 20 and all(
+                    v == int(v) and v >= 0 and _is_edge(int(v)) for v in vals
+                ):
+                    errs.append(
+                        f"{f}: declared exact, but all {len(vals)} of its ns percentiles are "
+                        "histogram bucket lower edges"
+                    )
+    checked: set[str] = set()
+    for d in decls:
+        if d.get("instrument") != "histogram" or d.get("derived"):
+            continue
+        for g in d.get("files", []):
+            for path in sorted(repo.glob(g)):
+                f = str(path.relative_to(repo))
+                if f in checked:
+                    continue
+                checked.add(f)
+                if f not in cache:
+                    cache[f] = load(path)
+                for p, v in _ns_leaves(cache[f]):
+                    own = instrument_of(decls, f, p)
+                    if own is d and not (v == int(v) and v >= 0 and _is_edge(int(v))):
+                        errs.append(
+                            f"{f}:{p} = {v} is declared histogram but is not a bucket lower edge"
+                        )
+    secs = sections(text)
+    for e in manifest.get("measured", []) + manifest.get("computed", []):
+        reads = [r for r in entry_reads(e, repo, cache) if PERCENTILE.search(r[1])]
+        if not reads:
+            continue
+        need = set()
+        for r in reads:
+            d = instrument_of(decls, r[0], r[1])
+            if d is None:
+                errs.append(
+                    f"{e['number']!r} in {e['context']!r}: percentile {r[0]}:{r[1]} "
+                    "has no instruments declaration"
+                )
+            elif d["instrument"] in ("histogram", "histogram-ticks"):
+                ticks = d["instrument"] == "histogram-ticks"
+                if isinstance(r, EdgeRead) and isinstance(r, TickEdgeRead) != ticks:
+                    errs.append(
+                        f"{e['number']!r} in {e['context']!r}: {r[0]}:{r[1]} is a "
+                        f"{d['instrument']} read, so its edge op is "
+                        f"{'tick_lower_edge/tick_upper_edge' if ticks else 'lower_edge/upper_edge'}"
+                    )
+                elif not isinstance(r, EdgeRead):
+                    need.add(RESOLUTION)
+            elif d["instrument"] == "unknown" and not isinstance(r, EdgeRead):
+                need.add(RESOLUTION_MAYBE)
+        if not need:
+            continue
+        ctx = prose(e["context"])
+        home = [s for s in secs if ctx in s]
+        if not home:
+            continue  # check_numbers reports a context that is not in the README
+        if RESOLUTION_MAYBE in need:
+            ok = all(RESOLUTION_MAYBE in s for s in home)
+        else:
+            ok = all(RESOLUTION in s or RESOLUTION_MAYBE in s for s in home)
+        if not ok:
+            errs.append(
+                f"{e['number']!r} in {e['context']!r} reads histogram percentiles: print it from "
+                f"the bucket edge (lower_edge/upper_edge) or state in its section that they "
+                f"{'may be' if RESOLUTION_MAYBE in need else 'are'} histogram bucket lower edges: "
+                "the true value can be up to 6.25% above the printed one"
+            )
+    return errs
+
+
+def _is_edge(v: int) -> bool:
+    return histogram_edges.lower_bound(histogram_edges.bucket(v)) == v
+
+
 def site_numbers(source: str) -> list[str]:
     """Numbers in the page text site.py writes: string literals that carry HTML, and
     the literal parts of f-strings. Docstrings, file globs and CSS are not page text."""
@@ -868,6 +1114,7 @@ def run(readme: Path, results: Path, manifest_path: Path, site_py: Path) -> list
         + check_numbers(text, manifest, manifest_path.parent)
         + check_ratchet(manifest)
         + check_machines(text, manifest, manifest_path.parent)
+        + check_instruments(text, manifest, manifest_path.parent)
         + check_site(site_py.read_text(), manifest)
     )
 

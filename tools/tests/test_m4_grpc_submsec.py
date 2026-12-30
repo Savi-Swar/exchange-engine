@@ -798,9 +798,23 @@ def test_the_outcome_and_the_readme_use_the_frozen_wording():
     void_figures = (
         "engine run in block 1, response p99 2.23 ms and RTT p99 1.25 ms, both over the bound"
     )
-    assert text.count(void_figures) == 2
+    assert text.count(void_figures) == 1  # the bullet, at bucket lower edges
+    # the row prints our latencies at bucket upper edges (ruling 12-30)
+    assert (
+        text.count(
+            "engine run in block 1, response p99 2.36 ms and RTT p99 1.32 ms, both over the bound"
+        )
+        == 1
+    )
     reference = (
         "kept engine runs read response p99 1.77 to 3.28 ms and RTT p99 1.12 to 1.51 ms, all over"
     )
-    assert text.count(reference) == 2
+    assert text.count(reference) == 1
+    assert (
+        text.count(
+            "kept engine runs read response p99 1.84 to 3.41 ms "
+            "and RTT p99 1.18 to 1.58 ms, all over"
+        )
+        == 1
+    )
     assert "983.1 µs (undecided: 983,040 ns straddles 1 ms) and 1.12 ms (over)" in text
