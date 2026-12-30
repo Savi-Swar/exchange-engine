@@ -112,8 +112,8 @@ def arm_void(D: dict, i: int, commit: str) -> str | None:
         return "pass count"
     if commit and f"commit {commit}" not in D["log"]:
         return "not this commit"
-    base = D["files"][0 if D["stage"] == "forward" else len(ARMS) - 1]
-    if i != (0 if D["stage"] == "forward" else len(ARMS) - 1):
+    base = D["files"][0]  # the job's first process, a base in both orders (files go by run order)
+    if i != 0:
         if base is None:
             return "no base to gate against"
         for k in ("fills", "book"):
@@ -134,9 +134,14 @@ def job(D: dict, commit: str) -> dict:
             continue
         t[key] = {c: proc_t(D["files"][i], c) for c in CLASSES}
     models = {D["files"][i].get("host", {}).get("cpu_model") for i in D["files"] if D["files"][i]}
+    want = f"RESULT book_h2h_attr_job stage={D['stage']} "
+    finished = any(
+        ln.startswith(want) and f" processes={len(arms)}" in ln for ln in D["log"].splitlines()
+    )
     out = {
         "dir": D["dir"],
         "stage": D["stage"],
+        "finished": finished,
         "void": voids,
         "cpu_models": sorted(m or "" for m in models),
         "t_ns": t,
@@ -216,16 +221,44 @@ def combine(jobs: list[dict]) -> dict:
     return out
 
 
+def job_failed(j: dict) -> str | None:
+    """Addendum 1: a whole timed job failed (it did not run to its end, or a base or the
+    liquibook process is void). Then nothing is attributed."""
+    if not j.get("finished"):
+        return f"{j['stage']} job did not run to its end"
+    for key in ("base_first", "base_last", "liquibook"):
+        if key in j["void"]:
+            return f"{j['stage']} job: {key} void"
+    return None
+
+
 def report(commit: str, dirs: list[Path]) -> dict:
     if len(dirs) != 2:
         raise SystemExit("two directories: the forward job, then the reverse job")
     jobs = [job(load(d, s), commit) for d, s in zip(dirs, STAGES, strict=True)]
     models = sorted({m for j in jobs for m in j["cpu_models"]})
-    return {"commit": commit, "jobs": jobs, "cpu_models": models, "combined": combine(jobs)}
+    combined = combine(jobs)
+    failed = [w for w in (job_failed(j) for j in jobs) if w]
+    if failed:
+        for c in CLASSES:
+            combined[c]["G_resolved"] = False
+            for a in combined[c]["arms"].values():
+                a["resolved"] = a["dominant"] = False
+                a["why"] = "nothing attributed: " + "; ".join(failed)
+    return {
+        "commit": commit,
+        "jobs": jobs,
+        "cpu_models": models,
+        "attributed": not failed,
+        "not_attributed_why": failed,
+        "combined": combined,
+    }
 
 
 def text(doc: dict) -> list[str]:
     lines = [f"cpu models: {', '.join(doc['cpu_models'])}"]
+    if not doc["attributed"]:
+        lines.append(f"NOTHING ATTRIBUTED: {'; '.join(doc['not_attributed_why'])}")
     for j in doc["jobs"]:
         if j["void"]:
             lines.append(f"{j['stage']}: void arms {j['void']}")

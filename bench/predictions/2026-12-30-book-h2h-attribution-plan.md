@@ -175,3 +175,38 @@ restored from an image could accept a resting id as new.
 ## Results
 
 Not run yet.
+
+## Addendum 1 (2026-12-30, 07:14 UTC, after the dry run, before any timed run)
+
+The dry run (dispatch 1, offload run 52699187999, at 97314373a715c222c2c9645b3e4be2eb29d622b1)
+failed on one arm. 11 of its 12 processes finished with rc 0 and passed the parity gate (fills
+hash, book hash and class counts equal to the job's base). The A6 process (mask 32) stopped
+with SIGSEGV before writing its JSON. The cause: while it loads an ITCH stream, the tool's
+stream rewrite builds its own shadow engine, before any arm reset, so the id table that A6
+shares across books was still empty at that engine's first insert. The synthetic streams
+have no rewrite, so the local blind checks never reached it. The fix (commit
+8f2c5c5, "size the A6 id table before the stream rewrite") sizes the table from the input's
+ids inside the rewrite, under `H2H_ABLATE & 32` only. With it, main.cpp preprocesses to the
+same bytes as before for every other mask; the A6 binary runs the BX day blind under address
+and undefined-behaviour sanitizers with no report, and its fills hash, book hash and class
+counts equal the dry run's base.
+
+The dry run was blind: no timing figure existed or was read. Before any timed run, the
+coordinator replaced the "one fix and one retry" sentence of "Runs, at most 3 dispatches":
+there is no retry. Dispatch 2 is `--stage forward` and dispatch 3 is `--stage reverse`, still 3
+dispatches in all, one at a time, both at the same commit (the one that carries this
+addendum). Nothing else in the method changes.
+
+Fallbacks, fixed now:
+
+- A crash or a parity-gate failure of any arm in either timed job makes that arm void in both
+  orders. It is not re-run.
+- If a whole timed job fails (rc not 0 for a reason beyond one void arm, or a base or the
+  liquibook process missing), nothing is attributed, and there is no 4th dispatch.
+- If A6 is void, the A1 to A5 attribution stands: A6 explains and is not in the sum.
+
+Two changes to `scripts/book_h2h_attr_report.py`, also before any timed run. It writes
+`attributed` (false, with the reason, when a timed job did not print its final RESULT line
+with all 12 processes, or a base or the liquibook process is void; then no arm and no gap is
+resolved). And its parity gate now uses the job's first process in both orders, as "The parity
+gate" above says; in the reverse job it had compared against the base that runs last.

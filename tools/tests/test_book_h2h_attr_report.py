@@ -61,9 +61,11 @@ def proc(key: str, mask: int, t=T, blind=False, h=("1", "2")) -> dict:
     }
 
 
-def write_job(d: Path, stage: str, t=T, override=None) -> Path:
+def write_job(d: Path, stage: str, t=T, override=None, result=None) -> Path:
     d.mkdir(parents=True, exist_ok=True)
-    (d / "offload.log").write_text(f"repo x commit {COMMIT}\n---\nRESULT book_h2h_attr_job ok=1\n")
+    if result is None:
+        result = f"RESULT book_h2h_attr_job stage={stage} ok=1 bad=0 processes={len(ar.ARMS)}"
+    (d / "offload.log").write_text(f"repo x commit {COMMIT}\n---\n{result}\n--- rc=0\n")
     arms = ar.order(stage)
     for i, (name, mask) in enumerate(arms):
         key = name if name != "base" else ("base_first" if i == 0 else "base_last")
@@ -193,16 +195,6 @@ def test_the_gate_reads_fills_and_the_liquibook_arm_too(tmp_path):
     assert not doc["combined"]["add"]["G_resolved"]
 
 
-def test_the_gate_is_against_the_jobs_first_base(tmp_path):
-    def other(d):
-        d["hash"] = {"fills": "7", "book": "8"}
-        return d
-
-    doc = build(tmp_path, rev={"base_last": other})  # the reverse job's first process
-    j = doc["jobs"][1]
-    assert set(j["void"]) == {n for n, _ in ar.ARMS if n != "base"} | {"base_first"}
-
-
 @pytest.mark.parametrize(
     "change,why",
     [
@@ -232,7 +224,24 @@ def test_a_void_base_leaves_no_floor(tmp_path):
     doc = build(tmp_path, fwd={"base_last": lambda d: None})
     assert doc["jobs"][0]["classes"]["add"]["floor"] is None
     assert doc["combined"]["add"]["floor"] is None
-    assert doc["combined"]["add"]["arms"]["A6"]["why"] == "no floor (a base arm is void)"
+    assert doc["combined"]["add"]["arms"]["A6"]["why"] == (
+        "nothing attributed: forward job: base_last void"
+    )
+    assert ar.combine(doc["jobs"])["add"]["arms"]["A6"]["why"] == "no floor (a base arm is void)"
+
+
+@pytest.mark.parametrize("stage", ["forward", "reverse"])
+def test_the_gate_is_the_base_that_runs_first(tmp_path, stage):
+    def bad(d):
+        d["hash"]["book"] = "other"
+        return d
+
+    D = ar.load(write_job(tmp_path, stage, override={"base_last": bad}), stage)
+    j = ar.job(D, COMMIT)
+    assert j["void"] == {"base_last": "parity gate: book hash differs from base"}
+    D = ar.load(write_job(tmp_path / "2", stage, override={"base_first": bad}), stage)
+    j = ar.job(D, COMMIT)
+    assert "base_first" not in j["void"] and "base_last" in j["void"] and "A1" in j["void"]
 
 
 def test_t_subtracts_the_stamps_and_takes_the_median(tmp_path):
@@ -300,3 +309,53 @@ def test_the_plan_and_the_code_say_the_same():
     for name, mask in ar.ARMS:
         if name.startswith("A") and name != "Aall":
             assert f"//   {mask:<3} {name}" in ablate, name
+
+
+def two_jobs(tmp_path, fwd=None, rev=None):
+    f = write_job(tmp_path / "f", "forward", **(fwd or {}))
+    r = write_job(tmp_path / "r", "reverse", **(rev or {}))
+    return ar.report(COMMIT, [f, r])
+
+
+def test_a_clean_pair_is_attributed(tmp_path):
+    doc = two_jobs(tmp_path)
+    assert doc["attributed"] and doc["not_attributed_why"] == []
+    assert doc["combined"]["add"]["arms"]["A6"]["resolved"]
+
+
+def test_a_void_ablation_arm_leaves_the_rest_attributed(tmp_path):
+    doc = two_jobs(tmp_path, rev={"override": {"A6": lambda d: None}})
+    assert doc["attributed"]
+    a = doc["combined"]["add"]["arms"]
+    assert not a["A6"]["resolved"] and a["A6"]["why"] == "void in a job"
+    assert a["A1"]["resolved"] and doc["combined"]["add"]["residual"][0] is not None
+
+
+@pytest.mark.parametrize(
+    "rev, why",
+    [
+        ({"override": {"liquibook": lambda d: None}}, "reverse job: liquibook void"),
+        ({"override": {"base_last": lambda d: None}}, "reverse job: base_last void"),
+        ({"override": {"base_first": lambda d: None}}, "reverse job: base_first void"),
+        ({"result": "RESULT book_h2h_attr_job stage=reverse ok=0 why=build"}, "did not run"),
+        ({"result": ""}, "did not run"),
+        ({"result": "RESULT book_h2h_attr_job stage=forward ok=1 bad=0 processes=12"}, "did not"),
+        ({"result": "RESULT book_h2h_attr_job stage=reverse ok=1 bad=0 processes=11"}, "did not"),
+    ],
+)
+def test_a_failed_job_attributes_nothing(tmp_path, rev, why):
+    doc = two_jobs(tmp_path, rev=rev)
+    assert not doc["attributed"] and why in doc["not_attributed_why"][0]
+    for c in ar.CLASSES:
+        r = doc["combined"][c]
+        assert not r["G_resolved"]
+        for a in r["arms"].values():
+            assert not a["resolved"] and not a["dominant"]
+            assert a["why"].startswith("nothing attributed: ")
+    assert any(ln.startswith("NOTHING ATTRIBUTED") for ln in ar.text(doc))
+
+
+def test_one_void_arm_with_rc_1_is_still_attributed(tmp_path):
+    res = f"RESULT book_h2h_attr_job stage=forward ok=0 bad=1 processes={len(ar.ARMS)}"
+    doc = two_jobs(tmp_path, fwd={"result": res, "override": {"A3": lambda d: None}})
+    assert doc["attributed"] and not doc["combined"]["add"]["arms"]["A3"]["resolved"]
