@@ -46,6 +46,7 @@ MH17 = R + "multihost-cell-gha-50137987544-20261217.json"
 MH24 = R + "multihost-trace-gha-51688010696-20261224.json"
 MH25 = R + "multihost-connect-gha-51816551771-20261225.json"
 SLEEP = R + "m4-3shard-grpc-sleep-20261227.json"
+H2H = R + "book-h2h-bx-20261230.json"
 CATEGORIES = {"DATE", "MODEL", "LABEL", "TARGET", "CONFIG", "DERIVED"}
 
 
@@ -1117,6 +1118,66 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
         "10 of 11 claims held: the failover-median band missed low",
         [("expr", "len(j(RAFT)['verdicts'])")],
     ),
+    (
+        "2026",
+        "9V74 GitHub-hosted VM (4 vCPUs), dated 2026-12-30",
+        [("DATE", "date of the book head-to-head's scored run (its prediction's date)")],
+    ),
+    (
+        "0.6",
+        "inside its band of 0.6 to 1.6",
+        [
+            (
+                "TARGET",
+                "the primary's lower edge, frozen in bench/predictions/2026-12-30-book-h2h.md",
+            )
+        ],
+    ),
+    (
+        "1.6",
+        "inside its band of 0.6 to 1.6",
+        [
+            (
+                "TARGET",
+                "the primary's upper edge, frozen in bench/predictions/2026-12-30-book-h2h.md",
+            )
+        ],
+    ),
+    (
+        "0.5",
+        "below their band of 0.5 to 2.0",
+        [
+            (
+                "TARGET",
+                "the per-class lower edge, frozen in bench/predictions/2026-12-30-book-h2h.md",
+            )
+        ],
+    ),
+    (
+        "2.0",
+        "below their band of 0.5 to 2.0",
+        [
+            (
+                "TARGET",
+                "the per-class upper edge, frozen in bench/predictions/2026-12-30-book-h2h.md",
+            )
+        ],
+    ),
+    (
+        "20,000",
+        "deep-book stress case (synthetic flow, about 20,000 orders a side)",
+        [("LABEL", "part of the frozen flow label, FLOW_LABEL in scripts/book_h2h_score.py")],
+    ),
+    (
+        "6",
+        "75.69. 6 of the 8 claims held",
+        [("expr", "sum(c['held'] for c in j(H2H)['attempts'][0]['claims'].values())")],
+    ),
+    (
+        "8",
+        "75.69. 6 of the 8 claims held",
+        [("expr", "len(j(H2H)['attempts'][0]['claims'])")],
+    ),
 ]
 
 
@@ -1290,6 +1351,7 @@ CLAIM_MISSED_NAMES = {
     "Raft log files": ("Raft log files, v2 against v1", 1),
     "websocket fan-out": ("over the **websocket gateway", 1),
     "ten shards": ("**Ten shards, one per machine**", 1),
+    "the book against Liquibook": ("**The matching core against Liquibook**", 1),
 }
 
 
