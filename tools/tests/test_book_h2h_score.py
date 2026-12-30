@@ -473,3 +473,13 @@ def test_a_process_rate_is_the_median_of_its_passes(tmp_path):
     a = sc.score(sc.load(make_dispatch(tmp_path, mutate=spread)), COMMIT)
     assert a["figures"]["bx"]["blended"]["ours"] == pytest.approx(3e6)
     assert a["figures"]["bx"]["blended"]["ratio"] == pytest.approx(1.5)
+
+
+def test_a_zero_window_is_void(tmp_path):
+    # Added after the pin (m43, a mutant that took 0 as present): the pinned scorer already
+    # voids it; the scorer itself is unchanged from book-h2h-pin.
+    def zero(f):
+        f["time-flow-6-liquibook"]["wall"][1]["window_ns"] = 0
+
+    v = sc.score(sc.load(make_dispatch(tmp_path, mutate=zero)), COMMIT)["void"]
+    assert "wall pass without window_ns: flow 6" in v

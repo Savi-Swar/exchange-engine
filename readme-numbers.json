@@ -18381,6 +18381,370 @@
    "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
    "path": "rows.2.loadgen.max_behind_schedule_ns",
    "scale": 1e-09
+  },
+  {
+   "context": "as 4,839,295 operations",
+   "number": "4,839,295",
+   "file": "bench/results/book-h2h-run-20261230.json",
+   "path": "streams.bx.ops_per_pass.0"
+  },
+  {
+   "context": "an AMD EPYC 9V74 GitHub-hosted VM (4 vCPUs",
+   "number": "4",
+   "file": "bench/results/book-h2h-run-20261230.json",
+   "path": "machine.nproc"
+  },
+  {
+   "context": "(BX, 2019-12-30): ours/Liquibook 0.78",
+   "number": "0.78",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.claims.1_bx_blended.ratio"
+  },
+  {
+   "context": "(0.78 with this repo's book first in its pair, 0.79 with Liquibook first)",
+   "number": "0.78",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.claims.1_bx_blended.groups.ours_first"
+  },
+  {
+   "context": "(0.78 with this repo's book first in its pair, 0.79 with Liquibook first)",
+   "number": "0.79",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.claims.1_bx_blended.groups.liquibook_first"
+  },
+  {
+   "context": "13.99 against our 11.01 million operations/s",
+   "number": "13.99",
+   "favourable": "low",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.figures.bx.blended.liquibook",
+   "scale": 1e-06
+  },
+  {
+   "context": "13.99 against our 11.01 million operations/s",
+   "number": "11.01",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.figures.bx.blended.ours",
+   "scale": 1e-06
+  },
+  {
+   "context": "(ours/Liquibook 0.42 on add, 0.41 on match)",
+   "number": "0.42",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.claims.4a_bx_add.ratio"
+  },
+  {
+   "context": "(ours/Liquibook 0.42 on add, 0.41 on match)",
+   "number": "0.41",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.claims.4c_bx_match.ratio"
+  },
+  {
+   "context": "ours/Liquibook 0.42 and 0.41",
+   "number": "0.42",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.claims.4a_bx_add.ratio"
+  },
+  {
+   "context": "ours/Liquibook 0.42 and 0.41",
+   "number": "0.41",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.claims.4c_bx_match.ratio"
+  },
+  {
+   "context": "faster on cancel, 1.57",
+   "number": "1.57",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.claims.4b_bx_cancel.ratio"
+  },
+  {
+   "context": "orders a side), 75.69.",
+   "number": "75.69",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.claims.2_flow_blended.ratio"
+  },
+  {
+   "context": "(primary) | 0.78 |",
+   "number": "0.78",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.claims.1_bx_blended.ratio"
+  },
+  {
+   "context": "| 0.78 / 0.79 |",
+   "number": "0.78",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.claims.1_bx_blended.groups.ours_first"
+  },
+  {
+   "context": "| 0.78 / 0.79 |",
+   "number": "0.79",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.claims.1_bx_blended.groups.liquibook_first"
+  },
+  {
+   "context": "BX day, add | 0.42 |",
+   "number": "0.42",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.claims.4a_bx_add.ratio"
+  },
+  {
+   "context": "| 0.43 / 0.42 |",
+   "number": "0.43",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.claims.4a_bx_add.groups.ours_first"
+  },
+  {
+   "context": "| 0.43 / 0.42 |",
+   "number": "0.42",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.claims.4a_bx_add.groups.liquibook_first"
+  },
+  {
+   "context": "BX day, match | 0.41 |",
+   "number": "0.41",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.claims.4c_bx_match.ratio"
+  },
+  {
+   "context": "| 0.41 / 0.42 |",
+   "number": "0.41",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.claims.4c_bx_match.groups.ours_first"
+  },
+  {
+   "context": "| 0.41 / 0.42 |",
+   "number": "0.42",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.claims.4c_bx_match.groups.liquibook_first"
+  },
+  {
+   "context": "BX day, cancel | 1.57 |",
+   "number": "1.57",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.claims.4b_bx_cancel.ratio"
+  },
+  {
+   "context": "| 1.56 / 1.56 |",
+   "number": "1.56",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.claims.4b_bx_cancel.groups.ours_first"
+  },
+  {
+   "context": "| 1.56 / 1.56 |",
+   "number": "1.56",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.claims.4b_bx_cancel.groups.liquibook_first"
+  },
+  {
+   "context": "| 75.69 | 74.72 / 76.49 |",
+   "number": "75.69",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.claims.2_flow_blended.ratio"
+  },
+  {
+   "context": "| 75.69 | 74.72 / 76.49 |",
+   "number": "74.72",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.claims.2_flow_blended.groups.ours_first"
+  },
+  {
+   "context": "| 75.69 | 74.72 / 76.49 |",
+   "number": "76.49",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.claims.2_flow_blended.groups.liquibook_first"
+  },
+  {
+   "context": "Phases, cancel | 30.22 | 30.54 / 28.94 |",
+   "number": "30.22",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.claims.3a_phase_cancel.ratio"
+  },
+  {
+   "context": "Phases, cancel | 30.22 | 30.54 / 28.94 |",
+   "number": "30.54",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.claims.3a_phase_cancel.groups.ours_first"
+  },
+  {
+   "context": "Phases, cancel | 30.22 | 30.54 / 28.94 |",
+   "number": "28.94",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.claims.3a_phase_cancel.groups.liquibook_first"
+  },
+  {
+   "context": "Phases, add | 3.05 | 3.03 / 3.05 |",
+   "number": "3.03",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.claims.3b_phase_add.groups.ours_first"
+  },
+  {
+   "context": "Phases, add | 3.05 |",
+   "number": "3.05",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.claims.3b_phase_add.ratio"
+  },
+  {
+   "context": "| 3.03 / 3.05 |",
+   "number": "3.05",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.claims.3b_phase_add.groups.liquibook_first"
+  },
+  {
+   "context": "Phases, match | 1.84 | 1.91 / 1.73 |",
+   "number": "1.84",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.claims.3c_phase_match.ratio"
+  },
+  {
+   "context": "Phases, match | 1.84 | 1.91 / 1.73 |",
+   "number": "1.91",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.claims.3c_phase_match.groups.ours_first"
+  },
+  {
+   "context": "Phases, match | 1.84 | 1.91 / 1.73 |",
+   "number": "1.73",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.claims.3c_phase_match.groups.liquibook_first"
+  },
+  {
+   "context": "add p50 181 ns and p99 331 ns for ours, 80 ns and 145 ns for Liquibook",
+   "number": "181",
+   "favourable": "low",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.figures.bx.latency.add.p50_ns.ours"
+  },
+  {
+   "context": "add p50 181 ns and p99 331 ns for ours, 80 ns and 145 ns for Liquibook",
+   "number": "331",
+   "favourable": "low",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.figures.bx.latency.add.p99_ns.ours"
+  },
+  {
+   "context": "add p50 181 ns and p99 331 ns for ours, 80 ns and 145 ns for Liquibook",
+   "number": "80",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.figures.bx.latency.add.p50_ns.liquibook"
+  },
+  {
+   "context": "add p50 181 ns and p99 331 ns for ours, 80 ns and 145 ns for Liquibook",
+   "number": "145",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.figures.bx.latency.add.p99_ns.liquibook"
+  },
+  {
+   "context": "match 181 ns and 321 ns for ours, 70 ns and 180 ns for Liquibook",
+   "number": "181",
+   "favourable": "low",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.figures.bx.latency.match.p50_ns.ours"
+  },
+  {
+   "context": "match 181 ns and 321 ns for ours, 70 ns and 180 ns for Liquibook",
+   "number": "321",
+   "favourable": "low",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.figures.bx.latency.match.p99_ns.ours"
+  },
+  {
+   "context": "match 181 ns and 321 ns for ours, 70 ns and 180 ns for Liquibook",
+   "number": "70",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.figures.bx.latency.match.p50_ns.liquibook"
+  },
+  {
+   "context": "match 181 ns and 321 ns for ours, 70 ns and 180 ns for Liquibook",
+   "number": "180",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.figures.bx.latency.match.p99_ns.liquibook"
+  },
+  {
+   "context": "cancel 61 ns and 201 ns for ours, 90 ns and 195 ns for Liquibook",
+   "number": "61",
+   "favourable": "low",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.figures.bx.latency.cancel.p50_ns.ours"
+  },
+  {
+   "context": "cancel 61 ns and 201 ns for ours, 90 ns and 195 ns for Liquibook",
+   "number": "201",
+   "favourable": "low",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.figures.bx.latency.cancel.p99_ns.ours"
+  },
+  {
+   "context": "cancel 61 ns and 201 ns for ours, 90 ns and 195 ns for Liquibook",
+   "number": "90",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.figures.bx.latency.cancel.p50_ns.liquibook"
+  },
+  {
+   "context": "cancel 61 ns and 201 ns for ours, 90 ns and 195 ns for Liquibook",
+   "number": "195",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.figures.bx.latency.cancel.p99_ns.liquibook"
+  },
+  {
+   "context": "Liquibook 0.50 on the BX day",
+   "number": "0.50",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.figures.bx.alloc_per_op.liquibook"
+  },
+  {
+   "context": "all 160 timed wall passes",
+   "number": "160",
+   "file": "bench/results/book-h2h-run-20261230.json",
+   "path": "window_ns_passes"
+  },
+  {
+   "context": "(the smallest 56.7 ms; run record)",
+   "number": "56.7",
+   "favourable": "high",
+   "file": "bench/results/book-h2h-run-20261230.json",
+   "path": "window_ns_min",
+   "scale": 1e-06
   }
  ],
  "literal": [
@@ -24141,6 +24505,146 @@
    "context": "an echo run gives the low end), 0 errors",
    "number": "0",
    "reason": "loadgen errors in every row of each cross-host run (12-17 rows.*.loadgen.errors, 12-24 rows.*.loadgen.errors, 12-25 scored rows); claim 1 of each multihost scorer requires 0"
+  },
+  {
+   "context": "GitHub-hosted VM (4 vCPUs), dated 2026-12-30",
+   "number": "2026",
+   "reason": "date of the scored run (the prediction's date)"
+  },
+  {
+   "context": "on the BX day (2026-12-30)",
+   "number": "2026",
+   "reason": "date of the scored run (the prediction's date)"
+  },
+  {
+   "context": "inside its band of 0.6 to 1.6",
+   "number": "0.6",
+   "reason": "the primary's band, frozen in bench/predictions/2026-12-30-book-h2h.md"
+  },
+  {
+   "context": "inside its band of 0.6 to 1.6",
+   "number": "1.6",
+   "reason": "the primary's band, frozen in bench/predictions/2026-12-30-book-h2h.md"
+  },
+  {
+   "context": "inside the predicted 0.6 to 1.6",
+   "number": "0.6",
+   "reason": "the primary's band, frozen in bench/predictions/2026-12-30-book-h2h.md"
+  },
+  {
+   "context": "inside the predicted 0.6 to 1.6",
+   "number": "1.6",
+   "reason": "the primary's band, frozen in bench/predictions/2026-12-30-book-h2h.md"
+  },
+  {
+   "context": "| 0.6 to 1.6 |",
+   "number": "0.6",
+   "reason": "the primary's band, frozen in bench/predictions/2026-12-30-book-h2h.md"
+  },
+  {
+   "context": "| 0.6 to 1.6 |",
+   "number": "1.6",
+   "reason": "the primary's band, frozen in bench/predictions/2026-12-30-book-h2h.md"
+  },
+  {
+   "context": "below their band of 0.5 to 2.0",
+   "number": "0.5",
+   "reason": "the per-class band, frozen in bench/predictions/2026-12-30-book-h2h.md"
+  },
+  {
+   "context": "below their band of 0.5 to 2.0",
+   "number": "2.0",
+   "reason": "the per-class band, frozen in bench/predictions/2026-12-30-book-h2h.md"
+  },
+  {
+   "context": "| 0.5 to 2.0 |",
+   "number": "0.5",
+   "reason": "the per-class band, frozen in bench/predictions/2026-12-30-book-h2h.md"
+  },
+  {
+   "context": "| 0.5 to 2.0 |",
+   "number": "2.0",
+   "reason": "the per-class band, frozen in bench/predictions/2026-12-30-book-h2h.md"
+  },
+  {
+   "context": "about 20,000 orders a side",
+   "number": "20,000",
+   "reason": "part of the frozen flow label (FLOW_LABEL in scripts/book_h2h_score.py; the dry run's counters: sides of 20,174)"
+  },
+  {
+   "context": "6 of the 8 claims held",
+   "number": "6",
+   "reason": "claims held in the scored attempt (attempts.0.claims.*.held in bench/results/book-h2h-bx-20261230.json)"
+  },
+  {
+   "context": "6 of the 8 claims held",
+   "number": "8",
+   "reason": "the prediction's claim count (CLAIMS in scripts/book_h2h_score.py)"
+  },
+  {
+   "context": "6 of the 8 pre-registered claims held",
+   "number": "6",
+   "reason": "claims held in the scored attempt (attempts.0.claims.*.held in bench/results/book-h2h-bx-20261230.json)"
+  },
+  {
+   "context": "6 of the 8 pre-registered claims held",
+   "number": "8",
+   "reason": "the prediction's claim count (CLAIMS in scripts/book_h2h_score.py)"
+  },
+  {
+   "context": "at least 10; 30 to 300 reported",
+   "number": "10",
+   "reason": "claim 2's bound, frozen in bench/predictions/2026-12-30-book-h2h.md"
+  },
+  {
+   "context": "30 to 300",
+   "number": "30",
+   "reason": "claim 2's reported band, frozen in bench/predictions/2026-12-30-book-h2h.md"
+  },
+  {
+   "context": "30 to 300",
+   "number": "300",
+   "reason": "claim 2's reported band, frozen in bench/predictions/2026-12-30-book-h2h.md"
+  },
+  {
+   "context": "at least 5; 8 to 60 reported",
+   "number": "5",
+   "reason": "claim 3a's bound, frozen in bench/predictions/2026-12-30-book-h2h.md"
+  },
+  {
+   "context": "8 to 60",
+   "number": "8",
+   "reason": "claim 3a's reported band, frozen in bench/predictions/2026-12-30-book-h2h.md"
+  },
+  {
+   "context": "8 to 60",
+   "number": "60",
+   "reason": "claim 3a's reported band, frozen in bench/predictions/2026-12-30-book-h2h.md"
+  },
+  {
+   "context": "at least 1.5 |",
+   "number": "1.5",
+   "reason": "claim 3b's bound, frozen in bench/predictions/2026-12-30-book-h2h.md"
+  },
+  {
+   "context": "at least 1.0 |",
+   "number": "1.0",
+   "reason": "claim 3c's bound, frozen in bench/predictions/2026-12-30-book-h2h.md"
+  },
+  {
+   "context": "PR 13's head; it was the branch head",
+   "number": "13",
+   "reason": "a pull request number"
+  },
+  {
+   "context": "(BX, 2019-12-30): ours/Liquibook 0.78",
+   "number": "2019",
+   "reason": "date of the BX day, part of the frozen primary wording (WORDING in scripts/book_h2h_score.py)"
+  },
+  {
+   "context": "(force-pushed on 2026-12-06)",
+   "number": "2026",
+   "reason": "date of PR 13's force-push (its timeline: head_ref_force_pushed 2026-12-06T01:13:24Z)"
   }
  ],
  "cross_machine": [

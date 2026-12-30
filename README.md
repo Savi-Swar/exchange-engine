@@ -19,7 +19,7 @@ leader kills, and shards on Kubernetes.
 
 ## Headline results
 
-Misses stay in the table, marked in their rows: 5 rows say **not met**, one says **not reachable**, five report a pre-registered claim missed (tick to trade twice, Raft log files, websocket fan-out, and ten shards: the first run's RTT p99 is given against a predicted 2 ms, and the scored rerun of 2026-12-25 is **MISSED**), and one says **not decided** (the sleep-paced gRPC client, 2026-12-27). The rows under "Platform and services" keep their earlier order and wording.
+Misses stay in the table, marked in their rows: 5 rows say **not met**, one says **not reachable**, six report a pre-registered claim missed (tick to trade twice, Raft log files, websocket fan-out, the book against Liquibook, and ten shards: the first run's RTT p99 is given against a predicted 2 ms, and the scored rerun of 2026-12-25 is **MISSED**), and one says **not decided** (the sleep-paced gRPC client, 2026-12-27). The rows under "Platform and services" keep their earlier order and wording.
 
 | | Result |
 |---|---|
@@ -27,6 +27,7 @@ Misses stay in the table, marked in their rows: 5 rows say **not met**, one says
 | **Tick to trade, prediction 3: a changed ring arm (send moved to a third thread)**: the same BX day and harness; the strategy hands each order through a second ring to a send thread on its core's SMT sibling, which makes the send; one pre-registered run on an AMD EPYC 7763 GitHub-hosted VM (4 vCPUs), dated 2026-12-29 | **Primary not held: claim 5 missed**, over its edge: the send queue's p99 2.34 and 2.25 ms against a band of 20 to 300 µs. Claim 6 held: the changed arm's loopback p99 2.47 and 2.70 ms against inline's 5.53 and 5.50 ms, same run. Claim 3's band on the changed arm held, largely by construction (start to encoded now ends before the send). Prediction 2's claim 3 stays missed (row above). See [prediction 3](#tick-to-trade-prediction-3-a-changed-ring-arm-send-moved-to-a-third-thread-2026-12-29) |
 | ITCH 5.0 handler, in process (Apple M4): the whole BX day of 2019-12-30, 29,156,757 messages into every stock's book, one thread | **23.2 ns per message**, the median of 12 process medians (5 timed passes each, the processes run one after another; process medians 22.5 to 24.1 ns), so **43.1 million messages/s** on one thread; 4 of the 12 processes are flagged contended in the record ([result](bench/results/itch-handler-bx-20261224.json)) |
 | Matching, one shard in process (Apple M4, 1M synthetic messages) | **20,363,675 messages/s**, p99 208 ns per message |
+| **The matching core against Liquibook**: one thread, in process, the same order streams through this repo's book and Liquibook at commit `c2bc8e6` (header-only, std::multimap price levels); the primary stream is the Nasdaq BX day of 2019-12-30 as 4,839,295 operations; one pre-registered run on an AMD EPYC 9V74 GitHub-hosted VM (4 vCPUs), dated 2026-12-30 | **Primary held**, in the frozen wording: "about as fast as Liquibook on a real day (BX, 2019-12-30): ours/Liquibook 0.78" (inside its band of 0.6 to 1.6), **but Liquibook was the faster book on that day**: 13.99 against our 11.01 million operations/s. **The add and match claims missed**, below their band of 0.5 to 2.0 (ours/Liquibook 0.42 on add, 0.41 on match), in the frozen wording "Liquibook is faster on add on the real day" and "Liquibook is faster on match on the real day", more than twice as fast on both; ours was faster on cancel, 1.57. In the deep-book stress case (synthetic flow, about 20,000 orders a side), 75.69. 6 of the 8 claims held. See [the head-to-head](#the-matching-core-against-liquibook-on-the-bx-day-2026-12-30) |
 | Replay | byte-identical trade log, checked in CI on every push |
 | Real order flow: Nasdaq BX's day of 2019-12-30 for 24 stocks (4,811,565 records), 3 shards at 150,000 orders/s in total, **binary protocol, single host**: the shards and the client share one Apple M4 over loopback | RTT p50 **20.5 to 22.6 µs**, p99 **63.5 to 360.5 µs** in 3 runs, every shard log replayed identically; in process the day runs at 11.6 million messages/s, p99 208 ns per message (see [A real day](#a-real-day-nasdaq-bx-2019-12-30)). With every run started after a cool-down reading of at most 0.5 busy cores (the BX runs read 0.2 to 0.3 just before launch): RTT p99 **69.7 to 73.8 µs**, p99.9 155.7 to 229.4 µs in 3 runs |
 | Replicated order entry, 3 Raft replicas and the client on one 4 vCPU Actions runner, binary protocol, 25,000 orders/s, the replicas on one gRPC stream per peer (the path before Raft over TCP became the default in #119; see Raft over plain TCP) | RTT p99 **0.254 to 2.228 ms** on all six scored runners, of three CPU models: 0.254 to 0.328 ms on four Xeon 6975P-C, 0.655 to 2.228 ms on an EPYC 9V45 and 0.754 to 1.016 ms on a Xeon Platinum 8370C; 0.174 to 0.302 of the previous replication path's in the same runs, as medians: each runner's median over its pairs that ran the same arm first (see Pipelined replication) |
@@ -420,6 +421,64 @@ Limits:
   addendum): `bench/predictions/2026-12-26-fill-grade-nasdaq.md`; record:
   `bench/results/fill-grade-nasdaq-20261226.json`, scored by
   `scripts/fillgrade_nasdaq_score.py` at the commit tagged `fill-grade-nasdaq-pin`.
+
+### The matching core against Liquibook on the BX day (2026-12-30)
+
+**Primary held, and Liquibook was the faster book.** The primary claim held, in the
+frozen wording: "about as fast as Liquibook on a real day (BX, 2019-12-30): ours/Liquibook 0.78",
+inside the predicted 0.6 to 1.6 (0.78 with this repo's book first in its pair, 0.79 with
+Liquibook first). Liquibook was the faster book on that day: 13.99 against our 11.01 million
+operations/s. Per class, ours/Liquibook 0.42 and 0.41: **the add and match claims missed**,
+below their band of 0.5 to 2.0, in the frozen wording "Liquibook is faster on add on the
+real day" and "Liquibook is faster on match on the real day" (more than twice as fast on
+both). Ours was faster on cancel, 1.57 (held). 6 of the 8 pre-registered
+claims held. One pre-registered run on an AMD EPYC 9V74 GitHub-hosted VM (4 vCPUs,
+`Ubuntu 26.04.1`, `GCC 15.2.0 -O3`, one binary for both books), offload run `52677414668`,
+the first dispatch at the pin `book-h2h-pin`. Every figure is a ratio of the two books
+measured in the same job, in alternating processes (ABBA, one book per process, pinned).
+
+| Claim, ours/Liquibook | Pooled | Ours first / Liquibook first | Band | Verdict |
+|---|---|---|---|---|
+| BX day, blended (primary) | 0.78 | 0.78 / 0.79 | 0.6 to 1.6 | held |
+| BX day, add | 0.42 | 0.43 / 0.42 | 0.5 to 2.0 | **missed**, below |
+| BX day, match | 0.41 | 0.41 / 0.42 | 0.5 to 2.0 | **missed**, below |
+| BX day, cancel | 1.57 | 1.56 / 1.56 | 0.5 to 2.0 | held |
+| Deep-book stress case (synthetic flow, about 20,000 orders a side), blended | 75.69 | 74.72 / 76.49 | at least 10; 30 to 300 reported | held, inside 30 to 300 |
+| Phases, cancel | 30.22 | 30.54 / 28.94 | at least 5; 8 to 60 reported | held, inside 8 to 60 |
+| Phases, add | 3.05 | 3.03 / 3.05 | at least 1.5 | held |
+| Phases, match | 1.84 | 1.91 / 1.73 | at least 1.0 | held |
+
+- **The per-class figures** come from the per-op passes (each op between two counter
+  stamps, the stamps' own cost taken out); the blended figures from the wall-clock passes.
+  Per-op latency on the BX day, beside the class claims and not a claim, stamp cost
+  included: add p50 181 ns and p99 331 ns for ours, 80 ns and 145 ns for Liquibook; match
+  181 ns and 321 ns for ours, 70 ns and 180 ns for Liquibook; cancel 61 ns and 201 ns for
+  ours, 90 ns and 195 ns for Liquibook.
+- **Allocations per op**, from a separate untimed build: Liquibook 0.50 on the BX day, ours
+  none (its pool is sized up front).
+- **Differences between the two books, disclosed and not tested as causes**: this repo's
+  book checks each new id against its id map and its id history (the duplicate check),
+  checks each price against the book's price band, applies self-trade prevention (the
+  harness gives every new order its own account, so it never fires, but the check runs),
+  and writes an event per outcome to its event sink. Liquibook's side finds an order
+  through the adapter's direct-index table and keeps each side's price levels in a
+  std::multimap. Which of these makes add and match slower is not established here; any
+  reason given for it is an untested hypothesis.
+- **The same stream for both books**: before timing, a rewrite gives every new order its
+  own account and turns a same-price smaller replace into a cancel and a new order, so
+  neither book's in-place reduce is timed. A parity gate compared the two books' fills,
+  rejects and cancels op by op on all four streams before any timing.
+- **Scope**: one run on one runner model, one thread, in process (no network, no gRPC).
+  The deep-book stress case is synthetic; the real day's books are shallow.
+- **Known nits, accepted**: all 160 timed wall passes recorded a positive whole-pass window
+  (the smallest 56.7 ms; run record), so the scorer's branch for a zero window never came
+  up; a test added after the pin covers it, the scorer unchanged from the pin. The
+  prediction's addendum before the pin calls `340bcaa` PR 13's head; it was the branch head
+  at the run (force-pushed on 2026-12-06).
+- Prediction (claims, bands, void rules, the blind dry run, the addendum before the pin,
+  the result addendum): `bench/predictions/2026-12-30-book-h2h.md`; records:
+  `bench/results/book-h2h-bx-20261230.json` (scored by `scripts/book_h2h_score.py`) and
+  `bench/results/book-h2h-run-20261230.json` (run facts, `scripts/book_h2h_facts.py`).
 
 ### A real day: Nasdaq BX, 2019-12-30
 
