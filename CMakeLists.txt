@@ -25,6 +25,7 @@ target_link_libraries(exchange INTERFACE exchange_warnings)
 
 add_subdirectory(src/auction)
 add_subdirectory(src/itch)
+add_subdirectory(src/h2h)
 add_subdirectory(src/raft)
 add_subdirectory(src/replay)
 add_subdirectory(src/rkv)
