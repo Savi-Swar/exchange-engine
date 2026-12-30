@@ -75,8 +75,10 @@ HEAD responses' of 2026-12-30 15:04 UTC. Control holds this list and these sizes
 - **The calendar, from the calendar alone.** None is a holiday-shortened session.
   2019-10-30 is a Federal Reserve statement day (the statement at 14:00 New York time is
   inside the placement window); 2019-07-30 is the first day of a two-day meeting;
-  2020-01-30 is the day after a statement (meeting dates from the Federal Reserve's
-  published calendars of FOMC meetings for 2019 and 2020). 2019-08-30 is the last trading
+  2020-01-30 is the day after a statement (meeting dates from the Federal Reserve
+  Board's historical-materials pages for 2019 and 2020, read 2026-12-30: July 30-31 and
+  October 29-30, 2019; January 28-29, 2020; the 14:00 release time is the Board's usual
+  one, not checked per date). 2019-08-30 is the last trading
   day of August and the Friday before a holiday weekend. All five are days Nasdaq chose
   to publish, at or near a month's end: not a random draw of days.
 - **Held out.** No commit in the repository reads any of the five: the only files named
@@ -145,8 +147,10 @@ for a systems issue on 2019-08-12), and SR-NASDAQ-2019-064 is about on-close cut
 and was not read past its title. **The list of filings comes from a Federal Register
 full-text search** ("Nasdaq Stock Market" and "Section 118", published 2019-01-01 to
 2020-03-31; 26 documents), **not from an index of every filing**: a filing the search
-missed could have changed the line on one of the five dates. The highest displayed
-credit in the 2018, May 2019 and December 2019 exhibits is $0.00305.
+missed could have changed the line on one of the five dates. $0.00305 is the highest
+credit in the 2018, May 2019 and December 2019 exhibits' tier table for displayed quotes
+and orders other than Supplemental Orders or Designated Retail Orders, before the add-on
+credits for securities listed on other exchanges.
 
 ## Reported beside the primary, each with its own held or not-held line
 
@@ -155,7 +159,7 @@ whatever the primary says. Only the listing-market credit above is the primary.
 
 - **gross**: no credit, the measure of the two scored studies;
 - **flat 0.15**: $0.0015 on every fill, the lowest of the three base lines;
-- **top tier 0.305**: $0.00305 on every fill, the highest displayed credit.
+- **flat 0.305**: $0.00305 on every fill, the highest tier of that table, with no add-on.
 
 Also reported, not scored: QV net = QV gross + the credit term, each with its interval;
 the fill rates; a Student's t interval (4 degrees of freedom) over the five daily values
@@ -178,12 +182,17 @@ when the stocks largely repeat. Fixed before the calibration run.
 
 - **The two scored studies' committed results**, every figure of them
   (`bench/results/fill-grade-bx-20261226.json`,
-  `bench/results/fill-grade-nasdaq-20261226.json`): the numbers in the first paragraph, and on the seen Nasdaq large-tick group a fill worth
-  less than nothing before any rebate (regular orders: a half-spread of 0.5056 ticks less
-  an adverse move of 0.8633 per fill; front orders 0.5072 less 0.7396).
+  `bench/results/fill-grade-nasdaq-20261226.json`): the numbers in the first paragraph,
+  and on the seen Nasdaq large-tick group a fill worth less than nothing before any
+  rebate (regular orders: a half-spread of 0.5056 ticks less an adverse move of 0.8633
+  per fill; front orders 0.5072 less 0.7396).
 - **Moallemi and Yuan's paper**, whose values include a rebate: the liquidity premium is
-  the half-spread plus a 0.3-tick rebate, and their Table 3 matches fill probability times
-  (0.8 less adverse selection).
+  the half-spread plus a 0.3-tick rebate, 0.8 ticks. In their Table 3 the model's order
+  value equals fill probability times (0.8 less adverse selection) to the printed
+  rounding in all 9 rows, and the simulated one in 6 of the 9 (not in three: 0.173
+  against 0.15, 0.146 against 0.09, 0.101 against 0.08). With a premium of 0.5 every
+  product would be 0.16 to 0.20 ticks lower and negative, where 8 of the 9 printed order
+  values are positive.
 - **Of the five days: their names, sizes, ETags and Last-Modified dates, and the calendar.**
   No byte of any of them.
 - **Runs made before this file was written**, none of which read a held-out day:
@@ -206,7 +215,7 @@ when the stocks largely repeat. Fixed before the calibration run.
   statement day; and Nasdaq-listed stocks take the lower credit (0.15, not 0.20), which is
   why this is 35% and not the 40% written before the credit was read by listing market.
 - **gross: about 10%.** The seen group's gross QV is −0.0072 with an interval spanning 0.
-- **flat 0.15: about 30%; top tier 0.305: about 60%.**
+- **flat 0.15: about 30%; flat 0.305: about 60%.**
 - **If not held, the likeliest reason** is condition 2 (a day at or below 0), then
   condition 1 (a pooled interval reaching 0); condition 3 failing alone is unlikely
   (under 5%), and condition 4 failing means a day with fewer than 50 large-tick stocks
@@ -240,8 +249,13 @@ when the stocks largely repeat. Fixed before the calibration run.
 - **Attempts.** At most 3 dispatches, all at the pinned commit. An offload exit 75 is not
   a dispatch. Inside a job a file that fails its size or CRC check is fetched once more.
   The first dispatch that completes with no void reason and no finding is the result, and
-  nothing follows it. The outcome is a fixed function of the pinned commit and the five
+  nothing follows it. A dispatch with a finding (below) is the one case in which a
+  dispatch that has no void reason is followed by another: exactly one more, which counts
+  toward the three. The outcome is a fixed function of the pinned commit and the five
   files, so a repeat after a failure lets no choice in.
+- **Run time.** About 107 minutes expected and 146 at worst, from the one download rate
+  seen (the seen Nasdaq day's, about 4 MB/s); the calibration run measures it again. The
+  limit of 300 is under offload's command cap of 340 and its job timeout of 350.
 - **A void is for the rig.** Void, or no result, and open to another dispatch: the runner
   or its time limit, a failed download, a HEAD that differs from the table (the job stops
   before any body), a file that fails its size or CRC check on both fetches.
@@ -260,8 +274,22 @@ when the stocks largely repeat. Fixed before the calibration run.
   **UNDEFINED**, nothing is dispatched after it, and it is not a reason to fetch another
   day. If two dispatches that passed size and CRC log different sha256s for a day, or the
   same sha256 and different figures, the run is not a fixed function of the file: the
-  scorer refuses to give any outcome until the cause is found, and no extra dispatch is
-  spent on it.
+  scorer refuses to score, and nothing is dispatched after the dispatch that showed it.
+  Once the cause is found the scorer writes one of two outcomes, with the cause's words
+  recorded. The cause is in the pinned code: **NOT MEASURED**, with no re-pin on these
+  five days (their per-day aggregates are public by then); the cause is fixed and
+  reported in its own PR. The cause is not in the pinned code (the server gave two
+  different sound files under one name): no dispatch can say which file is the day, and
+  the claim is **UNDEFINED**.
+- **Departures from the two earlier predictions, each named.** A placement after the
+  input's end, a markout with no mid, and a tool setting or summary that differs from
+  this file were void reasons there; here they are findings, because a void is for the
+  rig and each of these is our tool's doing on sound data. Fewer than 50 stocks chosen
+  was a void reason there; here it makes the claim undefined, because how many large-tick
+  stocks a day has is the same in every dispatch. D29 set jobs of about 10 minutes or a
+  run split by stock; this is one long job, because the pooled interval needs each
+  stock's sums from all five days on one runner and nothing per stock may leave it. Each
+  day's aggregates are uploaded, and a line of them logged, as soon as the day is reduced.
 - **Three dispatches without a result or a repeated finding:** UNDEFINED if some day
   failed an integrity check in every one of them, else **NOT MEASURED**.
 - **The five days can be scored once.** After the scored job they are seen; no second

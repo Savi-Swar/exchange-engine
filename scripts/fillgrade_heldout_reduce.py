@@ -80,7 +80,7 @@ VARIANTS: dict[str, float | None] = {
     "listing": None,
     "gross": 0.0,
     "flat15": 0.15,
-    "top305": 0.305,
+    "flat305": 0.305,
 }
 PRIMARY_V = "listing"
 T_975_DF4 = 2.7764451051977987  # Student's t, 97.5% point, 4 degrees of freedom

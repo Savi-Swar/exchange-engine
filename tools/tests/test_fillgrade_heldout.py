@@ -123,8 +123,8 @@ def test_qv_net_is_qv_gross_plus_the_credit_weighted_fill_difference():
     assert p["qv|listing|60"] == pytest.approx(p["qv|gross|60"] + term)
     assert p["credit_term|gross"] == 0
     assert p["credit_term|flat15"] == pytest.approx(0.15 * (5 - 3) / 8)
-    assert p["credit_term|top305"] == pytest.approx(0.305 * (5 - 3) / 8)
-    assert p["qv|top305|60"] == pytest.approx(p["qv|gross|60"] + 0.305 * 2 / 8)
+    assert p["credit_term|flat305"] == pytest.approx(0.305 * (5 - 3) / 8)
+    assert p["qv|flat305|60"] == pytest.approx(p["qv|gross|60"] + 0.305 * 2 / 8)
     # on_touch fills what front fills here, so its net error is QV net and the margin half
     assert p["err|on_touch|listing|60"] == pytest.approx(p["qv|listing|60"])
     assert p["margin|on_touch|listing|60"] == pytest.approx(0.5 * p["qv|listing|60"])
@@ -173,7 +173,7 @@ def test_a_missing_or_high_category_byte_takes_the_fallback_credit():
 def test_the_credits_are_the_rule_texts_amounts_in_ticks():
     # $0.0015 Nasdaq-listed, $0.0020 NYSE-listed, $0.0020 other listings; a tick is $0.01
     assert hr.LISTING_CREDIT == {"nasdaq": 0.15, "nyse": 0.20, "other": 0.20, "fallback": 0.15}
-    assert hr.VARIANTS == {"listing": None, "gross": 0.0, "flat15": 0.15, "top305": 0.305}
+    assert hr.VARIANTS == {"listing": None, "gross": 0.0, "flat15": 0.15, "flat305": 0.305}
     assert list(hr.VARIANTS)[0] == hr.PRIMARY_V == "listing"
     assert hr.PRIMARY_H == "60"
 
@@ -539,7 +539,7 @@ def test_a_clean_dispatch_is_scored_held_and_check_agrees(tmp_path, artifacts, c
     assert all(c["conditions"].values()) and len(c["conditions"]) == 4
     assert c["days_above_zero"] == 5 and len(c["qv_by_day"]) == 5
     assert o["input_sha256_by_day"] == SHAS
-    assert set(o["claims"]) == {"listing", "gross", "flat15", "top305"}
+    assert set(o["claims"]) == {"listing", "gross", "flat15", "flat305"}
     assert hs.check(tmp_path / "out.json") == 0
     assert "scored, primary held" in capsys.readouterr().out
 
@@ -836,6 +836,76 @@ def test_a_days_figures_must_be_the_same_in_every_dispatch_that_reports_it(tmp_p
         build(tmp_path, first, dispatch(tmp_path, "r2", artifacts))
 
 
+def differing(tmp_path, artifacts, what="figures"):
+    partial = copy.deepcopy({k: v for k, v in artifacts.items() if k.startswith("day-1.")})
+    kw = dict(rc=124, ok=False, passed=(1,))
+    if what == "figures":
+        partial["day-1.json"]["claim"]["fills_front"] += 1
+    else:
+        kw["shas"] = ["ff" * 32, *SHAS[1:]]
+    return dispatch(tmp_path, "r1", partial, **kw), dispatch(tmp_path, "r2", artifacts)
+
+
+@pytest.mark.parametrize(
+    "what,where,status",
+    [
+        ("figures", "code", "not measured"),
+        ("figures", "input", "undefined"),
+        ("sha256", "code", "not measured"),
+        ("sha256", "input", "undefined"),
+    ],
+)
+def test_two_checked_dispatches_that_differ_are_scored_only_by_their_cause(
+    tmp_path, artifacts, what, where, status
+):
+    r1, r2 = differing(tmp_path, artifacts, what)
+    out = tmp_path / "out.json"
+    res = hs.build(out, COMMIT, [r1, r2], [where, "an unseeded map order in the reduction"])
+    o = res["outcome"]
+    assert o["status"] == status and "claims" not in o and "report" not in o
+    assert o.get("primary") == ("undefined" if status == "undefined" else None)
+    assert f"day 1's {what} differ" in o["why"]
+    assert o["cause"] == {"where": where, "words": "an unseeded map order in the reduction"}
+    assert hs.check(out) == 0
+    # the recorded cause is part of what check recomputes
+    edited = json.loads(out.read_text())
+    edited["outcome"]["cause"]["where"] = "input" if where == "code" else "code"
+    out.write_text(json.dumps(edited))
+    with pytest.raises(hs.ScoreError, match="outcome differs"):
+        hs.check(out)
+
+
+def test_a_cause_is_refused_where_nothing_differs_or_it_says_nothing(tmp_path, artifacts):
+    clean_run = dispatch(tmp_path, "c1", artifacts)
+    with pytest.raises(hs.ScoreError, match="no two checked dispatches differ"):
+        hs.build(tmp_path / "o.json", COMMIT, [clean_run], ["code", "words"])
+    r1, r2 = differing(tmp_path, artifacts)
+    for cause in (["rig", "words"], ["code", " "], ["code"]):
+        with pytest.raises(hs.ScoreError, match="--cause takes"):
+            hs.build(tmp_path / "o.json", COMMIT, [r1, r2], cause)
+
+
+def test_nothing_is_dispatched_after_two_checked_dispatches_differ(tmp_path, artifacts):
+    r1, r2 = differing(tmp_path, artifacts)
+    partial = {k: v for k, v in artifacts.items() if k.startswith("day-1.")}
+    r2 = dispatch(tmp_path, "r2b", partial, rc=124, ok=False, passed=(1,))
+    r3 = dispatch(tmp_path, "r3", artifacts)
+    for cause in (None, ["code", "words"]):
+        with pytest.raises(hs.ScoreError, match="dispatch after r2b, where day 1's figures differ"):
+            hs.build(tmp_path / "o.json", COMMIT, [r1, r2, r3], cause)
+
+
+def test_the_command_line_takes_the_cause(tmp_path, artifacts, capsys):
+    r1, r2 = differing(tmp_path, artifacts)
+    out = str(tmp_path / "o.json")
+    assert hs.main(["build", out, "--commit", COMMIT, r1, r2]) == 2
+    assert "Find the cause, then --cause" in capsys.readouterr().err
+    assert hs.main(["build", out, "--commit", COMMIT, "--cause", "code", "the words", r1, r2]) == 0
+    assert capsys.readouterr().out.strip() == "not measured"
+    assert hs.main(["check", out]) == 0
+    assert hs.main(["build", out, "--commit", COMMIT, "--cause", "code"]) == 2
+
+
 def test_the_log_must_name_the_pinned_commit_and_carry_the_pin_line(tmp_path, artifacts):
     with pytest.raises(hs.ScoreError, match="log names commit"):
         build(tmp_path, dispatch(tmp_path, "r1", artifacts, commit=OTHER, pin=OTHER))
@@ -1048,6 +1118,14 @@ def test_the_prediction_says_what_it_must():
     assert "−0.0072 + c × 0.1841" in first and "+0.020" in first and "+0.030" in first
     for s in (
         "A third null closes the question on this data.",
+        "completes with no void reason and no finding is the result",
+        "exactly one more, which counts toward the three",
+        "The cause is in the pinned code: **NOT MEASURED**, with no re-pin on these five days",
+        "the claim is **UNDEFINED**",
+        "Departures from the two earlier predictions, each named.",
+        "offload's command cap of 340 and its job timeout of 350",
+        "in all 9 rows, and the simulated one in 6 of the 9",
+        "other than Supplemental Orders or Designated Retail Orders",
         "net of Nasdaq's add rebate",
         "full-text search",
         "not from an index of every filing",
@@ -1067,6 +1145,8 @@ def test_the_prediction_says_what_it_must():
     ):
         assert s in text, s
     assert "01302019" not in text  # the unapproved sixth file is not named as an input
+    assert "top tier" not in text
+    assert hs.CAUSES == {"code": "not measured", "input": "undefined"}
     assert prediction().count("\n## Results\n") == 1
 
 
@@ -1196,10 +1276,16 @@ def test_the_pin_gate_passes_only_on_the_tags_own_commit_and_then_checks_every_h
     assert list(rt.iterdir()) == []  # the work directory is gone
 
 
-def test_a_head_that_differs_stops_the_scored_job_before_any_body_request(tmp_path):
+@pytest.mark.parametrize("field", ["size", "etag", "last-modified"])
+def test_a_head_that_differs_stops_the_scored_job_before_any_body_request(tmp_path, field):
     name, size, etag, lm = hs.DAYS[2]
+    changed = {
+        "size": (size + 1, etag, lm),
+        "etag": (size, '"changed"', lm),
+        "last-modified": (size, etag, "Sun, 01 Sep 2019 04:25:46 GMT"),
+    }[field]
     r, calls, out, rt = run_job(
-        tmp_path, ["--scored"], tag_line=peeled(COMMIT), heads={name: (size, '"changed"', lm)}
+        tmp_path, ["--scored"], tag_line=peeled(COMMIT), heads={name: changed}
     )
     assert r.returncode == 1
     assert "input check failed: day 3 head (D32)" in r.stdout

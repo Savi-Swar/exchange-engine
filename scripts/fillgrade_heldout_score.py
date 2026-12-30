@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Score the held-out days (bench/predictions/2026-12-30-fill-grade-heldout.md, D32).
 
-  fillgrade_heldout_score.py build OUT.json --commit SHA RUN=DIR [RUN=DIR [RUN=DIR]]
+  fillgrade_heldout_score.py build OUT.json --commit SHA [--cause code|input WORDS] \
+          RUN=DIR [RUN=DIR [RUN=DIR]]
       every dispatch of scripts/fillgrade_heldout_job.sh --scored at the pinned commit, in
       dispatch order; DIR holds that run's offload.log and whatever it uploaded (any depth):
       day-K.meta.json, day-K.json, day-K.summary.json, heldout.json, heldout-host.json
@@ -31,9 +32,14 @@ A void is for the rig. A finding is about our code or the data: one more dispatc
 from a rig fault, and if that dispatch gives the same finding the claim is "undefined",
 the finding is printed, and nothing follows. At most 3 dispatches; the first result is
 the outcome and nothing follows it. Among dispatches whose checks passed, a day's sha256
-and the figures the claim reads of it must be the same, or this scorer refuses. Three
-dispatches without a result or a repeated finding: "undefined" if some day failed an
-integrity check in every one, else "not measured". An offload exit 75 is not a dispatch.
+and the figures the claim reads of it must be the same. If they are not, the run is not a
+fixed function of the file: this scorer refuses to score, nothing may be dispatched after
+the dispatch that showed it, and an outcome is written only with --cause, once the cause
+is found: "code" (the cause is in the pinned code: "not measured", no re-pin on these
+days) or "input" (two different sound files under one name: "undefined"), with the words
+recorded. Three dispatches without a result or a repeated finding: "undefined" if some
+day failed an integrity check in every one, else "not measured". An offload exit 75 is
+not a dispatch.
 
 The constants restate the prediction; where they and its text disagree, the text wins and
 this file changes, with a dated addendum there. Standard library only.
@@ -51,12 +57,18 @@ class ScoreError(Exception):
     pass
 
 
+class Differs(ScoreError):
+    """Two dispatches whose checks passed disagree about a day."""
+
+
 # ---------------------------------------------------------------- pre-registered constants
 
 PREDICTION = "bench/predictions/2026-12-30-fill-grade-heldout.md"
 PIN_TAG = "fill-grade-heldout-pin"
 MAX_ATTEMPTS = 3
 MODE = "scored"
+# What two checked dispatches that differ come to, by where the cause was found.
+CAUSES = {"code": "not measured", "input": "undefined"}
 # name, bytes, ETag, Last-Modified: D32's table, in the order the job runs the days
 DAYS = [
     (
@@ -110,7 +122,7 @@ BOOT_DAY = {"resamples": 10_000, "seed": 1, "unit": "stock"}
 BOOT_POOL = {"resamples": 10_000, "seed": 1, "unit": "symbol across days"}
 H = "h60"
 PRIMARY = "listing"
-VARIANTS = {"listing": None, "gross": 0.0, "flat15": 0.15, "top305": 0.305}
+VARIANTS = {"listing": None, "gross": 0.0, "flat15": 0.15, "flat305": 0.305}
 LISTING_CREDIT = {"nasdaq": 0.15, "nyse": 0.20, "other": 0.20, "fallback": 0.15}
 CREDIT_TICKS = {"listing": LISTING_CREDIT, "variants": VARIANTS}
 HALF = 0.5  # claim 3's share of QV; the job's reduction computes error - HALF x QV
@@ -468,17 +480,42 @@ def compare_days(attempts: list[dict]) -> dict[str, str]:
             if "claim" in d and d["claim"] not in seen_claim:
                 seen_claim.append(d["claim"])
         if len(seen_sha) > 1:
-            raise ScoreError(f"day {k}'s sha256 differs between dispatches")
+            raise Differs(f"day {k}'s sha256 differs between dispatches")
         if len(seen_claim) > 1:
-            raise ScoreError(f"day {k}'s figures differ between dispatches")
+            raise Differs(f"day {k}'s figures differ between dispatches")
         if seen_sha:
             shas[k] = seen_sha.pop()
     return shas
 
 
-def outcome(attempts: list[dict], art: dict | None) -> dict:
+def outcome(attempts: list[dict], art: dict | None, cause: list[str] | None = None) -> dict:
     if len(attempts) > MAX_ATTEMPTS:
         raise ScoreError(f"{len(attempts)} dispatches: at most {MAX_ATTEMPTS}")
+    if cause is not None and (len(cause) != 2 or cause[0] not in CAUSES or not cause[1].strip()):
+        raise ScoreError("--cause takes code or input, then the words that say what it was")
+    for a in attempts[:-1]:
+        if a["status"] == "result":
+            raise ScoreError(f"dispatch after the result ({a['run']})")
+    # The first dispatch that shows a difference ends the run, whatever came before it.
+    for n in range(2, len(attempts) + 1):
+        try:
+            compare_days(attempts[:n])
+        except Differs as e:
+            if n != len(attempts):
+                raise ScoreError(f"dispatch after {attempts[n - 1]['run']}, where {e}") from e
+            if cause is None:
+                raise ScoreError(
+                    f"{e}: not a fixed function of the file. Find the cause, then --cause"
+                ) from e
+            status = CAUSES[cause[0]]
+            return {
+                "status": status,
+                **({"primary": status} if status == "undefined" else {}),
+                "why": f"{e}, both having passed size and CRC",
+                "cause": {"where": cause[0], "words": cause[1]},
+            }
+    if cause is not None:
+        raise ScoreError("--cause given, but no two checked dispatches differ")
     shas = compare_days(attempts)
     seen_findings: list[list[str]] = []
     for i, a in enumerate(attempts):
@@ -526,7 +563,7 @@ def outcome(attempts: list[dict], art: dict | None) -> dict:
     return {"status": "open", "why": "no result yet; another dispatch is allowed"}
 
 
-def build(out: Path, commit: str, specs: list[str]) -> dict:
+def build(out: Path, commit: str, specs: list[str], cause: list[str] | None = None) -> dict:
     attempts, scored_art = [], None
     for spec in specs:
         run, _, d = spec.partition("=")
@@ -550,7 +587,7 @@ def build(out: Path, commit: str, specs: list[str]) -> dict:
         "prediction": PREDICTION,
         "commit": commit,
         "attempts": attempts,
-        "outcome": outcome(attempts, scored_art),
+        "outcome": outcome(attempts, scored_art, cause),
     }
     out.write_text(json.dumps(res, indent=1, sort_keys=True) + "\n")
     return res
@@ -568,7 +605,9 @@ def check(path: Path) -> int:
             raise ScoreError(f"{a['run']}: {a['status']} as recorded, {again['status']} recomputed")
         if a["status"] == "result":
             scored_art = a["artifacts"]
-    again = outcome(res["attempts"], scored_art)
+    recorded = res["outcome"].get("cause")
+    cause = [recorded.get("where"), recorded.get("words")] if recorded else None
+    again = outcome(res["attempts"], scored_art, cause)
     if again != res["outcome"]:
         raise ScoreError("outcome differs when recomputed")
     print(
@@ -581,7 +620,12 @@ def check(path: Path) -> int:
 def main(argv: list[str]) -> int:
     try:
         if len(argv) >= 4 and argv[0] == "build" and argv[2] == "--commit":
-            res = build(Path(argv[1]), argv[3], argv[4:])
+            rest, cause = argv[4:], None
+            if rest[:1] == ["--cause"]:
+                if len(rest) < 3:
+                    raise ScoreError("--cause takes code or input, then the words")
+                cause, rest = rest[1:3], rest[3:]
+            res = build(Path(argv[1]), argv[3], rest, cause)
             o = res["outcome"]
             print(o["status"] + (f", primary {o['primary']}" if "primary" in o else ""))
             return 0
