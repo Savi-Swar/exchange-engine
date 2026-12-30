@@ -879,7 +879,7 @@ in the server and the load generator. It found two causes.
   most of that in the kernel, waking threads and switching between them.
 - Until that cost comes down, the target cannot be shown with the client on the
   same 4-vCPU runner. Here even 25,000 orders/s misses, at 1.64 ms.
-- Prediction (4 of 7 held, 1 in part) and outcome:
+- Prediction (4 held, 1 in part, 2 missed) and outcome:
   `bench/predictions/2026-12-10-e2e-profile-wait.md`. Result:
   `bench/results/e2eprof-gha-48615520425-20261210.json`.
 
@@ -889,15 +889,15 @@ from the log and encoded it. It now waits until a subscription registers. A
 paired A/B on a third runner type (`AMD EPYC 9V74 80-Core Processor`, 4 vCPU)
 pinned the server to one core and the sleeping client to the other two vCPUs.
 It ran 6 pairs per rate, half of them base first.
-- **Server CPU per order** fell from 37.3 to 35.1 µs at 50,000 orders/s and from
+- **Server CPU per order** fell from 37.2 to 35.1 µs at 50,000 orders/s and from
   65.4 to 57.0 µs at 25,000. The predicted fall of 3 µs at 50,000 was missed in
   both run orders.
 - **RTT p99 at 50,000** fell from 1,179 µs to 918 µs, lower in all 6 pairs.
 - **That is under the 1 ms target** on this runner, pinned, with the sleeping
-  client. Response time, from the intended send, had a median p99 of 1.03 ms.
+  client. Response time, from the intended send, had a median p99 of 1.04 ms.
   None of this was predicted, so a confirmatory run comes before the target is
   called met.
-- Prediction (4 of 6 held, 1 in part) and outcome:
+- Prediction (4 held, 1 in part, 1 missed) and outcome:
   `bench/predictions/2026-12-10-md-idle-reader.md`. Result:
   `bench/results/mdidle-ab-gha-48624853220-20261210.json`.
 
@@ -914,8 +914,8 @@ runner:
   model was not predicted.
 - **AMD EPYC 7763:** 2,491 to 4,064 µs on its three runners, with 3.9 of 4
   cores busy. **Missed.**
-- All 30 runs had 0 errors, reproduced their logs and achieved 99.2% of
-  offered. The 3-shard cluster at 50,000 orders/s per shard was measured later, on
+- All 30 runs, on the three CPU models, had 0 errors, reproduced their logs
+  and achieved 99.2% of offered. The 3-shard cluster at 50,000 orders/s per shard was measured later, on
   the M4 (Three shards over binary order entry).
 - Prediction (3 held, 1 missed, 1 not scored) and outcome:
   `bench/predictions/2026-12-10-confirm-50k.md`. Result:
@@ -932,8 +932,8 @@ runners:
 - **Intel Xeon 6975P-C:** server CPU per order 28.0 → 25.3 µs at 50,000
   orders/s and 29.3 → 24.8 µs at 25,000. Voluntary context switches per order
   3.4 → 1.4. RTT p99 at 50,000: 196 → 177 µs.
-- **Intel Xeon Platinum 8573C:** 30.9 → 28.5 µs at 50,000 and 47.0 → 36.7 µs at
-  25,000. Switches per order 2.4 → 0.8. RTT p99 at 50,000: 639 → 500 µs.
+- **Intel Xeon Platinum 8573C:** 30.8 → 28.5 µs at 50,000 and 46.9 → 36.7 µs at
+  25,000. Switches per order 2.3 → 0.9. RTT p99 at 50,000: 639 → 500 µs.
 - **AMD EPYC 7763,** the model that misses the per-shard target, in a second A/B
   predicted for it: 37.6 → 36.1 µs and 37.7 → 36.1 µs per order on its two
   runners. That saving is under the 2 µs predicted. RTT p99 at 50,000 went
@@ -945,7 +945,7 @@ runners:
   Measured with 8 order streams and no market-data subscriber only: on the
   callback path, order handling shares gRPC's callback threads with the
   market-data streams.
-- Predictions (6 of 6 held; on the 7763, 3 of 4) and outcomes:
+- Predictions (6 of 6 held; on the 7763, 3 held, 1 missed) and outcomes:
   `bench/predictions/2026-12-10-callback-submit-stream.md`,
   `bench/predictions/2026-12-10-callback-7763.md`. Results:
   `bench/results/cbstream-ab-gha-48645930698-20261210.json`,
@@ -1726,9 +1726,9 @@ meet it at every rate (p99 at most 0.63 ms) and the sender keeps the offered 1,0
 so its backlog in the rows above comes from the fan-out load on the shared runner.
 Result: `bench/results/mdfanout-gha-48103898727-20261208T161833Z.json`.
 
-The server's side of the fan-out, measured the same way on another runner (run `48473394482`; base `44cc668`, change `fc738e0`, alternating): `SubscribeMarketData` moved from one thread per stream to the gRPC callback API, with 2 sender threads that each encode an update once and write the shared bytes to their streams (`src/server/md_publisher.h`). At 1,000 subscribers p99 went from 11.5 to 13.6 ms to 4.5 to 6.6 ms at 10 orders/s, from 7.6 to 50.3 ms to 4.5 to 5.0 ms at 100 orders/s, from 2.4 to 4.2 s to 7.9 to 9.0 ms at 300 orders/s, and from 9.1 to 45.0 s to 31 to 38 ms at 1,000 orders/s. That still misses the target at every rate. The base's seconds-long figures come from sender-saturated cells: at 1,000 orders/s every repeat's sender fell behind the offered rate, so those are its backlog; at 300 orders/s two of three did, and in the third it kept the rate and p99 was still 2.56 s. The 1,000 orders/s figure holds only on a runner fast enough to keep that rate: on the slower runner of the next paragraph the same server, with 1,000 subscribers, let the order sender reach only 608 to 637 orders/s, and p99, counted from each order's intended send time, was that backlog, 11.3 to 12.4 s. Every repeat within each run agreed, so the cell is not bimodal on one machine; it sits at the edge of what a 4-vCPU runner can do, and which side it lands on depends on the runner type. Server CPU per delivered update at 1,000 subscribers fell 2.9 to 4.7 times at 10 and 100 orders/s (repeats paired), short of the 4 times predicted. With 100 subscribers the change meets the target at all four rates; the base missed it at the highest. Every subscriber got every update in all 72 runs. A single subscriber pays for it: its p99 rose in most cells, by up to 3.1 times in one repeat, though never past 0.89 ms, and its server CPU per delivery rose by 8 to 48% from 100 orders/s up, likely because both senders encode every update. Predicted before the run, with what the prediction got wrong: `bench/predictions/2026-12-10-md-fanout-callback.md`. Result: `bench/results/mdfanout-gha-48473394482-20261210T043839Z.json`.
+The server's side of the fan-out, measured the same way on another runner (run `48473394482`; base `44cc668`, change `fc738e0`, alternating): `SubscribeMarketData` moved from one thread per stream to the gRPC callback API, with 2 sender threads that each encode an update once and write the shared bytes to their streams (`src/server/md_publisher.h`). At 1,000 subscribers p99 went from 11.5 to 13.6 ms to 4.5 to 6.6 ms at 10 orders/s, from 7.6 to 50.3 ms to 4.5 to 5.0 ms at 100 orders/s, from 2.4 to 4.2 s to 7.9 to 9.0 ms at 300 orders/s, and from 9.1 to 45.0 s to 31 to 38 ms at 1,000 orders/s. That still misses the target at every rate. The base's seconds-long figures come from sender-saturated cells: at 1,000 orders/s every repeat's sender fell behind the offered rate, so those are its backlog; at 300 orders/s two of three did, and in the third it kept the rate and p99 was still 2.56 s. The 1,000 orders/s figure holds only on a runner fast enough to keep that rate: on the slower runner of the next paragraph the same server, with 1,000 subscribers, let the order sender reach only 609 to 637 orders/s, and p99, counted from each order's intended send time, was that backlog, 11.3 to 12.4 s. Every repeat within each run agreed, so the cell is not bimodal on one machine; it sits at the edge of what a 4-vCPU runner can do, and which side it lands on depends on the runner type. Server CPU per delivered update at 1,000 subscribers fell 2.9 to 4.7 times at 10 and 100 orders/s (repeats paired), short of the 4 times predicted. With 100 subscribers the change meets the target at all four rates; the base missed it at the highest. Every subscriber got every update in all 72 runs. A single subscriber pays for it: its p99 rose in most cells, by up to 3.1 times in one repeat, though never past 0.89 ms, and its server CPU per delivery rose by 8 to 48% from 100 orders/s up, likely because both senders encode every update. Predicted before the run, with what the prediction got wrong: `bench/predictions/2026-12-10-md-fanout-callback.md`. Result: `bench/results/mdfanout-gha-48473394482-20261210T043839Z.json`.
 
-One encoder for the senders, the same A/B on a slower runner (run `48492233500`; base `0c9a6a3`, change `9557f6e`, alternating): one sender thread alone reads the log and encodes each update once, and the others write its bytes. At one subscriber it took back less than predicted: server CPU per delivery fell 2 to 8% at 1,000 orders/s, not the 15% predicted, because at one subscriber that figure is mostly the order's own handling. Where the runner saturates it mattered: at 1,000 subscribers and 1,000 orders/s p99 fell from 11.2 to 12.3 s to 1.7 to 5.7 s, mostly the order sender's backlog: sender-saturated with both servers, which kept 780 to 922 orders/s with the change against 608 to 637 with the base. Elsewhere it was neutral within the noise, and every subscriber got every update in all 72 runs. Predicted before the run, with what it got wrong: `bench/predictions/2026-12-10-md-fanout-encode-once.md`. Result: `bench/results/mdfanout-gha-48492233500-20261210T070326Z.json`.
+One encoder for the senders, the same A/B on a slower runner (run `48492233500`; base `0c9a6a3`, change `9557f6e`, alternating): one sender thread alone reads the log and encodes each update once, and the others write its bytes. At one subscriber it took back less than predicted: server CPU per delivery fell 2 to 8% at 1,000 orders/s, not the 15% predicted, because at one subscriber that figure is mostly the order's own handling. Where the runner saturates it mattered: at 1,000 subscribers and 1,000 orders/s p99 fell from 11.2 to 12.3 s to 1.7 to 5.7 s, mostly the order sender's backlog: sender-saturated with both servers, which kept 780 to 921 orders/s with the change against 609 to 637 with the base. Elsewhere it was neutral within the noise, and every subscriber got every update in all 72 runs. Predicted before the run, with what it got wrong: `bench/predictions/2026-12-10-md-fanout-encode-once.md`. Result: `bench/results/mdfanout-gha-48492233500-20261210T070326Z.json`.
 
 Where the remaining time goes, from a timing trace on both sides on the same clock (`scripts/md_trace_profile.sh`, offload run `48491078010`, the publisher above at 1,000 subscribers and 10 orders/s, 2 repeats, medians over 200 orders): the order takes 0.56 to 0.60 ms from its intended send to the market-data log, which every subscriber pays; waking the senders takes 36 to 42 µs and encoding 11 µs; the largest stage is the write pass, 4.8 to 4.9 ms for each sender to start the writes to its 500 streams; and the last subscriber has the update 6.8 to 7.1 ms after the intended send. The burst is CPU-bound, and the benchmark's clients are the larger half of it: they use 7.3 to 7.7 µs of CPU per delivery, so one update to 1,000 of them takes 1.8 to 1.9 ms of the whole 4-core runner. With the order path that is about 2.4 ms before the server does anything. That is an estimate, not a bound: the average includes a fixed part, and the client's marginal cost between 100 and 1,000 subscribers is 6.5 to 7.0 µs per delivery, still 1.6 to 1.7 ms of the runner per update; and it assumes the client's work spreads perfectly over the cores and all comes before the last receipt. By that estimate the 2 ms target is unlikely to be met with the clients on the server's runner, whatever the server does. Four senders halve the write pass (2.7 to 2.9 ms) but move the last receipt only to 6.5 ms, because the clients then get the CPU later; pinning the server and the clients to 2 cores each makes it worse (p99 12.9 to 13.2 ms). Showing the target needs a much cheaper client, or clients on other machines. Study and reasoning: `bench/predictions/2026-12-10-md-fanout-encode-once.md`. Result: `bench/results/mdtrace-gha-48491078010-20261210.json`.
 
