@@ -95,6 +95,11 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ("5.0", "Tick to trade, ITCH 5.0 over", [("MODEL", "the ITCH protocol version")]),
     ("2019", "the Nasdaq BX day of 2019-12-30 as", [("DATE", "date of the BX day")]),
     (
+        "2019",
+        "the primary stream is the Nasdaq BX day of 2019-12-30, the 24 stocks",
+        [("DATE", "date of the BX day")],
+    ),
+    (
         "20",
         "packets, one every 20 µs, into",
         [("CONFIG", "the harness's gap_us (config.gap_us = 20)")],

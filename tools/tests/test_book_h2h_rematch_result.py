@@ -296,7 +296,10 @@ def test_the_section_leads_with_the_miss():
 
 def test_the_intro_keeps_the_dated_sentence_and_adds_the_rematch_after_it():
     text = flat(readme())
-    old = "Liquibook was the faster book on the real day (its row below)."
+    old = (
+        "Liquibook was the faster book on the real day (its row below); there and in the rematch, "
+        "the BX day is the 24 stocks with the most add orders, not the whole day."
+    )
     i = text.index(old)
     after = text[i + len(old) :]
     assert after.startswith(" In the pre-registered rematch after that change (2026-12-31),")
@@ -336,7 +339,8 @@ def test_the_section_says_which_classes_carry_a_claim_and_names_replace():
     a = d["bx"]["attempts"][0]["figures"]["bx"]
     q = d["nq"]["attempts"][1]["figures"]["nq"]
     assert bullet("Which classes carry a claim:") == (
-        "- **Which classes carry a claim:** on the BX day all operations, add, match and cancel "
+        "- **Which classes carry a claim:** on the BX day (the 24 stocks with the most add orders) "
+        "all operations, add, match and cancel "
         "carry a claim with a band, and on the Nasdaq stocks the same four carry a reading; "
         "replace and reject carry neither and are only recorded."
     )

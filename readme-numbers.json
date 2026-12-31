@@ -19590,7 +19590,7 @@
    "favourable": "high"
   },
  {
-   "context": "day** (each CPU model scored alone): ours 27.38 against",
+   "context": "add orders; each CPU model scored alone): ours 27.38 against",
    "number": "27.38",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.0.figures.bx.blended.ours",
@@ -26613,7 +26613,13 @@
    "number": "1",
    "reason": "a ratio of 1 is parity between the two books",
    "kind": "target"
-  }
+  },
+ {
+  "context": "the primary stream is the Nasdaq BX day of 2019-12-30, the 24 stocks",
+  "number": "2019",
+  "reason": "date of the BX day",
+  "kind": "date"
+ }
  ],
  "computed": [
  {
@@ -36959,6 +36965,83 @@
   "file": "src/auction/pacing_sim_main.cpp",
   "quote": "0.5x at the day's edges, 1.5x in the middle",
   "reason": "the simulator's intraday value curve, a setting of the simulation"
+ },
+ {
+  "context": "there and in the rematch, the BX day is the 24 stocks with the most add orders, not the whole day",
+  "number": "24",
+  "file": "bench/predictions/2026-12-30-book-h2h.md",
+  "quote": "Nasdaq BX 2019-12-30, the 24 stocks with the most add orders",
+  "reason": "the h2h harness's bx stream as the prediction defines it (no record holds the stock count)"
+ },
+ {
+  "context": "the primary stream is the Nasdaq BX day of 2019-12-30, the 24 stocks with the most add orders, as",
+  "number": "24",
+  "file": "bench/predictions/2026-12-30-book-h2h.md",
+  "quote": "Nasdaq BX 2019-12-30, the 24 stocks with the most add orders",
+  "reason": "the h2h harness's bx stream as the prediction defines it (no record holds the stock count)"
+ },
+ {
+  "context": "BX day of the row above (the 24 stocks with the most add orders), at the merge of #252",
+  "number": "24",
+  "file": "bench/predictions/2026-12-30-book-h2h.md",
+  "quote": "Nasdaq BX 2019-12-30, the 24 stocks with the most add orders",
+  "reason": "the h2h harness's bx stream as the prediction defines it (no record holds the stock count)"
+ },
+ {
+  "context": "one thread, the Nasdaq BX day (the 24 stocks with the most add orders), on an AMD EPYC 9V45",
+  "number": "24",
+  "file": "bench/predictions/2026-12-30-book-h2h.md",
+  "quote": "Nasdaq BX 2019-12-30, the 24 stocks with the most add orders",
+  "reason": "the h2h harness's bx stream as the prediction defines it (no record holds the stock count)"
+ },
+ {
+  "context": "The BX day here is the 24 stocks with the most add orders, not the whole day.",
+  "number": "24",
+  "file": "bench/predictions/2026-12-30-book-h2h.md",
+  "quote": "Nasdaq BX 2019-12-30, the 24 stocks with the most add orders",
+  "reason": "the h2h harness's bx stream as the prediction defines it (no record holds the stock count)"
+ },
+ {
+  "context": "In the table, \"BX day\" is the 24 stocks with the most add orders.",
+  "number": "24",
+  "file": "bench/predictions/2026-12-30-book-h2h.md",
+  "quote": "Nasdaq BX 2019-12-30, the 24 stocks with the most add orders",
+  "reason": "the h2h harness's bx stream as the prediction defines it (no record holds the stock count)"
+ },
+ {
+  "context": "**The BX day (the 24 stocks with the most add orders), in process, one job",
+  "number": "24",
+  "file": "bench/predictions/2026-12-30-book-h2h.md",
+  "quote": "Nasdaq BX 2019-12-30, the 24 stocks with the most add orders",
+  "reason": "the h2h harness's bx stream as the prediction defines it (no record holds the stock count)"
+ },
+ {
+  "context": "On the BX day (the 24 stocks with the most add orders) every claim and target reading held",
+  "number": "24",
+  "file": "bench/predictions/2026-12-30-book-h2h.md",
+  "quote": "Nasdaq BX 2019-12-30, the 24 stocks with the most add orders",
+  "reason": "the h2h harness's bx stream as the prediction defines it (no record holds the stock count)"
+ },
+ {
+  "context": "In the first table, \"BX day\" is the 24 stocks with the most add orders.",
+  "number": "24",
+  "file": "bench/predictions/2026-12-30-book-h2h.md",
+  "quote": "Nasdaq BX 2019-12-30, the 24 stocks with the most add orders",
+  "reason": "the h2h harness's bx stream as the prediction defines it (no record holds the stock count)"
+ },
+ {
+  "context": "carry a claim:** on the BX day (the 24 stocks with the most add orders) all operations",
+  "number": "24",
+  "file": "bench/predictions/2026-12-30-book-h2h.md",
+  "quote": "Nasdaq BX 2019-12-30, the 24 stocks with the most add orders",
+  "reason": "the h2h harness's bx stream as the prediction defines it (no record holds the stock count)"
+ },
+ {
+  "context": "**Throughput, BX day** (the 24 stocks with the most add orders; each CPU model",
+  "number": "24",
+  "file": "bench/predictions/2026-12-30-book-h2h.md",
+  "quote": "Nasdaq BX 2019-12-30, the 24 stocks with the most add orders",
+  "reason": "the h2h harness's bx stream as the prediction defines it (no record holds the stock count)"
  }
  ],
  "instruments": [
