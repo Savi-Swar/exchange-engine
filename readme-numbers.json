@@ -19135,18 +19135,48 @@
    "reason": "the A/A noise floor (the same build against itself), not a result of the change"
   },
   {
-   "context": "max 0.97 against",
-   "number": "0.97",
+   "context": "max 0.9653 against an A/A",
+   "number": "0.9653",
    "favourable": "low",
    "file": "bench/results/idmap-ab-20261230.json",
    "path": "e2e_second.figures.e2e.max_ns.ratio"
   },
   {
-   "context": "against 0.97 (not above",
-   "number": "0.97",
+   "context": "against an A/A of 0.9651 (above",
+   "number": "0.9651",
    "favourable": "none",
    "file": "bench/results/idmap-ab-20261230.json",
    "path": "e2e_second.figures.e2e_aa.max_ns.ratio",
+   "reason": "the A/A noise floor (the same build against itself), not a result of the change"
+  },
+  {
+   "context": "only, 0.9802\n  against",
+   "number": "0.9802",
+   "favourable": "low",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "e2e_second.figures.e2e.max_ns.groups.change"
+  },
+  {
+   "context": "against 0.9656 with the change first",
+   "number": "0.9656",
+   "favourable": "none",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "e2e_second.figures.e2e_aa.max_ns.groups.change",
+   "reason": "the A/A noise floor (the same build against itself), not a result of the change"
+  },
+  {
+   "context": "and 0.9497 against",
+   "number": "0.9497",
+   "favourable": "low",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "e2e_second.figures.e2e.max_ns.groups.base"
+  },
+  {
+   "context": "against 0.9645 with base first",
+   "number": "0.9645",
+   "favourable": "none",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "e2e_second.figures.e2e_aa.max_ns.groups.base",
    "reason": "the A/A noise floor (the same build against itself), not a result of the change"
   },
   {
@@ -19180,11 +19210,12 @@
    "path": "server.figures.memory.change.bytes_per_resting_order"
   },
   {
-   "context": "against 75.0 for books built as before",
-   "number": "75.0",
-   "favourable": "low",
+   "context": "against 74.9 for books built as before",
+   "number": "74.9",
+   "favourable": "high",
    "file": "bench/results/idmap-ab-20261230.json",
-   "path": "server.figures.memory.base.bytes_per_resting_order"
+   "path": "server.figures.memory.base.bytes_per_resting_order",
+   "reason": "base is the baseline arm: its memory rounds down (the opposite tag to the change's), so the cost is not understated"
   },
   {
    "context": "memory was 222.3 against",
@@ -19195,11 +19226,12 @@
    "scale": 1e-06
   },
   {
-   "context": "against 220.1 MB",
-   "number": "220.1",
-   "favourable": "low",
+   "context": "against 220.0 MB",
+   "number": "220.0",
+   "favourable": "high",
    "file": "bench/results/idmap-ab-20261230.json",
    "path": "server.figures.memory.base.final_rss_bytes",
+   "reason": "base is the baseline arm: its memory rounds down (the opposite tag to the change's), so the cost is not understated",
    "scale": 1e-06
   },
   {
@@ -19210,11 +19242,12 @@
    "path": "summary.memory.pooled.new_median"
   },
   {
-   "context": "the 75.0 here is on a different CPU model",
-   "number": "75.0",
-   "favourable": "low",
+   "context": "the 74.9 here is on a different CPU model",
+   "number": "74.9",
+   "favourable": "high",
    "file": "bench/results/idmap-ab-20261230.json",
-   "path": "server.figures.memory.base.bytes_per_resting_order"
+   "path": "server.figures.memory.base.bytes_per_resting_order",
+   "reason": "base is the baseline arm: its memory rounds down (the opposite tag to the change's), so the cost is not understated"
   },
   {
    "context": "**2.26x** blended operations/s",
@@ -19231,11 +19264,12 @@
    "path": "server.figures.memory.change.bytes_per_resting_order"
   },
   {
-   "context": "128.6 against 75.0 bytes per resting order at defaults",
-   "number": "75.0",
-   "favourable": "low",
+   "context": "128.6 against 74.9 bytes per resting order at defaults",
+   "number": "74.9",
+   "favourable": "high",
    "file": "bench/results/idmap-ab-20261230.json",
-   "path": "server.figures.memory.base.bytes_per_resting_order"
+   "path": "server.figures.memory.base.bytes_per_resting_order",
+   "reason": "base is the baseline arm: its memory rounds down (the opposite tag to the change's), so the cost is not understated"
   },
   {
    "context": "phases-bench cancel p50 1.14x",
@@ -25799,13 +25833,13 @@
    "kind": "name"
   },
   {
-   "context": "(1M orders/s for 10 s on one runner",
+   "context": "(1M orders/s offered for 10 s on one runner",
    "number": "1",
    "reason": "the cell's round, 1@1000000 (scripts/idmap_ab_job.sh)",
    "kind": "config"
   },
   {
-   "context": "orders/s for 10 s on one runner",
+   "context": "orders/s offered for 10 s on one runner",
    "number": "10",
    "reason": "ten_shards_cell.py --seconds 10 (scripts/idmap_ab_job.sh)",
    "kind": "config"
@@ -33278,6 +33312,70 @@
    },
    "favourable": "low",
    "reason": "median over the 6 pairs of the change's p99 at its bucket's upper edge over base's at its lower edge: a ratio against the change, so the edge choice can only raise it"
+  },
+  {
+   "context": "RTT p99 56.6 and 62.9 ms for base",
+   "number": "56.6",
+   "compute": {
+    "op": "lower_edge",
+    "args": [
+     {
+      "file": "bench/results/idmap-ab-20261230.json",
+      "path": "server.figures.ten_shard_cell.0.p99_ns"
+     }
+    ]
+   },
+   "favourable": "high",
+   "scale": 1e-06,
+   "reason": "base's first run (ABBA position 1) at its bucket's lower edge, the baseline rounded down"
+  },
+  {
+   "context": "56.6 and 62.9 ms for base (bucket",
+   "number": "62.9",
+   "compute": {
+    "op": "lower_edge",
+    "args": [
+     {
+      "file": "bench/results/idmap-ab-20261230.json",
+      "path": "server.figures.ten_shard_cell.3.p99_ns"
+     }
+    ]
+   },
+   "favourable": "high",
+   "scale": 1e-06,
+   "reason": "base's second run (ABBA position 4) at its bucket's lower edge, the baseline rounded down"
+  },
+  {
+   "context": "63.0 and 65.1 ms for the\n  change",
+   "number": "63.0",
+   "compute": {
+    "op": "upper_edge",
+    "args": [
+     {
+      "file": "bench/results/idmap-ab-20261230.json",
+      "path": "server.figures.ten_shard_cell.2.p99_ns"
+     }
+    ]
+   },
+   "favourable": "low",
+   "scale": 1e-06,
+   "reason": "the change's second run (ABBA position 3) at its bucket's upper edge, rounded up"
+  },
+  {
+   "context": "63.0 and 65.1 ms for the\n  change",
+   "number": "65.1",
+   "compute": {
+    "op": "upper_edge",
+    "args": [
+     {
+      "file": "bench/results/idmap-ab-20261230.json",
+      "path": "server.figures.ten_shard_cell.1.p99_ns"
+     }
+    ]
+   },
+   "favourable": "low",
+   "scale": 1e-06,
+   "reason": "the change's first run (ABBA position 2) at its bucket's upper edge, rounded up"
   }
  ],
  "quoted": [

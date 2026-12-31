@@ -312,6 +312,47 @@ def test_server_parity_fails_on_a_log_that_differs(tmp_path, mutate):
     assert st["parity"]["ok"] is False and "figures" not in st
 
 
+@pytest.mark.parametrize("cell", range(4))
+def test_server_parity_fails_on_a_ten_shard_cell_whose_replay_differs(tmp_path, cell):
+    def m(d):
+        name = f"cell-{cell}-{rep.CELL_ORDER[cell]}"
+        doc = json.loads((d / f"{name}.json").read_text())
+        doc["rounds"][0]["replay"]["identical"] = False
+        write(d, name, doc)
+
+    st = rep.build(COMMIT, None, server_dir(tmp_path, m))["server"]
+    assert st["parity"]["cells_replay_identical"] is False
+    assert st["parity"]["ok"] is False and "figures" not in st
+
+
+def test_the_decision_rule_needs_strictly_above_at_every_part():
+    """`against`: equal to the A/A floor, overall or in one order group, is not above it."""
+    aa = {"ratio": 1.0, "groups": {"base": 1.0, "change": 1.0}}
+    above = {"ratio": 1.1, "groups": {"base": 1.1, "change": 1.1}}
+    assert rep.against(above, aa) is True
+    assert rep.against({**above, "ratio": 1.0}, aa) is False
+    for g in ("base", "change"):
+        assert rep.against({**above, "groups": {**above["groups"], g: 1.0}}, aa) is False
+
+
+@pytest.mark.parametrize("group", ["main_first", "change_first"])
+def test_an_order_group_at_exactly_one_is_not_on_the_ratios_side(group):
+    """outside_aa: a group ratio of exactly 1.0 (no change in that order) does not share the
+    overall ratio's sign, so the figure is not outside the A/A spread even when the overall
+    ratio is (here the A/A pair, processes 4 and 5, is exact: no spread at all)."""
+    order = ("main", "change", "change", "main", "main", "main")
+    pairs = {"main_first": [(0, 1)], "change_first": [(3, 2)]}
+    aa = {"main": ((4,), (5,))}
+    rate = {g: (10.0, 12.0) for g in pairs}
+    rate[group] = (10.0, 10.0)
+    procs = {0: rate["main_first"][0], 1: rate["main_first"][1]}
+    procs |= {3: rate["change_first"][0], 2: rate["change_first"][1], 4: 10.0, 5: 10.0}
+    e = rep.ab_entry(procs, lambda v: v, order, pairs, aa)
+    assert e["groups"][group] == 1.0 and e["aa_max_dev"] == 0.0
+    assert e["ratio"] == pytest.approx(1.1)  # outside the A/A spread on its own
+    assert e["outside_aa"] is False
+
+
 def test_runs_with_other_input_orders_may_have_other_events(tmp_path):
     def m(d):
         doc = json.loads((d / "e2e-ab.json").read_text())
