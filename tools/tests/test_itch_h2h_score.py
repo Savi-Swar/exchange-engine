@@ -654,6 +654,7 @@ def test_a_parity_difference_the_reference_does_not_lay_at_us_is_a_void_with_cou
         lambda f: f["job"].update(pinned=0),
         lambda f: f["job"].update(stage="dry"),
         lambda f: f["job"].update(done=0),
+        lambda f: f["job"].pop("done"),
     ],
 )
 def test_a_defect_needs_the_whole_reference_check_at_the_pin(tmp_path, spoil):
@@ -876,7 +877,13 @@ def test_the_dispatch_caps(tmp_path):
 def test_the_directories_are_named_after_bx(tmp_path):
     d = make_dispatch(tmp_path)
     out = tmp_path / "out.json"
-    for args in ([str(d)], ["--nasdaq", str(d)], [str(d), "--bx"]):
+    for args in (
+        [str(d)],
+        ["--nasdaq", str(d)],
+        [str(d), "--bx"],
+        ["--bx", str(d), "--nasdaq", str(d)],
+        ["--bx", str(d), "--bx", str(d)],
+    ):
         with pytest.raises(SystemExit, match="after --bx"):
             sc.main(["x", "build", str(out), COMMIT, *args])
     assert not out.exists()

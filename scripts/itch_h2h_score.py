@@ -721,7 +721,7 @@ def manifest_sha256() -> str:
 
 
 def split_dirs(args: list[str]) -> list[Path]:
-    if not args or args[0] != "--bx":
+    if not args or args[0] != "--bx" or any(a.startswith("--") for a in args[1:]):
         raise SystemExit("name the directories after --bx")
     return [Path(a) for a in args[1:]]
 
