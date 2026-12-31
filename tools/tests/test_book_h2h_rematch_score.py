@@ -308,6 +308,50 @@ def test_nq_switch_rate_cap(tmp_path):
     assert any("involuntary switches/s: nq ours" in x for x in v)
 
 
+@pytest.mark.parametrize("hits,void", [(sc.NIVCSW_HIT_MAX, False), (sc.NIVCSW_HIT_MAX + 1, True)])
+def test_nq_switch_rate_cap_boundary(tmp_path, hits, void):
+    """At most NIVCSW_HIT_MAX hit passes per arm: that many is fine, one more voids."""
+
+    def some(files):
+        passes = [w for i in (0, 3, 4, 7) for w in files[f"time-nq-{i}-ours"]["wall"]]
+        for w in passes[:hits]:
+            w["rusage"]["nivcsw"] = int(w["window_ns"] * 300 / 1e9) + 1
+
+    d = nq_dir(tmp_path, "n", "CPU A", mutate=some)
+    v = rs.nq_void(sc.load(d), COMMIT)
+    assert any("involuntary switches/s: nq ours" in x for x in v) is void
+
+
+def slow_match(files, stream="bx", factor=3.0):
+    """Our match ops take `factor` times longer in every per-op pass; add and cancel do not."""
+    for k, t in files.items():
+        if k.startswith(f"time-{stream}-") and k.endswith("-ours"):
+            for lp in t["latency"]:
+                lp["classes"]["match"]["sum_ns"] *= factor
+
+
+def test_each_class_claim_reads_its_own_class(tmp_path):
+    dirs = [bx_dir(tmp_path, n, m, mutate=slow_match) for n, m in (("a", "CPU A"), ("b", "CPU B"))]
+    doc = run(dirs)
+    comb = doc["bx"]["combined"]
+    job = doc["bx"]["attempts"][0]
+    assert job["claims"]["2b_bx_match"]["ratio"] == pytest.approx(0.5)
+    assert job["claims"]["2a_bx_add"]["ratio"] == pytest.approx(1.5)
+    assert comb["claims"]["2b_bx_match"] is False and comb["claims"]["2a_bx_add"] is True
+    assert comb["claims"]["2c_bx_cancel"] is True
+    assert comb["targets"]["match"] is False and comb["targets"]["add"] is True
+    assert comb["classes"]["match"]["case"] == "slower"
+    assert comb["classes"]["add"]["case"] == "faster"
+
+
+def test_each_nq_reading_reads_its_own_class(tmp_path):
+    d = nq_dir(tmp_path, "n", "CPU A", mutate=lambda f: slow_match(f, "nq"))
+    a = run([bx_dir(tmp_path, "a", "CPU A")], [d])["nq"]["attempts"][0]
+    assert a["targets"]["match"] is False and a["targets"]["add"] is True
+    assert a["readings"]["classes"]["match"]["case"] == "slower"
+    assert a["readings"]["classes"]["cancel"]["case"] == "faster"
+
+
 # ---------------------------------------------------------------- build / check
 
 
