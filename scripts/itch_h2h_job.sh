@@ -10,7 +10,7 @@
 #   offload -L -t 90 Savi-Swar/exchange-engine <SHA> bash scripts/itch_h2h_job.sh --stage dry
 #       the BX day: parity for every arm, then every block with --blind (counts, digests and
 #       page faults only; no time, and every line and file time is held to the end)
-#   offload -L -t 300 Savi-Swar/exchange-engine <SHA> bash scripts/itch_h2h_job.sh --stage scored
+#   offload -L -t 340 Savi-Swar/exchange-engine <SHA> bash scripts/itch_h2h_job.sh --stage scored
 #       the same, timed: only at the prediction's pin tag
 #
 # Third-party code is fetched here, on the runner, never on a developer machine: nine
