@@ -40,7 +40,9 @@ TEST(ReplClientFlow, KeysCountUpAndNeverRepeat) {
   for (uint64_t i = 0; i < 200'000; ++i) {
     const std::string k = put_key(i);
     ASSERT_EQ(k.size(), kKeyBytes);
-    if (i) ASSERT_LT(prev, k) << i;
+    if (i) {
+      ASSERT_LT(prev, k) << i;
+    }
     prev = k;
   }
   EXPECT_NE(put_value(1, kSeed), put_value(2, kSeed));
