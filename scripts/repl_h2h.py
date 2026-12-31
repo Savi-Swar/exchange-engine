@@ -20,8 +20,10 @@ scored  the job. Only at the prediction's pin.
 A fresh cluster for every rung. The raw record is rewritten after every rung, sustain
 segment and tool run, and each is printed as a RUNG_JSON line, so a killed runner loses at
 most the rung it was in. In the unit, fill and blind stages nothing that depends on how fast
-either system is leaves the runner: the full records stay in --work, and what is printed
-and written to --out goes through public() below.
+either system is leaves the runner: the full records stay in --work, what is printed and
+written to --out goes through public() below, and the RUNG_JSON lines are printed together
+when the stage ends (a public log stamps each line with its arrival time; the file in
+--out is still rewritten after every record).
 """
 
 from __future__ import annotations
@@ -525,6 +527,7 @@ class Driver:
         self.procs = Procs(self.work / "pids")
         self.t0 = time.monotonic()
         self.seq = 0
+        self.held: list[str] = []  # RUNG_JSON lines of a stage that may not show its timing
         self.full: dict = {
             "schema": 1,
             "stage": a.stage,
@@ -614,7 +617,14 @@ class Driver:
         rec["at_s"] = round(time.monotonic() - self.t0, 1)
         self.full["records"].append(rec)
         self.write()
-        print("RUNG_JSON " + json.dumps(self.public(rec), separators=(",", ":")), flush=True)
+        line = "RUNG_JSON " + json.dumps(self.public(rec), separators=(",", ":"))
+        if self.blind:
+            # A public log stamps every line with the time it arrived, and the time between two
+            # lines is how long a step took (the tool's 200,000 puts, the 2,000 serial writes).
+            # So the lines wait for the end of the stage; --out has the record already.
+            self.held.append(line)
+        else:
+            print(line, flush=True)
         return rec
 
     def write(self) -> None:
@@ -1034,6 +1044,9 @@ class Driver:
             ok = stage[self.a.stage]()
         finally:
             self.procs.stop()
+            for line in self.held:
+                print(line)
+            sys.stdout.flush()
         self.full["complete"] = bool(ok)
         self.write()
         n = len(self.full["records"])

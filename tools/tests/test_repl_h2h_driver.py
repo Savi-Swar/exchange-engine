@@ -365,9 +365,24 @@ def simulated(tmp, monkeypatch, stage, dispatch, capacity, **kw):
     return d, sim
 
 
+def printed_during_the_stage(d, monkeypatch, capsys) -> list[str]:
+    """What the driver had printed when its stage returned, before run() goes on."""
+    seen: list[str] = []
+    inner = d.stage_job
+
+    def stage() -> bool:
+        ok = inner()
+        seen.append(capsys.readouterr().out)
+        return ok
+
+    monkeypatch.setattr(d, "stage_job", stage)
+    return seen
+
+
 def test_a_scored_job_walks_six_blocks_in_a_mirror(tmp_path, monkeypatch, capsys):
     cap = {"ours_grpc": 21_000.0, "etcd": 6_500.0, "ours_binary": 70_000.0}
     d, sim = simulated(tmp_path, monkeypatch, "scored", 2, cap, flaky={("etcd", 4000)})
+    during = printed_during_the_stage(d, monkeypatch, capsys)
     assert d.run() == 0
     raw = json.loads((tmp_path / "out" / "repl-h2h-scored.json").read_text())
     assert raw["complete"] is True and raw["order"] == list(R.block_order(2))
@@ -415,8 +430,9 @@ def test_a_scored_job_walks_six_blocks_in_a_mirror(tmp_path, monkeypatch, capsys
         ladder = [x for x in sim.calls if x[0] == "ladder" and x[1] == c[1]]
         assert c[2] == max(x[2] for x in ladder if x[2] < cap[c[1]])
     # Every record went to stdout as it was made.
-    lines = [x for x in capsys.readouterr().out.splitlines() if x.startswith("RUNG_JSON ")]
+    lines = [x for x in during[0].splitlines() if x.startswith("RUNG_JSON ")]
     assert len(lines) == len(recs)
+    assert "RUNG_JSON" not in capsys.readouterr().out  # none again at the end
     assert json.loads(lines[-1].split(" ", 1)[1])["seq"] == recs[-1]["seq"]
 
 
@@ -465,6 +481,7 @@ def test_a_blind_job_runs_the_whole_path_and_lets_no_figure_out(tmp_path, monkey
     """Real capacities far apart from the made-up ones: the blind job must not follow them."""
     cap = {"ours_grpc": 1e9, "etcd": 1.0, "ours_binary": 1e9}
     d, sim = simulated(tmp_path, monkeypatch, "blind", 1, cap)
+    during = printed_during_the_stage(d, monkeypatch, capsys)
     assert d.run() == 0
     ladder = [c for c in sim.calls if c[0] in ("ladder", "sustain")]
     assert {c[3] for c in ladder} == {2000}  # every timed rung at the lowest rate
@@ -481,6 +498,11 @@ def test_a_blind_job_runs_the_whole_path_and_lets_no_figure_out(tmp_path, monkey
     public = json.loads((tmp_path / "out" / "repl-h2h-blind.json").read_text())
     full = json.loads((tmp_path / "work" / "full.json").read_text())
     assert len(public["records"]) == len(full["records"]) > 60
+    # A public log stamps each line with its arrival time, so a blind stage prints no record
+    # while it runs (the time between two lines is a step's length): all of them at its end.
+    assert "RUNG_JSON" not in during[0]
+    lines = [x for x in out.splitlines() if x.startswith("RUNG_JSON ")]
+    assert [json.loads(x.split(" ", 1)[1]) for x in lines] == public["records"]
     assert any("client" in r for r in full["records"])
     for rec in public["records"]:
         assert set(rec) <= BLIND_KEYS, set(rec) - BLIND_KEYS
