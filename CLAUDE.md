@@ -24,6 +24,8 @@ cd tools && uv run gen-flow ../bench/flow_1m.bin -n 1000000 -k 4 -s 1
 ./build/src/replay/replay bench/flow_1m.bin --md --loops 5 --repeat 3 --json /tmp/r.json
 # shard memory per resting order: RSS slope over Info.resting_orders under loadgen --loops (Linux runners)
 cd tools && uv run python ../scripts/mem_per_order.py --build ../build --input ../bench/flow_600k_24sym.bin --symbols 24 --loops 5 --out /tmp/m.json
+#   [--server-arg=--initial-orders --server-arg=65536]: books built as before 2026-12-30 (the figures committed then);
+#   without it the id map starts at 1,024 per book and its doublings fall inside the fitted slope
 cd tools && uv run bench --replay ../build/src/replay/replay --input ../bench/flow_1m.bin --repeat 10 --invocations 11 --update-readme ../README.md   # median of 11 processes; each run records its P-core share
 # ring vs mutex handoff to one matching thread, in process, no gRPC (Actions runners only: offload)
 ./build/src/tools/handoff_bench --input bench/flow_1m_8sym.bin --mode mutex|ring [--wait spin|yield] --producers 4 [--rate 100000] [--window 1] [--seconds 3] --json -
@@ -76,7 +78,8 @@ git push origin <sha>:refs/heads/claude/ten-shards-run    # or: gh workflow run 
 ~/Projects/bin/offload -t 60 Savi-Swar/exchange-engine <sha> bash scripts/tenshard_diag_job.sh
 #   separation arms (addendum): ... tenshard_diag_job.sh --set arms (r1m, then r1m-buf1m / r1m-reserve / r1m-both:
 #   exchange_server --log-buffer-bytes N, a supplied stdio buffer (glibc ignores setvbuf's size with a null one:
-#   4 KiB on ext4); --initial-orders N, BookConfig::initial_orders; both off by default, event log unchanged)
+#   4 KiB on ext4); --initial-orders N, BookConfig::initial_orders and initial_ids; both off by default, event log
+#   unchanged; since 2026-12-30 every round also gets --initial-orders 65536 first, the study's reserve: STUDY_RESERVE)
 cd tools && uv run python ../scripts/tenshard_diag.py build OUT.json --commit SHA --run-id RUN=job.json [--job-commit RUN=SHA] ... | check OUT.json
 #   build recomputes every verdict, agree and agree_by_model (per CPU model); it takes exactly 3 finished jobs per
 #   set (the job file's "set"): rules 1-6 vote over the plan jobs, rule 7 over the arm jobs, a strict 2 of 3 or
@@ -415,6 +418,17 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
     default); `truth.h`'s `TruthStudy` is the one used by `--truth` and `itch-truth`.
 
 ## Gotchas
+
+- The id map starts small (since 2026-12-30): `BookConfig::initial_ids` = 1,024 orders (2,048 slots), while the
+  order pool keeps `initial_orders` = 65,536. Every result committed before then ran with each book's id map built
+  for 65,536 orders. On the server `--initial-orders N` sets both, so `--initial-orders 65536` builds books as
+  before (ten_shards_cell.py/ten-shards.yml `--server-arg`/`server_args`, mem_per_order.py `--server-arg`,
+  e2e_profile.py `--base-args`/`--change-args`); harnesses with no pass-through (e2e, m4_3shard, soak, compete-week,
+  chaos, multihost) and the in-process tools (replay, book_h2h, handoff_bench) reproduce an older result at its own
+  commit. The A/B and its evidence: `scripts/idmap_ab_job.sh --stage inproc|server [--only e2e]`,
+  `scripts/idmap_ab_report.py build|check` (record `bench/results/idmap-ab-20261230.json`). A cost of the
+  default: mem_per_order's slope at defaults includes each map's doublings (128.6 against 75.0 B per resting
+  order at 24 books x ~39k; final RSS within 1%).
 
 - Order-id namespaces: SDK clients use `(account << 48) | n` with account in
   1..65279; the FIX gateway uses `(0xFF00 | gateway_id) << 48`; synthetic flow
