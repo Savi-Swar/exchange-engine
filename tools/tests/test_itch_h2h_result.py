@@ -19,6 +19,10 @@ FACTS = REPO / "bench" / "results" / "itch-h2h-run-20261231.json"
 PREDICTION = REPO / "bench" / "predictions" / "2026-12-31-itch-h2h.md"
 PIN = "d5765b5bf65e7cae4500619f297e1e87ccd81dcb"
 PIN_TEXT_SHA256 = "09f2c411903c38298cce32198969bab385ca59e36893aaf3b137ba4deab8412f"
+# The file as pushed with its result addendum (PR 266): frozen whole. A correction is a later
+# dated addendum after these bytes.
+PUSHED_BYTES = 40_164
+PUSHED_SHA256 = "2a7c717f50c7708421362c28e381c451a43ea515aaaef3b934cc2494afb00d7d"
 RUNS = ["53014565106", "53017641649"]
 MODELS = ["EPYC 9V45", "EPYC 7763"]
 L2_NOTE = "they do less work than this repo's handler does"
@@ -49,7 +53,9 @@ def theirs(x: float) -> str:
 
 
 def addendum() -> str:
-    return PREDICTION.read_text().split("\n## Result addendum ", 1)[1]
+    """The result addendum, without any later one."""
+    pushed = PREDICTION.read_bytes()[:PUSHED_BYTES].decode()
+    return pushed.split("\n## Result addendum ", 1)[1]
 
 
 def bullet(text: str, start: str) -> str:
@@ -165,7 +171,13 @@ def test_the_pushed_prediction_is_a_byte_prefix():
     raw = PREDICTION.read_bytes()
     pinned = raw[: raw.index(b"\n## Result addendum ")]
     assert hashlib.sha256(pinned).hexdigest() == PIN_TEXT_SHA256
-    assert raw.count(b"\n## Result addendum ") == 1
+
+
+def test_the_result_addendum_is_frozen_as_pushed():
+    raw = PREDICTION.read_bytes()
+    assert hashlib.sha256(raw[:PUSHED_BYTES]).hexdigest() == PUSHED_SHA256
+    later = raw[PUSHED_BYTES:]
+    assert later == b"" or re.match(rb"\n## [^\n]*addendum[^\n]* \d{4}-\d\d-\d\d", later, re.I)
 
 
 def test_the_addendum_leads_with_the_misses():
@@ -432,3 +444,200 @@ def test_the_section_keeps_our_figure_apart_from_the_m4s():
 def test_the_section_names_both_dispatches():
     b = bullet(section(), "- **The dispatches,**")
     assert all(f"`{x}`" in b for x in RUNS) and "none void" in b
+
+
+# The row and the section, sentence by sentence: the prose is held here word for word and
+# every figure in it is built from the record or the run facts, so a caveat that is deleted,
+# softened or reversed fails, and so does a figure that leaves the record.
+
+
+def pooled(job: int, arm: str) -> str:
+    return r(JOBS[job]["blocks"][arm]["ratio"])
+
+
+def band(arm: str) -> str:
+    return "{} to {}".format(*sc.C2[arm])
+
+
+def frozen(claim: str) -> str:
+    return f'"{CLAIMS[claim]["wording"]}"'
+
+
+def spread(job: int) -> str:
+    x = RUN[job]["ours_process_ns"]
+    return f"{ours(x['min'])} to {ours(x['max'])}"
+
+
+def block_range(block: str) -> str:
+    return f"{ours(min(ours_ns(1, block)))} to {ours(max(ours_ns(1, block)))}"
+
+
+def expected_label() -> str:
+    a, b = MODELS
+    return (
+        "**The ITCH handler against CppTrader's order books**: the whole Nasdaq BX day of "
+        f"2019-12-30, {RUN[0]['messages']:,} messages, every stock's book, one thread, in "
+        f"process; CppTrader at commit `{sc.CT_COMMIT[:7]}`, its L3 order book in four builds "
+        "and its two L2 variants; one pre-registered series on two GitHub-hosted VMs "
+        f"({RUN[0]['machine']['nproc']} vCPUs), an AMD {a} and an AMD {b}, each job scored "
+        "alone, dated 2026-12-31"
+    )
+
+
+def expected_result() -> list[str]:
+    a, b = MODELS
+    return [
+        "**Both L2 claims missed, each above its band.**",
+        "A miss in this repo's favour is still a miss: the bands were wrong.",
+        "CppTrader's time over ours: optimized L2 variant (price levels only) "
+        f"{pooled(0, 'opt')} on the {a} and {pooled(1, 'opt')} on the {b}, band "
+        f"{band('opt')}; aggressive L2 variant (price levels only) {pooled(0, 'agg')} on the "
+        f"{a}, over its band of {band('agg')}, and {pooled(1, 'agg')} on the {b}, inside it.",
+        f"In the frozen wording: {frozen('c2_opt')} and {frozen('c2_agg')}.",
+        "Both keep no queue of orders, so they do less work than this repo's handler does.",
+        f"The {pooled(1, 'agg')} comes from a block in which ours ran slow, cause not known.",
+        f"**Primary held**, at least {sc.C1_MIN} against each of the four L3 builds, in the "
+        f"frozen wording: {frozen('c1')}.",
+        f"Ours on these runners: {ours(JOBS[0]['ours_ns'])} and {ours(JOBS[1]['ours_ns'])} ns "
+        "per message.",
+        "See [the head-to-head](#the-itch-handler-against-cpptraders-order-books-on-the-bx-day-"
+        "2026-12-31)",
+    ]
+
+
+def expected_lead() -> list[list[str]]:
+    a, b = MODELS
+    return [
+        [
+            "**Both L2 claims missed, each above its band.**",
+            "A miss in this repo's favour is still a miss: the bands were wrong.",
+            "Each figure is CppTrader's ns per message over ours, each job scored alone.",
+            "Against CppTrader's optimized L2 variant (price levels only) it is "
+            f"{pooled(0, 'opt')} on the {a} and {pooled(1, 'opt')} on the {b}, over the band of "
+            f"{band('opt')} on both; against its aggressive L2 variant (price levels only) "
+            f"{pooled(0, 'agg')} on the {a}, over the band of {band('agg')}, and "
+            f"{pooled(1, 'agg')} on the {b}, inside it.",
+            "The claims ask for the band on every scored job.",
+            f"In the frozen wording: {frozen('c2_opt')} and {frozen('c2_agg')}.",
+            "The two variants are benchmark programs in CppTrader's repository that keep no "
+            "queue of orders, so they do less work than this repo's handler does.",
+        ],
+        [
+            f"**The primary claim held**: at least {sc.C1_MIN} against each of four builds of "
+            "CppTrader's L3 order book, which keeps every order in queue order as this repo's "
+            "handler does, pooled and in each run order, on both CPU models.",
+            f"In the frozen wording: {frozen('c1')} "
+            f"([prediction]({PREDICTION.relative_to(REPO)}), [record]({RECORD.relative_to(REPO)}), "
+            f"[run facts]({FACTS.relative_to(REPO)})).",
+        ],
+    ]
+
+
+def expected_bullets() -> list[list[str]]:
+    a, b = MODELS
+    agg = pooled(1, "agg")
+    grown = RUN[1]["blocks"][sc.SMALL]["growths_per_pass"]["small"]
+    return [
+        [
+            "- **Scope:** the whole Nasdaq BX day of 2019-12-30, every stock, one thread, in "
+            f"process, CppTrader at the pinned commit `{sc.CT_COMMIT[:7]}`, on two "
+            "GitHub-hosted VMs.",
+            "Both sides are built into one program per block and run in alternation, one "
+            "process at a time, in both orders; both run orders are in the table.",
+            "Before anything was timed, each CppTrader build's books were checked against ours "
+            "at checkpoints through the day: the L3 builds order by order, the L2 variants on "
+            "the price levels they keep.",
+            "Ratios round down, our ns per message up and CppTrader's down; in the small-start "
+            "row both sides are ours, so both round up.",
+        ],
+        [
+            "- **This repo's own figure on these runners:** "
+            f"{ours(JOBS[0]['ours_ns'])} ns per message on the {a} and "
+            f"{ours(JOBS[1]['ours_ns'])} on the {b}, each job scored alone (claim 3, "
+            f"{sc.C3_NS[0]:.0f} to {sc.C3_NS[1]:.0f}, held).",
+            "It belongs to these runners and is not set against the Apple M4 figure in the "
+            "headline table.",
+        ],
+        [
+            f"- **Our own figure moved on the {b}.**",
+            "This is not scorer output; it was read after the scoring, from the run facts, "
+            "each job scored alone.",
+            f"The medians of our processes run from {spread(1)} ns per message there, against "
+            f"{spread(0)} on the {a}.",
+            f"On the {b} they were {block_range('mm')} in the first block and highest in the "
+            f"last two: {block_range('agg')} beside the aggressive L2 variant and "
+            f"{block_range(sc.SMALL)} beside small-start.",
+            f"So the {agg} against the aggressive variant comes from a block in which ours was "
+            "slow.",
+            "That variant ran in no other block, so this run cannot say whether it was slowed "
+            f"as well; the {agg} stands as printed and no adjusted figure is given.",
+            "The cause is not known.",
+        ],
+        [
+            "- **The re-read rule, applied to the small-start block.**",
+            "The prediction has a verifier re-read an arm before any README line when a ratio "
+            f"is above {sc.REREAD_ABOVE:.0f} or below {sc.REREAD_BELOW:.0f} in any block.",
+            "The scorer's own re-read list, which covers the blocks against CppTrader, was empty.",
+            f"Small-start on the {b} is {r(JOBS[1]['small']['ratio'])}, our handler against "
+            "itself, and the rule was applied to it as written.",
+            "The verifier found one program on the same messages, passes and clock, with only "
+            "the three starting sizes changed; started small it does more work, not less (its "
+            f"order pool grew {grown['order_pool_growths']} times a pass, its level pool "
+            f"{grown['level_pool_growths']} and its reference table "
+            f"{grown['ref_table_growths']}, against none as built), and no claim reads it.",
+        ],
+        [
+            f"- **The dispatches,** at the tag `itch-h2h-pin`, none void: `{RUNS[0]}` ({a}) and "
+            f"`{RUNS[1]}` ({b}), where the series stopped by its rule, two CPU models being "
+            "scored.",
+            "No timed pass was hit by the disturbance rule.",
+        ],
+    ]
+
+
+def test_the_row_is_these_sentences():
+    label, result = readme_row()
+    assert label.strip() == expected_label()
+    assert result.strip() == " ".join(expected_result())
+
+
+def test_the_section_is_these_sentences():
+    parts = section().strip().split("\n\n")
+    assert len(parts) == 4  # the misses, the primary, the table, the list
+    assert parts[:2] == [" ".join(x) for x in expected_lead()]
+    head = ["Block, CppTrader's time over ours (each job scored alone)"]
+    for m in MODELS:
+        head.append(f"{m}: pooled (ours first / CppTrader first)")
+        head.append(f"{m}: ns per message, CppTrader's / ours")
+    head += ["Claim and band", "Verdict"]
+    assert parts[2].split("\n")[0] == "| " + " | ".join(head) + " |"
+    assert parts[3].split("\n") == [" ".join(x) for x in expected_bullets()]
+
+
+def test_what_the_sections_words_say_is_what_the_records_say():
+    """The words that carry no figure, against the record and the facts."""
+    # "stopped by its rule, two CPU models being scored", "none void"
+    assert (
+        len({j["cpu_model"] for j in JOBS}) == sc.MODELS_WANTED == len(RECORD_DOC["bx"]["scored"])
+    )
+    assert all(a["void"] == [] for a in RECORD_DOC["bx"]["attempts"])
+    # "No timed pass was hit by the disturbance rule"
+    assert all(set(b["hit_passes"].values()) == {0} for f in RUN for b in f["blocks"].values())
+    # "ours was slow" in the aggressive variant's block: slower than in every block before it
+    order = RUN[1]["block_order"]
+    med = {x: statistics.median(ours_ns(1, x)) for x in order}
+    assert med["agg"] > max(med[x] for x in order[: order.index("agg")])
+    # "ran in no other block": each arm is one block, and only that block holds its processes
+    bases = [f["blocks"][x]["build"]["base"] for f in RUN for x in order if x != sc.SMALL]
+    assert bases.count(sc.ARM["agg"]["base"]) == len(RUN)
+    for f in RUN:
+        s = f["blocks"][sc.SMALL]
+        # "against none as built" (in every block), "only the three starting sizes changed"
+        for b in f["blocks"].values():
+            assert set(b["growths_per_pass"]["ours"].values()) == {0}
+        assert s["config"] == {"ours": sc.OURS_CONFIG, "small": sc.SMALL_CONFIG}
+        assert len(s["config"]["small"]) == 3
+        assert (
+            f["blocks"][sc.SMALL]["growths_per_pass"]
+            == RUN[0]["blocks"][sc.SMALL]["growths_per_pass"]
+        )

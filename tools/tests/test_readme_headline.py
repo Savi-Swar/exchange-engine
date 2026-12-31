@@ -1418,7 +1418,7 @@ NOT_A_CLAIM_MISS = {
 CLAIM_MISSED_NAMES = {
     "tick to trade twice": ("**Tick to trade", 2),
     # one row, two missed claims (both L2 variants): counted once, as a row
-    "both L2 bands against CppTrader": ("**The ITCH handler against CppTrader's", 1),
+    "both L2 bands against CppTrader (one row)": ("**The ITCH handler against CppTrader's", 1),
     "Raft log files": ("Raft log files, v2 against v1", 1),
     "websocket fan-out": ("over the **websocket gateway", 1),
     "ten shards": ("**Ten shards, one per machine**", 1),
