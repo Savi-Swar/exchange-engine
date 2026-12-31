@@ -19969,7 +19969,675 @@
   "path": "memory.unbounded_run_bytes_per_message",
   "favourable": "none",
   "reason": "the record's own field, quoted to say it took MiB as MB; the README's figure beside it is the corrected one"
- }
+ },
+  {
+   "context": "BX day of 2019-12-30, 29,156,757 messages, every stock's book,",
+   "number": "29,156,757",
+   "file": "bench/results/itch-h2h-run-20261231.json",
+   "path": "bx.0.messages"
+  },
+  {
+   "context": "variant (price levels only) 3.12 on the EPYC 9V45",
+   "number": "3.12",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.0.figures.blocks.opt.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "EPYC 9V45 and 2.05 on the EPYC 7763, band",
+   "number": "2.05",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.1.figures.blocks.opt.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "levels only) 2.03 on the EPYC 9V45, over its",
+   "number": "2.03",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.0.figures.blocks.agg.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "and 1.15 on the EPYC 7763, inside it. In",
+   "number": "1.15",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.1.figures.blocks.agg.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "repo's handler does. The 1.15 comes from a block",
+   "number": "1.15",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.1.figures.blocks.agg.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "Ours on these runners: 31.5 and 53.2 ns per",
+   "number": "31.5",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.0.figures.ours_ns",
+   "favourable": "low"
+  },
+  {
+   "context": "these runners: 31.5 and 53.2 ns per message. See",
+   "number": "53.2",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.1.figures.ours_ns",
+   "favourable": "low"
+  },
+  {
+   "context": "(price levels only) | 3.12 (3.13 / 3.02) |",
+   "number": "3.12",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.0.figures.blocks.opt.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "levels only) | 3.12 (3.13 / 3.02) | 97.1",
+   "number": "3.13",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.0.figures.blocks.opt.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "| 3.12 (3.13 / 3.02) | 97.1 / 31.1",
+   "number": "3.02",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.0.figures.blocks.opt.groups.base_first",
+   "favourable": "high"
+  },
+  {
+   "context": "(3.13 / 3.02) | 97.1 / 31.1 | 2.05",
+   "number": "97.1",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.0.figures.blocks.opt.base_ns",
+   "favourable": "high"
+  },
+  {
+   "context": "3.02) | 97.1 / 31.1 | 2.05 (2.05 /",
+   "number": "31.1",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.0.figures.blocks.opt.ours_ns",
+   "favourable": "low"
+  },
+  {
+   "context": "(3.13 / 3.02) | 97.1 / 31.1 | 2.05",
+   "number": "2.05",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.1.figures.blocks.opt.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "(2.05 / 1.92) | 112.0 / 54.6 | claim",
+   "number": "2.05",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.1.figures.blocks.opt.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "| 2.05 (2.05 / 1.92) | 112.0 / 54.6",
+   "number": "1.92",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.1.figures.blocks.opt.groups.base_first",
+   "favourable": "high"
+  },
+  {
+   "context": "(2.05 / 1.92) | 112.0 / 54.6 | claim",
+   "number": "112.0",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.1.figures.blocks.opt.base_ns",
+   "favourable": "high"
+  },
+  {
+   "context": "1.92) | 112.0 / 54.6 | claim 2, 0.5",
+   "number": "54.6",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.1.figures.blocks.opt.ours_ns",
+   "favourable": "low"
+  },
+  {
+   "context": "CppTrader's aggressive L2 variant (price levels only) | 2.03",
+   "number": "2.03",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.0.figures.blocks.agg.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "(2.03 / 2.04) | 63.0 / 31.1 | 1.15",
+   "number": "2.03",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.0.figures.blocks.agg.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "| 2.03 (2.03 / 2.04) | 63.0 / 31.1",
+   "number": "2.04",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.0.figures.blocks.agg.groups.base_first",
+   "favourable": "high"
+  },
+  {
+   "context": "(2.03 / 2.04) | 63.0 / 31.1 | 1.15",
+   "number": "63.0",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.0.figures.blocks.agg.base_ns",
+   "favourable": "high"
+  },
+  {
+   "context": "2.04) | 63.0 / 31.1 | 1.15 (1.15 /",
+   "number": "31.1",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.0.figures.blocks.agg.ours_ns",
+   "favourable": "low"
+  },
+  {
+   "context": "(2.03 / 2.04) | 63.0 / 31.1 | 1.15",
+   "number": "1.15",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.1.figures.blocks.agg.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "(1.15 / 1.16) | 74.6 / 64.5 | claim",
+   "number": "1.15",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.1.figures.blocks.agg.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "| 1.15 (1.15 / 1.16) | 74.6 / 64.5",
+   "number": "1.16",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.1.figures.blocks.agg.groups.base_first",
+   "favourable": "high"
+  },
+  {
+   "context": "(1.15 / 1.16) | 74.6 / 64.5 | claim",
+   "number": "74.6",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.1.figures.blocks.agg.base_ns",
+   "favourable": "high"
+  },
+  {
+   "context": "1.16) | 74.6 / 64.5 | claim 2, 0.4",
+   "number": "64.5",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.1.figures.blocks.agg.ours_ns",
+   "favourable": "low"
+  },
+  {
+   "context": "documented Release build | 2.42 (2.45 / 2.40) |",
+   "number": "2.42",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.0.figures.blocks.mm.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "Release build | 2.42 (2.45 / 2.40) | 77.7",
+   "number": "2.45",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.0.figures.blocks.mm.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "| 2.42 (2.45 / 2.40) | 77.7 / 32.2",
+   "number": "2.40",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.0.figures.blocks.mm.groups.base_first",
+   "favourable": "high"
+  },
+  {
+   "context": "(2.45 / 2.40) | 77.7 / 32.2 | 2.56",
+   "number": "77.7",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.0.figures.blocks.mm.base_ns",
+   "favourable": "high"
+  },
+  {
+   "context": "2.40) | 77.7 / 32.2 | 2.56 (2.54 /",
+   "number": "32.2",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.0.figures.blocks.mm.ours_ns",
+   "favourable": "low"
+  },
+  {
+   "context": "77.7 / 32.2 | 2.56 (2.54 / 2.57) |",
+   "number": "2.56",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.1.figures.blocks.mm.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "/ 32.2 | 2.56 (2.54 / 2.57) | 130.4",
+   "number": "2.54",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.1.figures.blocks.mm.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "| 2.56 (2.54 / 2.57) | 130.4 / 50.9",
+   "number": "2.57",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.1.figures.blocks.mm.groups.base_first",
+   "favourable": "high"
+  },
+  {
+   "context": "(2.54 / 2.57) | 130.4 / 50.9 | claim",
+   "number": "130.4",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.1.figures.blocks.mm.base_ns",
+   "favourable": "high"
+  },
+  {
+   "context": "2.57) | 130.4 / 50.9 | claim 1, at",
+   "number": "50.9",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.1.figures.blocks.mm.ours_ns",
+   "favourable": "low"
+  },
+  {
+   "context": "a reused manager | 2.30 (2.26 / 2.42) |",
+   "number": "2.30",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.0.figures.blocks.mm_warm.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "reused manager | 2.30 (2.26 / 2.42) | 73.2",
+   "number": "2.26",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.0.figures.blocks.mm_warm.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "| 2.30 (2.26 / 2.42) | 73.2 / 31.8",
+   "number": "2.42",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.0.figures.blocks.mm_warm.groups.base_first",
+   "favourable": "high"
+  },
+  {
+   "context": "(2.26 / 2.42) | 73.2 / 31.8 | 2.73",
+   "number": "73.2",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.0.figures.blocks.mm_warm.base_ns",
+   "favourable": "high"
+  },
+  {
+   "context": "2.42) | 73.2 / 31.8 | 2.73 (2.73 /",
+   "number": "31.8",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.0.figures.blocks.mm_warm.ours_ns",
+   "favourable": "low"
+  },
+  {
+   "context": "(2.26 / 2.42) | 73.2 / 31.8 | 2.73",
+   "number": "2.73",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.1.figures.blocks.mm_warm.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "/ 31.8 | 2.73 (2.73 / 2.73) | 140.6",
+   "number": "2.73",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.1.figures.blocks.mm_warm.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "/ 2.73) | 140.6 / 51.5 | claim 1,",
+   "number": "2.73",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.1.figures.blocks.mm_warm.groups.base_first",
+   "favourable": "high"
+  },
+  {
+   "context": "(2.73 / 2.73) | 140.6 / 51.5 | claim",
+   "number": "140.6",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.1.figures.blocks.mm_warm.base_ns",
+   "favourable": "high"
+  },
+  {
+   "context": "2.73) | 140.6 / 51.5 | claim 1, at",
+   "number": "51.5",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.1.figures.blocks.mm_warm.ours_ns",
+   "favourable": "low"
+  },
+  {
+   "context": "order book (MarketManager), built with link-time optimization | 2.70",
+   "number": "2.70",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.0.figures.blocks.mm_lto.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "(2.70 / 2.69) | 85.2 / 31.5 | 2.79",
+   "number": "2.70",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.0.figures.blocks.mm_lto.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "| 2.70 (2.70 / 2.69) | 85.2 / 31.5",
+   "number": "2.69",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.0.figures.blocks.mm_lto.groups.base_first",
+   "favourable": "high"
+  },
+  {
+   "context": "(2.70 / 2.69) | 85.2 / 31.5 | 2.79",
+   "number": "85.2",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.0.figures.blocks.mm_lto.base_ns",
+   "favourable": "high"
+  },
+  {
+   "context": "2.69) | 85.2 / 31.5 | 2.79 (2.69 /",
+   "number": "31.5",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.0.figures.blocks.mm_lto.ours_ns",
+   "favourable": "low"
+  },
+  {
+   "context": "2.69) | 85.2 / 31.5 | 2.79 (2.69 /",
+   "number": "2.79",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.1.figures.blocks.mm_lto.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "/ 31.5 | 2.79 (2.69 / 2.79) | 144.7",
+   "number": "2.69",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.1.figures.blocks.mm_lto.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "(2.69 / 2.79) | 144.7 / 51.9 | claim",
+   "number": "2.79",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.1.figures.blocks.mm_lto.groups.base_first",
+   "favourable": "high"
+  },
+  {
+   "context": "(2.69 / 2.79) | 144.7 / 51.9 | claim",
+   "number": "144.7",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.1.figures.blocks.mm_lto.base_ns",
+   "favourable": "high"
+  },
+  {
+   "context": "2.79) | 144.7 / 51.9 | claim 1, at",
+   "number": "51.9",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.1.figures.blocks.mm_lto.ours_ns",
+   "favourable": "low"
+  },
+  {
+   "context": "with link-time optimization, on a reused manager | 2.55",
+   "number": "2.55",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.0.figures.blocks.mm_lto_warm.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "reused manager | 2.55 (2.55 / 2.55) | 77.7",
+   "number": "2.55",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.0.figures.blocks.mm_lto_warm.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "/ 2.55) | 77.7 / 30.5 | 2.75 (2.88",
+   "number": "2.55",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.0.figures.blocks.mm_lto_warm.groups.base_first",
+   "favourable": "high"
+  },
+  {
+   "context": "(2.55 / 2.55) | 77.7 / 30.5 | 2.75",
+   "number": "77.7",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.0.figures.blocks.mm_lto_warm.base_ns",
+   "favourable": "high"
+  },
+  {
+   "context": "2.55) | 77.7 / 30.5 | 2.75 (2.88 /",
+   "number": "30.5",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.0.figures.blocks.mm_lto_warm.ours_ns",
+   "favourable": "low"
+  },
+  {
+   "context": "77.7 / 30.5 | 2.75 (2.88 / 2.66) |",
+   "number": "2.75",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.1.figures.blocks.mm_lto_warm.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "/ 30.5 | 2.75 (2.88 / 2.66) | 156.0",
+   "number": "2.88",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.1.figures.blocks.mm_lto_warm.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "| 2.75 (2.88 / 2.66) | 156.0 / 56.6",
+   "number": "2.66",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.1.figures.blocks.mm_lto_warm.groups.base_first",
+   "favourable": "high"
+  },
+  {
+   "context": "(2.88 / 2.66) | 156.0 / 56.6 | claim",
+   "number": "156.0",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.1.figures.blocks.mm_lto_warm.base_ns",
+   "favourable": "high"
+  },
+  {
+   "context": "2.66) | 156.0 / 56.6 | claim 1, at",
+   "number": "56.6",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.1.figures.blocks.mm_lto_warm.ours_ns",
+   "favourable": "low"
+  },
+  {
+   "context": "CppTrader in it) | 1.24 | 39.0 / 31.3",
+   "number": "1.24",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.0.figures.small.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "it) | 1.24 | 39.0 / 31.3 | 0.93",
+   "number": "39.0",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.0.figures.small.base_ns",
+   "favourable": "low"
+  },
+  {
+   "context": "1.24 | 39.0 / 31.3 | 0.93 | 60.9",
+   "number": "31.3",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.0.figures.small.ours_ns",
+   "favourable": "low"
+  },
+  {
+   "context": "39.0 / 31.3 | 0.93 | 60.9 / 65.4",
+   "number": "0.93",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.1.figures.small.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "31.3 | 0.93 | 60.9 / 65.4 | none",
+   "number": "60.9",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.1.figures.small.base_ns",
+   "favourable": "low"
+  },
+  {
+   "context": "0.93 | 60.9 / 65.4 | none | recorded,",
+   "number": "65.4",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.1.figures.small.ours_ns",
+   "favourable": "low"
+  },
+  {
+   "context": "levels only) it is 3.12 on the EPYC 9V45",
+   "number": "3.12",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.0.figures.blocks.opt.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "EPYC 9V45 and 2.05 on the EPYC 7763, over",
+   "number": "2.05",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.1.figures.blocks.opt.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "levels only) 2.03 on the EPYC 9V45, over the",
+   "number": "2.03",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.0.figures.blocks.agg.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "and 1.15 on the EPYC 7763, inside it. The",
+   "number": "1.15",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.1.figures.blocks.agg.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "figure on these runners:** 31.5 ns per message on",
+   "number": "31.5",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.0.figures.ours_ns",
+   "favourable": "low"
+  },
+  {
+   "context": "the EPYC 9V45 and 53.2 on the EPYC 7763,",
+   "number": "53.2",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.1.figures.ours_ns",
+   "favourable": "low"
+  },
+  {
+   "context": "our processes run from 49.1 to 67.7 ns per",
+   "number": "49.1",
+   "file": "bench/results/itch-h2h-run-20261231.json",
+   "path": "bx.1.ours_process_ns.min",
+   "favourable": "low"
+  },
+  {
+   "context": "run from 49.1 to 67.7 ns per message there,",
+   "number": "67.7",
+   "file": "bench/results/itch-h2h-run-20261231.json",
+   "path": "bx.1.ours_process_ns.max",
+   "favourable": "low"
+  },
+  {
+   "context": "per message there, against 29.9 to 33.4 on the",
+   "number": "29.9",
+   "file": "bench/results/itch-h2h-run-20261231.json",
+   "path": "bx.0.ours_process_ns.min",
+   "favourable": "low"
+  },
+  {
+   "context": "there, against 29.9 to 33.4 on the EPYC 9V45.",
+   "number": "33.4",
+   "file": "bench/results/itch-h2h-run-20261231.json",
+   "path": "bx.0.ours_process_ns.max",
+   "favourable": "low"
+  },
+  {
+   "context": "EPYC 7763 they were 50.5 to 52.6 in the",
+   "number": "50.5",
+   "file": "bench/results/itch-h2h-run-20261231.json",
+   "path": "bx.1.blocks.mm.process_ns.ours.3",
+   "favourable": "low"
+  },
+  {
+   "context": "they were 50.5 to 52.6 in the first block",
+   "number": "52.6",
+   "file": "bench/results/itch-h2h-run-20261231.json",
+   "path": "bx.1.blocks.mm.process_ns.ours.0",
+   "favourable": "low"
+  },
+  {
+   "context": "in the last two: 60.2 to 67.7 beside the",
+   "number": "60.2",
+   "file": "bench/results/itch-h2h-run-20261231.json",
+   "path": "bx.1.blocks.agg.process_ns.ours.2",
+   "favourable": "low"
+  },
+  {
+   "context": "last two: 60.2 to 67.7 beside the aggressive L2",
+   "number": "67.7",
+   "file": "bench/results/itch-h2h-run-20261231.json",
+   "path": "bx.1.blocks.agg.process_ns.ours.0",
+   "favourable": "low"
+  },
+  {
+   "context": "aggressive L2 variant and 65.1 to 65.6 beside small-start.",
+   "number": "65.1",
+   "file": "bench/results/itch-h2h-run-20261231.json",
+   "path": "bx.1.blocks.small.process_ns.ours.1",
+   "favourable": "low"
+  },
+  {
+   "context": "variant and 65.1 to 65.6 beside small-start. So the",
+   "number": "65.6",
+   "file": "bench/results/itch-h2h-run-20261231.json",
+   "path": "bx.1.blocks.small.process_ns.ours.0",
+   "favourable": "low"
+  },
+  {
+   "context": "beside small-start. So the 1.15 against the aggressive variant",
+   "number": "1.15",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.1.figures.blocks.agg.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "slowed as well; the 1.15 stands as printed and",
+   "number": "1.15",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.1.figures.blocks.agg.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "the EPYC 7763 is 0.93, our handler against itself,",
+   "number": "0.93",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "path": "bx.attempts.1.figures.small.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "(its order pool grew 6 times a pass, its",
+   "number": "6",
+   "file": "bench/results/itch-h2h-run-20261231.json",
+   "path": "bx.1.blocks.small.growths_per_pass.small.order_pool_growths"
+  },
+  {
+   "context": "pass, its level pool 5 and its reference table",
+   "number": "5",
+   "file": "bench/results/itch-h2h-run-20261231.json",
+   "path": "bx.1.blocks.small.growths_per_pass.small.level_pool_growths"
+  },
+  {
+   "context": "and its reference table 4, against none as built),",
+   "number": "4,",
+   "file": "bench/results/itch-h2h-run-20261231.json",
+   "path": "bx.1.blocks.small.growths_per_pass.small.ref_table_growths"
+  }
  ],
  "literal": [
   {
@@ -26579,7 +27247,7 @@
    "kind": "name"
   },
  {
-   "context": "ran on an EPYC 7763 and a Xeon Platinum 8370C. ### A real day: Nasdaq BX,",
+   "context": "ran on an EPYC 7763 and a Xeon Platinum 8370C. ### The ITCH handler against",
    "number": "8370",
    "reason": "part of the CPU model name",
    "kind": "name"
@@ -26619,7 +27287,169 @@
   "number": "2019",
   "reason": "date of the BX day",
   "kind": "date"
- }
+ },
+  {
+   "context": "Nasdaq BX day of 2019-12-30, 29,156,757 messages, every stock's",
+   "number": "2019",
+   "reason": "date of the BX day (2019-12-30)",
+   "kind": "date"
+  },
+  {
+   "context": "on two GitHub-hosted VMs (4 vCPUs), an AMD EPYC",
+   "number": "4",
+   "reason": "vCPUs of the GitHub-hosted runner (ubuntu-latest, 4 vCPUs)",
+   "kind": "config"
+  },
+  {
+   "context": "and an AMD EPYC 7763, each job scored alone,",
+   "number": "7763,",
+   "reason": "part of the CPU model name (AMD EPYC 7763)",
+   "kind": "name"
+  },
+  {
+   "context": "job scored alone, dated 2026-12-31 | **Both L2 claims",
+   "number": "2026",
+   "reason": "date of the scored dispatches (their result names)",
+   "kind": "date"
+  },
+  {
+   "context": "2.05 on the EPYC 7763, band 0.5 to 2.0;",
+   "number": "7763,",
+   "reason": "part of the CPU model name (AMD EPYC 7763)",
+   "kind": "name"
+  },
+  {
+   "context": "1.15 on the EPYC 7763, inside it. In the",
+   "number": "7763,",
+   "reason": "part of the CPU model name (AMD EPYC 7763)",
+   "kind": "name"
+  },
+  {
+   "context": "/ ours | EPYC 7763: pooled (ours first /",
+   "number": "7763",
+   "reason": "part of the CPU model name (AMD EPYC 7763)",
+   "kind": "name"
+  },
+  {
+   "context": "CppTrader first) | EPYC 7763: ns per message, CppTrader's",
+   "number": "7763",
+   "reason": "part of the CPU model name (AMD EPYC 7763)",
+   "kind": "name"
+  },
+  {
+   "context": "/ 54.6 | claim 2, 0.5 to 2.0 |",
+   "number": "2,",
+   "reason": "claim number in the frozen prediction",
+   "kind": "label"
+  },
+  {
+   "context": "/ 64.5 | claim 2, 0.4 to 1.8 |",
+   "number": "2,",
+   "reason": "claim number in the frozen prediction",
+   "kind": "label"
+  },
+  {
+   "context": "it on the EPYC 7763 | | CppTrader's L3",
+   "number": "7763",
+   "reason": "part of the CPU model name (AMD EPYC 7763)",
+   "kind": "name"
+  },
+  {
+   "context": "/ 50.9 | claim 1, at least 2.0 |",
+   "number": "1,",
+   "reason": "claim number in the frozen prediction",
+   "kind": "label"
+  },
+  {
+   "context": "/ 51.5 | claim 1, at least 2.0 |",
+   "number": "1,",
+   "reason": "claim number in the frozen prediction",
+   "kind": "label"
+  },
+  {
+   "context": "/ 51.9 | claim 1, at least 2.0 |",
+   "number": "1,",
+   "reason": "claim number in the frozen prediction",
+   "kind": "label"
+  },
+  {
+   "context": "/ 56.6 | claim 1, at least 2.0 |",
+   "number": "1,",
+   "reason": "claim number in the frozen prediction",
+   "kind": "label"
+  },
+  {
+   "context": "against CppTrader's order books on the BX day (2026-12-31)",
+   "number": "2026",
+   "reason": "date of the scored dispatches (their result names)",
+   "kind": "date"
+  },
+  {
+   "context": "2.05 on the EPYC 7763, over the band of",
+   "number": "7763,",
+   "reason": "part of the CPU model name (AMD EPYC 7763)",
+   "kind": "name"
+  },
+  {
+   "context": "1.15 on the EPYC 7763, inside it. The claims",
+   "number": "7763,",
+   "reason": "part of the CPU model name (AMD EPYC 7763)",
+   "kind": "name"
+  },
+  {
+   "context": "Nasdaq BX day of 2019-12-30, every stock, one thread,",
+   "number": "2019",
+   "reason": "date of the BX day (2019-12-30)",
+   "kind": "date"
+  },
+  {
+   "context": "53.2 on the EPYC 7763, each job scored alone",
+   "number": "7763,",
+   "reason": "part of the CPU model name (AMD EPYC 7763)",
+   "kind": "name"
+  },
+  {
+   "context": "job scored alone (claim 3, 30 to 90, held).",
+   "number": "3,",
+   "reason": "claim number in the frozen prediction",
+   "kind": "label"
+  },
+  {
+   "context": "moved on the EPYC 7763.** This is not scorer",
+   "number": "7763",
+   "reason": "part of the CPU model name (AMD EPYC 7763)",
+   "kind": "name"
+  },
+  {
+   "context": "9V45. On the EPYC 7763 they were 50.5 to",
+   "number": "7763",
+   "reason": "part of the CPU model name (AMD EPYC 7763)",
+   "kind": "name"
+  },
+  {
+   "context": "a ratio is above 8 or below 1 in",
+   "number": "8",
+   "reason": "the re-read rule's upper bound (REREAD_ABOVE in scripts/itch_h2h_score.py)",
+   "kind": "target"
+  },
+  {
+   "context": "above 8 or below 1 in any block. The",
+   "number": "1",
+   "reason": "the re-read rule's lower bound (REREAD_BELOW in scripts/itch_h2h_score.py)",
+   "kind": "target"
+  },
+  {
+   "context": "Small-start on the EPYC 7763 is 0.93, our handler",
+   "number": "7763",
+   "reason": "part of the CPU model name (AMD EPYC 7763)",
+   "kind": "name"
+  },
+  {
+   "context": "(EPYC 9V45) and (EPYC 7763), where the series stopped",
+   "number": "7763",
+   "reason": "part of the CPU model name (AMD EPYC 7763)",
+   "kind": "name"
+  }
  ],
  "computed": [
  {
@@ -37049,7 +37879,231 @@
   "file": "bench/predictions/2026-12-30-book-h2h.md",
   "quote": "Nasdaq BX 2019-12-30, the 24 stocks with the most add orders",
   "reason": "the h2h harness's bx stream as the prediction defines it (no record holds the stock count)"
- }
+ },
+  {
+   "context": "the EPYC 7763, band 0.5 to 2.0; aggressive L2",
+   "number": "0.5",
+   "file": "bench/predictions/2026-12-31-itch-h2h.md",
+   "quote": "**[0.5, 2.0]**",
+   "reason": "the band frozen in the prediction before any scored dispatch"
+  },
+  {
+   "context": "7763, band 0.5 to 2.0; aggressive L2 variant (price",
+   "number": "2.0",
+   "file": "bench/predictions/2026-12-31-itch-h2h.md",
+   "quote": "**[0.5, 2.0]**",
+   "reason": "the band frozen in the prediction before any scored dispatch"
+  },
+  {
+   "context": "over its band of 0.4 to 1.8, and 1.15",
+   "number": "0.4",
+   "file": "bench/predictions/2026-12-31-itch-h2h.md",
+   "quote": "**[0.4, 1.8]**",
+   "reason": "the band frozen in the prediction before any scored dispatch"
+  },
+  {
+   "context": "its band of 0.4 to 1.8, and 1.15 on",
+   "number": "1.8",
+   "file": "bench/predictions/2026-12-31-itch-h2h.md",
+   "quote": "**[0.4, 1.8]**",
+   "reason": "the band frozen in the prediction before any scored dispatch"
+  },
+  {
+   "context": "it. In the frozen wording: \"2.05x faster than CppTrader's",
+   "number": "2.05",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "quote": "2.05x faster than CppTrader's optimized L2 variant, which keeps price levels only",
+   "reason": "the scorer's frozen wording, assembled from the record (the ratio rounded down)"
+  },
+  {
+   "context": "\"1.15x faster than CppTrader's aggressive L2 variant, which keeps price levels only\". Both",
+   "number": "1.15",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "quote": "1.15x faster than CppTrader's aggressive L2 variant, which keeps price levels only",
+   "reason": "the scorer's frozen wording, assembled from the record (the ratio rounded down)"
+  },
+  {
+   "context": "**Primary held**, at least 2.0 against each of the",
+   "number": "2.0",
+   "file": "bench/predictions/2026-12-31-itch-h2h.md",
+   "quote": "at least 2.0 times as fast as CppTrader's L3 order",
+   "reason": "the primary claim's bound, frozen in the prediction"
+  },
+  {
+   "context": "in the frozen wording: \"2.30x faster than CppTrader's L3",
+   "number": "2.30",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "quote": "2.30x faster than CppTrader's L3 order book (MarketManager) at building every stock's order book from one day of Nasdaq BX ITCH (2019-12-30, 29.2M messages), against its fastest build, on 2 CPU models",
+   "reason": "the scorer's frozen wording, assembled from the record (the ratio rounded down)"
+  },
+  {
+   "context": "(2019-12-30, 29.2M messages), against its fastest build, on 2 CPU models\".",
+   "number": "2019",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "quote": "2.30x faster than CppTrader's L3 order book (MarketManager) at building every stock's order book from one day of Nasdaq BX ITCH (2019-12-30, 29.2M messages), against its fastest build, on 2 CPU models",
+   "reason": "the scorer's frozen wording, assembled from the record (the ratio rounded down)"
+  },
+  {
+   "context": "29.2M messages), against its fastest build, on 2 CPU models\".",
+   "number": "29.2",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "quote": "2.30x faster than CppTrader's L3 order book (MarketManager) at building every stock's order book from one day of Nasdaq BX ITCH (2019-12-30, 29.2M messages), against its fastest build, on 2 CPU models",
+   "reason": "the scorer's frozen wording, assembled from the record (the ratio rounded down)"
+  },
+  {
+   "context": "its fastest build, on 2 CPU models\". Ours on",
+   "number": "2",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "quote": "2.30x faster than CppTrader's L3 order book (MarketManager) at building every stock's order book from one day of Nasdaq BX ITCH (2019-12-30, 29.2M messages), against its fastest build, on 2 CPU models",
+   "reason": "the scorer's frozen wording, assembled from the record (the ratio rounded down)"
+  },
+  {
+   "context": "54.6 | claim 2, 0.5 to 2.0 | **missed**:",
+   "number": "0.5",
+   "file": "bench/predictions/2026-12-31-itch-h2h.md",
+   "quote": "**[0.5, 2.0]**",
+   "reason": "the band frozen in the prediction before any scored dispatch"
+  },
+  {
+   "context": "claim 2, 0.5 to 2.0 | **missed**: above the",
+   "number": "2.0",
+   "file": "bench/predictions/2026-12-31-itch-h2h.md",
+   "quote": "**[0.5, 2.0]**",
+   "reason": "the band frozen in the prediction before any scored dispatch"
+  },
+  {
+   "context": "64.5 | claim 2, 0.4 to 1.8 | **missed**:",
+   "number": "0.4",
+   "file": "bench/predictions/2026-12-31-itch-h2h.md",
+   "quote": "**[0.4, 1.8]**",
+   "reason": "the band frozen in the prediction before any scored dispatch"
+  },
+  {
+   "context": "claim 2, 0.4 to 1.8 | **missed**: above the",
+   "number": "1.8",
+   "file": "bench/predictions/2026-12-31-itch-h2h.md",
+   "quote": "**[0.4, 1.8]**",
+   "reason": "the band frozen in the prediction before any scored dispatch"
+  },
+  {
+   "context": "50.9 | claim 1, at least 2.0 | held",
+   "number": "2.0",
+   "file": "bench/predictions/2026-12-31-itch-h2h.md",
+   "quote": "at least 2.0 times as fast as CppTrader's L3 order",
+   "reason": "the primary claim's bound, frozen in the prediction"
+  },
+  {
+   "context": "51.5 | claim 1, at least 2.0 | held",
+   "number": "2.0",
+   "file": "bench/predictions/2026-12-31-itch-h2h.md",
+   "quote": "at least 2.0 times as fast as CppTrader's L3 order",
+   "reason": "the primary claim's bound, frozen in the prediction"
+  },
+  {
+   "context": "51.9 | claim 1, at least 2.0 | held",
+   "number": "2.0",
+   "file": "bench/predictions/2026-12-31-itch-h2h.md",
+   "quote": "at least 2.0 times as fast as CppTrader's L3 order",
+   "reason": "the primary claim's bound, frozen in the prediction"
+  },
+  {
+   "context": "56.6 | claim 1, at least 2.0 | held",
+   "number": "2.0",
+   "file": "bench/predictions/2026-12-31-itch-h2h.md",
+   "quote": "at least 2.0 times as fast as CppTrader's L3 order",
+   "reason": "the primary claim's bound, frozen in the prediction"
+  },
+  {
+   "context": "over the band of 0.5 to 2.0 on both;",
+   "number": "0.5",
+   "file": "bench/predictions/2026-12-31-itch-h2h.md",
+   "quote": "**[0.5, 2.0]**",
+   "reason": "the band frozen in the prediction before any scored dispatch"
+  },
+  {
+   "context": "band of 0.5 to 2.0 on both; against its",
+   "number": "2.0",
+   "file": "bench/predictions/2026-12-31-itch-h2h.md",
+   "quote": "**[0.5, 2.0]**",
+   "reason": "the band frozen in the prediction before any scored dispatch"
+  },
+  {
+   "context": "over the band of 0.4 to 1.8, and 1.15",
+   "number": "0.4",
+   "file": "bench/predictions/2026-12-31-itch-h2h.md",
+   "quote": "**[0.4, 1.8]**",
+   "reason": "the band frozen in the prediction before any scored dispatch"
+  },
+  {
+   "context": "the band of 0.4 to 1.8, and 1.15 on",
+   "number": "1.8",
+   "file": "bench/predictions/2026-12-31-itch-h2h.md",
+   "quote": "**[0.4, 1.8]**",
+   "reason": "the band frozen in the prediction before any scored dispatch"
+  },
+  {
+   "context": "job. In the frozen wording: \"2.05x faster than CppTrader's",
+   "number": "2.05",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "quote": "2.05x faster than CppTrader's optimized L2 variant, which keeps price levels only",
+   "reason": "the scorer's frozen wording, assembled from the record (the ratio rounded down)"
+  },
+  {
+   "context": "\"1.15x faster than CppTrader's aggressive L2 variant, which keeps price levels only\". The",
+   "number": "1.15",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "quote": "1.15x faster than CppTrader's aggressive L2 variant, which keeps price levels only",
+   "reason": "the scorer's frozen wording, assembled from the record (the ratio rounded down)"
+  },
+  {
+   "context": "claim held**: at least 2.0 against each of four",
+   "number": "2.0",
+   "file": "bench/predictions/2026-12-31-itch-h2h.md",
+   "quote": "at least 2.0 times as fast as CppTrader's L3 order",
+   "reason": "the primary claim's bound, frozen in the prediction"
+  },
+  {
+   "context": "In the frozen wording: \"2.30x faster than CppTrader's L3",
+   "number": "2.30",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "quote": "2.30x faster than CppTrader's L3 order book (MarketManager) at building every stock's order book from one day of Nasdaq BX ITCH (2019-12-30, 29.2M messages), against its fastest build, on 2 CPU models",
+   "reason": "the scorer's frozen wording, assembled from the record (the ratio rounded down)"
+  },
+  {
+   "context": "(2019-12-30, 29.2M messages), against its fastest build, on 2 CPU models\" ([prediction],",
+   "number": "2019",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "quote": "2.30x faster than CppTrader's L3 order book (MarketManager) at building every stock's order book from one day of Nasdaq BX ITCH (2019-12-30, 29.2M messages), against its fastest build, on 2 CPU models",
+   "reason": "the scorer's frozen wording, assembled from the record (the ratio rounded down)"
+  },
+  {
+   "context": "29.2M messages), against its fastest build, on 2 CPU models\" ([prediction],",
+   "number": "29.2",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "quote": "2.30x faster than CppTrader's L3 order book (MarketManager) at building every stock's order book from one day of Nasdaq BX ITCH (2019-12-30, 29.2M messages), against its fastest build, on 2 CPU models",
+   "reason": "the scorer's frozen wording, assembled from the record (the ratio rounded down)"
+  },
+  {
+   "context": "its fastest build, on 2 CPU models\" ([prediction], [record],",
+   "number": "2",
+   "file": "bench/results/itch-h2h-bx-20261231.json",
+   "quote": "2.30x faster than CppTrader's L3 order book (MarketManager) at building every stock's order book from one day of Nasdaq BX ITCH (2019-12-30, 29.2M messages), against its fastest build, on 2 CPU models",
+   "reason": "the scorer's frozen wording, assembled from the record (the ratio rounded down)"
+  },
+  {
+   "context": "scored alone (claim 3, 30 to 90, held). It",
+   "number": "30",
+   "file": "bench/predictions/2026-12-31-itch-h2h.md",
+   "quote": "between **30 and 90 ns per message**",
+   "reason": "the band frozen in the prediction before any scored dispatch"
+  },
+  {
+   "context": "(claim 3, 30 to 90, held). It belongs to",
+   "number": "90,",
+   "file": "bench/predictions/2026-12-31-itch-h2h.md",
+   "quote": "between **30 and 90 ns per message**",
+   "reason": "the band frozen in the prediction before any scored dispatch"
+  }
  ],
  "instruments": [
  {
@@ -39743,6 +40797,14 @@
     "AMD EPYC 9V45 96-Core Processor",
     "AMD EPYC 9V74 80-Core Processor",
     "Intel(R) Xeon(R) 6975P-C"
+   ]
+  },
+  {
+   "label": "each job scored alone",
+   "reason": "the ITCH head-to-head's two jobs, one on each CPU model: every ratio is formed inside one job, the two jobs' figures stand side by side with the model named, and none is formed across them",
+   "models": [
+    "AMD EPYC 7763 64-Core Processor",
+    "AMD EPYC 9V45 96-Core Processor"
    ]
   }
  ],

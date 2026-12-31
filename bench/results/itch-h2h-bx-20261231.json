@@ -1,0 +1,277 @@
+{
+ "bx": {
+  "attempts": [
+   {
+    "dir": "offload-53014565106-o179874064968486",
+    "figures": {
+     "blocks": {
+      "agg": {
+       "base_ns": 63.066128925106455,
+       "groups": {
+        "base_first": 2.0490851307295563,
+        "ours_first": 2.033911033173342
+       },
+       "ours_ns": 31.058041794565835,
+       "ratio": 2.0305893508115833
+      },
+      "mm": {
+       "base_ns": 77.71531532124783,
+       "groups": {
+        "base_first": 2.406872601115162,
+        "ours_first": 2.455410502116844
+       },
+       "ours_ns": 32.10568473030111,
+       "ratio": 2.4206091841393027
+      },
+      "mm_lto": {
+       "base_ns": 85.27575410735838,
+       "groups": {
+        "base_first": 2.6964194437648885,
+        "ours_first": 2.704845876328904
+       },
+       "ours_ns": 31.496871274126953,
+       "ratio": 2.7074357121117614
+      },
+      "mm_lto_warm": {
+       "base_ns": 77.78599871378015,
+       "groups": {
+        "base_first": 2.5503522958107,
+        "ours_first": 2.5522696028735674
+       },
+       "ours_ns": 30.47718729486959,
+       "ratio": 2.5522696028735674
+      },
+      "mm_warm": {
+       "base_ns": 73.22972968152803,
+       "groups": {
+        "base_first": 2.424773164118399,
+        "ours_first": 2.265545429807213
+       },
+       "ours_ns": 31.741878340584996,
+       "ratio": 2.307038320032148
+      },
+      "opt": {
+       "base_ns": 97.13253884854204,
+       "groups": {
+        "base_first": 3.0286717932946177,
+        "ours_first": 3.1396604394856262
+       },
+       "ours_ns": 31.069894295857388,
+       "ratio": 3.1262590700700557
+      }
+     },
+     "compiler": "GNU 15.2.0",
+     "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+     "dropped": [],
+     "ours_ns": 31.450815963517478,
+     "small": {
+      "base_ns": 38.92947468403293,
+      "groups": {},
+      "ours_ns": 31.245342271775975,
+      "ratio": 1.2459288922303808
+     }
+    },
+    "l2": {
+     "agg": {
+      "groups": {
+       "base_first": 2.0490851307295563,
+       "ours_first": 2.033911033173342
+      },
+      "held": false,
+      "hi": 1.8,
+      "lo": 0.4,
+      "measured": true,
+      "ratio": 2.0305893508115833
+     },
+     "opt": {
+      "groups": {
+       "base_first": 3.0286717932946177,
+       "ours_first": 3.1396604394856262
+      },
+      "held": false,
+      "hi": 2.0,
+      "lo": 0.5,
+      "measured": true,
+      "ratio": 3.1262590700700557
+     }
+    },
+    "l3": {
+     "fastest_build": "mm_warm",
+     "groups": {
+      "base_first": 2.424773164118399,
+      "ours_first": 2.265545429807213
+     },
+     "held": true,
+     "need": 2.0,
+     "ratio": 2.307038320032148,
+     "smallest_of_all": 2.265545429807213
+    },
+    "ours_ns_in_band": true,
+    "reread": [],
+    "void": []
+   },
+   {
+    "dir": "offload-53017641649-o179874193788522",
+    "figures": {
+     "blocks": {
+      "agg": {
+       "base_ns": 74.6392133391241,
+       "groups": {
+        "base_first": 1.1616225742745638,
+        "ours_first": 1.1597686554980386
+       },
+       "ours_ns": 64.43947859153198,
+       "ratio": 1.1582839428643743
+      },
+      "mm": {
+       "base_ns": 130.46588223100395,
+       "groups": {
+        "base_first": 2.576417931676117,
+        "ours_first": 2.54264816154787
+       },
+       "ours_ns": 50.827946503103895,
+       "ratio": 2.5668139519080673
+      },
+      "mm_lto": {
+       "base_ns": 144.75134844386156,
+       "groups": {
+        "base_first": 2.798986335952101,
+        "ours_first": 2.6959769279177235
+       },
+       "ours_ns": 51.82879550013055,
+       "ratio": 2.792875023373772
+      },
+      "mm_lto_warm": {
+       "base_ns": 156.06618661327803,
+       "groups": {
+        "base_first": 2.6606629900065246,
+        "ours_first": 2.886128367295402
+       },
+       "ours_ns": 56.574207275521076,
+       "ratio": 2.7586102241472474
+      },
+      "mm_warm": {
+       "base_ns": 140.6049976339961,
+       "groups": {
+        "base_first": 2.737935546972483,
+        "ours_first": 2.7347525731229547
+       },
+       "ours_ns": 51.414156811060984,
+       "ratio": 2.7347525731229547
+      },
+      "opt": {
+       "base_ns": 112.06578271033366,
+       "groups": {
+        "base_first": 1.928991573249466,
+        "ours_first": 2.0539724615039674
+       },
+       "ours_ns": 54.56050887278033,
+       "ratio": 2.0539724615039674
+      }
+     },
+     "compiler": "GNU 15.2.0",
+     "cpu_model": "AMD EPYC 7763 64-Core Processor",
+     "dropped": [],
+     "ours_ns": 53.14272917938027,
+     "small": {
+      "base_ns": 60.85288929766777,
+      "groups": {},
+      "ours_ns": 65.32143399898692,
+      "ratio": 0.9315914482007782
+     }
+    },
+    "l2": {
+     "agg": {
+      "groups": {
+       "base_first": 1.1616225742745638,
+       "ours_first": 1.1597686554980386
+      },
+      "held": true,
+      "hi": 1.8,
+      "lo": 0.4,
+      "measured": true,
+      "ratio": 1.1582839428643743
+     },
+     "opt": {
+      "groups": {
+       "base_first": 1.928991573249466,
+       "ours_first": 2.0539724615039674
+      },
+      "held": false,
+      "hi": 2.0,
+      "lo": 0.5,
+      "measured": true,
+      "ratio": 2.0539724615039674
+     }
+    },
+    "l3": {
+     "fastest_build": "mm",
+     "groups": {
+      "base_first": 2.576417931676117,
+      "ours_first": 2.54264816154787
+     },
+     "held": true,
+     "need": 2.0,
+     "ratio": 2.5668139519080673,
+     "smallest_of_all": 2.54264816154787
+    },
+    "ours_ns_in_band": true,
+    "reread": [],
+    "void": []
+   }
+  ],
+  "scored": [
+   "offload-53014565106-o179874064968486",
+   "offload-53017641649-o179874193788522"
+  ]
+ },
+ "claims": {
+  "c1": {
+   "case": "held",
+   "held": true,
+   "held_in_every_job": true,
+   "models": [
+    "AMD EPYC 7763 64-Core Processor",
+    "AMD EPYC 9V45 96-Core Processor"
+   ],
+   "need": 2.0,
+   "ratio": 2.307038320032148,
+   "wording": "2.30x faster than CppTrader's L3 order book (MarketManager) at building every stock's order book from one day of Nasdaq BX ITCH (2019-12-30, 29.2M messages), against its fastest build, on 2 CPU models"
+  },
+  "c2_agg": {
+   "case": "faster",
+   "held": false,
+   "hi": 1.8,
+   "lo": 0.4,
+   "ratio": 1.1582839428643743,
+   "wording": "1.15x faster than CppTrader's aggressive L2 variant, which keeps price levels only"
+  },
+  "c2_opt": {
+   "case": "faster",
+   "held": false,
+   "hi": 2.0,
+   "lo": 0.5,
+   "ratio": 2.0539724615039674,
+   "wording": "2.05x faster than CppTrader's optimized L2 variant, which keeps price levels only"
+  },
+  "c3": {
+   "held": true,
+   "hi": 90.0,
+   "lo": 30.0,
+   "per_job": [
+    {
+     "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+     "ours_ns": 31.450815963517478
+    },
+    {
+     "cpu_model": "AMD EPYC 7763 64-Core Processor",
+     "ours_ns": 53.14272917938027
+    }
+   ]
+  },
+  "defect": false,
+  "reread": []
+ },
+ "commit": "d5765b5bf65e7cae4500619f297e1e87ccd81dcb",
+ "manifest_sha256": "7efde2d1503a8a33631154d50404aad4837ffcdb5b7a405627b7310961a66470"
+}
