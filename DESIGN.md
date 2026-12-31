@@ -779,7 +779,7 @@ messages, and 100M needs about 794/s. That day was still `over_limit`: the
 The target stays 100M; recovering the rate means cutting the per-message work
 (market-data fan-out) or splitting the population across runners. The same day
 on main (run 48157683130) was over the limit again (median 10.36). Server-side
-fan-out is the smaller lever. The three shards used 0.31 cores in all. Fan-out
+fan-out is the smaller lever. The three shards used 0.32 cores in all. Fan-out
 costs about 18 µs of server CPU per delivered update, and a shard serves 17 to
 24 streams in a compete day (run 48158018505). At the update rates a compete
 day produces, that run's load did not rise off its baseline. Splitting comes
@@ -3357,7 +3357,7 @@ the fixed costs: $0.125 per hour alone passes $0.50 per million messages below a
 Autopilot's machines. The competition venue's gRPC, FIX and websocket bytes were not recorded and are
 not priced; its worst day would reach $0.50 per million new orders at about 1.97 kB of responses per
 message. Replication and log bytes leave out framing. The shard runs recorded no memory (they get the
-ratio and floor), and the 24-hour soak saw a shard grow to about 0.9 GB. Clients are not counted, nor
+ratio and floor), and the 24-hour soak saw a shard grow to about 0.98 GB. Clients are not counted, nor
 the free tier or the first free GiB of transfer. Committed-use and Spot prices would lower every
 number; the Balanced class (in the price file) would raise compute by about 45%.
 

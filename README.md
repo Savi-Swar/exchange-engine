@@ -1769,7 +1769,7 @@ What this estimate leaves out:
   framing: both are lower bounds.
 - The shard runs (on runners of three of the six CPU models) recorded no memory, so their Pods request what the CPU ratio and floor give:
   0.50 to 1.00 GiB at 100% busy, 1.00 to 1.75 GiB at 50% CPU. The 24-hour soak saw a shard's memory
-  grow to about 0.9 GB (0.84 GiB; see Limits).
+  grow to about 0.98 GB (0.91 GiB; see Limits).
 - One shard and one Raft group are priced alone; a 10-shard venue would add Pods, not fixed costs.
 - The free tier, the first free GiB of internet transfer each month, the lower transfer tiers at high
   volume, and committed-use or Spot discounts are not applied; each would lower these numbers.
@@ -2107,7 +2107,7 @@ bots in compiled hosts, `compete-week --host-impl cpp`;
 `bench/results/ladder-cpphost-47611799804.json`): 50 and 100 bots run with no
 incidents; 200 bots run, 40 incidents, all FIX-side (the Python FIX participants
 and the FIX gateway), while all 144 bots in compiled hosts reconciled with the log.
-On the runner a compiled host of 8 bots peaked at 44.3 MB RSS, against 46.3 MB for one
+On the runner a compiled host of 8 bots peaked at 44.3 MiB RSS, against 46.3 MiB for one
 Python bot process (the 200 rung's sizing probes). Both are peak RSS from 3 s
 start-up probes, not steady state. The full 7-day week is below.
 
@@ -2124,7 +2124,7 @@ CPU count), so the day is recorded as `over_limit`.
 On main (`ed46244`, run `48157683130`, `bench/results/week-day-48157683130.json`)
 the same day carried 302,853 messages, 502 messages/s, with no incidents, and its
 one-minute load median was 10.36, over the limit again. Server-side market-data
-fan-out is not where the CPU goes: the 3 shards used 0.31 cores between them for all
+fan-out is not where the CPU goes: the 3 shards used 0.32 cores between them for all
 their work, out of the 1.24 cores the harness measured per process. At a fixed 300
 orders/s on one shard (run `48158018505`,
 `bench/results/mdfanout-gha-48158018505-20261208T204917Z.json`), server CPU grew in
@@ -2340,15 +2340,15 @@ in with the machine close to swapping; the growing Raft log and the growing book
 both drove that, and its JSON names only the log. The second
 (`bench/results/aborted-chaos-20261204T151603Z.json`) had snapshots and stopped
 itself at kill 221 when no leader was elected in time: the resting book had
-grown to millions of orders per replica, peak resident memory reached 1.7 to
-2.6 GB per replica, swap 7.8 GB and the 1-minute load 47. Snapshots bound the
+grown to millions of orders per replica, peak resident memory reached 1.8 to 2.7 GB (1.7 to 2.5 GiB)
+per replica, swap 7.8 GB and the 1-minute load 47. Snapshots bound the
 Raft log, not state the workload keeps adding. The passing run uses a corrected
 flow (the `flow` field in its JSON): orders on both sides of both symbols at
 nearby prices, each cancelled 64 acknowledgements later, so the book stays
 bounded.
 
 On that flow, after 8,136,531 applied messages, peak resident memory per replica
-was 70.3, 71.6 and 70.5 MB, and the live log segment on disk ended at 6.9 to
+was 70.3, 71.6 and 70.5 MiB, and the live log segment on disk ended at 6.9 to
 54.9 MB per replica. By default the server drops a log segment once a snapshot
 replaces it. Chaos runs pass `--keep-history` so the checker can see every
 message: those older segments came to 731.5 to 815.5 MB per replica. Each
@@ -2366,8 +2366,8 @@ add up across runners rather than one cluster's wall time. Status:
 | soak | status |
 |---|---|
 | `chaos48`: 48 h of faults as 10 segments of 4.8 h, on commit `c27cddb` | FAILED: segment 8 made about 2.56M client calls and 1 order was accepted twice. `c27cddb` predates the order id history (#13): a retried New whose first copy had already filled was accepted again. `History.ANewReusingAFilledCancelledIocOrReplacedAwayIdIsDuplicate` and `test_duplicate_resend.py` show current code rejects it. The segment's own order id was not recorded. Result: `bench/results/soaks-chaos48-47559915624.json` (from the job logs). |
-| `soak24`: 24 h of steady load at 2,000 orders/s, on commit `94f502b` | correctness passed, memory grows: shard resident memory rose roughly linearly in every segment, from about 140 MB to 917 to 929 MB (largest shard) per 4.8 h segment. That is consistent with the resting book, not a leak (the resting counts come from replaying the flow through the reference book, since the engine does not report its own, and a local heap diff tracks resting orders): each pass of the looped flow sends fresh ids and never cancels what earlier passes left resting, so the book gains 0.316 resting orders per message, and each costs about 212 bytes (Linux RSS growth per message over resting orders per message; a heap diff shows one node in each of two per-order maps per resting order). The order id history stays within its bound (at most 1,519,663 of 1,572,864 entries). Write-up: `bench/results/soak24-memory-attribution-20261207.md`. Correctness, as 5 segments of 4.8 h (configured; the job printed 4.9 h): 174,000,000 orders sent and answered and 174,000,000 in the shards' input logs, 0 client errors, all 15 shard logs reproduced by replay, 1,973 to 1,983 orders/s achieved. Limit: the check compares totals, so a dropped and a duplicated order in one segment would cancel; an order logged twice is named by id only after a mismatch, and a dropped one is only counted (loadgen records how many sends were answered, not which). Result: `bench/results/soaks-soak24-47667912661.json` (from the job logs). |
-| `soak1h-flatten`: 1 h of steady load at 2,000 orders/s on a bounded book, on commit `28d46de` (configured; the job printed 1.1 h, with samples to 3,600 s) | passed; memory grows about 119 times slower than in `soak24`, and a slow residual growth is not excluded. The flow now ends with a cancel for every order still resting (`gen-flow --flatten`, 793,681 messages per pass), so each of the 10 passes starts from an empty book. Largest-shard resident memory went from 139.9 MB to 165.1 MB, nearly all of it in the first half hour. From 1,800 s to 3,600 s the 3 shards grew by 1.0, 0.2 and 0.9 MB: 0.56 bytes per message summed over the shards, against 67.0 for `soak24`. Two of the three grew by more than the largest spread between the shards at one sample in that window (0.6 MB), so the run does not show memory flat; the 24 h run on this flow, not run yet, will settle it. 7,936,810 orders sent and answered and 7,936,810 in the shards' input logs, 0 client errors, all 3 shard logs reproduced by replay, 1,962 orders/s achieved. Result: `bench/results/soaks-soak1h-flatten-47890088050.json` (from the job logs). |
+| `soak24`: 24 h of steady load at 2,000 orders/s, on commit `94f502b` | correctness passed, memory grows: shard resident memory rose roughly linearly in every segment, from about 140 MiB to 917 to 929 MiB (largest shard) per 4.8 h segment. That is consistent with the resting book, not a leak (the resting counts come from replaying the flow through the reference book, since the engine does not report its own, and a local heap diff tracks resting orders): each pass of the looped flow sends fresh ids and never cancels what earlier passes left resting, so the book gains 0.316 resting orders per message, and each costs about 212 bytes (Linux RSS growth per message over resting orders per message; a heap diff shows one node in each of two per-order maps per resting order). The order id history stays within its bound (at most 1,519,663 of 1,572,864 entries). Write-up: `bench/results/soak24-memory-attribution-20261207.md`. Correctness, as 5 segments of 4.8 h (configured; the job printed 4.9 h): 174,000,000 orders sent and answered and 174,000,000 in the shards' input logs, 0 client errors, all 15 shard logs reproduced by replay, 1,973 to 1,983 orders/s achieved. Limit: the check compares totals, so a dropped and a duplicated order in one segment would cancel; an order logged twice is named by id only after a mismatch, and a dropped one is only counted (loadgen records how many sends were answered, not which). Result: `bench/results/soaks-soak24-47667912661.json` (from the job logs). |
+| `soak1h-flatten`: 1 h of steady load at 2,000 orders/s on a bounded book, on commit `28d46de` (configured; the job printed 1.1 h, with samples to 3,600 s) | passed; memory grows about 119 times slower than in `soak24`, and a slow residual growth is not excluded. The flow now ends with a cancel for every order still resting (`gen-flow --flatten`, 793,681 messages per pass), so each of the 10 passes starts from an empty book. Largest-shard resident memory went from 139.9 MiB to 165.1 MiB, nearly all of it in the first half hour. From 1,800 s to 3,600 s the 3 shards grew by 1.0, 0.2 and 0.9 MiB: 0.56 bytes per message summed over the shards, against 67.0 for `soak24`. Two of the three grew by more than the largest spread between the shards at one sample in that window (0.6 MiB), so the run does not show memory flat; the 24 h run on this flow, not run yet, will settle it. 7,936,810 orders sent and answered and 7,936,810 in the shards' input logs, 0 client errors, all 3 shard logs reproduced by replay, 1,962 orders/s achieved. Result: `bench/results/soaks-soak1h-flatten-47890088050.json` (from the job logs). |
 | `chaos48` again, on commit `0e0aaa3` (with the order id history and the anomaly printer) | passed: 48.02 h of faults summed over 10 parallel segments, 26,701 faults (5,320 of them leader kills); 0 acknowledged orders lost, 0 accepted twice, replica logs identical and replaying; availability 0.999809, longest outage 6.552 s. Result: `bench/results/soaks-chaos48-47665219474.json` (from the job logs). |
 | `kills1000`: the 1,000-kill run, repeated on Actions, on commit `0e0aaa3` | done, fsync off: over the 3 runs, 0 acknowledged orders lost and 0 accepted twice; failover median 96.6 to 97.7 ms, maximum 219.7 to 474.9 ms, 678 to 702 of each 1,000 under 100 ms. Results: `bench/results/soaks-kills1000-47665221722.json` (summary) and its three runs `-0` to `-2`, rebuilt from the job logs. |
 | `chaos-ab`: fsync on the Raft loop against fsync off it (`--raft-fsync-async`), on commit `58303b5`: 10 runners, each with 0.4 h of faults each way in one job | with fsync on the loop, 758 elections that no fault caused, on 5 of the 10 runners, and 2 down windows in 14,430; with fsync off the loop, on the same runners, 0 such elections and 0 down windows in 14,441. One runner had 701 of the 758. Its disk probe took over 50 ms for 622 fsyncs in that half and for 683 in its other half, which had no election, so the disk was as slow both times. 0 acknowledged orders lost and 0 accepted twice in the 20 halves; the two halves of a runner acknowledged at most 1.24% apart. Predicted before the run (`bench/predictions/2026-12-08-fsync-off-loop.md`, with what the prediction got wrong). Limits: one runner carries most of the effect. 14,441 windows with none down would bound availability above 99.979% at 95% if windows were independent; they are not (down windows cluster by runner), so the real bound is lower, and the windows alone do not separate the two modes: the result rests on the elections. The long soak was re-run with fsync off the loop afterwards (next row). Result: `bench/results/soaks-chaos-ab-48079182533.json`. |

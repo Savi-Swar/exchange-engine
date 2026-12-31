@@ -1,6 +1,6 @@
 {
  "_doc": "Every number in README.md prose and in site.py page text. 'measured' must match the JSON value at 'path'; 'computed' must match its compute over committed files; 'quoted' must be in its committed file; 'literal' and 'site_literal' are not measurements and say why, and each literal has a kind (unsourced: no committed source yet, counted against unsourced_literal_ceiling). Checked by `uv run readme-check` in CI.",
- "unsourced_literal_ceiling": 190,
+ "unsourced_literal_ceiling": 186,
  "measured": [
   {
    "context": "ticks every 41 ns (24 MHz)",
@@ -213,7 +213,7 @@
    "path": "replica_rss_mb.peak_per_replica.1"
   },
   {
-   "context": "71.6 and 70.5 MB",
+   "context": "71.6 and 70.5 MiB",
    "number": "70.5",
    "file": "bench/results/chaos-20261204T153020Z.json",
    "path": "replica_rss_mb.peak_per_replica.2"
@@ -298,22 +298,6 @@
    "number": "221",
    "file": "bench/results/aborted-chaos-20261204T151603Z.json",
    "path": "harness_result.failovers.221.kill"
-  },
-  {
-   "context": "reached 1.7 to 2.6 GB per replica",
-   "number": "1.7",
-   "favourable": "low",
-   "file": "bench/results/aborted-chaos-20261204T151603Z.json",
-   "path": "harness_result.replica_rss_mb.peak_per_replica.2",
-   "scale": 0.001
-  },
-  {
-   "context": "reached 1.7 to 2.6 GB per replica",
-   "number": "2.6",
-   "favourable": "low",
-   "file": "bench/results/aborted-chaos-20261204T151603Z.json",
-   "path": "harness_result.replica_rss_mb.max_at_any_kill",
-   "scale": 0.001
   },
   {
    "context": "swap 7.8 GB",
@@ -661,13 +645,13 @@
    "path": "rungs.200_bots.sizing.cpp_host_probe.group"
   },
   {
-   "context": "peaked at 44.3 MB RSS",
+   "context": "peaked at 44.3 MiB RSS",
    "number": "44.3",
    "file": "bench/results/ladder-cpphost-47611799804.json",
    "path": "rungs.200_bots.sizing.cpp_host_probe.peak_rss_mb"
   },
   {
-   "context": "against 46.3 MB for one",
+   "context": "against 46.3 MiB for one",
    "number": "46.3",
    "file": "bench/results/ladder-cpphost-47611799804.json",
    "path": "rungs.200_bots.sizing.probe_peak_rss_mb"
@@ -1054,19 +1038,19 @@
    "path": "achieved_rate_max"
   },
   {
-   "context": "from about 140 MB to 917",
+   "context": "from about 140 MiB to 917",
    "number": "140",
    "file": "bench/results/soaks-soak24-47667912661.json",
    "path": "rss_mb_max_shard_first_max"
   },
   {
-   "context": "140 MB to 917 to 929 MB",
+   "context": "140 MiB to 917 to 929 MiB",
    "number": "917",
    "file": "bench/results/soaks-soak24-47667912661.json",
    "path": "rss_mb_max_shard_last_min"
   },
   {
-   "context": "140 MB to 917 to 929 MB",
+   "context": "140 MiB to 917 to 929 MiB",
    "number": "929",
    "file": "bench/results/soaks-soak24-47667912661.json",
    "path": "rss_mb_max_shard_last_max"
@@ -1084,13 +1068,13 @@
    "path": "passes"
   },
   {
-   "context": "memory went from 139.9 MB to 165.1 MB",
+   "context": "memory went from 139.9 MiB to 165.1 MiB",
    "number": "139.9",
    "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
    "path": "memory.rss_mb_first_max"
   },
   {
-   "context": "memory went from 139.9 MB to 165.1 MB",
+   "context": "memory went from 139.9 MiB to 165.1 MiB",
    "number": "165.1",
    "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
    "path": "memory.rss_mb_last_max"
@@ -1169,31 +1153,31 @@
    "path": "memory.second_half_to_s"
   },
   {
-   "context": "the 3 shards grew by 1.0, 0.2 and 0.9 MB",
+   "context": "the 3 shards grew by 1.0, 0.2 and 0.9 MiB",
    "number": "3",
    "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
    "path": "shards"
   },
   {
-   "context": "the 3 shards grew by 1.0, 0.2 and 0.9 MB",
+   "context": "the 3 shards grew by 1.0, 0.2 and 0.9 MiB",
    "number": "1.0",
    "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
    "path": "memory.second_half_growth_mb_per_shard.0"
   },
   {
-   "context": "the 3 shards grew by 1.0, 0.2 and 0.9 MB",
+   "context": "the 3 shards grew by 1.0, 0.2 and 0.9 MiB",
    "number": "0.2",
    "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
    "path": "memory.second_half_growth_mb_per_shard.1"
   },
   {
-   "context": "the 3 shards grew by 1.0, 0.2 and 0.9 MB",
+   "context": "the 3 shards grew by 1.0, 0.2 and 0.9 MiB",
    "number": "0.9",
    "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
    "path": "memory.second_half_growth_mb_per_shard.2"
   },
   {
-   "context": "in that window (0.6 MB)",
+   "context": "in that window (0.6 MiB)",
    "number": "0.6",
    "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
    "path": "memory.between_shard_spread_mb_max_1800_3600"
@@ -7164,7 +7148,7 @@
    "path": "days.0.load_1m.median"
   },
   {
-   "context": "the 3 shards used 0.31 cores between them for all their work",
+   "context": "the 3 shards used 0.32 cores between them for all their work",
    "number": "3",
    "file": "bench/results/week-day-48157683130.json",
    "path": "config.shards"
@@ -18863,6 +18847,54 @@
   "file": "bench/results/ab-idhist-m4-20261205T2117Z.json",
   "path": "bench_invocations.cost_fast_pct",
   "favourable": "low"
+ },
+ {
+  "context": "reached 1.8 to 2.7 GB (1.7 to 2.5 GiB) per replica",
+  "number": "1.8",
+  "favourable": "low",
+  "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+  "path": "harness_result.replica_rss_mb.peak_per_replica.2",
+  "scale": 0.001048576
+ },
+ {
+  "context": "reached 1.8 to 2.7 GB (1.7 to 2.5 GiB) per replica",
+  "number": "2.7",
+  "favourable": "low",
+  "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+  "path": "harness_result.replica_rss_mb.max_at_any_kill",
+  "scale": 0.001048576
+ },
+ {
+  "context": "about 0.98 GB (0.91 GiB; see Limits)",
+  "number": "0.98",
+  "favourable": "low",
+  "file": "bench/results/soaks-soak24-47667912661.json",
+  "path": "rss_mb_max_shard_last_max",
+  "scale": 0.001048576
+ },
+ {
+  "context": "about 0.98 GB (0.91 GiB; see Limits)",
+  "number": "0.91",
+  "favourable": "low",
+  "file": "bench/results/soaks-soak24-47667912661.json",
+  "path": "rss_mb_max_shard_last_max",
+  "scale": 0.0009765625
+ },
+ {
+  "context": "reached 1.8 to 2.7 GB (1.7 to 2.5 GiB) per replica",
+  "number": "1.7",
+  "favourable": "low",
+  "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+  "path": "harness_result.replica_rss_mb.peak_per_replica.2",
+  "scale": 0.0009765625
+ },
+ {
+  "context": "reached 1.8 to 2.7 GB (1.7 to 2.5 GiB) per replica",
+  "number": "2.5",
+  "favourable": "low",
+  "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+  "path": "harness_result.replica_rss_mb.max_at_any_kill",
+  "scale": 0.0009765625
  }
  ],
  "literal": [
@@ -20079,12 +20111,6 @@
    "kind": "config"
   },
   {
-   "context": "the 3 shards used 0.31 cores between them for all their work",
-   "number": "0.31",
-   "reason": "sum of the three shards' cores in days.0.cpu.venue of bench/results/week-day-48157683130.json (0.117 + 0.116 + 0.081)",
-   "kind": "unsourced"
-  },
-  {
    "context": "one run, and it is 46 commits after",
    "number": "46",
    "reason": "git log --oneline 0e0aaa3..31e6ecb | wc -l",
@@ -21124,10 +21150,6 @@
   "kind": "config"},
   {"context": "sy, 1.00 to 1.75 GiB at 50% CPU. T", "number": "50", "reason": "the two sizings' definitions in scripts/cost_model.py SIZINGS: CPU requested = 1x or 2x the CPU used (Pods 100% or 50% busy)",
   "kind": "config"},
-  {"context": "'s memory grow to about 0.9 GB (0.8", "number": "0.9", "reason": "rounded from the 24-hour soak's largest shard, 917 to 929 MB per 4.8 h segment (Limits; bench/results/soaks-soak24*.json); 0.84 GiB = 0.9 GB / 2^30",
-  "kind": "unsourced"},
-  {"context": "y grow to about 0.9 GB (0.84 GiB; se", "number": "0.84", "reason": "rounded from the 24-hour soak's largest shard, 917 to 929 MB per 4.8 h segment (Limits; bench/results/soaks-soak24*.json); 0.84 GiB = 0.9 GB / 2^30",
-  "kind": "unsourced"},
   {"context": "oup are priced alone; a 10-shard v", "number": "10", "reason": "the roadmap's 10-shard venue",
   "kind": "target"},
   {
@@ -22840,12 +22862,6 @@
   "context": "a run past about 13M messages would double again",
   "number": "13",
   "reason": "arithmetic: the third doubling's position 6.536M (the plan's addendum) times 2",
-  "kind": "unsourced"
- },
- {
-  "context": "the larger reserve costs about 320 MiB per shard, 3.2 GiB across ten",
-  "number": "3.2",
-  "reason": "arithmetic: ten shards x 320 MiB",
   "kind": "unsourced"
  },
   {
@@ -34794,6 +34810,163 @@
   },
   "scale": 1000.0,
   "favourable": "high"
+ },
+ {
+  "context": "the 3 shards used 0.32 cores between them for all their work",
+  "number": "0.32",
+  "compute": {
+   "op": "add",
+   "args": [
+    {
+     "file": "bench/results/week-day-48157683130.json",
+     "path": "days.0.cpu.venue.shard0.cores"
+    },
+    {
+     "op": "add",
+     "args": [
+      {
+       "file": "bench/results/week-day-48157683130.json",
+       "path": "days.0.cpu.venue.shard1.cores"
+      },
+      {
+       "file": "bench/results/week-day-48157683130.json",
+       "path": "days.0.cpu.venue.shard2.cores"
+      }
+     ]
+    }
+   ]
+  },
+  "favourable": "low"
+ },
+ {
+  "context": "the larger reserve costs about 320 MiB per shard, 3.2 GiB across ten",
+  "number": "3.2",
+  "compute": {
+   "op": "div",
+   "args": [
+    {
+     "op": "mul",
+     "args": [
+      {
+       "const": 10
+      },
+      {
+       "op": "div",
+       "args": [
+        {
+         "op": "mul",
+         "args": [
+          {
+           "op": "count",
+           "args": [
+            {
+             "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+             "path": "raw.0.rounds.0.books"
+            }
+           ]
+          },
+          {
+           "op": "add",
+           "args": [
+            {
+             "op": "mul",
+             "args": [
+              {
+               "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+               "path": "raw.0.rounds.0.book_reserve.orders"
+              },
+              {
+               "const": 48
+              }
+             ]
+            },
+            {
+             "op": "mul",
+             "args": [
+              {
+               "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+               "path": "raw.0.rounds.0.book_reserve.id_slots"
+              },
+              {
+               "const": 16
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "const": 1048576
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "const": 1024
+    }
+   ]
+  },
+  "favourable": "low",
+  "reason": "the reserve as the ten-shard reserve run recorded it (8 books of 524,288 orders and 1,048,576 id slots) times the 48-byte order and 16-byte id slot, in MiB; arithmetic, not a measurement of memory; ten shards, in GiB"
+ },
+ {
+  "context": "the larger reserve costs about 320 MiB per shard, 3.2 GiB across ten",
+  "number": "320",
+  "compute": {
+   "op": "div",
+   "args": [
+    {
+     "op": "mul",
+     "args": [
+      {
+       "op": "count",
+       "args": [
+        {
+         "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+         "path": "raw.0.rounds.0.books"
+        }
+       ]
+      },
+      {
+       "op": "add",
+       "args": [
+        {
+         "op": "mul",
+         "args": [
+          {
+           "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+           "path": "raw.0.rounds.0.book_reserve.orders"
+          },
+          {
+           "const": 48
+          }
+         ]
+        },
+        {
+         "op": "mul",
+         "args": [
+          {
+           "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+           "path": "raw.0.rounds.0.book_reserve.id_slots"
+          },
+          {
+           "const": 16
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "const": 1048576
+    }
+   ]
+  },
+  "favourable": "low",
+  "reason": "the reserve as the ten-shard reserve run recorded it (8 books of 524,288 orders and 1,048,576 id slots) times the 48-byte order and 16-byte id slot, in MiB; arithmetic, not a measurement of memory"
  }
  ],
  "quoted": [
@@ -34950,13 +35123,6 @@
   "file": "src/auction/pacing_sim_main.cpp",
   "quote": "0.5x at the day's edges, 1.5x in the middle",
   "reason": "the simulator's intraday value curve, a setting of the simulation"
- },
- {
-  "context": "the larger reserve costs about 320 MiB per shard, 3.2 GiB across ten",
-  "number": "320",
-  "file": "DECISIONS.md",
-  "quote": "That is 320 MiB reserved per 8-symbol shard",
-  "reason": "arithmetic over the reserve's constants: 8 books x (524,288 x 48-byte orders + 1,048,576 x 16-byte id slots)"
  }
  ],
  "instruments": [
