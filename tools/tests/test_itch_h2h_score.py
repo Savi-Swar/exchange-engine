@@ -986,6 +986,25 @@ def test_the_prediction_holds_the_scorers_numbers():
     assert "NASDAQ_ITCH50" not in job and "nasdaq-" not in job
 
 
+def test_the_head_to_head_compiles_nothing_of_the_matching_engine():
+    """The prediction says so: six headers of src/itch, none including src/exchange."""
+    import re
+
+    seen, todo = set(), list((REPO / "src" / "itch_h2h").glob("*.[hc]*"))
+    while todo:
+        f = todo.pop()
+        if f in seen or not f.exists():
+            continue
+        seen.add(f)
+        todo += [REPO / "src" / m for m in re.findall(r'#include "([^"]+)"', f.read_text())]
+    ours = sorted(str(f.relative_to(REPO / "src")) for f in seen if f.parent.name != "itch_h2h")
+    assert ours == [
+        f"itch/{n}.h" for n in ("book", "fillgrade", "fillgrade_synth", "handler", "itch", "load")
+    ]
+    doc = _doc()
+    assert all(f"`{Path(o).name}`" in doc for o in ours)
+
+
 def test_the_scorer_restates_the_job(tmp_path):
     """The constants the scorer holds are the ones the job script runs with."""
     job = (REPO / "scripts" / "itch_h2h_job.sh").read_text()
