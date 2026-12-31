@@ -201,13 +201,13 @@
    "path": "check.applied_messages"
   },
   {
-   "context": "per replica was 70.3, 71.6 and",
+   "context": "in the samples taken at kills was 70.3, 71.6 and",
    "number": "70.3",
    "file": "bench/results/chaos-20261204T153020Z.json",
    "path": "replica_rss_mb.peak_per_replica.0"
   },
   {
-   "context": "per replica was 70.3, 71.6 and",
+   "context": "in the samples taken at kills was 70.3, 71.6 and",
    "number": "71.6",
    "file": "bench/results/chaos-20261204T153020Z.json",
    "path": "replica_rss_mb.peak_per_replica.1"
@@ -19895,22 +19895,6 @@
   "favourable": "low"
  },
  {
-  "context": "reached 1.8 to 2.7 GB (1.7 to 2.5 GiB) per replica",
-  "number": "1.8",
-  "favourable": "low",
-  "file": "bench/results/aborted-chaos-20261204T151603Z.json",
-  "path": "harness_result.replica_rss_mb.peak_per_replica.2",
-  "scale": 0.001048576
- },
- {
-  "context": "reached 1.8 to 2.7 GB (1.7 to 2.5 GiB) per replica",
-  "number": "2.7",
-  "favourable": "low",
-  "file": "bench/results/aborted-chaos-20261204T151603Z.json",
-  "path": "harness_result.replica_rss_mb.max_at_any_kill",
-  "scale": 0.001048576
- },
- {
   "context": "about 0.98 GB (0.91 GiB; see Limits)",
   "number": "0.98",
   "favourable": "low",
@@ -19924,22 +19908,6 @@
   "favourable": "low",
   "file": "bench/results/soaks-soak24-47667912661.json",
   "path": "rss_mb_max_shard_last_max",
-  "scale": 0.0009765625
- },
- {
-  "context": "reached 1.8 to 2.7 GB (1.7 to 2.5 GiB) per replica",
-  "number": "1.7",
-  "favourable": "low",
-  "file": "bench/results/aborted-chaos-20261204T151603Z.json",
-  "path": "harness_result.replica_rss_mb.peak_per_replica.2",
-  "scale": 0.0009765625
- },
- {
-  "context": "reached 1.8 to 2.7 GB (1.7 to 2.5 GiB) per replica",
-  "number": "2.5",
-  "favourable": "low",
-  "file": "bench/results/aborted-chaos-20261204T151603Z.json",
-  "path": "harness_result.replica_rss_mb.max_at_any_kill",
   "scale": 0.0009765625
  },
  {
@@ -36155,7 +36123,7 @@
   "favourable": "low"
  },
  {
-  "context": "the larger reserve costs about 320 MiB per shard, 3.2 GiB across ten",
+  "context": "the larger reserve takes about 320 MiB per shard in all (the whole reserve, not its increase over the default), 3.2 GiB across ten",
   "number": "3.2",
   "compute": {
    "op": "div",
@@ -36228,7 +36196,7 @@
   "reason": "the reserve as the ten-shard reserve run recorded it (8 books of 524,288 orders and 1,048,576 id slots) times the 48-byte order and 16-byte id slot, in MiB; arithmetic, not a measurement of memory; ten shards, in GiB"
  },
  {
-  "context": "the larger reserve costs about 320 MiB per shard, 3.2 GiB across ten",
+  "context": "the larger reserve takes about 320 MiB per shard in all (the whole reserve, not its increase over the default), 3.2 GiB across ten",
   "number": "320",
   "compute": {
    "op": "div",
@@ -36597,6 +36565,174 @@
   },
   "favourable": "low",
   "reason": "bytes per message over resting orders per message, as the write-up divides them; rss_mb is MiB (ps KiB / 1024), so growth in bytes is MiB x 2^20"
+ },
+ {
+  "context": "the highest recorded resident memory sample was 2.3 to 3.2 GB (2.1 to 3.0 GiB) per replica",
+  "number": "2.3",
+  "compute": {
+   "op": "min",
+   "args": [
+    {
+     "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+     "path": "harness_result.replica_rss_mb.peak_per_replica.0"
+    },
+    {
+     "op": "max",
+     "args": [
+      {
+       "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+       "path": "harness_result.replica_rss_mb.peak_per_replica.1"
+      },
+      {
+       "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+       "path": "harness_result.replica_rss_mb.at_end.1"
+      }
+     ]
+    },
+    {
+     "op": "max",
+     "args": [
+      {
+       "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+       "path": "harness_result.replica_rss_mb.peak_per_replica.2"
+      },
+      {
+       "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+       "path": "harness_result.replica_rss_mb.at_end.2"
+      }
+     ]
+    }
+   ]
+  },
+  "scale": 0.001048576,
+  "favourable": "low",
+  "reason": "each replica's highest recorded sample: the larger of its maximum over the samples at kills and its sample at the end (replica 0 has none at the end); rss_mb is MiB"
+ },
+ {
+  "context": "the highest recorded resident memory sample was 2.3 to 3.2 GB (2.1 to 3.0 GiB) per replica",
+  "number": "3.2",
+  "compute": {
+   "op": "max",
+   "args": [
+    {
+     "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+     "path": "harness_result.replica_rss_mb.peak_per_replica.0"
+    },
+    {
+     "op": "max",
+     "args": [
+      {
+       "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+       "path": "harness_result.replica_rss_mb.peak_per_replica.1"
+      },
+      {
+       "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+       "path": "harness_result.replica_rss_mb.at_end.1"
+      }
+     ]
+    },
+    {
+     "op": "max",
+     "args": [
+      {
+       "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+       "path": "harness_result.replica_rss_mb.peak_per_replica.2"
+      },
+      {
+       "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+       "path": "harness_result.replica_rss_mb.at_end.2"
+      }
+     ]
+    }
+   ]
+  },
+  "scale": 0.001048576,
+  "favourable": "low",
+  "reason": "each replica's highest recorded sample: the larger of its maximum over the samples at kills and its sample at the end (replica 0 has none at the end); rss_mb is MiB"
+ },
+ {
+  "context": "the highest recorded resident memory sample was 2.3 to 3.2 GB (2.1 to 3.0 GiB) per replica",
+  "number": "2.1",
+  "compute": {
+   "op": "min",
+   "args": [
+    {
+     "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+     "path": "harness_result.replica_rss_mb.peak_per_replica.0"
+    },
+    {
+     "op": "max",
+     "args": [
+      {
+       "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+       "path": "harness_result.replica_rss_mb.peak_per_replica.1"
+      },
+      {
+       "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+       "path": "harness_result.replica_rss_mb.at_end.1"
+      }
+     ]
+    },
+    {
+     "op": "max",
+     "args": [
+      {
+       "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+       "path": "harness_result.replica_rss_mb.peak_per_replica.2"
+      },
+      {
+       "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+       "path": "harness_result.replica_rss_mb.at_end.2"
+      }
+     ]
+    }
+   ]
+  },
+  "scale": 0.0009765625,
+  "favourable": "low",
+  "reason": "each replica's highest recorded sample: the larger of its maximum over the samples at kills and its sample at the end (replica 0 has none at the end); rss_mb is MiB"
+ },
+ {
+  "context": "the highest recorded resident memory sample was 2.3 to 3.2 GB (2.1 to 3.0 GiB) per replica",
+  "number": "3.0",
+  "compute": {
+   "op": "max",
+   "args": [
+    {
+     "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+     "path": "harness_result.replica_rss_mb.peak_per_replica.0"
+    },
+    {
+     "op": "max",
+     "args": [
+      {
+       "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+       "path": "harness_result.replica_rss_mb.peak_per_replica.1"
+      },
+      {
+       "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+       "path": "harness_result.replica_rss_mb.at_end.1"
+      }
+     ]
+    },
+    {
+     "op": "max",
+     "args": [
+      {
+       "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+       "path": "harness_result.replica_rss_mb.peak_per_replica.2"
+      },
+      {
+       "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+       "path": "harness_result.replica_rss_mb.at_end.2"
+      }
+     ]
+    }
+   ]
+  },
+  "scale": 0.0009765625,
+  "favourable": "low",
+  "reason": "each replica's highest recorded sample: the larger of its maximum over the samples at kills and its sample at the end (replica 0 has none at the end); rss_mb is MiB"
  }
  ],
  "quoted": [

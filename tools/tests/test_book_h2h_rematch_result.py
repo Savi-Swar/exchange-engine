@@ -356,6 +356,12 @@ def test_the_section_says_which_classes_carry_a_claim_and_names_replace():
         "Reject is below the all-operations ratio and below 1 on every scored job, each CPU "
         f"model scored alone ({floor2(rej[0][0])} to {floor2(rej[-1][0])})."
     ) in gap
+    assert (
+        "The definitions differ: all operations is operations over wall-clock time in wall "
+        "passes with no per-operation stamps; a class is its count over summed per-operation "
+        "time in separate passes, two stamps around each operation, less the stamps' measured "
+        "cost."
+    ) in gap
     assert "Why the gap runs this way is not tested." in gap
 
 

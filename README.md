@@ -798,7 +798,7 @@ Latency missed its prediction by far: RTT p99 at 1M/s per shard was 65.1 to 226.
 **Where that wait is: an exploratory diagnosis (2026-12-25, unscored).** Six single-runner jobs replayed the same input at 1M/s, one shard each, on six runners of five CPU models: three for the planned rounds and three for two separation arms. The plan was written and frozen first (`bench/predictions/2026-12-24-tenshard-diag.md`). Base p99 was 56 to 116 ms. All three plan jobs put the tail in the queue in front of the shard's worker, with the worker on CPU (wait_in 0.976 to 0.986 of the tail). The longest single applies, 13.4 to 17.9 ms, came at the input positions where every book's order pool and id map double. Under the plan's rule 7 (an arm at most 0.5x the same job's p99 is "implicated"), reserving each book at 524,288 orders and 1,048,576 id slots was implicated in all three arm jobs: p99 0.32, 0.38 and 1.17 ms, 0.4% to 1.2% of each job's own base. A 1 MiB log buffer was not (0.965x to 1.055x). No two jobs of a set shared a CPU model, so this is agreement across models only. These limits apply:
 - the 10 s rounds end with about 401,000 orders per book, under the larger reserve, so the reserve keeps growth out of the round; it does not make growth free, and a run past about 13M messages would double again;
 - the copy-and-rehash mechanism is inferred from timing and position: the trace records no resize;
-- the larger reserve costs about 320 MiB per shard, 3.2 GiB across ten (arithmetic, not measured);
+- the larger reserve takes about 320 MiB per shard in all (the whole reserve, not its increase over the default), 3.2 GiB across ten (arithmetic, not measured);
 - nothing here is scored, so the ten-shard p99 row stays missed until a scored attempt under a fresh prediction.
 
 Outcome: [`bench/results/tenshard-diag-outcome.json`](bench/results/tenshard-diag-outcome.json).
@@ -2379,15 +2379,15 @@ in with the machine close to swapping; the growing Raft log and the growing book
 both drove that, and its JSON names only the log. The second
 (`bench/results/aborted-chaos-20261204T151603Z.json`) had snapshots and stopped
 itself at kill 221 when no leader was elected in time: the resting book had
-grown to millions of orders per replica, peak resident memory reached 1.8 to 2.7 GB (1.7 to 2.5 GiB)
+grown to millions of orders per replica, the highest recorded resident memory sample was 2.3 to 3.2 GB (2.1 to 3.0 GiB)
 per replica, swap 8.2 GB (7.6 GiB) and the 1-minute load 47. Snapshots bound the
 Raft log, not state the workload keeps adding. The passing run uses a corrected
 flow (the `flow` field in its JSON): orders on both sides of both symbols at
 nearby prices, each cancelled 64 acknowledgements later, so the book stays
 bounded.
 
-On that flow, after 8,136,531 applied messages, peak resident memory per replica
-was 70.3, 71.6 and 70.5 MiB, and the live log segment on disk ended at 6.9 to
+On that flow, after 8,136,531 applied messages, the highest resident memory per replica
+in the samples taken at kills was 70.3, 71.6 and 70.5 MiB, and the live log segment on disk ended at 6.9 to
 54.9 MB per replica. By default the server drops a log segment once a snapshot
 replaces it. Chaos runs pass `--keep-history` so the checker can see every
 message: those older segments came to 731.5 to 815.5 MB per replica. Each
