@@ -1,11 +1,22 @@
 # The engine the etcd head-to-head's prediction is about
-# (bench/predictions/2026-12-30-repl-h2h-etcd.md): git ids of every path the server and the
-# client are built from, at main cb8a42660e2111d2558819c1dd0b62f9438708cd plus this change's
-# client and build target. scripts/repl_h2h_job.sh refuses any commit where one differs
-# (scripts/repl_h2h_engine_check.sh). Not checked by any test or CI job: main is free to
-# move on; only this job is held to these ids.
-45f531a976eebbea28eb15fea0a9adae613163b9 src
+# (bench/predictions/2026-12-30-repl-h2h-etcd.md): git ids of what the server and the client
+# are built from, by a build's own dependency records (ninja's, on the Mac: 64 files of
+# this repository): the four source folders every object of exchange_server and
+# repl_h2h_client is compiled from, the client's two files, the proto folder and the build
+# files. The one include of another folder among them (h2h/direct_id_map.h in
+# exchange/order_book.h) is under H2H_ABLATE, which neither program sets. They are main's at
+# 0b6cdeb0ba017f0a6ca61bddb390fd36bef9fe3a (for the server: unchanged since cb8a426, #252)
+# plus this change's client and build target. scripts/repl_h2h_job.sh refuses any commit
+# where one differs (scripts/repl_h2h_engine_check.sh). Folders the two programs are not
+# built from (src/itch, src/auction, src/fix, src/replay, src/tools, the rest of src/h2h,
+# sdk) are not held: main changes them often and they change neither program. Not checked
+# by any test or CI job: main is free to move on; only this job is held to these ids.
+5d9d72b93f49b61cb46da857c27d08a47cca1f15 src/exchange
+ad08af10556a7a8c5fa806de6dd88791dffbdca1 src/raft
+e0c30addd589ad1d07371b4ae6fe7182106f2a14 src/rkv
+79ebc67bdc85cf6c28fe0d0b93d71043e9385445 src/server
+4a1f3b66d10dc75e96c4e7aa126a04cbb13f55eb src/h2h/repl_client.h
+d894b2976d51dc78151b531ba58dbe2aa40ea2fb src/h2h/repl_client_main.cpp
 884403c68e0c967eaebb64147650219e4277274f proto
-3acfab03760c29e83acac92c53472c4fa5c491d2 sdk/cpp
 f1a6cad5476114aee6fbb7dcdaa8ad2a7dd0566b cmake
 c2eef71df092418ed7f02a80295fe2b59157e6d6 CMakeLists.txt

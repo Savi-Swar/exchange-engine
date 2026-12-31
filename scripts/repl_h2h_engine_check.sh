@@ -4,8 +4,8 @@
 #
 #   scripts/repl_h2h_engine_check.sh MANIFEST
 #
-# MANIFEST lists "<git object id> <path>" lines: the tree (or blob) of every path the server
-# and the client are built from. This compares each with the checked-out commit's and exits
+# MANIFEST lists "<git object id> <path>" lines: the tree (for a folder) or blob (for a file)
+# of every path the server and the client are built from. This compares each with the checked-out commit's and exits
 # 1 at the first that differs, is missing, or when the manifest names nothing. A commit of a
 # later main with any change under those paths is therefore refused by the job before it
 # builds, whatever tag or branch it was dispatched at; a change elsewhere (docs, other

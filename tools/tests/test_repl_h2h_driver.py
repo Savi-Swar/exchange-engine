@@ -709,7 +709,19 @@ def test_the_job_checks_the_engine_before_it_fetches_or_builds():
         for x in (REPO / "bench/h2h/repl-h2h-engine.trees").read_text().splitlines()
         if x and not x.startswith("#")
     ]
-    assert names == ["src", "proto", "sdk/cpp", "cmake", "CMakeLists.txt"]
+    # What the build's dependency records name for exchange_server and repl_h2h_client. A
+    # folder neither is built from (src/itch, say) is not held: main changes those often.
+    assert names == [
+        "src/exchange",
+        "src/raft",
+        "src/rkv",
+        "src/server",
+        "src/h2h/repl_client.h",
+        "src/h2h/repl_client_main.cpp",
+        "proto",
+        "cmake",
+        "CMakeLists.txt",
+    ]
 
 
 def test_strace_lines_are_counted_inside_the_phase(tmp_path):
