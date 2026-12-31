@@ -1,0 +1,24 @@
+# The engine the etcd head-to-head's prediction is about
+# (bench/predictions/2026-12-30-repl-h2h-etcd.md): git ids of what the server and the client
+# are built from, by a build's own dependency records (ninja's, on the Mac: 64 files of
+# this repository): the four source folders every object of exchange_server and
+# repl_h2h_client is compiled from, the client's two files, the proto folder and the build
+# files. The one include of another folder among them (h2h/direct_id_map.h in
+# exchange/order_book.h) is under H2H_ABLATE, which neither program sets. They are main's at
+# d5765b5bf65e7cae4500619f297e1e87ccd81dcb (for the server: unchanged since cb8a426, #252;
+# the top CMakeLists.txt gained one line there, add_subdirectory(src/itch_h2h), which adds no
+# target either program is built from: the prediction's Addendum 2) plus this change's
+# client and build target. scripts/repl_h2h_job.sh refuses any commit
+# where one differs (scripts/repl_h2h_engine_check.sh). Folders the two programs are not
+# built from (src/itch, src/auction, src/fix, src/replay, src/tools, the rest of src/h2h,
+# sdk) are not held: main changes them often and they change neither program. Not checked
+# by any test or CI job: main is free to move on; only this job is held to these ids.
+5d9d72b93f49b61cb46da857c27d08a47cca1f15 src/exchange
+ad08af10556a7a8c5fa806de6dd88791dffbdca1 src/raft
+e0c30addd589ad1d07371b4ae6fe7182106f2a14 src/rkv
+79ebc67bdc85cf6c28fe0d0b93d71043e9385445 src/server
+4a1f3b66d10dc75e96c4e7aa126a04cbb13f55eb src/h2h/repl_client.h
+d894b2976d51dc78151b531ba58dbe2aa40ea2fb src/h2h/repl_client_main.cpp
+884403c68e0c967eaebb64147650219e4277274f proto
+f1a6cad5476114aee6fbb7dcdaa8ad2a7dd0566b cmake
+788d744ebd6d4c20e1467175626ded992a8a81d0 CMakeLists.txt
