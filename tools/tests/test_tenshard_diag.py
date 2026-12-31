@@ -879,7 +879,11 @@ def test_commands_of_a_round(tmp_path):
     assert srv == ["/b/src/server/exchange_server", "--port", "1", "--shard", "0", "--shards",
                    "1", "--symbols", "8", "--binary-port", "2", "--binary-threads", "1",
                    "--log-dir", "/w/r/log", "--order-trace", "--order-trace-file",
-                   "/w/r/srv-trace.bin"]  # fmt: skip
+                   "/w/r/srv-trace.bin", "--initial-orders", "65536"]  # fmt: skip
+    # the study's own reserve on every round (the server's id map starts at 1,024 without
+    # the flag since 2026-12-30), and a round's own reserve after it, so that one wins
+    reserve = td.server_cmd(b, rd["r1m-reserve"], d, 1, 2, None)
+    assert reserve[-4:] == ["--initial-orders", "65536", "--initial-orders", "524288"]
     assert "--log-dir" not in td.server_cmd(b, rd["r1m-nolog"], d, 1, 2, None)
     assert "--order-trace" not in td.server_cmd(b, rd["r1m-untraced"], d, 1, 2, None)
     assert td.server_cmd(b, rd["r1m-both"], d, 1, 2, None)[-4:] == rd["r1m-both"]["extra"]

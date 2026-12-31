@@ -148,7 +148,8 @@ struct Args {
   // --log-buffer-bytes N gives each log a stdio buffer of N bytes the server allocates
   // (0: setvbuf with a null buffer, whose size glibc ignores: st_blksize, 4 KiB on ext4);
   // --initial-orders N reserves each book's order pool and id map for N orders
-  // (BookConfig::initial_orders, default 65,536). Neither changes the event log.
+  // (BookConfig::initial_orders and initial_ids; without it the pool reserves 65,536 and
+  // the id map starts at 1,024 and grows). Neither changes the event log.
   size_t log_buffer_bytes = 0;
   // --book-stats: at shutdown, one line per book with its resting orders, its pool's size
   // (the peak) and capacity, its id map's slots, and the capacity and slots the book had
@@ -314,7 +315,8 @@ Args parse(int argc, char** argv) {
     else if (s == "--log-buffer-bytes")
       a.log_buffer_bytes = std::strtoull(next().c_str(), nullptr, 10);
     else if (s == "--initial-orders")
-      a.book_cfg.initial_orders = std::strtoull(next().c_str(), nullptr, 10);
+      a.book_cfg.initial_orders = a.book_cfg.initial_ids =
+          std::strtoull(next().c_str(), nullptr, 10);
     else if (s == "--book-stats")
       a.book_stats = true;
     else if (s == "--image-on-loop")

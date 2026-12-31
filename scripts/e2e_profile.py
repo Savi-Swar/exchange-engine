@@ -29,6 +29,7 @@ replica's event log to be identical.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import random
@@ -1417,6 +1418,12 @@ def run(
             r.returncode == 0
             and (d / "replay.bin").read_bytes() == (d / "log/events.bin").read_bytes()
         )
+        # Digests of the shard's logs (since 2026-12-30): two runs whose input logs are
+        # equal must have equal event logs, whatever their server flags (the id-map A/B).
+        row["log_sha256"] = {
+            k: hashlib.sha256((d / f"log/{k}.bin").read_bytes()).hexdigest()
+            for k in ("input", "events")
+        }
     if perf:
         rep = {}
         for k, sort in (("by_comm_dso", "comm,dso"), ("by_comm_sym", "comm,sym")):
