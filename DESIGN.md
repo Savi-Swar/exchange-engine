@@ -37,6 +37,15 @@ against, and the noise floor from repeated runs.
   The README reports both; the second is the one that targets 1M orders/s.
 - Orders live in a pool indexed by `OrderId`; a level holds an intrusive
   doubly-linked list of resting orders so cancel is O(1) after the id lookup.
+- The id lookup is `IdMap`: open addressing, linear probing, backward-shift
+  deletion, doubled when an insert would pass half full, never shrunk. Since
+  2026-12-30 it starts at 1,024 orders per book (`BookConfig::initial_ids`, 2,048
+  slots, 32 KiB) while the pool keeps its 65,536-order reserve
+  (`initial_orders`). The value is the attribution's A7 arm's, not tuned. A
+  shallow book (the BX day's 24 stocks hold at most 1,277 live orders between
+  them) probes a small table; a deep book doubles up to the size it had before and gains
+  nothing. The map has no iteration, so its size reaches no event, image or log.
+  `exchange_server --initial-orders N` sets both sizes.
 - Quantities and prices are `int64_t` ticks. No floating point anywhere in the
   matching path.
 - The core is single-threaded per shard. Concurrency is at the shard level

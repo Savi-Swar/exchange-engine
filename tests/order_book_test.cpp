@@ -3,6 +3,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstring>
 #include <random>
 #include <vector>
@@ -60,11 +61,18 @@ using Books = ::testing::Types<MapBook, FastBook>;
 TYPED_TEST_SUITE(Fixture, Books);
 
 // The reserves a book reports are its containers' own: the pool holds initial_orders
-// before it grows and the id map has 2 x initial_orders slots (rounded up to a power of
+// before it grows and the id map has 2 x initial_ids slots (rounded up to a power of
 // two; it doubles when an insert would pass half full). The diagnosis's reserve arm reads these.
 TYPED_TEST(Fixture, ReservesComeFromTheConfigAndGrowOnlyWhenFull) {
+  // By default the pool reserves 65,536 orders and the id map starts at 1,024 (2,048
+  // slots): the two sizes are set apart (types.h).
+  EXPECT_EQ(BookConfig{}.initial_orders, size_t{1} << 16);
+  EXPECT_EQ(BookConfig{}.initial_ids, size_t{1} << 10);
   EXPECT_EQ(this->book.pool_capacity(), BookConfig{}.initial_orders);
-  EXPECT_EQ(this->book.id_slots(), 2 * BookConfig{}.initial_orders);
+  EXPECT_EQ(this->book.id_slots(), 2 * BookConfig{}.initial_ids);
+  BookConfig big;
+  big.initial_ids = 1 << 16;  // what --initial-orders 65536 gives: the reserve before 2026-12-30
+  EXPECT_EQ(TypeParam(0, big).id_slots(), size_t{1} << 17);
   BookConfig cfg;
   cfg.initial_orders = 1024;
   TypeParam small(0, cfg);
@@ -106,6 +114,113 @@ TYPED_TEST(Fixture, CapacityAndSlotsChangeOnlyPastTheReserve) {
   EXPECT_EQ(small.pool_size(), 1025u);
   EXPECT_GT(small.pool_capacity(), cap0);  // the pool reallocated
   EXPECT_GT(small.id_slots(), slots0);     // and the id map doubled (past half full)
+}
+
+// The id map's starting size changes no output. The same 52,000 messages (12,000 rests
+// first, so a 2,048-slot start doubles 4 times, then 40,000 of rests, cancels, replaces,
+// crosses, reused and unknown ids) go to a book that starts small and one that starts at
+// 65,536: the two give the same events, end with the same resting orders, and keep their
+// invariants.
+TYPED_TEST(Fixture, IdMapStartingSizeChangesNoEvent) {
+  BookConfig small_cfg, big_cfg;
+  big_cfg.initial_ids = 1 << 16;
+  TypeParam small(0, small_cfg), big(0, big_cfg);
+  EventSink a, b;
+  std::mt19937_64 rng(20261230);
+  uint64_t next_id = 1;
+  for (; next_id <= 12000; ++next_id) {  // bids 900..999, asks 1001..1100: nothing crosses
+    const bool buy = next_id % 2;
+    const Price px =
+        buy ? 900 + static_cast<Price>(next_id % 100) : 1001 + static_cast<Price>(next_id % 100);
+    const Message m = limit(next_id, buy ? Side::Buy : Side::Sell, px, 5);
+    small.apply(m, a);
+    big.apply(m, b);
+  }
+  EXPECT_EQ(small.open_orders(), 12000u);
+  EXPECT_EQ(small.id_slots(), size_t{1} << 15);  // 2,048 slots doubled 4 times
+  for (int i = 0; i < 40000; ++i) {
+    const uint64_t r = rng();
+    const Side side = (r & 1) ? Side::Buy : Side::Sell;
+    // bids 900..1000 and asks 1000..1100: mostly resting, some crossing at 1000
+    const Price px = side == Side::Buy ? 900 + static_cast<Price>((r >> 8) % 101)
+                                       : 1000 + static_cast<Price>((r >> 8) % 101);
+    // one of the last 5,000 ids handed out (it may have filled or been cancelled already)
+    const uint64_t recent = next_id - 1 - (r >> 32) % std::min<uint64_t>(next_id, 5000);
+    const Qty qty = 1 + static_cast<Qty>((r >> 40) % 9);
+    Message m;
+    switch ((r >> 24) % 10) {
+      case 0:
+      case 1:  // cancel a recent id
+        m = cancel(recent);
+        break;
+      case 2:  // replace a recent id with a fresh one
+        m = replace(recent, next_id, px, qty);
+        ++next_id;
+        break;
+      case 3:  // a reused id: the duplicate check must reject it in both books
+        m = limit(1 + (r >> 32) % next_id, side, px, 1);
+        break;
+      default:
+        m = limit(next_id, side, px, qty);
+        ++next_id;
+    }
+    small.apply(m, a);
+    big.apply(m, b);
+  }
+  ASSERT_EQ(a.events.size(), b.events.size());
+  size_t differ = 0;
+  for (size_t i = 0; i < a.events.size(); ++i) {
+    const Event &x = a.events[i], &y = b.events[i];
+    differ += x.type != y.type || x.aux != y.aux || x.symbol != y.symbol || x.seq != y.seq ||
+              x.id1 != y.id1 || x.id2 != y.id2 || x.price != y.price || x.qty != y.qty;
+  }
+  EXPECT_EQ(differ, 0u);
+  size_t rejects = 0;
+  for (const Event& e : a.events) rejects += e.type == EventType::Rejected;
+  EXPECT_GT(rejects, 1000u);  // the reused ids and unknown cancels were exercised
+  EXPECT_EQ(big.id_slots(), size_t{1} << 17);
+  EXPECT_EQ(small.open_orders(), big.open_orders());
+  const auto ra = small.resting(), rb = big.resting();
+  ASSERT_EQ(ra.size(), rb.size());
+  for (size_t i = 0; i < ra.size(); ++i) {
+    EXPECT_EQ(ra[i].id, rb[i].id);
+    EXPECT_EQ(ra[i].remaining, rb[i].remaining);
+  }
+  EXPECT_TRUE(small.check_invariants());
+  EXPECT_TRUE(big.check_invariants());
+}
+
+// A restore into a default book (an id map that starts at 1,024) of 5,000 resting orders
+// grows the map while it restores, and every restored id is found afterwards: a cancel of
+// each one is accepted, and a new order reusing one is rejected as a duplicate.
+TYPED_TEST(Fixture, RestoreOfMoreOrdersThanTheIdMapStartsWithFindsEveryId) {
+  BookConfig big_cfg;
+  big_cfg.initial_ids = 1 << 16;
+  TypeParam src(0, big_cfg);
+  EventSink sink;
+  for (uint64_t id = 1; id <= 5000; ++id)
+    src.apply(
+        limit(id * 7, id % 2 ? Side::Buy : Side::Sell,
+              id % 2 ? 900 + static_cast<Price>(id % 50) : 1100 + static_cast<Price>(id % 50), 3),
+        sink);
+  const auto orders = src.resting();
+  ASSERT_EQ(orders.size(), 5000u);
+  TypeParam dst(0);
+  ASSERT_EQ(dst.id_slots(), 2 * BookConfig{}.initial_ids);
+  ASSERT_TRUE(dst.restore_resting(orders));
+  EXPECT_GE(dst.id_slots(), size_t{1} << 14);  // grew from 2,048 slots during the restore
+  EXPECT_EQ(dst.open_orders(), 5000u);
+  EventSink out;
+  dst.apply(limit(7, Side::Buy, 900, 1), out);  // a restored id: a duplicate
+  ASSERT_EQ(out.events.size(), 1u);
+  EXPECT_EQ(out.events[0].type, EventType::Rejected);
+  EXPECT_EQ(out.events[0].aux, static_cast<uint8_t>(RejectReason::DuplicateOrder));
+  out.events.clear();
+  for (uint64_t id = 1; id <= 5000; ++id) dst.apply(cancel(id * 7), out);
+  ASSERT_EQ(out.events.size(), 5000u);
+  for (const Event& e : out.events) EXPECT_EQ(e.type, EventType::Cancelled);
+  EXPECT_EQ(dst.open_orders(), 0u);
+  EXPECT_TRUE(dst.check_invariants());
 }
 
 TYPED_TEST(Fixture, EmptyBookRestsLimitOrder) {
