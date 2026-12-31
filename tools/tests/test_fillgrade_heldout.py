@@ -13,6 +13,7 @@ import importlib.util
 import json
 import math
 import os
+import random
 import re
 import subprocess
 from pathlib import Path
@@ -240,6 +241,16 @@ def test_public_also_refuses_per_stock_shapes():
         hr.public({"a": list(range(17))}, set())
 
 
+def test_public_refuses_a_stocks_name_too():
+    """public() is the one door to the upload folder: it runs both checks."""
+    with pytest.raises(hr.SummaryError, match="stock's name as a value"):
+        hr.public({"a": {"b": "T0000003"}}, {sym(3)})
+    with pytest.raises(hr.SummaryError, match="stock's name as a key"):
+        hr.public({"a": {sym(3): 1}}, {sym(3)})
+    ok = {"a": {"b": "T0000004"}}
+    assert hr.public(ok, {sym(3)}) is ok
+
+
 def test_a_day_refuses_what_is_not_d32s_sample(tmp_path):
     rows, ids = day_rows(1, stocks=4)
     m = meta(rows)
@@ -413,6 +424,98 @@ def test_the_bootstrap_is_fixed_by_its_seed():
         a["variants"]["listing"]["h60"]["qv"]["value"]
         == b["variants"]["listing"]["h60"]["qv"]["value"]
     )
+
+
+GOLDEN_SYMBOLS = {1: [6, 5, 4, 3, 2, 1, 0], 2: [8, 0, 7, 1, 6, 2, 5]}
+
+
+def golden_day(k: int):
+    """Seven stocks, all different, 3 to 7 buys each. Rank i carries symbol
+    GOLDEN_SYMBOLS[k][i], so the order the stocks arrive in is not symbol order, and the
+    two days share five of their nine symbols."""
+    rows = []
+    for i in range(7):
+        for j in range(3 + (i + k) % 5):
+            filled = []
+            if (3 * j + i + k) % 4:
+                filled += ["front", "on_touch"]
+            if (j + 2 * i + k) % 3 == 0:
+                filled += ["truth"]
+            rows.append(row(i, filled, mid2=NO_MOVE + 40 * ((5 * i + 3 * j + k) % 7 - 3)))
+    ids = {i: (sym(s), ord("QNPZGSAV "[s])) for i, s in enumerate(GOLDEN_SYMBOLS[k])}
+    return rows, ids
+
+
+def reference_qv_gross_ci(units: list[list[dict]], boot: int, seed: int):
+    """The resampling written out on the rows themselves: `units` holds each symbol's rows,
+    in symbol order; a resample is as many draws as there are symbols, each
+    rng.randrange(k), from random.Random(seed); QV gross is the mean front value less the
+    mean regular value over the rows drawn."""
+    rng = random.Random(seed)
+    k = len(units)
+    draws = []
+    for _ in range(boot):
+        picked = [r for _ in range(k) for r in units[rng.randrange(k)]]
+        gain = sum(
+            fs.value(r, hr.FRONT, hr.PRIMARY_H) - fs.value(r, hr.TRUTH, hr.PRIMARY_H)
+            for r in picked
+        )
+        draws.append(gain / len(picked))
+    return fs.ci(draws)
+
+
+def by_symbol(*days):
+    """symbol -> its rows on the days given, for the reference above."""
+    out: dict[str, list[dict]] = {}
+    for rows, ids in days:
+        for r in rows:
+            out.setdefault(ids[r["stock"]][0], []).append(r)
+    return [out[s] for s in sorted(out)]
+
+
+def test_the_day_bootstrap_is_these_draws_to_the_last_digit():
+    """Pins the seed, the draw (rng.randrange(k)), the number of draws in a resample (k)
+    and the order of the units (symbol order, whatever order the rows arrive in)."""
+    rows, ids = golden_day(1)
+    private, out, _ = hr.reduce_day(1, rows, meta(rows), ids, boot=200, seed=1)
+    assert list(private["stocks"]) != sorted(private["stocks"])  # arrival order differs
+    v = out["variants"]
+    assert v["listing"]["h60"]["qv"] == {
+        "value": 0.3764705882352941,
+        "ci95": [0.31514772727272733, 0.43209280303030306],
+    }
+    assert v["gross"]["h60"]["qv"]["ci95"] == [0.23333333333333328, 0.3515807254623045]
+    assert v["gross"]["h60"]["qv"]["ci95"] == pytest.approx(
+        reference_qv_gross_ci(by_symbol((rows, ids)), 200, 1), abs=1e-12
+    )
+    # another seed gives other draws, and the reference follows it
+    other = hr.reduce_day(1, rows, meta(rows), ids, boot=200, seed=2)[1]["variants"]
+    assert other["gross"]["h60"]["qv"]["ci95"] != v["gross"]["h60"]["qv"]["ci95"]
+    assert other["gross"]["h60"]["qv"]["ci95"] == pytest.approx(
+        reference_qv_gross_ci(by_symbol((rows, ids)), 200, 2), abs=1e-12
+    )
+
+
+def test_the_pooled_bootstrap_is_these_draws_to_the_last_digit():
+    """The same four things for the pool, whose unit is a symbol with all its days. The
+    days are given out of order and their stocks in arrival order."""
+    d1, d2 = golden_day(1), golden_day(2)
+    p1 = hr.reduce_day(1, d1[0], meta(d1[0], 1), d1[1], boot=0, seed=1)[0]
+    p2 = hr.reduce_day(2, d2[0], meta(d2[0], 2), d2[1], boot=0, seed=1)[0]
+    p = hr.pool([p2, p1], 2, boot=200, seed=1)
+    assert p["distinct_symbols"] == 9 and p["symbols_by_days_present"] == {"1": 4, "2": 5}
+    v = p["variants"]
+    assert v["listing"]["h60"]["qv"] == {
+        "value": 0.33785714285714297,
+        "ci95": [0.2840692640692641, 0.39338636363636376],
+    }
+    assert v["gross"]["h60"]["qv"]["ci95"] == [0.21249519230769226, 0.31871948051948057]
+    assert v["gross"]["h60"]["qv"]["ci95"] == pytest.approx(
+        reference_qv_gross_ci(by_symbol(d1, d2), 200, 1), abs=1e-12
+    )
+    # the order the days and their stocks are handed over in changes nothing
+    again = hr.pool([p1, {**p2, "stocks": dict(sorted(p2["stocks"].items()))}], 2, 200, 1)
+    assert again == p
 
 
 def test_the_pool_refuses_missing_days_and_other_layouts():
@@ -791,6 +894,52 @@ def test_a_run_that_did_not_finish_and_says_nothing_is_no_result(tmp_path, artif
     res = build(tmp_path, dispatch(tmp_path, "r1", partial, rc=124, ok=False, passed=(1,)))
     assert res["attempts"][0]["status"] == "no_result"
     assert res["outcome"]["status"] == "open"
+
+
+def test_a_result_needs_both_a_zero_exit_and_the_ok_line(tmp_path, artifacts):
+    """Each half alone, on a log and artifacts that are otherwise a clean result's."""
+    res = build(tmp_path, dispatch(tmp_path, "r1", artifacts, rc=1, ok=True))
+    a = res["attempts"][0]
+    assert a["status"] == "no_result" and a["why"] == "rc 1"
+    assert res["outcome"]["status"] == "open"
+    res = build(tmp_path, dispatch(tmp_path, "r2", artifacts, rc=0, ok=False))
+    a = res["attempts"][0]
+    assert a["status"] == "no_result" and a["why"] == f"rc 0, no '{hs.JOB_OK}' line"
+    assert res["outcome"]["status"] == "open"
+    assert build(tmp_path, dispatch(tmp_path, "r3", artifacts))["attempts"][0]["status"] == "result"
+
+
+def test_a_finding_beside_a_rig_reason_is_a_finding(tmp_path):
+    """Day 3 fails its CRC twice (the rig) and day 4, whose checks passed, has handler
+    anomalies (ours). The dispatch is a finding that also records the rig's reason, so
+    the same again makes the claim undefined; as a void it would stay open."""
+    art = make_artifacts(anomalies_on=4)
+    partial = {k: v for k, v in art.items() if k.startswith("day-") and k[4] != "3"}
+    kw = dict(rc=1, ok=False, passed=(1, 2, 4, 5), failed={3: "crc"})
+    r1 = dispatch(tmp_path, "r1", partial, **kw)
+    res = build(tmp_path, r1)
+    a = res["attempts"][0]
+    assert a["status"] == "finding"
+    assert a["findings"] == ['day 4: 3 handler anomalies {"unknown_ref": 3}']
+    assert a["void"] == ["day 3: input failed its crc check"]
+    assert res["outcome"]["status"] == "open"
+    o = build(tmp_path, r1, dispatch(tmp_path, "r2", partial, **kw))["outcome"]
+    assert o["status"] == "undefined" and o["findings"] == a["findings"]
+
+
+def test_a_repeated_finding_is_the_same_list_of_findings(tmp_path):
+    """A dispatch's findings repeat only as a whole: [A] and then [A, B] is not a repeat,
+    though A is in both. [A] a second time is."""
+    art = make_artifacts(anomalies_on=4)
+    a_only = ['day 4: 3 handler anomalies {"unknown_ref": 3}']
+    r1 = dispatch(tmp_path, "r1", art)
+    r2 = dispatch(tmp_path, "r2", art, rc=1, ok=False, extra="defect: pool rc=2 (D32)\n")
+    res = build(tmp_path, r1, r2)
+    assert res["attempts"][0]["findings"] == a_only
+    assert res["attempts"][1]["findings"] == [*a_only, "job step failed: pool rc=2"]
+    assert res["outcome"]["status"] == "open"
+    o = build(tmp_path, r1, r2, dispatch(tmp_path, "r3", art))["outcome"]
+    assert o["status"] == "undefined" and o["findings"] == a_only
 
 
 def test_three_dispatches_without_a_result_are_not_measured(tmp_path, artifacts):
@@ -1496,6 +1645,275 @@ def test_a_refused_range_falls_back_to_one_connection_for_good(tmp_path, code):
     assert len(calls) == 6 and all(" -r " not in c for c in calls[4:])
     assert not [p for p in os.listdir(tmp_path) if ".part" in p or ".code" in p]
     assert hs.parse_log(f"repo x commit {COMMIT}\n" + r.stdout)["range_refused"] is True
+
+
+# ------------------------------------------------- the job's day ladder, with stubs
+
+LADDER_TOOL = r"""#!/bin/sh
+# a stand-in for itch_fillgrade. What it does with an input file is the next word of that
+# file's plan ($CTL/NAME.tool, one word a call; no word left means ok):
+#   ok       writes the day's orders, identities and counts
+#   gzip     the tool's message for a damaged stream, exit 1
+#   rc1      another failure, exit 1
+#   badmeta  as ok, but the counts say the run was not --large-tick-only
+# It also records which input files, and which per-order files, exist when it is called.
+echo "tool $*" >> "$CALLS"
+in=$1
+shift
+echo "held $(ls "$(dirname "$in")" | tr '\n' ' ')" >> "$CALLS"
+orders="" ids="" json=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --orders) orders=$2; shift 2 ;;
+    --stock-ids) ids=$2; shift 2 ;;
+    --json) json=$2; shift 2 ;;
+    *) shift ;;
+  esac
+done
+echo "rows $(ls "$(dirname "$orders")" | grep '[.]csv$' | tr '\n' ' ')" >> "$CALLS"
+name=$(basename "$in")
+n=$(($(cat "$CTL/$name.tool.n" 2>/dev/null || echo 0) + 1))
+echo "$n" > "$CTL/$name.tool.n"
+step=$(sed -n "${n}p" "$CTL/$name.tool" 2>/dev/null)
+# a tool that fails has already written rows
+cp "$CTL/$name.orders.csv" "$orders" && cp "$CTL/$name.ids.csv" "$ids"
+case "${step:-ok}" in
+  gzip) echo "itch_fillgrade: gzip stream is damaged"; exit 1 ;;
+  rc1) echo "itch_fillgrade: cannot go on"; exit 1 ;;
+  badmeta) cp "$CTL/$name.badmeta.json" "$json" ;;
+  *) cp "$CTL/$name.meta.json" "$json" ;;
+esac
+"""
+
+LADDER_CURL = r"""#!/bin/sh
+# a stand-in for curl. A HEAD (-sSfIL) answers the headers in $CTL/NAME.head. Any other
+# request is a body: the next word of $CTL/NAME.fetch (no word left means ok) says whether
+# the whole body arrives or one byte less.
+echo "curl $*" >> "$CALLS"
+out="" url="" head=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -sSfIL) head=1; shift ;;
+    -o) out=$2; shift 2 ;;
+    --retry) shift 2 ;;
+    -*) shift ;;
+    *) url=$1; shift ;;
+  esac
+done
+name=${url##*/}
+[ -f "$CTL/$name.body" ] || exit 22
+if [ "$head" = 1 ]; then cat "$CTL/$name.head"; exit 0; fi
+n=$(($(cat "$CTL/$name.fetch.n" 2>/dev/null || echo 0) + 1))
+echo "$n" > "$CTL/$name.fetch.n"
+step=$(sed -n "${n}p" "$CTL/$name.fetch" 2>/dev/null)
+size=$(wc -c < "$CTL/$name.body" | tr -d ' ')
+case "${step:-ok}" in
+  short) head -c $((size - 1)) "$CTL/$name.body" > "$out" ;;
+  *) cp "$CTL/$name.body" "$out" ;;
+esac
+"""
+
+
+def ladder_size(k: int) -> int:
+    return 4000 + k
+
+
+def ladder_body(k: int) -> bytes:
+    return bytes((i * 31 + 7 * k) % 251 for i in range(ladder_size(k)))
+
+
+def run_ladder(tmp_path, tool=None, fetch=None):
+    """The job itself, --scored, on the pinned commit, with stand-ins for curl and the
+    tool. `tool` and `fetch` map a day to the plan its file follows (see the stubs).
+
+    The script run is the job's text with one thing replaced: each row of its table gets
+    a size of about 4 KB in place of the real file's, so a body can be served. The names,
+    the ETags, the dates and every line of code are the job's own."""
+    stub, calls = stubs(tmp_path, tag_line=peeled(COMMIT))
+    ctl = tmp_path / "ctl"
+    ctl.mkdir()
+    cwd = tmp_path / "repo"
+    (cwd / "build" / "src" / "itch").mkdir(parents=True)
+    (cwd / "scripts").mkdir()
+    text = JOB.read_text()
+    for k, (name, size, etag, lm) in enumerate(hs.DAYS, 1):
+        assert text.count(f"'{name}|{size}|") == 1
+        text = text.replace(f"'{name}|{size}|", f"'{name}|{ladder_size(k)}|")
+        (ctl / f"{name}.body").write_bytes(ladder_body(k))
+        (ctl / f"{name}.head").write_text(
+            f"HTTP/2 200\r\ncontent-length: {ladder_size(k)}\r\netag: {etag}\r\n"
+            f"last-modified: {lm}\r\n"
+        )
+        rows, ids = day_rows(k, stocks=4)
+        with open(ctl / f"{name}.orders.csv", "w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=list(rows[0]))
+            w.writeheader()
+            w.writerows(rows)
+        write_ids(ctl / f"{name}.ids.csv", [(r, s, c) for r, (s, c) in ids.items()])
+        m = meta(rows, k)
+        (ctl / f"{name}.meta.json").write_text(json.dumps(m))
+        del m["config"]["large_tick_only"]
+        (ctl / f"{name}.badmeta.json").write_text(json.dumps(m))
+        for kind, plans in (("tool", tool), ("fetch", fetch)):
+            (ctl / f"{name}.{kind}").write_text("".join(f"{w}\n" for w in (plans or {}).get(k, [])))
+    (cwd / "scripts" / JOB.name).write_text(text)
+    for py in ("fillgrade_heldout_reduce.py", "fillgrade_summarize.py"):
+        (cwd / "scripts" / py).symlink_to(REPO / "scripts" / py)
+    (stub / "curl").write_text(LADDER_CURL)
+    (cwd / "build" / "src" / "itch" / "itch_fillgrade").write_text(LADDER_TOOL)
+    (cwd / "build" / "src" / "itch" / "itch_fillgrade").chmod(0o755)
+    out, rt = tmp_path / "out", tmp_path / "rt"
+    out.mkdir()
+    rt.mkdir()
+    env = dict(
+        os.environ,
+        PATH=f"{stub}:{os.environ['PATH']}",
+        OUT=str(out),
+        RUNNER_TEMP=str(rt),
+        CTL=str(ctl),
+        CALLS=str(calls),
+    )
+    r = subprocess.run(
+        ["bash", f"scripts/{JOB.name}", "--scored"],
+        cwd=cwd,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=600,
+    )
+    lines = r.stdout.splitlines()
+    seen = calls.read_text().splitlines()
+    per_day = {
+        k: {
+            "bodies": sum(1 for c in seen if c.startswith("curl ") and name in c and " -o " in c),
+            "tool": sum(1 for c in seen if c.startswith("tool ") and name in c),
+        }
+        for k, (name, *_) in enumerate(hs.DAYS, 1)
+    }
+    # whenever the tool runs, the one input file on the runner is the one it reads: an
+    # earlier day's file, read or refused, is gone before the next is fetched
+    # and no per-order or identity file of an earlier run of the tool, failed or not
+    for i, call in enumerate(seen):
+        if call.startswith("tool "):
+            assert seen[i + 1].split() == ["held", Path(call.split()[1]).name]
+            assert seen[i + 2].split() == ["rows"]
+    log = hs.parse_log(f"repo x commit {COMMIT}\n" + r.stdout)
+    return r, lines, log, per_day, out, rt
+
+
+def ladder_sha(k: int) -> str:
+    return hashlib.sha256(ladder_body(k)).hexdigest()
+
+
+def sha_line(k: int) -> str:
+    return f"input: day {k} {hs.DAYS[k - 1][0]} {ladder_size(k)} bytes sha256 {ladder_sha(k)} (D32)"
+
+
+def test_the_ladder_fetches_a_bad_file_once_more_and_then_reads_it(tmp_path):
+    """Day 2's stream fails in the tool once; day 4 arrives a byte short once. Both are
+    fetched again, pass every check on the second fetch, and the job finishes."""
+    r, lines, log, per_day, out, rt = run_ladder(
+        tmp_path, tool={2: ["gzip", "ok"]}, fetch={4: ["short", "ok"]}
+    )
+    assert r.returncode == 0 and lines[-1] == hs.JOB_OK, r.stdout + r.stderr
+    assert log["pin"] == COMMIT and log["defects"] == []
+    for k in range(1, 6):
+        d = log["days"][str(k)]
+        day_file = json.loads((out / f"day-{k}.json").read_text())
+        assert d["checks_passed"] is True and "check_failed" not in d
+        assert d["claim"] == day_file["claim"] and d["claim"]["day"] == k
+        # the sha256 line is the sha256 of the bytes served, once per fetch that had the size
+        assert lines.count(sha_line(k)) == (2 if k == 2 else 1)
+        assert d["inputs"][-1] == [hs.DAYS[k - 1][0], str(ladder_size(k)), ladder_sha(k)]
+    assert per_day == {
+        1: {"bodies": 1, "tool": 1},
+        2: {"bodies": 2, "tool": 2},
+        3: {"bodies": 1, "tool": 1},
+        4: {"bodies": 2, "tool": 1},
+        5: {"bodies": 1, "tool": 1},
+    }
+    assert "input: day 2 failed its gzip CRC or length check (fetch 1 of 2)" in lines
+    short = f"input: day 4 has {ladder_size(4) - 1} bytes, expected {ladder_size(4)}"
+    assert f"{short} (fetch 1 of 2)" in lines
+    assert not [ln for ln in lines if "(fetch 2 of 2)" in ln or "check failed" in ln]
+    # the host file's row per day is the sha256 of the fetch the tool read
+    host = json.loads((out / "heldout-host.json").read_text())
+    assert host["input_sha256_by_day"] == [ladder_sha(k) for k in range(1, 6)]
+    assert host["mode"] == "scored" and host["fetch_method_at_end"] == "single"
+    assert json.loads((out / "heldout.json").read_text())["days"] == 5
+    assert sorted(p.name for p in out.iterdir()) == sorted(
+        [f.format(k=k) for k in range(1, 6) for f in hs.DAY_FILES] + list(hs.POOL_FILES)
+    )
+    assert list(rt.iterdir()) == []
+
+
+def test_the_ladder_prints_each_failure_and_goes_on_to_the_next_day(tmp_path):
+    """Day 1 a byte short on both fetches; day 2 the tool fails with no stream error; day 3
+    a damaged stream on both fetches; day 4 the reduction refuses the tool's counts; day 5
+    is clean, and is run and reduced after all four."""
+    r, lines, log, per_day, out, rt = run_ladder(
+        tmp_path,
+        tool={2: ["rc1"], 3: ["gzip", "gzip"], 4: ["badmeta"]},
+        fetch={1: ["short", "short"]},
+    )
+    assert r.returncode == 1 and hs.JOB_OK not in lines, r.stdout + r.stderr
+    assert lines[-1] == "fillgrade_heldout incomplete: no result for day(s) 1 2 3 4"
+    days = log["days"]
+    # day 1: the size, twice; a void line; no sha256 line, the tool never ran
+    short = f"input: day 1 has {ladder_size(1) - 1} bytes, expected {ladder_size(1)}"
+    assert f"{short} (fetch 1 of 2)" in lines and f"{short} (fetch 2 of 2)" in lines
+    assert "input check failed: day 1 size (D32)" in lines
+    assert days["1"].get("check_failed") == "size" and "inputs" not in days["1"]
+    assert per_day[1] == {"bodies": 2, "tool": 0}
+    # day 2: a defect line, no checks line (the stream's end was not reached), no void
+    # line, and no second fetch
+    assert "defect: day 2 tool rc=1 (D32)" in lines and lines.count(sha_line(2)) == 1
+    assert "checks_passed" not in days["2"] and "check_failed" not in days["2"]
+    assert per_day[2] == {"bodies": 1, "tool": 1}
+    # day 3: the stream, twice; a void line
+    for n in (1, 2):
+        assert f"input: day 3 failed its gzip CRC or length check (fetch {n} of 2)" in lines
+    assert "input check failed: day 3 crc (D32)" in lines and lines.count(sha_line(3)) == 2
+    assert days["3"].get("check_failed") == "crc" and "checks_passed" not in days["3"]
+    assert per_day[3] == {"bodies": 2, "tool": 2}
+    # day 4: the tool read the stream to its end, so the checks line stands beside the defect
+    assert "defect: day 4 reduce rc=2 (D32)" in lines
+    assert days["4"].get("checks_passed") is True and "claim" not in days["4"]
+    assert per_day[4] == {"bodies": 1, "tool": 1}
+    assert log["defects"] == ["day 2 tool rc=1", "day 4 reduce rc=2"]
+    # day 5 ran after all of that
+    assert days["5"].get("checks_passed") is True and days["5"]["claim"]["day"] == 5
+    assert lines.count(sha_line(5)) == 1 and per_day[5] == {"bodies": 1, "tool": 1}
+    assert [k for k in days if "claim" in days[k]] == ["5"]
+    # nothing pooled, nothing per stock uploaded, the work directory gone
+    names = sorted(p.name for p in out.iterdir())
+    assert names == ["day-4.meta.json", "day-5.json", "day-5.meta.json", "day-5.summary.json"]
+    assert list(rt.iterdir()) == []
+
+
+def test_the_ladders_void_line_names_the_check_the_second_fetch_failed(tmp_path):
+    """The second fetch goes through the same checks as the first, and the void line
+    carries the one it failed: day 1 a damaged stream and then a short file, day 2 the
+    other way round."""
+    r, lines, log, per_day, out, rt = run_ladder(
+        tmp_path, tool={1: ["gzip"], 2: ["gzip"]}, fetch={1: ["ok", "short"], 2: ["short", "ok"]}
+    )
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert lines[-1] == "fillgrade_heldout incomplete: no result for day(s) 1 2"
+    assert "input: day 1 failed its gzip CRC or length check (fetch 1 of 2)" in lines
+    assert f"input: day 1 has {ladder_size(1) - 1} bytes, expected 4001 (fetch 2 of 2)" in lines
+    assert "input check failed: day 1 size (D32)" in lines
+    assert f"input: day 2 has {ladder_size(2) - 1} bytes, expected 4002 (fetch 1 of 2)" in lines
+    assert "input: day 2 failed its gzip CRC or length check (fetch 2 of 2)" in lines
+    assert "input check failed: day 2 crc (D32)" in lines
+    assert {k: d.get("check_failed") for k, d in log["days"].items() if "check_failed" in d} == {
+        "1": "size",
+        "2": "crc",
+    }
+    assert per_day[1] == {"bodies": 2, "tool": 1} and per_day[2] == {"bodies": 2, "tool": 1}
+    assert lines.count(sha_line(1)) == 1 and lines.count(sha_line(2)) == 1
+    assert [k for k in log["days"] if "claim" in log["days"][k]] == ["3", "4", "5"]
+    assert not (out / "heldout.json").exists() and list(rt.iterdir()) == []
 
 
 # ------------------------------------------------- a synthetic run, end to end
