@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <memory>
 #include <string>
 #include <vector>
@@ -88,6 +89,11 @@ struct Feed {
     w32(m + 32, px);
   }
   void H(uint16_t loc, char state) { frame('H', loc)[19] = static_cast<uint8_t>(state); }
+  void R(uint16_t loc, const char* name8, char category) {
+    uint8_t* m = frame('R', loc);
+    std::memcpy(m + 11, name8, 8);
+    m[19] = static_cast<uint8_t>(category);
+  }
 };
 
 constexpr uint16_t kLoc = 1;
@@ -566,6 +572,136 @@ TEST(FillGrade, LargeTickAtExactlyHalfTheSamples) {
   EXPECT_EQ(g.chosen_locates_for_tests()[0], 1);
   EXPECT_EQ(g.large_tick()[0], 1);
   EXPECT_EQ(g.large_tick()[1], 0);
+}
+
+TEST(FillGrade, LargeTickOnlyKeepsTheRankOrderAndTakesTheFirstN) {
+  // D32: rank as D26 does, drop what is not large-tick, then cut. Locate 1 has the most
+  // executions and a wide spread; 2, 3 and 4 are one tick wide; 5 is two ticks wide.
+  Feed f;
+  f.ts = hm(9, 30) + 1;
+  struct S {
+    uint16_t loc;
+    int execs;
+    uint32_t spread;
+  };
+  const S ss[] = {{1, 9, 5}, {2, 7, 1}, {3, 5, 1}, {4, 3, 1}, {5, 2, 2}};
+  for (const S& s : ss) {
+    f.add(s.loc, 'B', kBid, 100);
+    f.add(s.loc, 'S', kBid + s.spread * kTick, 100);
+  }
+  f.ts = hm(9, 40);
+  for (const S& s : ss)
+    for (int j = 0; j < s.execs; ++j) f.E(s.loc, f.add(s.loc, 'S', kBid + 20 * kTick, 100), 100);
+  f.ts = kPlace;
+  f.add(9, 'B', kBid, 100);
+  {
+    auto h = run(f.d, one_time(2));  // D26's set: the top two, large-tick or not
+    const FillGrade& g = h->observer();
+    ASSERT_EQ(g.chosen(), 2u);
+    EXPECT_EQ(g.chosen_locates_for_tests()[0], 1);
+    EXPECT_EQ(g.chosen_locates_for_tests()[1], 2);
+    EXPECT_EQ(g.n.eligible, 5u);
+    EXPECT_EQ(g.n.eligible_large_tick, 3u);
+    EXPECT_EQ(g.n.large_tick, 1u);
+  }
+  fg::Config c = one_time(2);
+  c.large_tick_only = true;
+  auto h = run(f.d, c);
+  const FillGrade& g = h->observer();
+  ASSERT_EQ(g.chosen(), 2u);
+  EXPECT_EQ(g.chosen_locates_for_tests()[0], 2);  // not 1: the most active is not large-tick
+  EXPECT_EQ(g.chosen_locates_for_tests()[1], 3);  // not 4: the cut comes after the filter
+  EXPECT_EQ(g.large_tick()[0], 1);
+  EXPECT_EQ(g.large_tick()[1], 1);
+  EXPECT_EQ(g.n.eligible, 5u);
+  EXPECT_EQ(g.n.eligible_large_tick, 3u);
+  EXPECT_EQ(g.n.large_tick, 2u);
+  EXPECT_EQ(g.n.chosen, 2u);
+  // Fewer large-tick stocks than asked for: all of them, and no other.
+  c.stocks = 10;
+  auto all = run(f.d, c);
+  ASSERT_EQ(all->observer().chosen(), 3u);
+  EXPECT_EQ(all->observer().chosen_locates_for_tests()[2], 4);
+  EXPECT_EQ(all->observer().orders.size(), 6u);  // a buy and a sell on each, none on 1 or 5
+}
+
+TEST(FillGrade, TheMarketCategoryIsTheDirectoryMessagesByte) {
+  // D32 reads the listing market from the R message (ITCH 5.0: Market Category, offset
+  // 19). A locate no R named has none (0); an R after 10:00 is not read.
+  Feed f;
+  f.ts = hm(4, 0);
+  f.R(1, "AAAA    ", 'Q');
+  f.R(2, "BBBB    ", 'N');
+  f.ts = hm(9, 30) + 1;
+  for (const uint16_t loc : {uint16_t{1}, uint16_t{2}, uint16_t{3}}) {
+    f.add(loc, 'B', kBid, 100);
+    f.add(loc, 'S', kAsk, 100);
+  }
+  f.ts = hm(9, 40);
+  for (const uint16_t loc : {uint16_t{1}, uint16_t{2}, uint16_t{3}})
+    for (int j = 0; j < 4 - loc; ++j) f.E(loc, f.add(loc, 'S', kAsk + 20 * kTick, 100), 100);
+  f.ts = kPlace;
+  f.add(9, 'B', kBid, 100);
+  f.R(3, "CCCC    ", 'P');
+  auto h = run(f.d, one_time(3));
+  const FillGrade& g = h->observer();
+  ASSERT_EQ(g.chosen(), 3u);
+  ASSERT_EQ(g.chosen_locates_runner_local(), (std::vector<uint16_t>{1, 2, 3}));
+  EXPECT_EQ(g.market_category_by_rank(0), 'Q');
+  EXPECT_EQ(g.market_category_by_rank(1), 'N');
+  EXPECT_EQ(g.market_category_by_rank(2), 0);
+  EXPECT_EQ(h->ticker(1), "AAAA");
+}
+
+TEST(FillGrade, TheNamedSyntheticDayChangesOnlyNamesAndCategories) {
+  // SynthConfig::names (D32's dry run): the same day, byte for byte, but for the 8 name
+  // bytes of every R and H and the R's category. So every order and count is the same.
+  SynthConfig plain;
+  plain.events = 60'000;
+  SynthConfig named = plain;
+  named.names = true;
+  const std::vector<uint8_t> a = synthetic_day(plain), b = synthetic_day(named);
+  ASSERT_EQ(a.size(), b.size());
+  size_t pos = 0, diff_outside = 0, directories = 0;
+  while (pos + 2 <= a.size()) {
+    const size_t len = be16(a.data() + pos);
+    const uint8_t t = a[pos + 2];
+    for (size_t i = 0; i < len; ++i) {
+      const bool name_or_category =
+          (t == 'R' && i >= 11 && i <= 19) || (t == 'H' && i >= 11 && i < 19);
+      if (a[pos + 2 + i] != b[pos + 2 + i] && !name_or_category) ++diff_outside;
+    }
+    directories += t == 'R';
+    pos += 2 + len;
+  }
+  EXPECT_EQ(diff_outside, 0u);
+  EXPECT_EQ(directories, 60u);
+  auto ha = run(a, fg::Config{}), hb = run(b, fg::Config{});
+  const FillGrade &ga = ha->observer(), &gb = hb->observer();
+  ASSERT_EQ(ga.orders.size(), gb.orders.size());
+  for (size_t i = 0; i < ga.orders.size(); ++i) {
+    ASSERT_EQ(ga.orders[i].locate, gb.orders[i].locate);
+    for (size_t k = 0; k < kArms; ++k) {
+      ASSERT_EQ(ga.orders[i].arm[k].state, gb.orders[i].arm[k].state);
+      ASSERT_EQ(ga.orders[i].arm[k].ts, gb.orders[i].arm[k].ts);
+    }
+  }
+  // Each stock has its own name, the same whatever the seed, and the categories cycle.
+  EXPECT_EQ(hb->ticker(1), "SYN00001");
+  EXPECT_EQ(hb->ticker(60), "SYN00060");
+  EXPECT_EQ(ha->ticker(1), "SYNTHETC");
+  named.seed = 7;
+  auto hc = run(synthetic_day(named), fg::Config{});
+  EXPECT_EQ(hc->ticker(37), "SYN00037");
+  const FillGrade& gc = hc->observer();
+  size_t seen_codes = 0;
+  for (size_t r = 0; r < gc.chosen(); ++r) {
+    const uint16_t loc = gc.chosen_locates_runner_local()[r];
+    EXPECT_EQ(gc.market_category_by_rank(r), kSynthMarkets[(loc - 1u) % kSynthMarketCount]);
+    seen_codes |= size_t{1} << ((loc - 1u) % kSynthMarketCount);
+  }
+  EXPECT_EQ(seen_codes, (size_t{1} << kSynthMarketCount) - 1);  // every code, the space too
+  for (size_t r = 0; r < ga.chosen(); ++r) EXPECT_EQ(ga.market_category_by_rank(r), 0);
 }
 
 TEST(FillGrade, PlacementTimesAreFixedByTheSeedAndSorted) {

@@ -1148,4 +1148,10 @@ printed as one. Nothing is built or fetched yet.
   Nasdaq's own mid, not the NBBO; five published sample days from March 2019 to January
   2020, near month ends, one of them an announcement day; an order with no size and no
   market impact; hidden liquidity seen only as trades; a 60 s markout; stocks never named.
+- **Addendum, 2026-12-31 (Verifier 4's carried item, before the prediction is pushed).**
+  The departures list above leaves two out. "Any handler anomaly" and "no messages read"
+  were void reasons in the Nasdaq prediction (D30 added both; the BX prediction had
+  neither). Under D32 each is a finding on a file that passed its checks, for the reason
+  given there: a misread book on sound data is our handler's doing, so a re-dispatch may
+  not wash it out.
 - Savi:
