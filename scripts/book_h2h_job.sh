@@ -8,7 +8,12 @@
 #       every stream, parity, the Liquibook counters, then the arms timed with --blind
 #       (counters, hashes, rusage and the clock's residual only; no timing figure)
 #   offload -L -t 60 Savi-Swar/exchange-engine <SHA> bash scripts/book_h2h_job.sh --stage scored
-#       the same, timed with figures: only at the prediction's pin tag (at most 3 dispatches)
+#       the same, timed with figures: only at a prediction's pin tag (the original: at most 3
+#       dispatches; the rematch, bench/predictions/2026-12-31-book-h2h-rematch.md: at most 6)
+#   offload -L -t 90 Savi-Swar/exchange-engine <SHA> bash scripts/book_h2h_job.sh --stage nq-dry|nq
+#       the rematch's secondary stage (bench/predictions/2026-12-31-book-h2h-rematch.md): the
+#       Nasdaq day of 2019-12-30 (D30), its 24 tickers with the most add orders, the one stream
+#       nq; nq-dry times with --blind (before the pin), nq with figures (at the pin, at most 2)
 #
 # Liquibook is fetched here, on the runner, at one commit (git checks the commit id; each
 # header's sha256 is then checked against bench/h2h/liquibook-c2bc8e6.sha256, or printed when
@@ -26,6 +31,12 @@ NAME="20191230.BX_ITCH_50.gz"
 URL="https://emi.nasdaq.com/ITCH/Nasdaq%20BX%20ITCH/$NAME"
 BYTES=390561039
 SHA256=b7a56dafeaa8300308e24828b21f5595909b0fff3b5182b5c2f160917f76302f
+# The Nasdaq day (D30): no published checksum; this sha256 is the one both fill-grade
+# dispatches logged (bench/predictions/2026-12-26-fill-grade-nasdaq.md, Results).
+NQ_NAME="12302019.NASDAQ_ITCH50.gz"
+NQ_URL="https://emi.nasdaq.com/ITCH/Nasdaq%20ITCH/$NQ_NAME"
+NQ_BYTES=3524013057
+NQ_SHA256=ef03df46a27e6bda4dead017f84c2e3979df7211f02c7868b51d53fceb99c689
 
 stage="" passes=5 warmup=1 lat_passes=3 cpu=2
 while (($#)); do
@@ -36,7 +47,7 @@ while (($#)); do
     *) echo "book_h2h_job: unknown argument $1"; exit 2 ;;
   esac
 done
-case $stage in unit | dry | scored) ;; *) echo "book_h2h_job: --stage unit|dry|scored"; exit 2 ;; esac
+case $stage in unit | dry | scored | nq-dry | nq) ;; *) echo "book_h2h_job: --stage unit|dry|scored|nq-dry|nq"; exit 2 ;; esac
 
 work=$(mktemp -d "${RUNNER_TEMP:-/tmp}/book_h2h.XXXXXX") || exit 1
 case $work/ in "$(cd "$OUT" && pwd)"/*) echo "work dir inside OUT"; exit 1 ;; esac
@@ -121,26 +132,45 @@ if [[ $stage == unit ]]; then
   exit 0
 fi
 
-# ---------------------------------------------------------------- inputs: BX day, flow
+# ---------------------------------------------------------------- inputs: BX day, flow (or the Nasdaq day)
+if [[ $stage == nq-dry || $stage == nq ]]; then
+  NAME=$NQ_NAME URL=$NQ_URL BYTES=$NQ_BYTES SHA256=$NQ_SHA256
+fi
 hdr=$(curl -sSfIL "$URL" | tr -d '\r') || { result "ok=0 why=head"; exit 1; }
 len=$(awk '/^HTTP\//{v=""} tolower($1)=="content-length:"{v=$2} END{print v}' <<<"$hdr")
 [[ $len == "$BYTES" ]] || { result "ok=0 why=head_size len=$len"; exit 1; }
 mkdir "$work/in" || exit 1
+free_kb=$(df -Pk "$work/in" | awk 'NR==2{print $4}')
+((free_kb * 1024 > 2 * BYTES)) || { result "ok=0 why=disk free_kb=$free_kb"; exit 1; }
 curl -sSfL --retry 3 -o "$work/in/$NAME" "$URL" || { result "ok=0 why=download"; exit 1; }
 [[ $(stat -c %s "$work/in/$NAME") == "$BYTES" ]] || { result "ok=0 why=size"; exit 1; }
-echo "$SHA256  $work/in/$NAME" | sha256sum -c --status || { result "ok=0 why=bx_sha256"; exit 1; }
-echo "input: size and sha256 match DECISIONS.md D17"
-bx="$work/in/$NAME"
+echo "$SHA256  $work/in/$NAME" | sha256sum -c --status || { result "ok=0 why=input_sha256"; exit 1; }
+day="$work/in/$NAME"
 
-(cd tools && uv sync --frozen -q && uv run gen-flow "$work/flow_1m.bin" -n 1000000 -k 4 -s 1) >"$work/flow.log" 2>&1 ||
-  { cat "$work/flow.log"; result "ok=0 why=gen_flow"; exit 1; }
-flow="$work/flow_1m.bin"
-echo "flow: $(sha256sum "$flow" | cut -c1-64) ($(stat -c %s "$flow") bytes)"
-
-streams=(bx flow phases ptlike)
+if [[ $stage == nq-dry || $stage == nq ]]; then
+  echo "input: $NAME size and sha256 match the fill-grade dispatches' (D30)"
+  # The day is streamed twice (never held whole) into the 24 tickers' records, then deleted:
+  # every later process reads those records (stream nq), not the day.
+  t0=$(date +%s)
+  line=$(build/src/h2h/book_h2h --mode dump --stream nq --input "$day" --top 24 --out "$work/nq.bin" 2>"$work/dump.err")
+  drc=$?
+  echo "nq dump: $line ($(($(date +%s) - t0)) s)"
+  rm -f "$day"
+  ((drc == 0)) && [[ $line == *ok=1* ]] || { head -5 "$work/dump.err"; result "ok=0 why=nq_dump"; exit 1; }
+  streams=(nq)
+else
+  echo "input: size and sha256 match DECISIONS.md D17"
+  bx=$day
+  (cd tools && uv sync --frozen -q && uv run gen-flow "$work/flow_1m.bin" -n 1000000 -k 4 -s 1) >"$work/flow.log" 2>&1 ||
+    { cat "$work/flow.log"; result "ok=0 why=gen_flow"; exit 1; }
+  flow="$work/flow_1m.bin"
+  echo "flow: $(sha256sum "$flow" | cut -c1-64) ($(stat -c %s "$flow") bytes)"
+  streams=(bx flow phases ptlike)
+fi
 sargs() {
   case $1 in
     bx) echo "--stream bx --input $bx" ;;
+    nq) echo "--stream nq --input $work/nq.bin" ;;
     flow) echo "--stream flow --input $flow" ;;
     phases) echo "--stream phases" ;;
     ptlike) echo "--stream ptlike" ;;
@@ -178,9 +208,9 @@ done
 
 # One arm per process, ABBA per stream: ours, liquibook, liquibook, ours (twice when scored).
 blind=()
-[[ $stage == dry ]] && blind=(--blind)
-order=(ours liquibook liquibook ours)
-[[ $stage == scored ]] && order=(ours liquibook liquibook ours ours liquibook liquibook ours)
+[[ $stage == dry || $stage == nq-dry ]] && blind=(--blind)
+order=(ours liquibook liquibook ours ours liquibook liquibook ours)
+[[ $stage == dry ]] && order=(ours liquibook liquibook ours)
 for s in "${streams[@]}"; do
   i=0
   for arm in "${order[@]}"; do
@@ -195,7 +225,7 @@ for s in "${streams[@]}"; do
   done
 done
 
-rm -f "$bx"
+rm -f "$day" "$work/nq.bin"
 cpu_model=$(lscpu | awk -F: '/Model name/{gsub(/^ +/, "", $2); print $2; exit}')
 echo "cpu: $cpu_model, nproc $(nproc)"
 /bin/ls "$OUT" | wc -l

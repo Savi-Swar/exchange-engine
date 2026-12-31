@@ -26,6 +26,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+from exchange_tools import histogram_edges
 from exchange_tools.bench import book_tags, edge
 from exchange_tools.rounding import fmt, rounded, scaled
 
@@ -303,11 +304,15 @@ def e2e_rows_html(d: dict) -> str:
         logs_s = f"{sum(bool(x) for x in logs)}/{len(logs)}" if isinstance(logs, list) else "n/a"
         # the echo arm is the control (matching = engine - echo): rate up, latency down
         rate, lat = ("low", "high") if r["arm"] == "echo" else ("high", "low")
-        resp = f"<td>{fmt_ns(lg['response_time']['p99_ns'], lat)}</td>" if has_resp else ""
+
+        def at_edge(v: float, lat: str = lat) -> str:  # ours: the bucket's upper edge
+            return fmt_ns(v if lat == "high" else histogram_edges.edges(v)[1], lat)
+
+        resp = f"<td>{at_edge(lg['response_time']['p99_ns'])}</td>" if has_resp else ""
         void = f"<td>{'voided' if r.get('void') else 'kept'}</td>" if has_void else ""
         trs.append(
             f"<tr><td>{esc(r['client'])}</td><td>{esc(r['arm'])}</td><td>{r.get('block', r['run'])}</td>"
-            f"<td>{fmt_int(lg['achieved_rate'], rate)}</td><td>{fmt_ns(lg['rtt']['p99_ns'], lat)}</td>{resp}"
+            f"<td>{fmt_int(lg['achieved_rate'], rate)}</td><td>{at_edge(lg['rtt']['p99_ns'])}</td>{resp}"
             f"<td>{lg['errors']}</td><td>{logs_s}</td>{void}</tr>"
         )
     sc = d.get("scored") or {}
@@ -332,7 +337,8 @@ def e2e_rows_html(d: dict) -> str:
         f"{esc(d.get('cpu_model', ''))}. {d['shards']} shards and the gRPC load generator on one "
         f"machine over loopback, {fmt_int(d['rate'], 'none')} orders/s offered in total ({esc(d.get('mode', ''))} mode), "
         f"input {esc(d.get('input', ''))}. Clients: {clients}. The echo arm answers without matching. "
-        f"Latencies are the load generator's histogram buckets.{pred} Source {src(d, 'e2e-grpc')}.</p>"
+        f"Latencies are the load generator's histogram buckets: the engine arm's are bucket upper edges, "
+        f"the echo arm's (a control) bucket lower edges.{pred} Source {src(d, 'e2e-grpc')}.</p>"
         "<table><tr><th>Client</th><th>Arm</th><th>Block</th><th>Achieved/s</th><th>RTT p99</th>"
         + ("<th>Response p99 (from the intended send)</th>" if has_resp else "")
         + "<th>Errors</th><th>Shard logs replayed</th>"
@@ -347,10 +353,18 @@ def e2e_rows_html(d: dict) -> str:
 def e2e_summary_html(d: dict) -> str:
     m = d.get("machine", {})
     s = d["summary"]
+
+    def up(key: str) -> str:  # ours: the median of the runs' bucket upper edges
+        if not d.get("runs"):
+            return fmt_ns(s[f"rtt_{key}"])
+        return fmt_ns(
+            statistics.median(histogram_edges.edges(r["loadgen"]["rtt"][key])[1] for r in d["runs"])
+        )
+
     rows = [
         f"<tr><td>{d.get('shards')} shard(s), {esc(d.get('mode', ''))}</td><td>{fmt_int(d.get('rate', 0), 'none')}</td>"
-        f"<td>{fmt_int(s['achieved_rate_median'], 'high')}</td><td>{fmt_ns(s['rtt_p50_ns'])}</td><td>{fmt_ns(s['rtt_p99_ns'])}</td>"
-        f"<td>{fmt_ns(s['rtt_p999_ns'])}</td><td>{s['errors']}</td><td>{s['logs_reproduced']}/{s['logs_total']}</td></tr>"
+        f"<td>{fmt_int(s['achieved_rate_median'], 'high')}</td><td>{up('p50_ns')}</td><td>{up('p99_ns')}</td>"
+        f"<td>{up('p999_ns')}</td><td>{s['errors']}</td><td>{s['logs_reproduced']}/{s['logs_total']}</td></tr>"
     ]
     e = d.get("echo_summary")
     if e:
@@ -362,7 +376,9 @@ def e2e_summary_html(d: dict) -> str:
     return (
         f'<p class="meta">{esc(d.get("timestamp_utc", ""))}, commit <code>{esc(str(d.get("commit", ""))[:7])}</code>, '
         f"{esc(m.get('cpu', ''))}, {load_flag(m.get('load_avg_1m'), m.get('cores'))}. Shards and load generator on one "
-        f"machine over localhost gRPC; median of {d.get('repeat', '?')} runs.{commit_note(d.get('commit'))} "
+        f"machine over localhost gRPC; median of {d.get('repeat', '?')} runs. The engine's "
+        f"percentiles are histogram bucket upper edges, the control's bucket lower edges."
+        f"{commit_note(d.get('commit'))} "
         f"Source {src(d, 'e2e-grpc')}.</p>"
         "<table><tr><th>Setup</th><th>Offered/s</th><th>Achieved/s</th><th>RTT p50</th><th>RTT p99</th><th>RTT p99.9</th><th>Errors</th><th>Logs replayed</th></tr>"
         + "".join(rows)

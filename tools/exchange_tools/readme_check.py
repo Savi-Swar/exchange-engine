@@ -48,7 +48,7 @@ import statistics
 import subprocess
 import sys
 from decimal import Decimal
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from exchange_tools import auction_bench, bench, e2e, histogram_edges, mdfanout, scale, soak, zones
 from exchange_tools.rounding import DIRECTIONS, fmt, is_exact, rounded, scaled
@@ -665,6 +665,24 @@ def entry_value(e: dict, repo: Path, cache: dict):
     return value
 
 
+RESULTS_DIR = ("bench", "results")
+
+
+def entry_files(node) -> list[str]:
+    """Every file a measured entry or a compute node reads."""
+    if isinstance(node, dict):
+        own = [node["file"]] if isinstance(node.get("file"), str) else []
+        return own + [f for k, v in node.items() if k != "file" for f in entry_files(v)]
+    if isinstance(node, list):
+        return [f for v in node for f in entry_files(v)]
+    return []
+
+
+def outside_results(f: str) -> bool:
+    parts = PurePosixPath(f).parts
+    return len(parts) < 3 or parts[:2] != RESULTS_DIR or ".." in parts
+
+
 def check_numbers(text: str, manifest: dict, repo: Path) -> list[str]:
     body = prose(text)
     covered: set[int] = set()
@@ -687,6 +705,15 @@ def check_numbers(text: str, manifest: dict, repo: Path) -> list[str]:
                 errs.append(f"{kind} entry: {e['number']!r} is not a number in {ctx!r}")
                 continue
             if kind in ("measured", "computed"):
+                bad = [f for f in entry_files(e) if outside_results(f)]
+                if bad:
+                    errs.append(
+                        f"{kind} {e['number']!r} in {ctx!r} reads {bad[0]!r}: measured and "
+                        "computed entries read only bench/results/; a figure from a prediction "
+                        "or another committed file is a quote (a quoted entry)"
+                    )
+                    covered.update(hits)
+                    continue
                 try:
                     value = entry_value(e, repo, cache)
                 except COMPUTE_ERRORS as x:
@@ -1068,6 +1095,124 @@ def check_instruments(text: str, manifest: dict, repo: Path) -> list[str]:
     return errs
 
 
+TABLE_UPPER = "Latencies of ours in this table are histogram bucket upper edges"
+HEADLINE = "## Headline results"
+
+
+def edge_side(e: dict) -> str | None:
+    """Which bucket edge a computed entry prints: "upper", "lower", "mixed" (both ops in
+    one expression, e.g. a ratio of ours over a baseline) or None (no edge op)."""
+    ops = set(re.findall(r'"op": "(?:tick_)?(upper|lower)_edge"', json.dumps(e.get("compute", {}))))
+    return None if not ops else ops.pop() if len(ops) == 1 else "mixed"
+
+
+def label_units(text: str) -> list[tuple[str, int | None, str]]:
+    """The units a figure's edge label must stand in: each paragraph (a list item counts
+    as one), and each row of a table on its own, with the table's index and the
+    paragraph just before the table (where a table-level sentence goes)."""
+    blocks = [b for b in re.split(r"\n\s*\n", BLOCK.sub(" ", text)) if b.strip()]
+    out: list[tuple[str, int | None, str]] = []
+    for i, b in enumerate(blocks):
+        lines = b.strip().splitlines()
+        if all(ln.lstrip().startswith("|") for ln in lines):
+            pre = prose(blocks[i - 1]) if i else ""
+            out += [(prose(ln), i, pre) for ln in lines]
+        else:
+            out += [(prose(x), None, "") for x in re.split(r"\n(?=\s*[-*] )", b) if x.strip()]
+    return out
+
+
+def check_edge_labels(text: str, manifest: dict, repo: Path) -> list[str]:
+    """A figure printed from a bucket edge says which edge, where it stands.
+
+    - A figure through upper_edge (or tick_upper_edge) needs "upper edge" in its
+      paragraph or table row; a table row may instead rely on the sentence TABLE_UPPER in
+      the paragraph before its table, but only when every edge-printed figure in that
+      table is an upper edge, and a lower-edge figure in such a table says "lower edge"
+      in its own row.
+    - Per row in the headline table: a figure on a histogram field printed with no edge
+      op needs the resolution sentence in its own row; the section's does not count.
+    """
+    errs: list[str] = []
+    units = label_units(text)
+    headline = text.find(HEADLINE)
+    head_end = text.find("\n## ", headline + 1) if headline >= 0 else -1
+    head_rows = (
+        {u for u, t, _ in label_units(text[headline:head_end]) if t is not None}
+        if headline >= 0
+        else set()
+    )
+    cache: dict = {}
+    decls = manifest.get("instruments", [])
+    sides: dict[int, set] = {}
+    homes = []
+    for e in manifest.get("measured", []) + manifest.get("computed", []):
+        ctx = prose(e["context"])
+        home = [u for u in units if ctx in u[0]]
+        side = edge_side(e)
+        homes.append((e, home, side))
+        for _, t, _ in home:
+            if t is not None and side:
+                sides.setdefault(t, set()).add(side)
+    for e, home, side in homes:
+        where = f"{e['number']!r} in {e['context']!r}"
+        for unit, t, pre in home:
+            low = unit.lower()
+            table_upper = t is not None and TABLE_UPPER in pre and sides.get(t) == {"upper"}
+            if side == "upper" and "upper edge" not in low and not table_upper:
+                errs.append(f"{where} is a bucket upper edge: say so in its paragraph or row")
+            if (
+                side in ("lower", "mixed")
+                and t is not None
+                and TABLE_UPPER in pre
+                and "lower edge" not in low
+            ):
+                errs.append(
+                    f"{where} reads a bucket lower edge in a table whose sentence says upper "
+                    "edges: say so in its row"
+                )
+            if side is None and unit in head_rows and RESOLUTION not in unit:
+                reads = entry_reads(e, repo, cache)
+                if any(
+                    PERCENTILE.search(r[1])
+                    and (instrument_of(decls, r[0], r[1]) or {})
+                    .get("instrument", "")
+                    .startswith("histogram")
+                    for r in reads
+                ):
+                    errs.append(
+                        f"{where} reads a histogram percentile in a headline row: print it from "
+                        "the bucket edge, or state the resolution in the row"
+                    )
+    return errs
+
+
+def check_stale_resolution(text: str, manifest: dict, repo: Path) -> list[str]:
+    """A section that says its percentiles are (or may be) histogram bucket lower edges
+    must still print one read with no edge op: once every such figure is printed from an
+    edge, the sentence is stale and goes or is corrected."""
+    secs = sections(text)
+    cache: dict = {}
+    decls = manifest.get("instruments", [])
+    bare: set[int] = set()
+    for e in manifest.get("measured", []) + manifest.get("computed", []):
+        reads = [
+            r
+            for r in entry_reads(e, repo, cache)
+            if PERCENTILE.search(r[1]) and not isinstance(r, EdgeRead)
+        ]
+        kinds = [(instrument_of(decls, r[0], r[1]) or {}).get("instrument", "") for r in reads]
+        if any(k.startswith("histogram") or k == "unknown" for k in kinds):
+            ctx = prose(e["context"])
+            bare |= {i for i, sec in enumerate(secs) if ctx in sec}
+    return [
+        f"section {sec[:60]!r} says its percentiles are histogram bucket lower edges but "
+        "prints none with no edge op: correct or remove the sentence"
+        for i, sec in enumerate(secs)
+        if (RESOLUTION in sec or RESOLUTION_MAYBE in sec) and i not in bare
+    ]
+
+
 def _is_edge(v: int) -> bool:
     return histogram_edges.lower_bound(histogram_edges.bucket(v)) == v
 
@@ -1115,6 +1260,8 @@ def run(readme: Path, results: Path, manifest_path: Path, site_py: Path) -> list
         + check_ratchet(manifest)
         + check_machines(text, manifest, manifest_path.parent)
         + check_instruments(text, manifest, manifest_path.parent)
+        + check_edge_labels(text, manifest, manifest_path.parent)
+        + check_stale_resolution(text, manifest, manifest_path.parent)
         + check_site(site_py.read_text(), manifest)
     )
 

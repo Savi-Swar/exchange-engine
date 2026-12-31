@@ -796,9 +796,10 @@ def test_the_outcome_and_the_readme_use_the_frozen_wording():
     assert text.count(VERDICT) == 2  # the row and the bullet
     assert text.count("1 run voided as unquiet and replaced under the frozen rule") == 2
     void_figures = (
-        "engine run in block 1, response p99 2.23 ms and RTT p99 1.25 ms, both over the bound"
+        "engine run in block 1, response p99 2.36 ms and RTT p99 1.32 ms (bucket upper edges), "
+        "both over the bound."
     )
-    assert text.count(void_figures) == 1  # the bullet, at bucket lower edges
+    assert text.count(void_figures) == 1  # the bullet, at the row's upper edges
     # the row prints our latencies at bucket upper edges (ruling 12-30)
     assert (
         text.count(
@@ -807,7 +808,8 @@ def test_the_outcome_and_the_readme_use_the_frozen_wording():
         == 1
     )
     reference = (
-        "kept engine runs read response p99 1.77 to 3.28 ms and RTT p99 1.12 to 1.51 ms, all over"
+        "The spinning client's kept engine runs read response p99 1.84 to 3.41 ms and RTT p99 "
+        "1.18 to 1.58 ms (bucket upper edges), all over the bound."
     )
     assert text.count(reference) == 1
     assert (

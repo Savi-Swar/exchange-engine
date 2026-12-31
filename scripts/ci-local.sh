@@ -11,6 +11,8 @@
 #   5. The debug-build job: ASan+UBSan build, ctest, determinism gate (build-asan/),
 #      then the log syncer's tests under ThreadSanitizer (build-tsan/).
 # Usage: scripts/ci-local.sh [--no-docker] [--no-python] [--no-smoke] [--no-asan]
+# --no-docker first checks protoc and the gRPC and Protobuf CMake packages
+# (scripts/ci-deps-check.sh) and exits 2 naming the install command if one is missing.
 # Honors CMAKE_BUILD_PARALLEL_LEVEL (default 2: daytime quiet mode).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -25,6 +27,11 @@ for a in "$@"; do
     *) echo "unknown arg $a" >&2; exit 2 ;;
   esac
 done
+# Without Docker the gRPC build runs on this machine: check its dependencies before
+# building anything (exit 2 with the command to use instead; scripts/ci-deps-check.sh).
+if [ "$docker" = 0 ]; then
+  scripts/ci-deps-check.sh || exit $?
+fi
 
 # logged NAME CMD...: the whole output goes to /tmp/ci-local-NAME.log, never through a pipe
 # (a `| tail` hid which test failed and how). On success print the summary line;
