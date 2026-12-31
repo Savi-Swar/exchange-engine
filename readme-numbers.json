@@ -285,28 +285,10 @@
    "path": "extra_elections.within_failovers"
   },
   {
-   "context": "started with 6.6 GB of swap",
-   "number": "6.6",
-   "favourable": "none",
-   "reason": "swap in use on the machine: machine state, not the engine's result",
-   "file": "bench/results/chaos-20261204T153020Z.json",
-   "path": "machine_before.swap_used_mb",
-   "scale": 0.001
-  },
-  {
    "context": "stopped itself at kill 221",
    "number": "221",
    "file": "bench/results/aborted-chaos-20261204T151603Z.json",
    "path": "harness_result.failovers.221.kill"
-  },
-  {
-   "context": "swap 7.8 GB",
-   "number": "7.8",
-   "favourable": "none",
-   "reason": "swap in use on the machine: machine state, not the engine's result",
-   "file": "bench/results/aborted-chaos-20261204T151603Z.json",
-   "path": "harness_result.machine_after.swap_used_mb",
-   "scale": 0.001
   },
   {
    "context": "the 1-minute load 47",
@@ -329,7 +311,7 @@
    "path": "harness_result.kills"
   },
   {
-   "context": "It still started with 3,040 MB",
+   "context": "It still started with 3,040 MiB",
    "number": "3,040",
    "favourable": "none",
    "reason": "swap in use on the machine: machine state, not the engine's result",
@@ -984,12 +966,6 @@
    "scale": 0.002
   },
   {
-   "context": "and each costs about 212 bytes (Linux RSS",
-   "number": "212",
-   "file": "bench/results/soak24-memory-attribution-20261207.json",
-   "path": "bytes_per_resting_order"
-  },
-  {
    "context": "(at most 1,519,663 of 1,572,864 entries)",
    "number": "1,519,663",
    "file": "bench/results/soak24-memory-attribution-20261207.json",
@@ -1080,18 +1056,6 @@
    "path": "memory.rss_mb_last_max"
   },
   {
-   "context": "0.56 bytes per message summed over the shards, against 67.0",
-   "number": "0.56",
-   "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
-   "path": "memory.second_half_bytes_per_message_sum"
-  },
-  {
-   "context": "0.56 bytes per message summed over the shards, against 67.0",
-   "number": "67.0",
-   "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
-   "path": "memory.unbounded_run_bytes_per_message"
-  },
-  {
    "context": "7,936,810 orders sent and answered and 7,936,810",
    "number": "7,936,810",
    "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
@@ -1120,13 +1084,6 @@
    "number": "1,962",
    "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
    "path": "check.achieved_rate"
-  },
-  {
-   "context": "memory grows about 119 times slower",
-   "number": "119",
-   "favourable": "high",
-   "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
-   "path": "memory.unbounded_over_bounded_bytes_per_message"
   },
   {
    "context": "(configured; the job printed 1.1 h, with samples to 3,600 s)",
@@ -18895,6 +18852,66 @@
   "file": "bench/results/aborted-chaos-20261204T151603Z.json",
   "path": "harness_result.replica_rss_mb.max_at_any_kill",
   "scale": 0.0009765625
+ },
+ {
+  "context": "started with 7.0 GB (6.5 GiB) of swap",
+  "number": "7.0",
+  "favourable": "none",
+  "reason": "swap in use on the machine: machine state, not the engine's result; sysctl vm.swapusage reports MiB",
+  "file": "bench/results/chaos-20261204T153020Z.json",
+  "path": "machine_before.swap_used_mb",
+  "scale": 0.001048576
+ },
+ {
+  "context": "started with 7.0 GB (6.5 GiB) of swap",
+  "number": "6.5",
+  "favourable": "none",
+  "reason": "swap in use on the machine: machine state, not the engine's result; sysctl vm.swapusage reports MiB",
+  "file": "bench/results/chaos-20261204T153020Z.json",
+  "path": "machine_before.swap_used_mb",
+  "scale": 0.0009765625
+ },
+ {
+  "context": "swap 8.2 GB (7.6 GiB)",
+  "number": "8.2",
+  "favourable": "none",
+  "reason": "swap in use on the machine: machine state, not the engine's result; sysctl vm.swapusage reports MiB",
+  "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+  "path": "harness_result.machine_after.swap_used_mb",
+  "scale": 0.001048576
+ },
+ {
+  "context": "swap 8.2 GB (7.6 GiB)",
+  "number": "7.6",
+  "favourable": "none",
+  "reason": "swap in use on the machine: machine state, not the engine's result; sysctl vm.swapusage reports MiB",
+  "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+  "path": "harness_result.machine_after.swap_used_mb",
+  "scale": 0.0009765625
+ },
+ {
+  "context": "the write-up's own 212 bytes took MiB as MB",
+  "number": "212",
+  "file": "bench/results/soak24-memory-attribution-20261207.json",
+  "path": "bytes_per_resting_order",
+  "favourable": "none",
+  "reason": "the record's own field, quoted to say it took MiB as MB; the README's figure beside it is the corrected one"
+ },
+ {
+  "context": "the result files' own per-message fields, 0.56 and 67.0, took MiB as MB",
+  "number": "0.56",
+  "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+  "path": "memory.second_half_bytes_per_message_sum",
+  "favourable": "none",
+  "reason": "the record's own field, quoted to say it took MiB as MB; the README's figure beside it is the corrected one"
+ },
+ {
+  "context": "the result files' own per-message fields, 0.56 and 67.0, took MiB as MB",
+  "number": "67.0",
+  "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+  "path": "memory.unbounded_run_bytes_per_message",
+  "favourable": "none",
+  "reason": "the record's own field, quoted to say it took MiB as MB; the README's figure beside it is the corrected one"
  }
  ],
  "literal": [
@@ -34967,6 +34984,320 @@
   },
   "favourable": "low",
   "reason": "the reserve as the ten-shard reserve run recorded it (8 books of 524,288 orders and 1,048,576 id slots) times the 48-byte order and 16-byte id slot, in MiB; arithmetic, not a measurement of memory"
+ },
+ {
+  "context": "memory grows about 118 times slower",
+  "number": "118",
+  "compute": {
+   "op": "div",
+   "args": [
+    {
+     "op": "div",
+     "args": [
+      {
+       "op": "sum",
+       "args": [
+        {
+         "file": "bench/results/soak24-memory-attribution-20261207.json",
+         "path": "soak24_growth.segments"
+        }
+       ],
+       "each": {
+        "op": "div",
+        "args": [
+         {
+          "op": "mul",
+          "args": [
+           {
+            "field": "rss_sum_growth_mb"
+           },
+           {
+            "const": 1048576
+           }
+          ]
+         },
+         {
+          "field": "sent"
+         }
+        ]
+       }
+      },
+      {
+       "op": "count",
+       "args": [
+        {
+         "file": "bench/results/soak24-memory-attribution-20261207.json",
+         "path": "soak24_growth.segments"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "op": "mul",
+       "args": [
+        {
+         "op": "add",
+         "args": [
+          {
+           "op": "sub",
+           "args": [
+            {
+             "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+             "path": "timeline.6.rss_mb.0"
+            },
+            {
+             "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+             "path": "timeline.3.rss_mb.0"
+            }
+           ]
+          },
+          {
+           "op": "add",
+           "args": [
+            {
+             "op": "sub",
+             "args": [
+              {
+               "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+               "path": "timeline.6.rss_mb.1"
+              },
+              {
+               "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+               "path": "timeline.3.rss_mb.1"
+              }
+             ]
+            },
+            {
+             "op": "sub",
+             "args": [
+              {
+               "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+               "path": "timeline.6.rss_mb.2"
+              },
+              {
+               "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+               "path": "timeline.3.rss_mb.2"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "const": 1048576
+        }
+       ]
+      },
+      {
+       "op": "sub",
+       "args": [
+        {
+         "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+         "path": "timeline.6.client.sent"
+        },
+        {
+         "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+         "path": "timeline.3.client.sent"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "favourable": "high",
+  "reason": "the unbounded run's mean bytes per message over the bounded run's; rss_mb is MiB (ps KiB / 1024), so growth in bytes is MiB x 2^20"
+ },
+ {
+  "context": "0.60 bytes per message summed over the shards, against 70.2",
+  "number": "0.60",
+  "compute": {
+   "op": "div",
+   "args": [
+    {
+     "op": "mul",
+     "args": [
+      {
+       "op": "add",
+       "args": [
+        {
+         "op": "sub",
+         "args": [
+          {
+           "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+           "path": "timeline.6.rss_mb.0"
+          },
+          {
+           "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+           "path": "timeline.3.rss_mb.0"
+          }
+         ]
+        },
+        {
+         "op": "add",
+         "args": [
+          {
+           "op": "sub",
+           "args": [
+            {
+             "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+             "path": "timeline.6.rss_mb.1"
+            },
+            {
+             "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+             "path": "timeline.3.rss_mb.1"
+            }
+           ]
+          },
+          {
+           "op": "sub",
+           "args": [
+            {
+             "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+             "path": "timeline.6.rss_mb.2"
+            },
+            {
+             "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+             "path": "timeline.3.rss_mb.2"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "const": 1048576
+      }
+     ]
+    },
+    {
+     "op": "sub",
+     "args": [
+      {
+       "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+       "path": "timeline.6.client.sent"
+      },
+      {
+       "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+       "path": "timeline.3.client.sent"
+      }
+     ]
+    }
+   ]
+  },
+  "favourable": "low",
+  "reason": "the three shards' RSS growth from the 1,800 s to the 3,600 s sample over the orders sent between them; rss_mb is MiB (ps KiB / 1024), so growth in bytes is MiB x 2^20"
+ },
+ {
+  "context": "0.60 bytes per message summed over the shards, against 70.2",
+  "number": "70.2",
+  "compute": {
+   "op": "div",
+   "args": [
+    {
+     "op": "sum",
+     "args": [
+      {
+       "file": "bench/results/soak24-memory-attribution-20261207.json",
+       "path": "soak24_growth.segments"
+      }
+     ],
+     "each": {
+      "op": "div",
+      "args": [
+       {
+        "op": "mul",
+        "args": [
+         {
+          "field": "rss_sum_growth_mb"
+         },
+         {
+          "const": 1048576
+         }
+        ]
+       },
+       {
+        "field": "sent"
+       }
+      ]
+     }
+    },
+    {
+     "op": "count",
+     "args": [
+      {
+       "file": "bench/results/soak24-memory-attribution-20261207.json",
+       "path": "soak24_growth.segments"
+      }
+     ]
+    }
+   ]
+  },
+  "favourable": "high",
+  "reason": "soak24's mean over its 5 segments of summed RSS growth over orders sent, the comparison's baseline, so rounded down; rss_mb is MiB (ps KiB / 1024), so growth in bytes is MiB x 2^20"
+ },
+ {
+  "context": "and each costs about 223 bytes (Linux RSS",
+  "number": "223",
+  "compute": {
+   "op": "div",
+   "args": [
+    {
+     "op": "div",
+     "args": [
+      {
+       "op": "sum",
+       "args": [
+        {
+         "file": "bench/results/soak24-memory-attribution-20261207.json",
+         "path": "soak24_growth.segments"
+        }
+       ],
+       "each": {
+        "op": "div",
+        "args": [
+         {
+          "op": "mul",
+          "args": [
+           {
+            "field": "rss_sum_growth_mb"
+           },
+           {
+            "const": 1048576
+           }
+          ]
+         },
+         {
+          "field": "sent"
+         }
+        ]
+       }
+      },
+      {
+       "op": "count",
+       "args": [
+        {
+         "file": "bench/results/soak24-memory-attribution-20261207.json",
+         "path": "soak24_growth.segments"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "file": "bench/results/soak24-memory-attribution-20261207.json",
+     "path": "flow_per_pass.resting_per_message"
+    }
+   ]
+  },
+  "favourable": "low",
+  "reason": "bytes per message over resting orders per message, as the write-up divides them; rss_mb is MiB (ps KiB / 1024), so growth in bytes is MiB x 2^20"
  }
  ],
  "quoted": [

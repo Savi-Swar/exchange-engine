@@ -45,7 +45,7 @@ def parse_ps(text: str, own: set[int]) -> list[dict]:
 
 
 def parse_swap(text: str) -> float | None:
-    """`sysctl vm.swapusage` -> MB used."""
+    """`sysctl vm.swapusage` -> MiB used (its M is 2^20 bytes; G is 1,024 M)."""
     m = re.search(r"used = ([\d.]+)([MG])", text)
     if not m:
         return None

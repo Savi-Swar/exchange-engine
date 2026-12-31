@@ -51,7 +51,10 @@ def test_markdown_carries_every_row_and_the_machine_state():
     assert "| 2 | 7,800,000 | ±1.3% | 4,000,000, 3,900,000 |" in md
     assert "| 8 in process | 20,000 | 19,876 | 80 µs | 300 µs | 350 µs | 0 | 0 | identical |" in md
     assert "bidder_sim over gRPC" in md and "DIFFERENT" in md
-    assert "Load average at start 1.2, swap in use 0.0 MB, 0 other process(es)" in md
+    assert (
+        "Load average at start 1.2, swap in use 0.0 MiB, "
+        "0 other process(es) above half a core or 1 GiB." in md
+    )
 
 
 def test_markdown_is_deterministic_for_readme_check():

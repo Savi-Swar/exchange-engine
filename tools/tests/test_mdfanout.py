@@ -41,6 +41,7 @@ def result() -> dict:
 def test_markdown_has_one_row_per_subscriber_count():
     md = markdown(result())
     assert "commit `abcdef0`" in md and "0 other process(es)" in md
+    assert "swap in use 900.0 MiB, 0 other process(es) above half a core or 1 GiB." in md
     assert (
         "| 1,000 | 26,000,000 | 411 µs | 1,831 µs | 2,600 µs | 9,100 µs | 1,500 µs | 0 | 0 |" in md
     )

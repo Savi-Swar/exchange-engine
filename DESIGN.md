@@ -2310,7 +2310,7 @@ storage-engine commit; tests about the file format skip themselves there.
 
 ## 16. Per-order copies folded into the book (as built, 2026-12-10)
 
-**Problem.** Each resting order cost about 212 bytes of shard memory, 128 to 144
+**Problem.** Each resting order cost about 223 bytes of shard memory, 128 to 144
 of them in two per-order hash maps that copied what the book's `Order` already
 holds: the server's `own_` (account, total, filled; routes the drop copy) and
 the market-data builder's `live_` (side, price, remaining, total; keeps the L2
