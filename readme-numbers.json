@@ -25442,6 +25442,12 @@
   "number": "2019",
   "reason": "date of the BX day",
   "kind": "date"
+ },
+ {
+  "context": "In the pre-registered head-to-head against Liquibook (2026-12-30, before the id-map change of #252)",
+  "number": "2026",
+  "reason": "date of the scored run (the prediction's date)",
+  "kind": "date"
  }
  ],
  "computed": [
