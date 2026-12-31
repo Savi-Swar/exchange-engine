@@ -72,16 +72,29 @@ def nq_dir(tmp: Path, name: str, model: str, ratio: float = 1.5, mutate=None, st
             p["ops"] = NQ_OPS
         t["host"]["cpu_model"] = model
         files[f"time-nq-{i}-{arm}"] = t
-    if mutate:
-        mutate(files)
-    for k, v in files.items():
-        (d / f"{k}.json").write_text(json.dumps(v))
-    (d / "liquibook.sha256").write_bytes(sc.LB_MANIFEST.read_bytes())
-    (d / "offload.log").write_text(
+    files["offload.log"] = (
         f"repo Savi-Swar/exchange-engine commit {COMMIT}\n"
         f"RESULT book_h2h_job stage={stage} ok=1 bad=0\n--- rc=0 seconds=900\n"
     )
+    files["liquibook.sha256"] = sc.LB_MANIFEST.read_bytes()
+    if mutate:
+        mutate(files)  # the log text and the manifest bytes are in `files` too
+    (d / "offload.log").write_text(files.pop("offload.log"))
+    (d / "liquibook.sha256").write_bytes(files.pop("liquibook.sha256"))
+    for k, v in files.items():
+        (d / f"{k}.json").write_text(json.dumps(v))
     return d
+
+
+def nq_proc(files: dict, i: int, rate: float) -> None:
+    """Replace Nasdaq process i's time file with one at `rate` ops/s (same model and ops)."""
+    arm = sc.ORDER[i]
+    old = files[f"time-nq-{i}-{arm}"]
+    t = fx.time_json("ptlike", arm, rate)
+    for p in [*t["wall"], *t["latency"]]:
+        p["ops"] = NQ_OPS
+    t["host"] = old["host"]
+    files[f"time-nq-{i}-{arm}"] = t
 
 
 def run(bx, nq=()):
@@ -204,6 +217,89 @@ def test_targets_need_the_value_or_more_on_both_models(tmp_path):
     assert doc["bx"]["combined"]["per_model"]["CPU B"]["targets"]["blended"] is True
 
 
+def lb_proc6_rate(factor: float):
+    """Liquibook's process 6 (the second Liquibook-first pair) runs `factor` times faster on
+    BX: the liquibook_first group drops to 1.5 / ((1 + factor) / 2) while the ratio stays 1.5."""
+
+    def r(s, i, arm):
+        if s == "bx" and arm == "liquibook" and i == 6:
+            return LB * factor
+        return rates(RATIO)(s, i, arm)
+
+    return r
+
+
+def test_a_target_needs_both_order_groups_not_only_the_ratio(tmp_path):
+    sub = tmp_path / "g"
+    sub.mkdir()
+    g = fx.make_dispatch(sub, lb_proc6_rate(2.0), set_model("CPU A")).rename(sub / "g")
+    doc = run([g, bx_dir(tmp_path, "b", "CPU B")])
+    e = doc["bx"]["attempts"][0]["figures"]["bx"]["blended"]
+    assert e["ratio"] >= rs.TARGETS["blended"] > e["groups"]["liquibook_first"]
+    comb = doc["bx"]["combined"]
+    assert comb["per_model"]["CPU A"]["targets"]["blended"] is False
+    assert comb["per_model"]["CPU B"]["targets"]["blended"] is True
+    assert comb["targets"]["blended"] is False
+
+
+def phase_seg(seg: str, r: float):
+    """Our phases-stream segment `seg` runs at r times Liquibook's rate in every wall pass."""
+    k = ["add", "cancel", "seed", "match"].index(seg)
+
+    def m(files):
+        for i, arm in enumerate(sc.ORDER):
+            if arm == "ours":
+                lb = files[f"time-phases-{i - 1 if i % 4 else i + 1}-liquibook"]
+                for w, wl in zip(files[f"time-phases-{i}-ours"]["wall"], lb["wall"], strict=True):
+                    w["segment_ns"][k] = int(wl["segment_ns"][k] / r)
+
+    return m
+
+
+@pytest.mark.parametrize(
+    "name,seg,at,below",
+    [
+        ("3a_phase_cancel", "cancel", 5.0, 4.9),
+        ("3b_phase_add", "add", 1.5, 1.49),
+        ("3c_phase_match", "match", 1.0, 0.99),
+    ],
+)
+def test_every_kept_phase_claim_is_judged_at_its_threshold(tmp_path, name, seg, at, below):
+    assert sc.CLAIMS[name]["lo"] == at
+    ok = run(
+        [bx_dir(tmp_path, "a", "CPU A", mutate=phase_seg(seg, at)), bx_dir(tmp_path, "b", "CPU B")]
+    )
+    assert ok["bx"]["attempts"][0]["kept"][name]["ratio"] >= at
+    assert ok["bx"]["combined"]["claims"][name] is True
+    no = run(
+        [
+            bx_dir(tmp_path, "c", "CPU A", mutate=phase_seg(seg, below)),
+            bx_dir(tmp_path, "d", "CPU B"),
+        ]
+    )
+    comb = no["bx"]["combined"]
+    assert comb["per_model"]["CPU A"]["kept"][name] is False
+    assert comb["claims"][name] is False
+    others = set(rs.KEPT) - {name}
+    assert all(comb["claims"][k] for k in others)
+
+
+def test_all_four_kept_claims_are_reported(tmp_path):
+    doc = run([bx_dir(tmp_path, "a", "CPU A"), bx_dir(tmp_path, "b", "CPU B")])
+    comb = doc["bx"]["combined"]
+    kept = ("2_flow_blended", "3a_phase_cancel", "3b_phase_add", "3c_phase_match")
+    assert kept == rs.KEPT
+    for m in ("CPU A", "CPU B"):
+        assert set(comb["per_model"][m]["kept"]) == set(kept)
+    assert all(comb["claims"][k] is True for k in kept)
+
+
+def test_the_kept_flow_claim_is_judged_at_ten(tmp_path):
+    assert sc.CLAIMS["2_flow_blended"]["lo"] == 10.0
+    ok = run([bx_dir(tmp_path, "a", "CPU A", {"flow": 10.0}), bx_dir(tmp_path, "b", "CPU B")])
+    assert ok["bx"]["combined"]["claims"]["2_flow_blended"] is True
+
+
 def test_kept_claims_are_the_originals(tmp_path):
     doc = run(
         [
@@ -264,6 +360,20 @@ def test_nq_scored_per_model_with_readings(tmp_path):
     assert a[1]["readings"]["classes"]["add"]["case"] == "about"
 
 
+@pytest.mark.parametrize("factor,case", [(1.0, "faster"), (3.0, "about"), (5.0, "slower")])
+def test_nq_wording_reads_the_order_groups_too(tmp_path, factor, case):
+    # Liquibook's process 6 `factor` times faster: the ratio stays 1.5, the liquibook_first
+    # group drops to 1.5, 0.75 or 0.5, and only that group moves the wording
+    d = nq_dir(tmp_path, "n", "CPU A", mutate=lambda f: nq_proc(f, 6, LB * factor))
+    a = run([bx_dir(tmp_path, "a", "CPU A")], [d])["nq"]["attempts"][0]
+    e = a["figures"]["nq"]["blended"]
+    assert e["ratio"] == pytest.approx(1.5)
+    assert a["readings"]["classes"]["blended"]["case"] == case
+    assert a["readings"]["classes"]["blended"]["text"] == rs.PHRASE[case].format(
+        op="all operations", r="1.50"
+    )
+
+
 def test_nq_second_job_on_the_same_model_is_recorded(tmp_path):
     doc = run(
         [bx_dir(tmp_path, "a", "CPU A")],
@@ -290,6 +400,47 @@ def test_nq_second_job_on_the_same_model_is_recorded(tmp_path):
             "more than one CPU model",
         ),
         (None, "scored", "no ok RESULT line for the nq stage"),
+        (
+            lambda f: f.update({"offload.log": f["offload.log"].replace("--- rc=0", "--- rc=1")}),
+            "nq",
+            "rc not 0",
+        ),
+        (
+            lambda f: f.update({"offload.log": f["offload.log"].replace(COMMIT, "f" * 40)}),
+            "nq",
+            "log does not name the commit",
+        ),
+        (
+            lambda f: f["time-nq-2-liquibook"]["tsc"].update(residual=sc.TSC_RESIDUAL_MAX * 2),
+            "nq",
+            f"tsc residual over {sc.TSC_RESIDUAL_MAX}: nq 2",
+        ),
+        (
+            lambda f: f["time-nq-4-ours"]["host"].update(nonstop_tsc=False),
+            "nq",
+            "no invariant TSC: nq 4",
+        ),
+        (lambda f: f["time-nq-7-ours"]["latency"].pop(), "nq", "pass count: nq 7"),
+        (
+            lambda f: f["time-nq-1-liquibook"]["wall"][0].pop("window_ns"),
+            "nq",
+            "wall pass without window_ns: nq 1",
+        ),
+        (
+            lambda f: f["time-nq-3-ours"]["hash"].update(book="9"),
+            "nq",
+            "arms or processes did different work: nq",
+        ),
+        (
+            lambda f: f.update({"liquibook.sha256": f["liquibook.sha256"] + b"x\n"}),
+            "nq",
+            "liquibook sha256 manifest differs",
+        ),
+        (
+            lambda f: f["time-nq-0-ours"]["build"].update(liquibook_commit="0" * 40),
+            "nq",
+            f"not built against Liquibook {sc.LB_COMMIT[:7]}: nq 0",
+        ),
     ],
 )
 def test_nq_void_rules(tmp_path, mutate, stage, why):
@@ -322,12 +473,43 @@ def test_nq_switch_rate_cap_boundary(tmp_path, hits, void):
     assert any("involuntary switches/s: nq ours" in x for x in v) is void
 
 
-def slow_match(files, stream="bx", factor=3.0):
-    """Our match ops take `factor` times longer in every per-op pass; add and cancel do not."""
+def slow_match(files, stream="bx", factor=3.0, cls="match"):
+    """Our `cls` ops take `factor` times longer in every per-op pass; the other classes do not."""
     for k, t in files.items():
         if k.startswith(f"time-{stream}-") and k.endswith("-ours"):
             for lp in t["latency"]:
-                lp["classes"]["match"]["sum_ns"] *= factor
+                lp["classes"][cls]["sum_ns"] *= factor
+
+
+def slow_cancel(factor: float):
+    return lambda f: slow_match(f, factor=factor, cls="cancel")
+
+
+def test_slow_cancel_alone_fails_the_cancel_claim_only(tmp_path):
+    dirs = [
+        bx_dir(tmp_path, n, m, mutate=slow_cancel(3.0)) for n, m in (("a", "CPU A"), ("b", "CPU B"))
+    ]
+    doc = run(dirs)
+    job = doc["bx"]["attempts"][0]
+    assert job["claims"]["2c_bx_cancel"]["ratio"] == pytest.approx(0.5)
+    comb = doc["bx"]["combined"]
+    assert comb["claims"]["2c_bx_cancel"] is False
+    assert comb["claims"]["2a_bx_add"] is True and comb["claims"]["2b_bx_match"] is True
+    assert comb["targets"]["cancel"] is False and comb["classes"]["cancel"]["case"] == "slower"
+
+
+def test_the_cancel_claim_uses_the_cancel_band(tmp_path):
+    # ours/Liquibook 1.0 on cancel: inside match's band, below cancel's
+    lo_m, hi_m = rs.BANDS["match"]
+    lo_c, _ = rs.BANDS["cancel"]
+    dirs = [
+        bx_dir(tmp_path, n, m, mutate=slow_cancel(1.5)) for n, m in (("a", "CPU A"), ("b", "CPU B"))
+    ]
+    doc = run(dirs)
+    c = doc["bx"]["attempts"][0]["claims"]["2c_bx_cancel"]
+    assert lo_m <= c["ratio"] <= hi_m and c["ratio"] < lo_c
+    assert (c["lo"], c["hi"]) == rs.BANDS["cancel"] and c["held"] is False
+    assert doc["bx"]["combined"]["claims"]["2c_bx_cancel"] is False
 
 
 def test_each_class_claim_reads_its_own_class(tmp_path):
@@ -353,6 +535,12 @@ def test_each_nq_reading_reads_its_own_class(tmp_path):
 
 
 # ---------------------------------------------------------------- build / check
+
+
+def test_frozen_records_the_liquibook_manifest_hash():
+    f = rs.frozen()
+    assert f["manifest_sha256"] == sc.manifest_sha256()
+    assert re.fullmatch(r"[0-9a-f]{64}", f["manifest_sha256"])
 
 
 def test_check_agrees_and_catches_an_edit(tmp_path, capsys):
