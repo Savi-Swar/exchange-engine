@@ -23,7 +23,7 @@ Four results, each from its own run; its row below gives the full scope:
 - **Matching core:** 20,363,675 messages/s on one thread in process, p99 216 ns per message (a bucket upper edge; Apple M4, 1M synthetic messages).
 - **Durability:** 0 of 4,068,021 acknowledged orders lost through 1,000 Raft leader kills (3 replicas, fsync off).
 - **Scale-out:** 9,964,045 orders/s answered together by ten shards on ten machines, every shard log replayed identically; the 2 ms RTT p99 target was missed.
-- **Real market data:** the whole Nasdaq BX day of 2019-12-30, 29,156,757 messages, through the ITCH 5.0 handler at 23.2 ns per message, 43.1 million messages/s on one thread (Apple M4; 4 of the 12 processes are flagged contended).
+- **Real market data:** the whole Nasdaq BX day of 2019-12-30, 29,156,757 messages, through the ITCH 5.0 handler at 23.2 ns per message, 43.1 million messages/s on one thread in process (Apple M4; 4 of the 12 processes are flagged contended).
 
 Misses stay in the table, marked in their rows: 5 rows say **not met**, one says **not reachable**, six report a pre-registered claim missed (tick to trade twice, Raft log files, websocket fan-out, the book against Liquibook, and ten shards: the first run's RTT p99 is given against a predicted 2 ms, and the scored rerun of 2026-12-25 is **MISSED**), and one says **not decided** (the sleep-paced gRPC client, 2026-12-27). In the pre-registered head-to-head against Liquibook (2026-12-30, before the id-map change of #252), Liquibook was the faster book on the real day (its row below). The rows under "Platform and services" keep their earlier order and wording.
 

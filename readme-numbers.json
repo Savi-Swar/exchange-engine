@@ -1,6 +1,6 @@
 {
  "_doc": "Every number in README.md prose and in site.py page text. 'measured' must match the JSON value at 'path'; 'computed' must match its compute over committed files; 'quoted' must be in its committed file; 'literal' and 'site_literal' are not measurements and say why, and each literal has a kind (unsourced: no committed source yet, counted against unsourced_literal_ceiling). Checked by `uv run readme-check` in CI.",
- "unsourced_literal_ceiling": 219,
+ "unsourced_literal_ceiling": 190,
  "measured": [
   {
    "context": "ticks every 41 ns (24 MHz)",
@@ -18797,20 +18797,20 @@
   "path": "rounds.3.aggregate_rate"
  },
  {
-  "context": "the whole Nasdaq BX day of 2019-12-30, 29,156,757 messages, through the ITCH 5.0 handler at 23.2 ns per message, 43.1 million messages/s on one thread (Apple M4; 4 of the 12 processes are flagged contended)",
+  "context": "the whole Nasdaq BX day of 2019-12-30, 29,156,757 messages, through the ITCH 5.0 handler at 23.2 ns per message, 43.1 million messages/s on one thread in process (Apple M4; 4 of the 12 processes are flagged contended)",
   "number": "29,156,757",
   "file": "bench/results/itch-handler-bx-20261224.json",
   "path": "messages"
  },
  {
-  "context": "the whole Nasdaq BX day of 2019-12-30, 29,156,757 messages, through the ITCH 5.0 handler at 23.2 ns per message, 43.1 million messages/s on one thread (Apple M4; 4 of the 12 processes are flagged contended)",
+  "context": "the whole Nasdaq BX day of 2019-12-30, 29,156,757 messages, through the ITCH 5.0 handler at 23.2 ns per message, 43.1 million messages/s on one thread in process (Apple M4; 4 of the 12 processes are flagged contended)",
   "number": "23.2",
   "favourable": "low",
   "file": "bench/results/itch-handler-bx-20261224.json",
   "path": "summary.arms.vector.ns_per_msg_median"
  },
  {
-  "context": "the whole Nasdaq BX day of 2019-12-30, 29,156,757 messages, through the ITCH 5.0 handler at 23.2 ns per message, 43.1 million messages/s on one thread (Apple M4; 4 of the 12 processes are flagged contended)",
+  "context": "the whole Nasdaq BX day of 2019-12-30, 29,156,757 messages, through the ITCH 5.0 handler at 23.2 ns per message, 43.1 million messages/s on one thread in process (Apple M4; 4 of the 12 processes are flagged contended)",
   "number": "43.1",
   "favourable": "high",
   "file": "bench/results/itch-handler-bx-20261224.json",
@@ -18818,7 +18818,7 @@
   "scale": 1e-06
  },
  {
-  "context": "the whole Nasdaq BX day of 2019-12-30, 29,156,757 messages, through the ITCH 5.0 handler at 23.2 ns per message, 43.1 million messages/s on one thread (Apple M4; 4 of the 12 processes are flagged contended)",
+  "context": "the whole Nasdaq BX day of 2019-12-30, 29,156,757 messages, through the ITCH 5.0 handler at 23.2 ns per message, 43.1 million messages/s on one thread in process (Apple M4; 4 of the 12 processes are flagged contended)",
   "number": "12",
   "file": "bench/results/itch-handler-bx-20261224.json",
   "path": "summary.arms.vector.processes"
@@ -18828,6 +18828,41 @@
   "number": "3",
   "file": "bench/results/chaos-20261204T153020Z.json",
   "path": "replicas"
+ },
+ {
+  "context": "(10 segments of 4.8 h on separate 3-replica runners",
+  "number": "10",
+  "file": "bench/results/soaks-chaos48-47559915624.json",
+  "path": "segments"
+ },
+ {
+  "context": "on separate 3-replica runners, not one 48-hour cluster",
+  "number": "48",
+  "file": "bench/results/soaks-chaos48-47559915624.json",
+  "path": "hours",
+  "favourable": "none",
+  "reason": "the run's summed hours of faults (48.01), named to the hour; a duration, not a figure of merit"
+ },
+ {
+  "context": "found 1 duplicate accept in segment 8 over 48 hours of summed load",
+  "number": "1",
+  "file": "bench/results/soaks-chaos48-47559915624.json",
+  "path": "segment_8_summary.check.duplicate_accepts"
+ },
+ {
+  "context": "found 1 duplicate accept in segment 8 over 48 hours of summed load",
+  "number": "48",
+  "file": "bench/results/soaks-chaos48-47559915624.json",
+  "path": "hours",
+  "favourable": "none",
+  "reason": "the run's summed hours of faults (48.01), named to the hour; a duration, not a figure of merit"
+ },
+ {
+  "context": "so the 4% here is",
+  "number": "4",
+  "file": "bench/results/ab-idhist-m4-20261205T2117Z.json",
+  "path": "bench_invocations.cost_fast_pct",
+  "favourable": "low"
  }
  ],
  "literal": [
@@ -19486,12 +19521,6 @@
    "kind": "config"
   },
   {
-   "context": "(prices 1.5x at mid-day)",
-   "number": "1.5",
-   "reason": "intraday value curve in pacing_sim_main.cpp: 1.0 + 0.5 sin(pi t)",
-   "kind": "unsourced"
-  },
-  {
    "context": "budgets set to 20 to 80% of what each advertiser",
    "number": "20",
    "reason": "budget fraction 0.2 + 0.8 u in pacing_sim_main.cpp",
@@ -19744,12 +19773,6 @@
    "kind": "label"
   },
   {
-   "context": "so the 4% here is",
-   "number": "4",
-   "reason": "repeats the M4 cost declared above (bench_invocations.cost_fast_pct)",
-   "kind": "unsourced"
-  },
-  {
    "context": "Tested with gRPC 1.51 on Linux",
    "number": "1.51",
    "reason": "gRPC version tested (Ubuntu 24.04 package)",
@@ -19805,21 +19828,9 @@
   },
   {
    "context": "(10 segments of 4.8 h on separate 3-replica runners",
-   "number": "10",
-   "reason": "chaos48 suite configuration in soaks.yml on the claude/simulated-competition branch (segments), not a measurement",
-   "kind": "unsourced"
-  },
-  {
-   "context": "(10 segments of 4.8 h on separate 3-replica runners",
    "number": "4.8",
    "reason": "chaos48 suite configuration in soaks.yml (hours per segment), not a measurement",
    "kind": "config"
-  },
-  {
-   "context": "on separate 3-replica runners, not one 48-hour cluster",
-   "number": "48",
-   "reason": "the suite's name and its summed hours (10 x 4.8), not a measurement",
-   "kind": "unsourced"
   },
   {
    "context": "(10 segments of 4.8 h on separate 3-replica runners",
@@ -19829,20 +19840,8 @@
   },
   {
    "context": "found 1 duplicate accept in segment 8 over 48 hours of summed load",
-   "number": "1",
-   "reason": "duplicate_accepts of the first chaos48 run (Actions run 47559915624), committed on the claude/simulated-competition branch as bench/results/soaks-chaos48-47559915624.json, not yet on main",
-   "kind": "unsourced"
-  },
-  {
-   "context": "found 1 duplicate accept in segment 8 over 48 hours of summed load",
    "number": "8",
    "reason": "the segment of that run with the duplicate accept (same file, segment_8_summary), not yet on main",
-   "kind": "unsourced"
-  },
-  {
-   "context": "found 1 duplicate accept in segment 8 over 48 hours of summed load",
-   "number": "48",
-   "reason": "the suite's summed hours (10 x 4.8), not a measurement",
    "kind": "unsourced"
   },
   {
@@ -19924,18 +19923,6 @@
    "kind": "target"
   },
   {
-   "context": "deleted the leader 5.6 to 5.9 s",
-   "number": "5.6",
-   "reason": "derived from bench/results/zoneloss-kind-48079425233.json, not one field: each cycle's t_delete minus the previous cycle's t_uncordon plus ready_after_uncordon_s gives 5.75, 5.84, 5.64 and 5.87 s",
-   "kind": "unsourced"
-  },
-  {
-   "context": "deleted the leader 5.6 to 5.9 s",
-   "number": "5.9",
-   "reason": "derived from bench/results/zoneloss-kind-48079425233.json, not one field: each cycle's t_delete minus the previous cycle's t_uncordon plus ready_after_uncordon_s gives 5.75, 5.84, 5.64 and 5.87 s",
-   "kind": "unsourced"
-  },
-  {
    "context": "still undelivered 1 s after the last order",
    "number": "1",
    "reason": "md_fanout's fixed drain: it waits 1 s after its last order, then cancels every stream (src/server/md_fanout_main.cpp)",
@@ -19970,12 +19957,6 @@
    "number": "50",
    "reason": "the probe's slow-fsync bound in ms (fsync_probe.over_50ms), a threshold",
    "kind": "target"
-  },
-  {
-   "context": "14,441 windows with none down would bound availability above 99.979% at 95%",
-   "number": "99.979",
-   "reason": "derived: the rule of three puts the 95% bound on the down rate at 3 in 14,441 (async.windows of soaks-chaos-ab-48079182533.json), and 100 x (1 - 3/14441) = 99.9792",
-   "kind": "unsourced"
   },
   {
    "context": "14,441 windows with none down would bound availability above 99.979% at 95%",
@@ -20026,58 +20007,16 @@
    "kind": "config"
   },
   {
-   "context": "in 4 of 20 cycles",
-   "number": "4",
-   "reason": "counted from bench/results/zoneloss-kind-48111764395-r0-settle5.json and -r1-settle5.json: cycles[].longest_silence_ms above 1000 in cycles 2, 3, 5 and 9 of r0 and none of r1",
-   "kind": "unsourced"
-  },
-  {
-   "context": "in 4 of 20 cycles",
-   "number": "20",
-   "reason": "counted from bench/results/zoneloss-kind-48111764395-r0-settle5.json and -r1-settle5.json: cycles[].longest_silence_ms above 1000 in cycles 2, 3, 5 and 9 of r0 and none of r1",
-   "kind": "unsourced"
-  },
-  {
    "context": "a peer whose name lookup plus connect takes longer than 1 s is never reached",
    "number": "1",
    "reason": "kPeerChannelRenewMs in src/server/channel_args.h (1,000 ms), the renewal interval",
    "kind": "config"
   },
   {
-   "context": "its first poll lands 0.19 to 0.45 s after Ready",
-   "number": "0.19",
-   "reason": "derived: the smallest cycles[].catch_up.first_answer_after_ready_s over the three post-fix files (zoneloss-kind-48111764395-r0-settle5, -r1-settle5, 48115300927-r0-settle40) is 0.192",
-   "kind": "unsourced"
-  },
-  {
-   "context": "its first poll lands 0.19 to 0.45 s after Ready",
-   "number": "0.45",
-   "reason": "derived: the largest cycles[].catch_up.first_answer_after_ready_s over the three post-fix files (zoneloss-kind-48111764395-r0-settle5, -r1-settle5, 48115300927-r0-settle40) is 0.451",
-   "kind": "unsourced"
-  },
-  {
    "context": "it polls every 0.25 s",
    "number": "0.25",
    "reason": "the catchup probe's --interval default in sdk/python/exchange_sdk/zoneloss.py",
    "kind": "config"
-  },
-  {
-   "context": "all 30 cycles after the fix had caught up by the second poll",
-   "number": "30",
-   "reason": "counted: 10 cycles in each of the three post-fix files (zoneloss-kind-48111764395-r0-settle5, -r1-settle5, 48115300927-r0-settle40); cycles[].catch_up.polls is 1 in 12 and 2 in 18",
-   "kind": "unsourced"
-  },
-  {
-   "context": "(6 of its 10 cycles on the second poll)",
-   "number": "6",
-   "reason": "counted: cycles[].catch_up.polls == 2 in zoneloss-kind-48090891297-r0.json",
-   "kind": "unsourced"
-  },
-  {
-   "context": "(6 of its 10 cycles on the second poll)",
-   "number": "10",
-   "reason": "the cycles in zoneloss-kind-48090891297-r0.json",
-   "kind": "unsourced"
   },
   {
    "context": "All 4 came when the new leader had itself been replaced one cycle earlier",
@@ -20146,63 +20085,9 @@
    "kind": "unsourced"
   },
   {
-   "context": "out of the 1.24 cores the harness measured per process",
-   "number": "1.24",
-   "reason": "sum of venue_cores, host_groups_cores and singles_by_kind cores in days.0.cpu of bench/results/week-day-48157683130.json (0.412 + 0.467 + 0.361)",
-   "kind": "unsourced"
-  },
-  {
-   "context": "a compete day has 17 to 24 market-data streams per shard",
-   "number": "17",
-   "reason": "from compete_week.py, bots.py and bot_host.cpp: per shard, 12 gRPC-feed hosts + the websocket gateway's reader + 4 flood bots (BotRunner opens one stream per shard without md_ws)",
-   "kind": "unsourced"
-  },
-  {
-   "context": "a compete day has 17 to 24 market-data streams per shard",
-   "number": "24",
-   "reason": "17 plus the 7 vanish bots on the gRPC feed, each alive only 40 to 160 s of the day; badfix runs in the FIX hosts on the websocket feed",
-   "kind": "unsourced"
-  },
-  {
-   "context": "an estimated 8,500 to 24,000 updates/s",
-   "number": "8,500",
-   "reason": "502 messages/s x 1 update x 17 streams (8,534), rounded; bench/predictions/2026-12-08-compete-fanout-load.md",
-   "kind": "unsourced"
-  },
-  {
-   "context": "an estimated 8,500 to 24,000 updates/s",
-   "number": "24,000",
-   "reason": "502 messages/s x 2 updates x 24 streams (24,096), rounded; bench/predictions/2026-12-08-compete-fanout-load.md",
-   "kind": "unsourced"
-  },
-  {
-   "context": "did not stop entirely: 13 over the run, at most 5 in a segment",
-   "number": "13",
-   "reason": "sum of by_segment[].quiet.elections in bench/results/soaks-chaos48-48359006636.json (segments 2, 3, 5, 6, 7: 2+3+2+1+5)",
-   "kind": "unsourced"
-  },
-  {
-   "context": "did not stop entirely: 13 over the run, at most 5 in a segment",
-   "number": "5",
-   "reason": "the largest by_segment[].quiet.elections in bench/results/soaks-chaos48-48359006636.json (segment 7)",
-   "kind": "unsourced"
-  },
-  {
-   "context": "with that flag had 0 down windows in 172,823 and 13 elections",
-   "number": "13",
-   "reason": "sum of by_segment[].quiet.elections in bench/results/soaks-chaos48-48359006636.json (segments 2, 3, 5, 6, 7: 2+3+2+1+5)",
-   "kind": "unsourced"
-  },
-  {
    "context": "one run, and it is 46 commits after",
    "number": "46",
    "reason": "git log --oneline 0e0aaa3..31e6ecb | wc -l",
-   "kind": "unsourced"
-  },
-  {
-   "context": "bound availability above 99.998% at 95% only",
-   "number": "99.998",
-   "reason": "1 - 3/172,823 = 0.9999826 (rule of three: 95% upper bound on the down-window rate after 0 of 172,823), truncated; derived, valid only for independent windows, which the README says they are not",
    "kind": "unsourced"
   },
   {
@@ -20270,18 +20155,6 @@
    "number": "1,000",
    "reason": "the base configuration of scripts/md_trace_profile.sh; configuration",
    "kind": "config"
-  },
-  {
-   "context": "still 1.6 to 1.7 ms of the runner per update",
-   "number": "1.6",
-   "reason": "6.51 us x 1,000 deliveries / 4 cores; derived from the marginal cost above",
-   "kind": "unsourced"
-  },
-  {
-   "context": "still 1.6 to 1.7 ms of the runner per update",
-   "number": "1.7",
-   "reason": "6.96 us x 1,000 deliveries / 4 cores; derived from the marginal cost above",
-   "kind": "unsourced"
   },
   {
    "context": "about the 2 ms target",
@@ -21251,8 +21124,6 @@
   "kind": "config"},
   {"context": "sy, 1.00 to 1.75 GiB at 50% CPU. T", "number": "50", "reason": "the two sizings' definitions in scripts/cost_model.py SIZINGS: CPU requested = 1x or 2x the CPU used (Pods 100% or 50% busy)",
   "kind": "config"},
-  {"context": ".75 GiB at 50% CPU. The 24-hour so", "number": "24", "reason": "rounded from the 24-hour soak's largest shard, 917 to 929 MB per 4.8 h segment (Limits; bench/results/soaks-soak24*.json); 0.84 GiB = 0.9 GB / 2^30",
-  "kind": "unsourced"},
   {"context": "'s memory grow to about 0.9 GB (0.8", "number": "0.9", "reason": "rounded from the 24-hour soak's largest shard, 917 to 929 MB per 4.8 h segment (Limits; bench/results/soaks-soak24*.json); 0.84 GiB = 0.9 GB / 2^30",
   "kind": "unsourced"},
   {"context": "y grow to about 0.9 GB (0.84 GiB; se", "number": "0.84", "reason": "rounded from the 24-hour soak's largest shard, 917 to 929 MB per 4.8 h segment (Limits; bench/results/soaks-soak24*.json); 0.84 GiB = 0.9 GB / 2^30",
@@ -22969,12 +22840,6 @@
   "context": "a run past about 13M messages would double again",
   "number": "13",
   "reason": "arithmetic: the third doubling's position 6.536M (the plan's addendum) times 2",
-  "kind": "unsourced"
- },
- {
-  "context": "the larger reserve costs about 320 MiB per shard, 3.2 GiB across ten",
-  "number": "320",
-  "reason": "arithmetic: 8 books x (524,288 x 48-byte orders + 1,048,576 x 16-byte id slots) = 320 MiB",
   "kind": "unsourced"
  },
  {
@@ -25438,7 +25303,7 @@
   "kind": "target"
  },
  {
-  "context": "the whole Nasdaq BX day of 2019-12-30, 29,156,757 messages, through the ITCH 5.0 handler at 23.2 ns per message, 43.1 million messages/s on one thread (Apple M4; 4 of the 12 processes are flagged contended)",
+  "context": "the whole Nasdaq BX day of 2019-12-30, 29,156,757 messages, through the ITCH 5.0 handler at 23.2 ns per message, 43.1 million messages/s on one thread in process (Apple M4; 4 of the 12 processes are flagged contended)",
   "number": "2019",
   "reason": "date of the BX day",
   "kind": "date"
@@ -34199,7 +34064,7 @@
   "favourable": "low"
  },
  {
-  "context": "the whole Nasdaq BX day of 2019-12-30, 29,156,757 messages, through the ITCH 5.0 handler at 23.2 ns per message, 43.1 million messages/s on one thread (Apple M4; 4 of the 12 processes are flagged contended)",
+  "context": "the whole Nasdaq BX day of 2019-12-30, 29,156,757 messages, through the ITCH 5.0 handler at 23.2 ns per message, 43.1 million messages/s on one thread in process (Apple M4; 4 of the 12 processes are flagged contended)",
   "number": "4",
   "compute": {
    "op": "count",
@@ -34252,6 +34117,683 @@
   },
   "scale": 1e-06,
   "favourable": "low"
+ },
+ {
+  "context": "in 4 of 20 cycles",
+  "number": "4",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/zoneloss-kind-48111764395-r0-settle5.json",
+     "path": "cycles"
+    },
+    {
+     "file": "bench/results/zoneloss-kind-48111764395-r1-settle5.json",
+     "path": "cycles"
+    }
+   ],
+   "where": [
+    [
+     "longest_silence_ms",
+     ">",
+     1000
+    ]
+   ]
+  }
+ },
+ {
+  "context": "in 4 of 20 cycles",
+  "number": "20",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/zoneloss-kind-48111764395-r0-settle5.json",
+     "path": "cycles"
+    },
+    {
+     "file": "bench/results/zoneloss-kind-48111764395-r1-settle5.json",
+     "path": "cycles"
+    }
+   ]
+  }
+ },
+ {
+  "context": "its first poll lands 0.19 to 0.45 s after Ready",
+  "number": "0.19",
+  "compute": {
+   "op": "min",
+   "args": [
+    {
+     "file": "bench/results/zoneloss-kind-48111764395-r0-settle5.json",
+     "path": "cycles"
+    },
+    {
+     "file": "bench/results/zoneloss-kind-48111764395-r1-settle5.json",
+     "path": "cycles"
+    },
+    {
+     "file": "bench/results/zoneloss-kind-48115300927-r0-settle40.json",
+     "path": "cycles"
+    }
+   ],
+   "field": "catch_up.first_answer_after_ready_s"
+  },
+  "favourable": "none",
+  "reason": "the time a replacement's first answer came after Ready: a description of the catch-up, not a figure of merit"
+ },
+ {
+  "context": "its first poll lands 0.19 to 0.45 s after Ready",
+  "number": "0.45",
+  "compute": {
+   "op": "max",
+   "args": [
+    {
+     "file": "bench/results/zoneloss-kind-48111764395-r0-settle5.json",
+     "path": "cycles"
+    },
+    {
+     "file": "bench/results/zoneloss-kind-48111764395-r1-settle5.json",
+     "path": "cycles"
+    },
+    {
+     "file": "bench/results/zoneloss-kind-48115300927-r0-settle40.json",
+     "path": "cycles"
+    }
+   ],
+   "field": "catch_up.first_answer_after_ready_s"
+  },
+  "favourable": "none",
+  "reason": "the time a replacement's first answer came after Ready: a description of the catch-up, not a figure of merit"
+ },
+ {
+  "context": "all 30 cycles after the fix had caught up by the second poll",
+  "number": "30",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/zoneloss-kind-48111764395-r0-settle5.json",
+     "path": "cycles"
+    },
+    {
+     "file": "bench/results/zoneloss-kind-48111764395-r1-settle5.json",
+     "path": "cycles"
+    },
+    {
+     "file": "bench/results/zoneloss-kind-48115300927-r0-settle40.json",
+     "path": "cycles"
+    }
+   ],
+   "where": [
+    [
+     "catch_up.polls",
+     "<=",
+     2
+    ]
+   ]
+  }
+ },
+ {
+  "context": "(6 of its 10 cycles on the second poll)",
+  "number": "6",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/zoneloss-kind-48090891297-r0.json",
+     "path": "cycles"
+    }
+   ],
+   "where": [
+    [
+     "catch_up.polls",
+     "==",
+     2
+    ]
+   ]
+  }
+ },
+ {
+  "context": "(6 of its 10 cycles on the second poll)",
+  "number": "10",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/zoneloss-kind-48090891297-r0.json",
+     "path": "cycles"
+    }
+   ]
+  }
+ },
+ {
+  "context": "deleted the leader 5.6 to 5.9 s",
+  "number": "5.6",
+  "compute": {
+   "op": "min",
+   "args": [
+    {
+     "op": "sub",
+     "args": [
+      {
+       "file": "bench/results/zoneloss-kind-48079425233.json",
+       "path": "cycles.1.t_delete"
+      },
+      {
+       "op": "add",
+       "args": [
+        {
+         "file": "bench/results/zoneloss-kind-48079425233.json",
+         "path": "cycles.0.t_uncordon"
+        },
+        {
+         "file": "bench/results/zoneloss-kind-48079425233.json",
+         "path": "cycles.0.ready_after_uncordon_s"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "op": "sub",
+     "args": [
+      {
+       "file": "bench/results/zoneloss-kind-48079425233.json",
+       "path": "cycles.2.t_delete"
+      },
+      {
+       "op": "add",
+       "args": [
+        {
+         "file": "bench/results/zoneloss-kind-48079425233.json",
+         "path": "cycles.1.t_uncordon"
+        },
+        {
+         "file": "bench/results/zoneloss-kind-48079425233.json",
+         "path": "cycles.1.ready_after_uncordon_s"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "op": "sub",
+     "args": [
+      {
+       "file": "bench/results/zoneloss-kind-48079425233.json",
+       "path": "cycles.3.t_delete"
+      },
+      {
+       "op": "add",
+       "args": [
+        {
+         "file": "bench/results/zoneloss-kind-48079425233.json",
+         "path": "cycles.2.t_uncordon"
+        },
+        {
+         "file": "bench/results/zoneloss-kind-48079425233.json",
+         "path": "cycles.2.ready_after_uncordon_s"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "op": "sub",
+     "args": [
+      {
+       "file": "bench/results/zoneloss-kind-48079425233.json",
+       "path": "cycles.4.t_delete"
+      },
+      {
+       "op": "add",
+       "args": [
+        {
+         "file": "bench/results/zoneloss-kind-48079425233.json",
+         "path": "cycles.3.t_uncordon"
+        },
+        {
+         "file": "bench/results/zoneloss-kind-48079425233.json",
+         "path": "cycles.3.ready_after_uncordon_s"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "favourable": "none",
+  "reason": "the time from a replacement's Ready to the next leader deletion, set by the test's schedule, not a figure of merit"
+ },
+ {
+  "context": "deleted the leader 5.6 to 5.9 s",
+  "number": "5.9",
+  "compute": {
+   "op": "max",
+   "args": [
+    {
+     "op": "sub",
+     "args": [
+      {
+       "file": "bench/results/zoneloss-kind-48079425233.json",
+       "path": "cycles.1.t_delete"
+      },
+      {
+       "op": "add",
+       "args": [
+        {
+         "file": "bench/results/zoneloss-kind-48079425233.json",
+         "path": "cycles.0.t_uncordon"
+        },
+        {
+         "file": "bench/results/zoneloss-kind-48079425233.json",
+         "path": "cycles.0.ready_after_uncordon_s"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "op": "sub",
+     "args": [
+      {
+       "file": "bench/results/zoneloss-kind-48079425233.json",
+       "path": "cycles.2.t_delete"
+      },
+      {
+       "op": "add",
+       "args": [
+        {
+         "file": "bench/results/zoneloss-kind-48079425233.json",
+         "path": "cycles.1.t_uncordon"
+        },
+        {
+         "file": "bench/results/zoneloss-kind-48079425233.json",
+         "path": "cycles.1.ready_after_uncordon_s"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "op": "sub",
+     "args": [
+      {
+       "file": "bench/results/zoneloss-kind-48079425233.json",
+       "path": "cycles.3.t_delete"
+      },
+      {
+       "op": "add",
+       "args": [
+        {
+         "file": "bench/results/zoneloss-kind-48079425233.json",
+         "path": "cycles.2.t_uncordon"
+        },
+        {
+         "file": "bench/results/zoneloss-kind-48079425233.json",
+         "path": "cycles.2.ready_after_uncordon_s"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "op": "sub",
+     "args": [
+      {
+       "file": "bench/results/zoneloss-kind-48079425233.json",
+       "path": "cycles.4.t_delete"
+      },
+      {
+       "op": "add",
+       "args": [
+        {
+         "file": "bench/results/zoneloss-kind-48079425233.json",
+         "path": "cycles.3.t_uncordon"
+        },
+        {
+         "file": "bench/results/zoneloss-kind-48079425233.json",
+         "path": "cycles.3.ready_after_uncordon_s"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "favourable": "none",
+  "reason": "the time from a replacement's Ready to the next leader deletion, set by the test's schedule, not a figure of merit"
+ },
+ {
+  "context": "did not stop entirely: 13 over the run, at most 5 in a segment",
+  "number": "13",
+  "compute": {
+   "op": "sum",
+   "args": [
+    {
+     "file": "bench/results/soaks-chaos48-48359006636.json",
+     "path": "by_segment"
+    }
+   ],
+   "field": "quiet.elections"
+  }
+ },
+ {
+  "context": "did not stop entirely: 13 over the run, at most 5 in a segment",
+  "number": "5",
+  "compute": {
+   "op": "max",
+   "args": [
+    {
+     "file": "bench/results/soaks-chaos48-48359006636.json",
+     "path": "by_segment"
+    }
+   ],
+   "field": "quiet.elections"
+  }
+ },
+ {
+  "context": "with that flag had 0 down windows in 172,823 and 13 elections",
+  "number": "13",
+  "compute": {
+   "op": "sum",
+   "args": [
+    {
+     "file": "bench/results/soaks-chaos48-48359006636.json",
+     "path": "by_segment"
+    }
+   ],
+   "field": "quiet.elections"
+  }
+ },
+ {
+  "context": "bound availability above 99.998% at 95% only",
+  "number": "99.998",
+  "compute": {
+   "op": "mul",
+   "args": [
+    {
+     "const": 100
+    },
+    {
+     "op": "sub",
+     "args": [
+      {
+       "const": 1
+      },
+      {
+       "op": "div",
+       "args": [
+        {
+         "const": 3
+        },
+        {
+         "file": "bench/results/soaks-chaos48-48359006636.json",
+         "path": "availability.windows"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "favourable": "high",
+  "reason": "rule of three: the 95% upper bound on the down-window rate after 0 down windows is 3 over the windows; valid only for independent windows, which the README says they are not"
+ },
+ {
+  "context": "14,441 windows with none down would bound availability above 99.979% at 95%",
+  "number": "99.979",
+  "compute": {
+   "op": "mul",
+   "args": [
+    {
+     "const": 100
+    },
+    {
+     "op": "sub",
+     "args": [
+      {
+       "const": 1
+      },
+      {
+       "op": "div",
+       "args": [
+        {
+         "const": 3
+        },
+        {
+         "file": "bench/results/soaks-chaos-ab-48079182533.json",
+         "path": "async.windows"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "favourable": "high",
+  "reason": "rule of three: the 95% upper bound on the down-window rate after 0 down windows is 3 over the windows"
+ },
+ {
+  "context": ".75 GiB at 50% CPU. The 24-hour so",
+  "number": "24",
+  "compute": {
+   "op": "mul",
+   "args": [
+    {
+     "file": "bench/results/soaks-soak24-47667912661.json",
+     "path": "segments"
+    },
+    {
+     "file": "bench/results/soaks-soak24-47667912661.json",
+     "path": "configured_hours_per_segment"
+    }
+   ]
+  }
+ },
+ {
+  "context": "out of the 1.24 cores the harness measured per process",
+  "number": "1.24",
+  "compute": {
+   "op": "sum",
+   "args": [
+    {
+     "file": "bench/results/week-day-48157683130.json",
+     "path": "days.0.cpu.venue_cores"
+    },
+    {
+     "op": "sum",
+     "args": [
+      {
+       "file": "bench/results/week-day-48157683130.json",
+       "path": "days.0.cpu.host_groups_cores.*"
+      }
+     ]
+    },
+    {
+     "op": "sum",
+     "args": [
+      {
+       "file": "bench/results/week-day-48157683130.json",
+       "path": "days.0.cpu.singles_by_kind.*.cores"
+      }
+     ]
+    }
+   ]
+  },
+  "favourable": "high"
+ },
+ {
+  "context": "still 1.6 to 1.7 ms of the runner per update",
+  "number": "1.6",
+  "compute": {
+   "op": "div",
+   "args": [
+    {
+     "op": "mul",
+     "args": [
+      {
+       "op": "min",
+       "args": [
+        {
+         "file": "bench/results/mdtrace-gha-48491078010-20261210.json",
+         "path": "runs"
+        }
+       ],
+       "where": [
+        [
+         "config",
+         "!=",
+         "pinned"
+        ],
+        [
+         "config",
+         "!=",
+         "senders4"
+        ]
+       ],
+       "pair": {
+        "by": [
+         "repeat"
+        ],
+        "side": "config",
+        "sides": [
+         "base",
+         "subs100"
+        ]
+       },
+       "each": {
+        "op": "div",
+        "args": [
+         {
+          "op": "sub",
+          "args": [
+           {
+            "field": "fanout.client_cpu_s",
+            "side": "base"
+           },
+           {
+            "field": "fanout.client_cpu_s",
+            "side": "subs100"
+           }
+          ]
+         },
+         {
+          "op": "sub",
+          "args": [
+           {
+            "field": "fanout.deliveries",
+            "side": "base"
+           },
+           {
+            "field": "fanout.deliveries",
+            "side": "subs100"
+           }
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "const": 1000
+      }
+     ]
+    },
+    {
+     "file": "bench/results/mdtrace-gha-48491078010-20261210.json",
+     "path": "nproc"
+    }
+   ]
+  },
+  "scale": 1000.0,
+  "favourable": "high"
+ },
+ {
+  "context": "still 1.6 to 1.7 ms of the runner per update",
+  "number": "1.7",
+  "compute": {
+   "op": "div",
+   "args": [
+    {
+     "op": "mul",
+     "args": [
+      {
+       "op": "max",
+       "args": [
+        {
+         "file": "bench/results/mdtrace-gha-48491078010-20261210.json",
+         "path": "runs"
+        }
+       ],
+       "where": [
+        [
+         "config",
+         "!=",
+         "pinned"
+        ],
+        [
+         "config",
+         "!=",
+         "senders4"
+        ]
+       ],
+       "pair": {
+        "by": [
+         "repeat"
+        ],
+        "side": "config",
+        "sides": [
+         "base",
+         "subs100"
+        ]
+       },
+       "each": {
+        "op": "div",
+        "args": [
+         {
+          "op": "sub",
+          "args": [
+           {
+            "field": "fanout.client_cpu_s",
+            "side": "base"
+           },
+           {
+            "field": "fanout.client_cpu_s",
+            "side": "subs100"
+           }
+          ]
+         },
+         {
+          "op": "sub",
+          "args": [
+           {
+            "field": "fanout.deliveries",
+            "side": "base"
+           },
+           {
+            "field": "fanout.deliveries",
+            "side": "subs100"
+           }
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "const": 1000
+      }
+     ]
+    },
+    {
+     "file": "bench/results/mdtrace-gha-48491078010-20261210.json",
+     "path": "nproc"
+    }
+   ]
+  },
+  "scale": 1000.0,
+  "favourable": "high"
  }
  ],
  "quoted": [
@@ -34373,6 +34915,48 @@
   "file": "DECISIONS.md",
   "quote": "the half-spread plus a 0.3-tick Nasdaq rebate, 0.8 ticks",
   "reason": "D32: Moallemi and Yuan's text sets the liquidity premium to the half-spread plus this rebate, and their Table 3 order values fit a 0.8-tick premium (the paper as posted on the first author's site, read 2026-12-30, by the D32 session); D28 did not take it"
+ },
+ {
+  "context": "a compete day has 17 to 24 market-data streams per shard",
+  "number": "17",
+  "file": "bench/predictions/2026-12-08-compete-fanout-load.md",
+  "quote": "13 + 4 + up to 7 = 17 to 24 streams per shard",
+  "reason": "counted from compete_week.py, bots.py and bot_host.cpp in the prediction's outcome: 13 streams on the gRPC and websocket feeds, 4 flood bots, and up to 7 vanish bots alive 40 to 160 s"
+ },
+ {
+  "context": "a compete day has 17 to 24 market-data streams per shard",
+  "number": "24",
+  "file": "bench/predictions/2026-12-08-compete-fanout-load.md",
+  "quote": "13 + 4 + up to 7 = 17 to 24 streams per shard",
+  "reason": "counted from compete_week.py, bots.py and bot_host.cpp in the prediction's outcome: 13 streams on the gRPC and websocket feeds, 4 flood bots, and up to 7 vanish bots alive 40 to 160 s"
+ },
+ {
+  "context": "an estimated 8,500 to 24,000 updates/s",
+  "number": "8,500",
+  "file": "bench/predictions/2026-12-08-compete-fanout-load.md",
+  "quote": "A compete day delivers about 8,500 to 24,000 updates/s across its shards",
+  "reason": "the prediction outcome's estimate, 502 messages/s x 1 to 2 updates x 17 to 24 streams, rounded; an estimate, not a measurement"
+ },
+ {
+  "context": "an estimated 8,500 to 24,000 updates/s",
+  "number": "24,000",
+  "file": "bench/predictions/2026-12-08-compete-fanout-load.md",
+  "quote": "A compete day delivers about 8,500 to 24,000 updates/s across its shards",
+  "reason": "the prediction outcome's estimate, 502 messages/s x 1 to 2 updates x 17 to 24 streams, rounded; an estimate, not a measurement"
+ },
+ {
+  "context": "(prices 1.5x at mid-day)",
+  "number": "1.5",
+  "file": "src/auction/pacing_sim_main.cpp",
+  "quote": "0.5x at the day's edges, 1.5x in the middle",
+  "reason": "the simulator's intraday value curve, a setting of the simulation"
+ },
+ {
+  "context": "the larger reserve costs about 320 MiB per shard, 3.2 GiB across ten",
+  "number": "320",
+  "file": "DECISIONS.md",
+  "quote": "That is 320 MiB reserved per 8-symbol shard",
+  "reason": "arithmetic over the reserve's constants: 8 books x (524,288 x 48-byte orders + 1,048,576 x 16-byte id slots)"
  }
  ],
  "instruments": [
