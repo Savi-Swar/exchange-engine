@@ -1122,6 +1122,61 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
         "Costs, on an Intel Xeon 6975P-C:",
         [("MODEL", "part of the CPU model name (Intel Xeon 6975P-C)")],
     ),
+    (
+        "6975",
+        "the BX day on an Intel Xeon 6975P-C",
+        [("MODEL", "part of the CPU model name (Intel Xeon 6975P-C)")],
+    ),
+    (
+        "24",
+        "an AMD EPYC 9V74 (the original's model), and the 24 most active stocks of the",
+        [
+            (
+                "CONFIG",
+                "the Nasdaq stage's stocks: the 24 tickers with the most add orders, the prediction's frozen rule",
+            )
+        ],
+    ),
+    (
+        "2019",
+        "the 24 most active stocks of the Nasdaq day of 2019-12-30 on an AMD EPYC 9V45",
+        [("DATE", "date of the BX and Nasdaq ITCH files (2019-12-30)")],
+    ),
+    (
+        "6975",
+        "of 2019-12-30 on an AMD EPYC 9V45 and the Xeon 6975P-C; one thread, in process;",
+        [("MODEL", "part of the CPU model name")],
+    ),
+    (
+        "2026",
+        "four GitHub-hosted VMs (4 vCPUs), dated 2026-12-31 | **The Nasdaq match",
+        [("DATE", "date of the rematch's scored runs (its prediction and result names)")],
+    ),
+    (
+        "6975",
+        'on match (ours/Liquibook 0.91)" (yes on the Xeon 6975P-C, 1.05). On the BX day',
+        [("MODEL", "part of the CPU model name")],
+    ),
+    (
+        "2019",
+        'thread: "Against Liquibook on a real day (BX, 2019-12-30), on AMD EPYC 9V74',
+        [("DATE", "date of the BX and Nasdaq ITCH files (2019-12-30)")],
+    ),
+    (
+        "80",
+        "on a real day (BX, 2019-12-30), on AMD EPYC 9V74 80-Core Processor and Intel(R)",
+        [("MODEL", "part of the CPU model name")],
+    ),
+    (
+        "6975",
+        "EPYC 9V74 80-Core Processor and Intel(R) Xeon(R) 6975P-C: faster than Liquibook on",
+        [("MODEL", "part of the CPU model name")],
+    ),
+    (
+        "6975",
+        "and 1.47, cancel 2.65 and 2.63 (EPYC 9V45, Xeon 6975P-C). The change's costs",
+        [("MODEL", "part of the CPU model name")],
+    ),
 ]
 
 
@@ -1331,6 +1386,11 @@ CLAIM_MISSED_NAMES = {
     "websocket fan-out": ("over the **websocket gateway", 1),
     "ten shards": ("**Ten shards, one per machine**", 1),
     "the book against Liquibook": ("**The matching core against Liquibook**", 1),
+    # a pre-registered target reading (Control's, with a stated P), not a band claim
+    "the Liquibook rematch's Nasdaq match reading": (
+        "**The matching core against Liquibook, the rematch",
+        1,
+    ),
 }
 
 
@@ -1353,11 +1413,12 @@ def _intro() -> str:
 
 
 def test_the_intro_counts_match_the_table_rows():
-    """The intro's 'N rows say not met, ... five report a pre-registered claim missed, ...'
-    must count the table's own verdicts (Verifier 4's surviving mutant set 'five' to 'four')."""
+    """The intro's 'N rows say not met, ... seven report a pre-registered claim or reading
+    missed, ...' must count the table's own verdicts (Verifier 4's surviving mutant set 'five'
+    to 'four')."""
     m = re.search(
         r"(\w+) rows say \*\*not met\*\*, (\w+) says \*\*not reachable\*\*, (\w+) report a "
-        r"pre-registered claim missed \((.*?)\), and (\w+) says \*\*not decided\*\*",
+        r"pre-registered claim or reading missed \((.*?)\), and (\w+) says \*\*not decided\*\*",
         " ".join(_intro().split()),
     )
     assert m, "the intro's verdict sentence changed shape: update this test with it"

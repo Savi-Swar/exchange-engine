@@ -1,0 +1,332 @@
+{
+ "bx": [
+  {
+   "build": {
+    "compiler": "GNU 15.2.0",
+    "cxx_flags": "",
+    "cxx_flags_config": "-O3 -DNDEBUG",
+    "liquibook": true,
+    "liquibook_commit": "c2bc8e6541e49c598a66f4b24fb740e8193816b8",
+    "one_binary_both_arms": true,
+    "stamp": "rdtsc",
+    "type": "Release"
+   },
+   "commit": "a089c8a676568ccde4d301c2b172adc3721c9d10",
+   "machine": {
+    "clocksource": "tsc",
+    "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+    "kernel": "Linux 7.0.0-1021-aws x86_64",
+    "nproc": 4,
+    "os": "Ubuntu 26.04.1 LTS"
+   },
+   "offload_run": "52993862475",
+   "rc": 0,
+   "result_line": "RESULT book_h2h_job stage=scored ok=1 bad=0 parity=1 pinned=1 streams=4 order=8",
+   "seconds": 1241,
+   "streams": {
+    "bx": {
+     "class_counts": {
+      "add": 2364306,
+      "cancel": 2260413,
+      "match": 111139,
+      "reject": 417,
+      "replace": 103020
+     },
+     "latency_passes": 24,
+     "nivcsw_hit_passes": {
+      "liquibook": 0,
+      "ours": 0
+     },
+     "ops_per_pass": [
+      4839295
+     ],
+     "processes": 8,
+     "tsc_residual_max": 1.87557e-07,
+     "wall_passes": 40,
+     "window_ns_min": 225769580
+    },
+    "flow": {
+     "class_counts": {
+      "add": 665623,
+      "cancel": 232327,
+      "match": 76975,
+      "reject": 9,
+      "replace": 37376
+     },
+     "latency_passes": 24,
+     "nivcsw_hit_passes": {
+      "liquibook": 0,
+      "ours": 0
+     },
+     "ops_per_pass": [
+      1012310
+     ],
+     "processes": 8,
+     "tsc_residual_max": 2.61076e-07,
+     "wall_passes": 40,
+     "window_ns_min": 96352153
+    },
+    "phases": {
+     "class_counts": {
+      "add": 200000,
+      "cancel": 200000,
+      "match": 50000,
+      "reject": 0,
+      "replace": 0
+     },
+     "latency_passes": 24,
+     "nivcsw_hit_passes": {
+      "liquibook": 0,
+      "ours": 0
+     },
+     "ops_per_pass": [
+      450000
+     ],
+     "processes": 8,
+     "tsc_residual_max": 2.01816e-07,
+     "wall_passes": 40,
+     "window_ns_min": 50861955
+    },
+    "ptlike": {
+     "class_counts": {
+      "add": 725251,
+      "cancel": 0,
+      "match": 274749,
+      "reject": 0,
+      "replace": 0
+     },
+     "latency_passes": 24,
+     "nivcsw_hit_passes": {
+      "liquibook": 0,
+      "ours": 0
+     },
+     "ops_per_pass": [
+      1000000
+     ],
+     "processes": 8,
+     "tsc_residual_max": 1.36519e-07,
+     "wall_passes": 40,
+     "window_ns_min": 78505943
+    }
+   },
+   "window_ns_min": 50861955,
+   "window_ns_passes": 160,
+   "window_ns_zero_or_missing": 0
+  },
+  {
+   "build": {
+    "compiler": "GNU 15.2.0",
+    "cxx_flags": "",
+    "cxx_flags_config": "-O3 -DNDEBUG",
+    "liquibook": true,
+    "liquibook_commit": "c2bc8e6541e49c598a66f4b24fb740e8193816b8",
+    "one_binary_both_arms": true,
+    "stamp": "rdtsc",
+    "type": "Release"
+   },
+   "commit": "a089c8a676568ccde4d301c2b172adc3721c9d10",
+   "machine": {
+    "clocksource": "tsc",
+    "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+    "kernel": "Linux 7.0.0-1024-azure x86_64",
+    "nproc": 4,
+    "os": "Ubuntu 26.04.1 LTS"
+   },
+   "offload_run": "52997260247",
+   "rc": 0,
+   "result_line": "RESULT book_h2h_job stage=scored ok=1 bad=0 parity=1 pinned=1 streams=4 order=8",
+   "seconds": 822,
+   "streams": {
+    "bx": {
+     "class_counts": {
+      "add": 2364306,
+      "cancel": 2260413,
+      "match": 111139,
+      "reject": 417,
+      "replace": 103020
+     },
+     "latency_passes": 24,
+     "nivcsw_hit_passes": {
+      "liquibook": 0,
+      "ours": 0
+     },
+     "ops_per_pass": [
+      4839295
+     ],
+     "processes": 8,
+     "tsc_residual_max": 2.66407e-07,
+     "wall_passes": 40,
+     "window_ns_min": 247387678
+    },
+    "flow": {
+     "class_counts": {
+      "add": 665623,
+      "cancel": 232327,
+      "match": 76975,
+      "reject": 9,
+      "replace": 37376
+     },
+     "latency_passes": 24,
+     "nivcsw_hit_passes": {
+      "liquibook": 0,
+      "ours": 0
+     },
+     "ops_per_pass": [
+      1012310
+     ],
+     "processes": 8,
+     "tsc_residual_max": 1.4606e-07,
+     "wall_passes": 40,
+     "window_ns_min": 104223746
+    },
+    "phases": {
+     "class_counts": {
+      "add": 200000,
+      "cancel": 200000,
+      "match": 50000,
+      "reject": 0,
+      "replace": 0
+     },
+     "latency_passes": 24,
+     "nivcsw_hit_passes": {
+      "liquibook": 0,
+      "ours": 0
+     },
+     "ops_per_pass": [
+      450000
+     ],
+     "processes": 8,
+     "tsc_residual_max": 4.51588e-07,
+     "wall_passes": 40,
+     "window_ns_min": 61589969
+    },
+    "ptlike": {
+     "class_counts": {
+      "add": 725251,
+      "cancel": 0,
+      "match": 274749,
+      "reject": 0,
+      "replace": 0
+     },
+     "latency_passes": 24,
+     "nivcsw_hit_passes": {
+      "liquibook": 0,
+      "ours": 0
+     },
+     "ops_per_pass": [
+      1000000
+     ],
+     "processes": 8,
+     "tsc_residual_max": 1.60256e-07,
+     "wall_passes": 40,
+     "window_ns_min": 80194626
+    }
+   },
+   "window_ns_min": 61589969,
+   "window_ns_passes": 160,
+   "window_ns_zero_or_missing": 0
+  }
+ ],
+ "nq": [
+  {
+   "build": {
+    "compiler": "GNU 15.2.0",
+    "cxx_flags": "",
+    "cxx_flags_config": "-O3 -DNDEBUG",
+    "liquibook": true,
+    "liquibook_commit": "c2bc8e6541e49c598a66f4b24fb740e8193816b8",
+    "one_binary_both_arms": true,
+    "stamp": "rdtsc",
+    "type": "Release"
+   },
+   "commit": "a089c8a676568ccde4d301c2b172adc3721c9d10",
+   "machine": {
+    "clocksource": "tsc",
+    "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+    "kernel": "Linux 7.0.0-1024-azure x86_64",
+    "nproc": 4,
+    "os": "Ubuntu 26.04.1 LTS"
+   },
+   "offload_run": "52999449319",
+   "rc": 0,
+   "result_line": "RESULT book_h2h_job stage=nq ok=1 bad=0 parity=1 pinned=1 streams=1 order=8",
+   "seconds": 779,
+   "streams": {
+    "nq": {
+     "class_counts": {
+      "add": 11864520,
+      "cancel": 11524166,
+      "match": 442592,
+      "reject": 8359,
+      "replace": 1826838
+     },
+     "latency_passes": 24,
+     "nivcsw_hit_passes": {
+      "liquibook": 0,
+      "ours": 0
+     },
+     "ops_per_pass": [
+      25666475
+     ],
+     "processes": 8,
+     "tsc_residual_max": 4.73923e-06,
+     "wall_passes": 40,
+     "window_ns_min": 1207825257
+    }
+   },
+   "window_ns_min": 1207825257,
+   "window_ns_passes": 40,
+   "window_ns_zero_or_missing": 0
+  },
+  {
+   "build": {
+    "compiler": "GNU 15.2.0",
+    "cxx_flags": "",
+    "cxx_flags_config": "-O3 -DNDEBUG",
+    "liquibook": true,
+    "liquibook_commit": "c2bc8e6541e49c598a66f4b24fb740e8193816b8",
+    "one_binary_both_arms": true,
+    "stamp": "rdtsc",
+    "type": "Release"
+   },
+   "commit": "a089c8a676568ccde4d301c2b172adc3721c9d10",
+   "machine": {
+    "clocksource": "tsc",
+    "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+    "kernel": "Linux 7.0.0-1021-aws x86_64",
+    "nproc": 4,
+    "os": "Ubuntu 26.04.1 LTS"
+   },
+   "offload_run": "53001622668",
+   "rc": 0,
+   "result_line": "RESULT book_h2h_job stage=nq ok=1 bad=0 parity=1 pinned=1 streams=1 order=8",
+   "seconds": 914,
+   "streams": {
+    "nq": {
+     "class_counts": {
+      "add": 11864520,
+      "cancel": 11524166,
+      "match": 442592,
+      "reject": 8359,
+      "replace": 1826838
+     },
+     "latency_passes": 24,
+     "nivcsw_hit_passes": {
+      "liquibook": 0,
+      "ours": 0
+     },
+     "ops_per_pass": [
+      25666475
+     ],
+     "processes": 8,
+     "tsc_residual_max": 1.79522e-07,
+     "wall_passes": 40,
+     "window_ns_min": 1521766372
+    }
+   },
+   "window_ns_min": 1521766372,
+   "window_ns_passes": 40,
+   "window_ns_zero_or_missing": 0
+  }
+ ]
+}
