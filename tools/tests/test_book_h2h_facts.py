@@ -6,7 +6,7 @@ import importlib.util
 import json
 from pathlib import Path
 
-from test_book_h2h_score import COMMIT, OPS, make_dispatch, sc
+from test_book_h2h_score import COMMIT, OPS, make_dispatch, sc, time_json
 
 REPO = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location(
@@ -58,3 +58,37 @@ def test_main_writes_the_record(tmp_path):
     out = tmp_path / "facts.json"
     assert fa.main(["x", str(d), str(out)]) == 0
     assert json.loads(out.read_text())["offload_run"] is None  # fixture dir is not an offload dir
+
+
+def nq_dispatch(tmp: Path) -> Path:
+    """A Nasdaq-stage directory: the eight processes of the one stream nq."""
+    d = tmp / "n"
+    d.mkdir()
+    for i, arm in enumerate(sc.ORDER):
+        f = time_json("ptlike", arm, 10e6 if arm == "ours" else 2e6)
+        (d / f"time-nq-{i}-{arm}.json").write_text(json.dumps(f))
+    (d / "offload.log").write_text(
+        f"repo Savi-Swar/exchange-engine commit {COMMIT}\n"
+        "RESULT book_h2h_job stage=nq ok=1 bad=0\n--- rc=0 seconds=700\n"
+    )
+    return d
+
+
+def test_facts_of_a_nasdaq_dispatch_read_the_one_stream(tmp_path):
+    f = fa.facts(nq_dispatch(tmp_path), ("nq",))
+    assert list(f["streams"]) == ["nq"]
+    assert f["streams"]["nq"]["processes"] == len(sc.ORDER)
+    assert f["window_ns_passes"] == len(sc.ORDER) * sc.PASSES
+    assert f["window_ns_zero_or_missing"] == 0 and f["machine"]["cpu_model"] == "Test CPU"
+    assert f["result_line"].startswith("RESULT book_h2h_job stage=nq ok=1")
+
+
+def test_rematch_mode_writes_one_record_per_dispatch(tmp_path):
+    bx = make_dispatch(tmp_path)
+    nq = nq_dispatch(tmp_path)
+    out = tmp_path / "run.json"
+    assert fa.main(["x", "rematch", str(out), "--bx", str(bx), "--nq", str(nq)]) == 0
+    doc = json.loads(out.read_text())
+    assert [list(f["streams"]) for f in doc["bx"]] == [list(sc.STREAMS)]
+    assert [list(f["streams"]) for f in doc["nq"]] == [["nq"]]
+    assert fa.main(["x", "rematch", str(out), "--nq", str(nq), "--bx", str(bx)]) == 2

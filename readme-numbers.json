@@ -18828,7 +18828,792 @@
   "number": "3",
   "file": "bench/results/chaos-20261204T153020Z.json",
   "path": "replicas"
- }
+ },
+  {
+   "context": "where the pre-registered reading missed (0.91; its row",
+   "number": "0.91",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.0.figures.nq.class_rate.match.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "on the AMD EPYC 9V45: ours/Liquibook 0.91, \"about as",
+   "number": "0.91",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.0.figures.nq.class_rate.match.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "0.91)\" (yes on the Xeon 6975P-C, 1.05). On the BX",
+   "number": "1.05",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.1.figures.nq.class_rate.match.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "On the Nasdaq stocks, all operations 2.42 and 2.76, add",
+   "number": "2.42",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.0.figures.nq.blended.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "the Nasdaq stocks, all operations 2.42 and 2.76, add 1.33 and",
+   "number": "2.76",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.1.figures.nq.blended.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "stocks, all operations 2.42 and 2.76, add 1.33 and 1.47,",
+   "number": "1.33",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.0.figures.nq.class_rate.add.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "all operations 2.42 and 2.76, add 1.33 and 1.47, cancel 2.65",
+   "number": "1.47",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.1.figures.nq.class_rate.add.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "2.42 and 2.76, add 1.33 and 1.47, cancel 2.65 and 2.63",
+   "number": "2.65",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.0.figures.nq.class_rate.cancel.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "2.76, add 1.33 and 1.47, cancel 2.65 and 2.63 (EPYC 9V45,",
+   "number": "2.63",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.1.figures.nq.class_rate.cancel.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "both order groups) read no: ours/Liquibook 0.91, in the",
+   "number": "0.91",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.0.figures.nq.class_rate.match.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "0.91)\"; on the Xeon 6975P-C it read yes, 1.05. On the BX",
+   "number": "1.05",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.1.figures.nq.class_rate.match.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "on all operations (ours/Liquibook 1.52 to 1.87); faster than",
+   "number": "1.87",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.0.claims.1_bx_blended.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "BX day, all operations | 1.87 (1.87 / 1.86)",
+   "number": "1.87",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.0.claims.1_bx_blended.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "BX day, all operations | 1.87 (1.87 / 1.86) | 1.52 (1.51",
+   "number": "1.86",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.0.claims.1_bx_blended.groups.liquibook_first",
+   "favourable": "high"
+  },
+  {
+   "context": "day, all operations | 1.87 (1.87 / 1.86) | 1.52 (1.51 / 1.53)",
+   "number": "1.52",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.1.claims.1_bx_blended.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "all operations | 1.87 (1.87 / 1.86) | 1.52 (1.51 / 1.53) |",
+   "number": "1.51",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.1.claims.1_bx_blended.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "| 1.87 (1.87 / 1.86) | 1.52 (1.51 / 1.53) | 1.29 to",
+   "number": "1.53",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.1.claims.1_bx_blended.groups.liquibook_first",
+   "favourable": "high"
+  },
+  {
+   "context": "to 2.20 | held on both | | BX day, add | 1.22 (1.22 / 1.22)",
+   "number": "1.22",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.0.claims.2a_bx_add.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "2.20 | held on both | | BX day, add | 1.22 (1.22 / 1.22) |",
+   "number": "1.22",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.0.claims.2a_bx_add.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "held on both | | BX day, add | 1.22 (1.22 / 1.22) | 1.13 (1.13",
+   "number": "1.22",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.0.claims.2a_bx_add.groups.liquibook_first",
+   "favourable": "high"
+  },
+  {
+   "context": "both | | BX day, add | 1.22 (1.22 / 1.22) | 1.13 (1.13 / 1.13)",
+   "number": "1.13",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.1.claims.2a_bx_add.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "BX day, add | 1.22 (1.22 / 1.22) | 1.13 (1.13 / 1.13) |",
+   "number": "1.13",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.1.claims.2a_bx_add.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "add | 1.22 (1.22 / 1.22) | 1.13 (1.13 / 1.13) | 0.80 to",
+   "number": "1.13",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.1.claims.2a_bx_add.groups.liquibook_first",
+   "favourable": "high"
+  },
+  {
+   "context": "to 1.87 | held on both | | BX day, match | 1.18 (1.18 / 1.18)",
+   "number": "1.18",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.0.claims.2b_bx_match.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "| held on both | | BX day, match | 1.18 (1.18 / 1.18) |",
+   "number": "1.18",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.0.claims.2b_bx_match.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "on both | | BX day, match | 1.18 (1.18 / 1.18) | 1.20 (1.19",
+   "number": "1.18",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.0.claims.2b_bx_match.groups.liquibook_first",
+   "favourable": "high"
+  },
+  {
+   "context": "| | BX day, match | 1.18 (1.18 / 1.18) | 1.20 (1.19 / 1.21)",
+   "number": "1.20",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.1.claims.2b_bx_match.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "BX day, match | 1.18 (1.18 / 1.18) | 1.20 (1.19 / 1.21) |",
+   "number": "1.19",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.1.claims.2b_bx_match.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "match | 1.18 (1.18 / 1.18) | 1.20 (1.19 / 1.21) | 0.96 to",
+   "number": "1.21",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.1.claims.2b_bx_match.groups.liquibook_first",
+   "favourable": "high"
+  },
+  {
+   "context": "to 2.14 | held on both | | BX day, cancel | 1.49 (1.47 / 1.50)",
+   "number": "1.49",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.0.claims.2c_bx_cancel.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "| held on both | | BX day, cancel | 1.49 (1.47 / 1.50) |",
+   "number": "1.47",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.0.claims.2c_bx_cancel.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "on both | | BX day, cancel | 1.49 (1.47 / 1.50) | 1.72 (1.72",
+   "number": "1.50",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.0.claims.2c_bx_cancel.groups.liquibook_first",
+   "favourable": "high"
+  },
+  {
+   "context": "| | BX day, cancel | 1.49 (1.47 / 1.50) | 1.72 (1.72 / 1.72)",
+   "number": "1.72",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.1.claims.2c_bx_cancel.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "BX day, cancel | 1.49 (1.47 / 1.50) | 1.72 (1.72 / 1.72) |",
+   "number": "1.72",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.1.claims.2c_bx_cancel.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "cancel | 1.49 (1.47 / 1.50) | 1.72 (1.72 / 1.72) | 1.27 to",
+   "number": "1.72",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.1.claims.2c_bx_cancel.groups.liquibook_first",
+   "favourable": "high"
+  },
+  {
+   "context": "stress case (synthetic flow), blended | 122.75 (119.98 /",
+   "number": "122.75",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.0.kept.2_flow_blended.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "case (synthetic flow), blended | 122.75 (119.98 / 124.02) |",
+   "number": "119.98",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.0.kept.2_flow_blended.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "flow), blended | 122.75 (119.98 / 124.02) | 73.65",
+   "number": "124.02",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.0.kept.2_flow_blended.groups.liquibook_first",
+   "favourable": "high"
+  },
+  {
+   "context": "flow), blended | 122.75 (119.98 / 124.02) | 73.65 (68.77 /",
+   "number": "73.65",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.1.kept.2_flow_blended.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "blended | 122.75 (119.98 / 124.02) | 73.65 (68.77 / 75.45) | at",
+   "number": "68.77",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.1.kept.2_flow_blended.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "| 122.75 (119.98 / 124.02) | 73.65 (68.77 / 75.45) | at least",
+   "number": "75.45",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.1.kept.2_flow_blended.groups.liquibook_first",
+   "favourable": "high"
+  },
+  {
+   "context": "| held on both | | Kept: Phases, cancel | 45.02 (45.02 /",
+   "number": "45.02",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.0.kept.3a_phase_cancel.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "on both | | Kept: Phases, cancel | 45.02 (45.02 / 43.79) |",
+   "number": "45.02",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.0.kept.3a_phase_cancel.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "| | Kept: Phases, cancel | 45.02 (45.02 / 43.79) | 27.62",
+   "number": "43.79",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.0.kept.3a_phase_cancel.groups.liquibook_first",
+   "favourable": "high"
+  },
+  {
+   "context": "Phases, cancel | 45.02 (45.02 / 43.79) | 27.62 (27.33 /",
+   "number": "27.62",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.1.kept.3a_phase_cancel.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "cancel | 45.02 (45.02 / 43.79) | 27.62 (27.33 / 27.93) | at",
+   "number": "27.33",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.1.kept.3a_phase_cancel.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "| 45.02 (45.02 / 43.79) | 27.62 (27.33 / 27.93) | at least 5",
+   "number": "27.93",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.1.kept.3a_phase_cancel.groups.liquibook_first",
+   "favourable": "high"
+  },
+  {
+   "context": "5 | held on both | | Kept: Phases, add | 3.42 (3.42 / 3.37)",
+   "number": "3.42",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.0.kept.3b_phase_add.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "held on both | | Kept: Phases, add | 3.42 (3.42 / 3.37) |",
+   "number": "3.42",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.0.kept.3b_phase_add.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "both | | Kept: Phases, add | 3.42 (3.42 / 3.37) | 2.90 (2.91",
+   "number": "3.37",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.0.kept.3b_phase_add.groups.liquibook_first",
+   "favourable": "high"
+  },
+  {
+   "context": "Kept: Phases, add | 3.42 (3.42 / 3.37) | 2.90 (2.91 / 2.91)",
+   "number": "2.90",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.1.kept.3b_phase_add.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "Phases, add | 3.42 (3.42 / 3.37) | 2.90 (2.91 / 2.91) | at",
+   "number": "2.91",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.1.kept.3b_phase_add.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "add | 3.42 (3.42 / 3.37) | 2.90 (2.91 / 2.91) | at least",
+   "number": "2.91",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.1.kept.3b_phase_add.groups.liquibook_first",
+   "favourable": "high"
+  },
+  {
+   "context": "| held on both | | Kept: Phases, match | 1.59 (1.52 / 1.69)",
+   "number": "1.59",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.0.kept.3c_phase_match.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "on both | | Kept: Phases, match | 1.59 (1.52 / 1.69) |",
+   "number": "1.52",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.0.kept.3c_phase_match.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "both | | Kept: Phases, match | 1.59 (1.52 / 1.69) | 1.73 (1.70",
+   "number": "1.69",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.0.kept.3c_phase_match.groups.liquibook_first",
+   "favourable": "high"
+  },
+  {
+   "context": "Kept: Phases, match | 1.59 (1.52 / 1.69) | 1.73 (1.70 / 1.73)",
+   "number": "1.73",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.1.kept.3c_phase_match.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "Phases, match | 1.59 (1.52 / 1.69) | 1.73 (1.70 / 1.73) | at",
+   "number": "1.70",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.1.kept.3c_phase_match.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "match | 1.59 (1.52 / 1.69) | 1.73 (1.70 / 1.73) | at least 1",
+   "number": "1.73",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.1.kept.3c_phase_match.groups.liquibook_first",
+   "favourable": "high"
+  },
+  {
+   "context": "| |---|---|---|---|---| | All operations | 2.42 (2.40 / 2.49)",
+   "number": "2.42",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.0.figures.nq.blended.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "All operations | 2.42 (2.40 / 2.49) |",
+   "number": "2.40",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.0.figures.nq.blended.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "All operations | 2.42 (2.40 / 2.49) | 2.76 (2.73",
+   "number": "2.49",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.0.figures.nq.blended.groups.liquibook_first",
+   "favourable": "high"
+  },
+  {
+   "context": "All operations | 2.42 (2.40 / 2.49) | 2.76 (2.73 / 2.77)",
+   "number": "2.76",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.1.figures.nq.blended.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "All operations | 2.42 (2.40 / 2.49) | 2.76 (2.73 / 2.77) | at",
+   "number": "2.73",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.1.figures.nq.blended.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "| 2.42 (2.40 / 2.49) | 2.76 (2.73 / 2.77) | at least",
+   "number": "2.77",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.1.figures.nq.blended.groups.liquibook_first",
+   "favourable": "high"
+  },
+  {
+   "context": "| at least 1.2 | yes on both | | Add | 1.33 (1.33 / 1.39)",
+   "number": "1.33",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.0.figures.nq.class_rate.add.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "at least 1.2 | yes on both | | Add | 1.33 (1.33 / 1.39) |",
+   "number": "1.33",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.0.figures.nq.class_rate.add.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "1.2 | yes on both | | Add | 1.33 (1.33 / 1.39) | 1.47 (1.48",
+   "number": "1.39",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.0.figures.nq.class_rate.add.groups.liquibook_first",
+   "favourable": "high"
+  },
+  {
+   "context": "yes on both | | Add | 1.33 (1.33 / 1.39) | 1.47 (1.48 / 1.45)",
+   "number": "1.47",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.1.figures.nq.class_rate.add.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "both | | Add | 1.33 (1.33 / 1.39) | 1.47 (1.48 / 1.45) | at",
+   "number": "1.48",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.1.figures.nq.class_rate.add.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "| | Add | 1.33 (1.33 / 1.39) | 1.47 (1.48 / 1.45) | at least 1",
+   "number": "1.45",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.1.figures.nq.class_rate.add.groups.liquibook_first",
+   "favourable": "high"
+  },
+  {
+   "context": "| at least 1 | yes on both | | Match | 0.91 (0.90 / 0.96)",
+   "number": "0.91",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.0.figures.nq.class_rate.match.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "at least 1 | yes on both | | Match | 0.91 (0.90 / 0.96) |",
+   "number": "0.90",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.0.figures.nq.class_rate.match.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "1 | yes on both | | Match | 0.91 (0.90 / 0.96) | 1.05 (1.05",
+   "number": "0.96",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.0.figures.nq.class_rate.match.groups.liquibook_first",
+   "favourable": "high"
+  },
+  {
+   "context": "on both | | Match | 0.91 (0.90 / 0.96) | 1.05 (1.05 / 1.05)",
+   "number": "1.05",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.1.figures.nq.class_rate.match.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "both | | Match | 0.91 (0.90 / 0.96) | 1.05 (1.05 / 1.05) | at",
+   "number": "1.05",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.1.figures.nq.class_rate.match.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "Match | 0.91 (0.90 / 0.96) | 1.05 (1.05 / 1.05) | at least 1",
+   "number": "1.05",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.1.figures.nq.class_rate.match.groups.liquibook_first",
+   "favourable": "high"
+  },
+  {
+   "context": "9V45, yes on the Xeon 6975P-C | | Cancel | 2.65 (2.58 / 2.75)",
+   "number": "2.65",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.0.figures.nq.class_rate.cancel.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "yes on the Xeon 6975P-C | | Cancel | 2.65 (2.58 / 2.75) |",
+   "number": "2.58",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.0.figures.nq.class_rate.cancel.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "the Xeon 6975P-C | | Cancel | 2.65 (2.58 / 2.75) | 2.63 (2.64",
+   "number": "2.75",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.0.figures.nq.class_rate.cancel.groups.liquibook_first",
+   "favourable": "high"
+  },
+  {
+   "context": "6975P-C | | Cancel | 2.65 (2.58 / 2.75) | 2.63 (2.64 / 2.62)",
+   "number": "2.63",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.1.figures.nq.class_rate.cancel.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "| | Cancel | 2.65 (2.58 / 2.75) | 2.63 (2.64 / 2.62) | at",
+   "number": "2.64",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.1.figures.nq.class_rate.cancel.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "Cancel | 2.65 (2.58 / 2.75) | 2.63 (2.64 / 2.62) | at least 1",
+   "number": "2.62",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.1.figures.nq.class_rate.cancel.groups.liquibook_first",
+   "favourable": "high"
+  },
+  {
+   "context": "day** (each CPU model scored alone): ours 27.38 against",
+   "number": "27.38",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.0.figures.bx.blended.ours",
+   "favourable": "high",
+   "scale": 1e-06
+  },
+  {
+   "context": "alone): ours 27.38 against Liquibook's 14.62 million",
+   "number": "14.62",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.0.figures.bx.blended.liquibook",
+   "favourable": "low",
+   "scale": 1e-06
+  },
+  {
+   "context": "million operations/s on the Xeon 6975P-C, 21.58 against 14.13",
+   "number": "21.58",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.1.figures.bx.blended.ours",
+   "favourable": "high",
+   "scale": 1e-06
+  },
+  {
+   "context": "on the Xeon 6975P-C, 21.58 against 14.13 on the EPYC",
+   "number": "14.13",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.1.figures.bx.blended.liquibook",
+   "favourable": "low",
+   "scale": 1e-06
+  },
+  {
+   "context": "the Xeon 6975P-C it is above every class (1.87 on BX, the",
+   "number": "1.87",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.0.figures.bx.blended.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "every class (1.87 on BX, the highest class 1.56; 2.76 on",
+   "number": "1.56",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.0.figures.bx.class_rate.replace.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "class (1.87 on BX, the highest class 1.56; 2.76 on Nasdaq,",
+   "number": "2.76",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.1.figures.nq.blended.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "class 1.56; 2.76 on Nasdaq, the highest 2.63). The",
+   "number": "2.63",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.1.figures.nq.class_rate.cancel.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "and match below BX's; add came out higher (1.33 and 1.47",
+   "number": "1.33",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.0.figures.nq.class_rate.add.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "below BX's; add came out higher (1.33 and 1.47 against 1.13",
+   "number": "1.47",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.1.figures.nq.class_rate.add.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "add came out higher (1.33 and 1.47 against 1.13 and 1.22,",
+   "number": "1.13",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.1.claims.2a_bx_add.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "out higher (1.33 and 1.47 against 1.13 and 1.22, across the",
+   "number": "1.22",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.0.claims.2a_bx_add.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "**The EPYC 9V74 ran in both runs:** 0.78 on",
+   "number": "0.78",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.claims.1_bx_blended.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "ran in both runs:** 0.78 on 2026-12-30, 1.52 here. Two",
+   "number": "1.52",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.1.claims.1_bx_blended.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "process; pre-registered, four GitHub-hosted VMs (4 vCPUs), dated 2026-12-31 |",
+   "number": "4",
+   "file": "bench/results/book-h2h-rematch-run-20261231.json",
+   "path": "bx.0.machine.nproc"
+  },
+  {
+   "context": "Nasdaq day of 2019-12-30, the match reading (>= 1 on the ratio and both order",
+   "number": "1",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "frozen.targets.match"
+  },
+  {
+   "context": "| 1.87 (1.87 / 1.86) | 1.52 (1.51 / 1.53) | 1.29 to 2.20 | held on both | |",
+   "number": "1.29",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "frozen.bands.blended.0"
+  },
+  {
+   "context": "(1.87 / 1.86) | 1.52 (1.51 / 1.53) | 1.29 to 2.20 | held on both | | BX day,",
+   "number": "2.20",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "frozen.bands.blended.1"
+  },
+  {
+   "context": "add | 1.22 (1.22 / 1.22) | 1.13 (1.13 / 1.13) | 0.80 to 1.87 | held on both | |",
+   "number": "0.80",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "frozen.bands.add.0"
+  },
+  {
+   "context": "(1.22 / 1.22) | 1.13 (1.13 / 1.13) | 0.80 to 1.87 | held on both | | BX day,",
+   "number": "1.87",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "frozen.bands.add.1"
+  },
+  {
+   "context": "| 1.18 (1.18 / 1.18) | 1.20 (1.19 / 1.21) | 0.96 to 2.14 | held on both | |",
+   "number": "0.96",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "frozen.bands.match.0"
+  },
+  {
+   "context": "(1.18 / 1.18) | 1.20 (1.19 / 1.21) | 0.96 to 2.14 | held on both | | BX day,",
+   "number": "2.14",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "frozen.bands.match.1"
+  },
+  {
+   "context": "| 1.49 (1.47 / 1.50) | 1.72 (1.72 / 1.72) | 1.27 to 2.20 | held on both | |",
+   "number": "1.27",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "frozen.bands.cancel.0"
+  },
+  {
+   "context": "(1.47 / 1.50) | 1.72 (1.72 / 1.72) | 1.27 to 2.20 | held on both | | Kept:",
+   "number": "2.20",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "frozen.bands.blended.1"
+  },
+  {
+   "context": "/ 124.02) | 73.65 (68.77 / 75.45) | at least 10 | held on both | | Kept:",
+   "number": "10",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.0.kept.2_flow_blended.lo"
+  },
+  {
+   "context": "/ 43.79) | 27.62 (27.33 / 27.93) | at least 5 | held on both | | Kept:",
+   "number": "5",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.0.kept.3a_phase_cancel.lo"
+  },
+  {
+   "context": "(1.52 / 1.69) | 1.73 (1.70 / 1.73) | at least 1 | held on both | | Nasdaq",
+   "number": "1",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "frozen.targets.match"
+  },
+  {
+   "context": "(2.40 / 2.49) | 2.76 (2.73 / 2.77) | at least 1.2 | yes on both | | Add | 1.33",
+   "number": "1.2",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "frozen.targets.blended"
+  },
+  {
+   "context": "(1.33 / 1.39) | 1.47 (1.48 / 1.45) | at least 1 | yes on both | | Match |",
+   "number": "1",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "frozen.targets.match"
+  },
+  {
+   "context": "(0.90 / 0.96) | 1.05 (1.05 / 1.05) | at least 1 | **missed** on the EPYC",
+   "number": "1",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "frozen.targets.match"
+  },
+  {
+   "context": "(2.58 / 2.75) | 2.63 (2.64 / 2.62) | at least 1 | yes on both | -",
+   "number": "1",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "frozen.targets.match"
+  }
  ],
  "literal": [
   {
@@ -25448,7 +26233,169 @@
   "number": "2026",
   "reason": "date of the scored run (the prediction's date)",
   "kind": "date"
- }
+ },
+  {
+   "context": "In the pre-registered rematch after that change (2026-12-31), this repo's book was",
+   "number": "2026",
+   "reason": "date of the rematch's scored runs (its prediction and result names)",
+   "kind": "date"
+  },
+  {
+   "context": "on two CPU models (every claim held) and on the 24 most active stocks of a",
+   "number": "24",
+   "reason": "the Nasdaq stage's stocks: the 24 tickers with the most add orders, the prediction's frozen rule",
+   "kind": "config"
+  },
+  {
+   "context": "an AMD EPYC 9V74 (the original's model), and the 24 most active stocks of the",
+   "number": "24",
+   "reason": "the Nasdaq stage's stocks: the 24 tickers with the most add orders, the prediction's frozen rule",
+   "kind": "config"
+  },
+  {
+   "context": "the 24 most active stocks of the Nasdaq day of 2019-12-30 on an AMD EPYC 9V45",
+   "number": "2019",
+   "reason": "date of the BX and Nasdaq ITCH files (2019-12-30)",
+   "kind": "date"
+  },
+  {
+   "context": "of 2019-12-30 on an AMD EPYC 9V45 and the Xeon 6975P-C; one thread, in process;",
+   "number": "6975",
+   "reason": "part of the CPU model name",
+   "kind": "name"
+  },
+  {
+   "context": "four GitHub-hosted VMs (4 vCPUs), dated 2026-12-31 | **The Nasdaq match",
+   "number": "2026",
+   "reason": "date of the rematch's scored runs (its prediction and result names)",
+   "kind": "date"
+  },
+  {
+   "context": "on match (ours/Liquibook 0.91)\" (yes on the Xeon 6975P-C, 1.05). On the BX day",
+   "number": "6975",
+   "reason": "part of the CPU model name",
+   "kind": "name"
+  },
+  {
+   "context": "thread: \"Against Liquibook on a real day (BX, 2019-12-30), on AMD EPYC 9V74",
+   "number": "2019",
+   "reason": "date of the BX and Nasdaq ITCH files (2019-12-30)",
+   "kind": "date"
+  },
+  {
+   "context": "on a real day (BX, 2019-12-30), on AMD EPYC 9V74 80-Core Processor and Intel(R)",
+   "number": "80",
+   "reason": "part of the CPU model name",
+   "kind": "name"
+  },
+  {
+   "context": "EPYC 9V74 80-Core Processor and Intel(R) Xeon(R) 6975P-C: faster than Liquibook on",
+   "number": "6975",
+   "reason": "part of the CPU model name",
+   "kind": "name"
+  },
+  {
+   "context": "and 1.47, cancel 2.65 and 2.63 (EPYC 9V45, Xeon 6975P-C). The change's costs",
+   "number": "6975",
+   "reason": "part of the CPU model name",
+   "kind": "name"
+  },
+  {
+   "context": "Liquibook, the rematch after the id-map change (2026-12-31) **One reading missed:",
+   "number": "2026",
+   "reason": "date of the rematch's scored runs (its prediction and result names)",
+   "kind": "date"
+  },
+  {
+   "context": "Nasdaq match on the AMD EPYC 9V45.** On the 24 most active stocks of the",
+   "number": "24",
+   "reason": "the Nasdaq stage's stocks: the 24 tickers with the most add orders, the prediction's frozen rule",
+   "kind": "config"
+  },
+  {
+   "context": "the 24 most active stocks of the Nasdaq day of 2019-12-30, the match reading (>=",
+   "number": "2019",
+   "reason": "date of the BX and Nasdaq ITCH files (2019-12-30)",
+   "kind": "date"
+  },
+  {
+   "context": "on match (ours/Liquibook 0.91)\"; on the Xeon 6975P-C it read yes, 1.05. On the",
+   "number": "6975",
+   "reason": "part of the CPU model name",
+   "kind": "name"
+  },
+  {
+   "context": "streams and Liquibook commit as [the run of 2026-12-30], rerun at the merge",
+   "number": "2026",
+   "reason": "date of the original head-to-head run",
+   "kind": "date"
+  },
+  {
+   "context": "(each CPU model scored alone) | Xeon 6975P-C: pooled (ours first /",
+   "number": "6975",
+   "reason": "part of the CPU model name",
+   "kind": "name"
+  },
+  {
+   "context": "pooled (ours first / Liquibook first) | Xeon 6975P-C: pooled (ours first /",
+   "number": "6975",
+   "reason": "part of the CPU model name",
+   "kind": "name"
+  },
+  {
+   "context": "1 | **missed** on the EPYC 9V45, yes on the Xeon 6975P-C | | Cancel | 2.65 (2.58 /",
+   "number": "6975",
+   "reason": "part of the CPU model name",
+   "kind": "name"
+  },
+  {
+   "context": "14.62 million operations/s on the Xeon 6975P-C, 21.58 against 14.13 on",
+   "number": "6975",
+   "reason": "part of the CPU model name",
+   "kind": "name"
+  },
+  {
+   "context": "dispatches,** at the tag , none void: BX (Xeon 6975P-C) and (EPYC 9V74), where",
+   "number": "6975",
+   "reason": "part of the CPU model name",
+   "kind": "name"
+  },
+  {
+   "context": "models were scored; Nasdaq (EPYC 9V45) and (Xeon 6975P-C). The prediction gave the",
+   "number": "6975",
+   "reason": "part of the CPU model name",
+   "kind": "name"
+  },
+  {
+   "context": "is not a mean of the class ratios:** on the Xeon 6975P-C it is above every class",
+   "number": "6975",
+   "reason": "part of the CPU model name",
+   "kind": "name"
+  },
+  {
+   "context": "- **The EPYC 9V74 ran in both runs:** 0.78 on 2026-12-30, 1.52 here. Two runs",
+   "number": "2026",
+   "reason": "date of the original head-to-head run",
+   "kind": "date"
+  },
+  {
+   "context": "models new to this head-to-head:** the Xeon 6975P-C and the EPYC 9V45; the",
+   "number": "6975",
+   "reason": "part of the CPU model name",
+   "kind": "name"
+  },
+  {
+   "context": "model, and the attribution ran on an EPYC 7763 and a Xeon Platinum 8370C.",
+   "number": "7763",
+   "reason": "part of the CPU model name",
+   "kind": "name"
+  },
+  {
+   "context": "ran on an EPYC 7763 and a Xeon Platinum 8370C. ### A real day: Nasdaq BX,",
+   "number": "8370",
+   "reason": "part of the CPU model name",
+   "kind": "name"
+  }
  ],
  "computed": [
  {
@@ -34373,7 +35320,84 @@
   "file": "DECISIONS.md",
   "quote": "the half-spread plus a 0.3-tick Nasdaq rebate, 0.8 ticks",
   "reason": "D32: Moallemi and Yuan's text sets the liquidity premium to the half-spread plus this rebate, and their Table 3 order values fit a 0.8-tick premium (the paper as posted on the first author's site, read 2026-12-30, by the D32 session); D28 did not take it"
- }
+ },
+  {
+   "context": "as fast as Liquibook on match (ours/Liquibook 0.91)\" (yes on the Xeon 6975P-C,",
+   "number": "0.91",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "quote": "(ours/Liquibook 0.91)",
+   "reason": "the scorer's frozen wording, assembled from the record (figures rounded down)"
+  },
+  {
+   "context": "than Liquibook on all operations (ours/Liquibook 1.52 to 1.87); faster than",
+   "number": "1.52",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "quote": "(ours/Liquibook 1.52 to 1.87)",
+   "reason": "the scorer's frozen wording, assembled from the record (figures rounded down)"
+  },
+  {
+   "context": "faster than Liquibook on add (ours/Liquibook 1.13 to 1.22); faster than",
+   "number": "1.13",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "quote": "(ours/Liquibook 1.13 to 1.22)",
+   "reason": "the scorer's frozen wording, assembled from the record (figures rounded down)"
+  },
+  {
+   "context": "than Liquibook on add (ours/Liquibook 1.13 to 1.22); faster than Liquibook on",
+   "number": "1.22",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "quote": "(ours/Liquibook 1.13 to 1.22)",
+   "reason": "the scorer's frozen wording, assembled from the record (figures rounded down)"
+  },
+  {
+   "context": "faster than Liquibook on match (ours/Liquibook 1.18 to 1.20); faster than",
+   "number": "1.18",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "quote": "(ours/Liquibook 1.18 to 1.20)",
+   "reason": "the scorer's frozen wording, assembled from the record (figures rounded down)"
+  },
+  {
+   "context": "than Liquibook on match (ours/Liquibook 1.18 to 1.20); faster than Liquibook on",
+   "number": "1.20",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "quote": "(ours/Liquibook 1.18 to 1.20)",
+   "reason": "the scorer's frozen wording, assembled from the record (figures rounded down)"
+  },
+  {
+   "context": "faster than Liquibook on cancel (ours/Liquibook 1.49 to 1.72).\" On the Nasdaq",
+   "number": "1.49",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "quote": "(ours/Liquibook 1.49 to 1.72)",
+   "reason": "the scorer's frozen wording, assembled from the record (figures rounded down)"
+  },
+  {
+   "context": "than Liquibook on cancel (ours/Liquibook 1.49 to 1.72).\" On the Nasdaq stocks, all",
+   "number": "1.72",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "quote": "(ours/Liquibook 1.49 to 1.72)",
+   "reason": "the scorer's frozen wording, assembled from the record (figures rounded down)"
+  },
+  {
+   "context": "as fast as Liquibook on match (ours/Liquibook 0.91)\"; on the Xeon 6975P-C it",
+   "number": "0.91",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "quote": "(ours/Liquibook 0.91)",
+   "reason": "the scorer's frozen wording, assembled from the record (figures rounded down)"
+  },
+  {
+   "context": "faster than Liquibook on cancel (ours/Liquibook 1.49 to 1.72).\" This is the same",
+   "number": "1.49",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "quote": "(ours/Liquibook 1.49 to 1.72)",
+   "reason": "the scorer's frozen wording, assembled from the record (figures rounded down)"
+  },
+  {
+   "context": "than Liquibook on cancel (ours/Liquibook 1.49 to 1.72).\" This is the same harness,",
+   "number": "1.72",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "quote": "(ours/Liquibook 1.49 to 1.72)",
+   "reason": "the scorer's frozen wording, assembled from the record (figures rounded down)"
+  }
  ],
  "instruments": [
  {
@@ -37050,7 +38074,25 @@
    "INTEL(R) XEON(R) PLATINUM 8573C",
    "Intel(R) Xeon(R) 6975P-C"
   ]
- }
+ },
+  {
+   "label": "each CPU model scored alone",
+   "reason": "the rematch scores each CPU model's job alone against the same bands and readings (the prediction's two-model rule, never pooled); figures from different models stand side by side, each labelled with its model, and no figure is formed across models",
+   "models": [
+    "AMD EPYC 9V45 96-Core Processor",
+    "AMD EPYC 9V74 80-Core Processor",
+    "Intel(R) Xeon(R) 6975P-C"
+   ]
+  },
+  {
+   "label": "across the two stages' CPU models",
+   "reason": "the prediction's expectation compares the Nasdaq stage (EPYC 9V45, Xeon 6975P-C) with the BX stage (Xeon 6975P-C, EPYC 9V74); the pairs span the stages' models, and the one model in both, the Xeon 6975P-C, is compared on its own in the prediction's result addendum",
+   "models": [
+    "AMD EPYC 9V45 96-Core Processor",
+    "AMD EPYC 9V74 80-Core Processor",
+    "Intel(R) Xeon(R) 6975P-C"
+   ]
+  }
  ],
  "site_literal": [
   {

@@ -2,12 +2,15 @@
 """Run facts for a scored book head-to-head dispatch, aggregates only.
 
   book_h2h_facts.py DIR OUT.json
+  book_h2h_facts.py rematch OUT.json --bx DIR... --nq DIR...
 
 DIR is the offload directory the scorer read (offload.log plus the job's OUT files). The
 record says which machine and build the dispatch ran on, how many passes each stream
 timed, the switch-rate hits per arm and the smallest whole-pass window: the facts the
-README states beside the scorer's figures. It reads no per-order or per-stock data, and
-the scorer (scripts/book_h2h_score.py) stays the only source of a claim's figure.
+README states beside the scorer's figures. The rematch form writes one record per dispatch,
+BX directories over the four BX streams and Nasdaq directories over the one stream nq. It
+reads no per-order or per-stock data, and the scorer (scripts/book_h2h_score.py) stays the
+only source of a claim's figure.
 """
 
 from __future__ import annotations
@@ -25,7 +28,7 @@ sc = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(sc)
 
 
-def facts(d: Path) -> dict:
+def facts(d: Path, streams: tuple[str, ...] = sc.STREAMS) -> dict:
     D = sc.load(d)
     log = D["log"]
     first = log.splitlines()[0] if log else ""
@@ -42,7 +45,7 @@ def facts(d: Path) -> dict:
         "streams": {},
     }
     machines, builds, windows = set(), set(), []
-    for s in sc.STREAMS:
+    for s in streams:
         st = {
             "processes": 0,
             "wall_passes": 0,
@@ -86,13 +89,27 @@ def facts(d: Path) -> dict:
     out["build"] = json.loads(builds.pop()) if len(builds) == 1 else None
     out["window_ns_passes"] = len(windows)
     out["window_ns_min"] = min(windows) if windows else None
-    out["window_ns_zero_or_missing"] = sum(
-        out["streams"][s]["wall_passes"] for s in sc.STREAMS
-    ) - len(windows)
+    out["window_ns_zero_or_missing"] = sum(out["streams"][s]["wall_passes"] for s in streams) - len(
+        windows
+    )
     return out
 
 
+def rematch(bx: list[Path], nq: list[Path]) -> dict:
+    return {"bx": [facts(d) for d in bx], "nq": [facts(d, ("nq",)) for d in nq]}
+
+
 def main(argv: list[str]) -> int:
+    if len(argv) > 3 and argv[1] == "rematch":
+        out, rest = Path(argv[2]), argv[3:]
+        if "--bx" not in rest or "--nq" not in rest or rest.index("--bx") > rest.index("--nq"):
+            print(__doc__)
+            return 2
+        i = rest.index("--nq")
+        doc = rematch([Path(x) for x in rest[1:i]], [Path(x) for x in rest[i + 1 :]])
+        out.write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n")
+        print(json.dumps({k: [f["offload_run"] for f in v] for k, v in doc.items()}))
+        return 0
     if len(argv) != 3:
         print(__doc__)
         return 2
