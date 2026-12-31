@@ -2,7 +2,7 @@
 
 The benchmark protocol (one session benchmarks at a time) asks every run to
 record the load average, swap in use, and any foreign process using more than
-half a core or more than 1 GB resident, so a reader can tell a quiet run from a
+half a core or more than 1 GiB resident, so a reader can tell a quiet run from a
 contended one without trusting the load average alone.
 """
 
@@ -45,7 +45,7 @@ def parse_ps(text: str, own: set[int]) -> list[dict]:
 
 
 def parse_swap(text: str) -> float | None:
-    """`sysctl vm.swapusage` -> MB used."""
+    """`sysctl vm.swapusage` -> MiB used (its M is 2^20 bytes; G is 1,024 M)."""
     m = re.search(r"used = ([\d.]+)([MG])", text)
     if not m:
         return None

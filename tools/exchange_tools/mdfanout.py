@@ -329,8 +329,8 @@ def markdown(d: dict) -> str:
     lines = [
         f"Measured {d['utc'][:10]} at commit `{d['commit'][:7]}` on {m.get('cpu')} "
         f"({m.get('cores')} cores). Load average at start {m.get('load_avg_1m')}, swap in use "
-        f"{st.get('swap_used_mb')} MB, {len(st.get('heavy_processes', []))} other process(es) "
-        "above half a core or 1 GB.",
+        f"{st.get('swap_used_mb')} MiB, {len(st.get('heavy_processes', []))} other process(es) "
+        "above half a core or 1 GiB.",
         "",
         f"One shard ({d['symbols']} symbols) and every subscriber on the same machine over "
         f"localhost gRPC, {d['channels']} channels shared by the subscribers, orders at "

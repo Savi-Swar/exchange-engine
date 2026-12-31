@@ -31,4 +31,7 @@ def test_efficiency_is_against_the_one_shard_rate():
     md = markdown(result())
     assert "| 1 | 10,000,000 | 100% | 10,000,000 | 10,000,000 | ±2.0% |" in md
     assert "| 4 | 36,000,000 | 90% | 9,000,000 | 9,500,000 | ±3.5% |" in md
-    assert "Load average at start 1.1, swap in use 0.0 MB, 0 other process(es)" in md
+    assert (
+        "Load average at start 1.1, swap in use 0.0 MiB, "
+        "0 other process(es) above half a core or 1 GiB." in md
+    )
