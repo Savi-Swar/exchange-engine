@@ -1127,6 +1127,16 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
         "75.69. 6 of the 8 claims held",
         [("expr", "len(j(H2H)['attempts'][0]['claims'])")],
     ),
+    (
+        "2026",
+        "The id map started small by default** (2026-12-30;",
+        [("DATE", "date of the change and its A/B")],
+    ),
+    (
+        "6975",
+        "Costs, on an Intel Xeon 6975P-C:",
+        [("MODEL", "part of the CPU model name (Intel Xeon 6975P-C)")],
+    ),
 ]
 
 

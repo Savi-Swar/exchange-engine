@@ -119,7 +119,14 @@ constexpr size_t min_id_history(uint64_t rate, uint64_t window_ms) {
 struct BookConfig {
   Price min_price = 1;
   Price max_price = 1 << 16;
-  size_t initial_orders = 1 << 16;
+  size_t initial_orders = 1 << 16;  // the order pool's reserve
+  // The id map's starting size, in orders (it starts at 2x this many slots, a power of
+  // two, and doubles past half full). 1,024 is the value the 2026-12-30 attribution's
+  // A7 arm used, not tuned. This is a default-sizing choice: a shallow book (the BX
+  // day's 24 stocks hold at most 1,277 live orders between them) probes a 32 KiB table
+  // instead of a 2 MiB one; a deep book doubles up to the same size it would have had,
+  // so it gains nothing. The map's structure and hash are unchanged.
+  size_t initial_ids = 1 << 10;
   size_t id_history = size_t{1} << 15;  // ids remembered per book (sizing above)
 };
 static_assert(BookConfig{}.id_history >= 2 * min_id_history(kPeakNewRatePerSymbol, kRetryWindowMs));

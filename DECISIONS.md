@@ -908,3 +908,250 @@ question on a venue whose queues should be worth more: is QV clearly positive th
   primary is claims 5 and 6, not claim 3. Then spin-then-park for the send thread, with
   one more blind dry run, after dry run 1's counters showed every thread preempted with
   all four vCPUs spinning (pure spin would very likely have voided).
+
+## D32. Project B, held out: five unread Nasdaq days, large-tick stocks only, net of the add credit
+
+Project B's primary claim (a fill-on-touch backtest overstates a resting order's P&L by at
+least half the value of queue position, QV) was not held twice: undefined on the BX day
+(D23 to D29) and of the wrong sign on the Nasdaq day (D30). D32 sets up one more test, on
+days no project has read, of a narrower claim. A third null is a valid outcome and is
+printed as one. Nothing is built or fetched yet.
+
+- **OK:** Savi: "go for it" (his words as relayed by Control through the coordinator on
+  2026-12-30, in reply to Control's ask). The scope and conditions are Control's
+  description of that ask, not Savi's typed words: up to 5 more trading days from Nasdaq's
+  public ITCH sample files (BX or Nasdaq), under the same conditions as the first two days:
+  - fetched and processed on offload runners only, never on the Mac;
+  - never committed, never in a log or an artifact; nothing per stock or per order leaves
+    the runner (D11); the files are deleted with the runner;
+  - which days are used is frozen in the prediction before any of them is fetched, and
+    Control holds the list and the sizes before the first fetch (acknowledged 2026-12-30).
+  Five days means five files. No sixth file is fetched or sent a request without another OK.
+- **What the two seen days already say (the reason for the narrowing, and its weakness):**
+  - The large-tick group was reported, not scored, on both days (D26's rule). BX, 3 stocks:
+    QV at 60 s 0.1587 ticks, 95% interval [0.0912, 0.2042]. Nasdaq, 23 stocks: −0.0072,
+    [−0.0290, 0.0165] (`bench/results/fill-grade-bx-20261226.json`,
+    `bench/results/fill-grade-nasdaq-20261226.json`). So the group that suggested this
+    claim is 3 stocks on BX, and the larger seen group, on the venue tested here, spans 0.
+  - Both studies left out fees and rebates (D28). On the Nasdaq day a fill in the
+    large-tick group was worth less than nothing before any rebate (regular orders: a
+    half-spread of 0.5056 ticks less an adverse move of 0.8633 per fill; front orders
+    0.5072 less 0.7396), and the front order filled more often (0.4683 of placements
+    against 0.2842), so the two effects nearly cancel in QV.
+  - Moallemi and Yuan's values include a rebate. Their text sets the liquidity premium to
+    the half-spread plus a 0.3-tick Nasdaq rebate, 0.8 ticks. In their Table 3 the model's
+    order value equals fill probability times (0.8 less adverse selection) to the printed
+    rounding in all 9 rows. The simulation columns do in 6 of the 9 (0.60 × 0.23 = 0.138
+    against the 0.14 printed for the first stock) and not in three (0.173 against 0.15,
+    0.146 against 0.09, 0.101 against 0.08). The reading stands on the size of the term,
+    not on an exact match: with a premium of 0.5 every product would be lower by 0.3 times
+    the fill probability, 0.16 to 0.20 ticks, and negative in all 9 rows of both pairs of
+    columns, where 8 of the 9 printed order values are positive (the paper as posted on
+    the first author's site, read 2026-12-30). D28 did not take the rebate, so the two
+    scored studies measured a rebate-free quantity.
+  - With a credit of c ticks on every fill, QV net of the credit is QV plus c times the
+    difference in fill rates: on the seen Nasdaq large-tick group, −0.0072 + c × 0.1841,
+    which is +0.020 at c = 0.15 and +0.030 at c = 0.20. Its interval cannot be formed from
+    the committed aggregates.
+  - **So both the subgroup and the net measure were chosen after two seen days.** The new
+    days are the test, and the prediction says this in its first paragraph.
+- **Default:**
+  - **The days.** Nasdaq's main exchange, five files, all scored, none used for tuning:
+
+    | file | date | bytes | ETag | Last-Modified (GMT) |
+    |---|---|---|---|---|
+    | `01302020.NASDAQ_ITCH50.gz` | Thu 2020-01-30 | 5,597,158,940 | `"a80f0e8f5d7d51:0"` | Fri, 31 Jan 2020 05:18:45 |
+    | `10302019.NASDAQ_ITCH50.gz` | Wed 2019-10-30 | 3,872,931,242 | `"9c7645c1a18fd51:0"` | Thu, 31 Oct 2019 04:14:57 |
+    | `08302019.NASDAQ_ITCH50.gz` | Fri 2019-08-30 | 4,075,649,457 | `"5c572729b45fd51:0"` | Sat, 31 Aug 2019 04:25:46 |
+    | `07302019.NASDAQ_ITCH50.gz` | Tue 2019-07-30 | 3,662,140,094 | `"4a372f9d5647d51:0"` | Wed, 31 Jul 2019 04:15:40 |
+    | `03272019.NASDAQ_ITCH50.gz` | Wed 2019-03-27 | 5,510,131,732 | `"77ed56d293e5d41:0"` | Thu, 28 Mar 2019 18:26:55 |
+
+    From `https://emi.nasdaq.com/ITCH/Nasdaq%20ITCH/`, 22,718,011,465 bytes in all. Sizes,
+    ETags and dates are the directory listing's and HEAD responses' of 2026-12-30 15:04
+    UTC; no file's body was requested.
+  - **The rule that picked them, which reads no content:** the files in that folder named
+    `MMDDYYYY.NASDAQ_ITCH50.gz` (the naming family of D30's day), less D30's day, and of
+    those the five nearest to 2019-12-30 by calendar distance (31, 61, 122, 153 and 278
+    days). `01302019.NASDAQ_ITCH50.gz` (334 days) is left out. Size is not used.
+  - **The calendar, from the calendar alone.** None is a holiday-shortened session.
+    2019-10-30 is a Federal Reserve statement day (14:00 New York time, inside the placement
+    window). 2019-08-30 is the last trading day of August and the Friday before a holiday
+    weekend. 2019-07-30 is the first day of a two-day Federal Reserve meeting; 2020-01-30 is
+    the day after a statement. All five are days Nasdaq chose to publish, at or near a
+    month's end, not a random draw. Meeting dates are the Federal Reserve Board's own
+    (its historical-materials pages for 2019 and 2020, read 2026-12-30: July 30-31 and
+    October 29-30, 2019; January 28-29, 2020); a statement comes on a meeting's second
+    day, and the 14:00 release time is the Board's usual one, not checked per date.
+    Verifier 4 did not check these dates; the prediction cites the same pages.
+  - **Integrity.** Nasdaq publishes no checksum for any of them: the listed `.md5sum`
+    beside each answers 404 (2026-12-30, as D30 found). The check is D30's, one step
+    stricter. For each file: the HEAD size, ETag and Last-Modified equal the table's (D30
+    compared the last two only between dispatches); the size on disk; every gzip member's
+    CRC-32 and length, which the tool checks by reading the stream to its end; the sha256,
+    logged, and equal in every dispatch that reads the file. "Verified" means undamaged
+    and the file listed here, not authenticated against a hash Nasdaq published. ITCH
+    messages carry no date, so each day's date rests on its file name.
+  - **A void is for the rig, not for our code.** Void, and open to another dispatch: the
+    runner, the download, a HEAD that differs from the table, a file that fails its size
+    or CRC check on both fetches. Not a void: a handler anomaly, a placement after the
+    input's end, or a failure of the tool or the reduction on a file that passed every
+    integrity check. One more dispatch tells the two apart. If it repeats the same thing
+    on the same sha256 (the same counts, the same message), that is a finding about the
+    handler or the data: the day is not measured, the claim is undefined, the finding is
+    printed, nothing is dispatched after it, and it is no reason to use a spare day. If
+    two dispatches that passed size and CRC log different sha256s, or the same sha256 and
+    different figures, the run is not a fixed function of the file: the scorer refuses to
+    score, nothing more is dispatched, and the cause is found. If the cause is in the
+    pinned code, the claim is not measured, there is no re-pin on these five days (their
+    per-day aggregates are public by then), and the cause is fixed and reported in its own
+    PR (the coordinator's ruling, 2026-12-30). If the cause is not in the pinned code (the
+    server gave two different sound files under one name), no dispatch can say which file
+    is the day, and the claim is undefined. The scorer writes either outcome only when the
+    cause is given to it, and records the words.
+  - **Held out.** The repository names no file but D17's and D30's as an input; D30
+    mentions `01302019` as an alternative it did not fetch. The job's scored mode sends no
+    request at all unless the commit it runs equals the commit the annotated tag
+    `fill-grade-heldout-pin` points to on the remote; with no tag, or another commit, it
+    stops first. Before the pin the only requests that name the five are HEADs (the
+    listing above and the preflight's); no byte of a body is asked for. Runs before the
+    pin read the synthetic day or D30's day. All five are run whatever the first ones
+    show. The claim is held out only if no other work reads these days before the pin tag
+    exists.
+  - **The sample: each day's 50 most active large-tick stocks.** D26's ranking (E and C
+    executions from 09:30 to 10:00, a best bid of $1.00 or more at every sample, state `T`)
+    and D26's large-tick rule, unchanged (the venue's own spread exactly $0.01 at half or
+    more of the 1,800 one-second samples of that window): rank the eligible stocks, keep
+    the large-tick ones, take the first 50. Everything else is D24 to D26 and the BX
+    prediction's ten choices: the seven fill rules and truth (`src/itch/fillgrade.h`'s rules
+    unchanged), 1,000 seeded placement times per stock from 10:00 to 15:30 with a buy and a
+    sell at each, seed 1, the 15:59 cutoff, the 60 s markout with 1 s and 10 s reported.
+  - **The measure: net of Nasdaq's base credit for adding displayed liquidity.** Every
+    filled order of every arm, truth included, gains c ticks, where c is the "Credit to
+    other members" line of Equity 7, Section 118(a), the credit a member receives when it
+    meets no volume tier: $0.0015 a share for Nasdaq-listed securities (0.15 ticks) and
+    $0.0020 for NYSE-listed and for other exchanges' listings (0.20 ticks). The stock's
+    listing market is the Stock Directory message's Market Category (ITCH 5.0, offset 19:
+    Q, G, S Nasdaq; N NYSE; A, P, Z, V the others); any other code takes $0.0015, and the
+    count that did is printed. With a per-fill credit, a rule that fills more often is
+    credited more: that is the economic content of the claim, and every outcome prints
+    QV net = QV gross + the credit term, each with its interval.
+  - **Where the credit comes from.** Three exhibits print the three lines in full, the same
+    amounts in each and none bracketed as changed: SR-NASDAQ-2018-001 (Release 34-82493),
+    SR-NASDAQ-2019-036 (34-85861, filed 2019-05-01) and SR-NASDAQ-2020-041 (34-89343). Of
+    the Nasdaq filings a Federal Register full-text search returns for "Nasdaq Stock
+    Market" and "Section 118", published 2019-01-01 to 2020-03-31, the Exhibit 5 of
+    SR-NASDAQ-2019-015, -023, -029, -045, -062, -071, -080, -084, -094 and -101 were read
+    (sec.gov, 2026-12-30): none prints or brackets that line. Two gaps: SR-NASDAQ-2019-069's
+    exhibit is not served (its title is a volume-calculation change for a systems issue on
+    2019-08-12), and SR-NASDAQ-2019-064 is about on-close cutoff times. The list of filings
+    comes from that search, not from an index of every filing. $0.00305 is the highest
+    credit in the 2018, May 2019 and December 2019 exhibits' tier table for displayed
+    quotes and orders other than Supplemental Orders or Designated Retail Orders, before
+    the add-on credits for securities listed on other exchanges.
+  - **Reported beside the primary, each with its own held or not-held line:** gross (no
+    credit, the two scored studies' measure); $0.0015 on every fill (the lowest base line
+    of the three); $0.00305 on every fill (the highest tier above, with no add-on).
+  - **The statistic.** Over every placement on the five days: QV net is the front orders'
+    mean net value minus the regular orders'; `on_touch`'s net P&L error is its mean net
+    value minus the regular orders'. The interval is a bootstrap over stocks across days:
+    10,000 resamples, seed 1, each drawing as many symbols as the pooled sample holds, with
+    replacement, a symbol bringing its placements from every day it appears on; the 2.5%
+    and 97.5% points. This is D27's bootstrap with the stock, not the stock-day, as the
+    unit, so a stock's persistent effect is not counted five times.
+  - **Held needs all four:**
+    1. pooled QV net's 95% interval lies above 0;
+    2. QV net is above 0 on each of the five days (5 of 5);
+    3. the pooled 95% interval of (`on_touch`'s net error − 0.5 × QV net) lies above 0, the
+       linear form of "at least half of QV"; `on_touch`'s rule is close to the front
+       order's, so this adds nothing once QV is above 0, and every outcome says so;
+    4. all five days give a result, each with 50 large-tick stocks.
+    Fewer days or fewer stocks: undefined, which counts as not held.
+  - **Why 5 of 5 for the day rule,** fixed before any calibration run. The stock bootstrap
+    does not cover an effect common to every stock on a day. With five days the choice is
+    a sign rule or a t interval with 4 degrees of freedom. The sign rule assumes no
+    distribution for five values, one of which is a known announcement day; a better day
+    can never turn held into not held, whereas one very good day widens a t interval; and
+    it can be checked from five printed numbers. Its level alone is 1/32, slightly looser
+    than a t interval's 2.5%, but held needs it together with the pooled interval. Both
+    rules treat the five daily values as independent given the stocks, an approximation
+    when the stocks largely repeat. The t interval is reported beside it.
+  - **One job for the five days.** `offload -L -t 300`, the days in sequence on one runner,
+    so a stock's rows can be pooled across days without leaving it. The tool's
+    runner-local rows gain the symbol and the listing market; the per-day reduction leaves
+    a runner-local file of per-symbol sums; the pooled step reads those. All of it sits in
+    the work directory outside the upload folder and is deleted on every exit path. After
+    each day its aggregate summary and counts go to the upload folder (offload uploads it
+    however the job ends) and one compact line of aggregates to the log. From D30's run
+    (about 4 MB/s): about 107 minutes; pessimistic 146. The estimate rests on the one
+    download rate seen, D30's; the calibration run measures the rate again. The limit is
+    300, under offload's command cap of 340 (`-t`'s maximum) and its workflow job's
+    350-minute timeout.
+  - **Attempts.** At most 3 dispatches, all at the pinned commit. Inside a job a file that
+    fails its size or CRC check is fetched once more. The first dispatch that completes
+    with no void reason and no finding is the result, and nothing follows it. A dispatch
+    with a finding (above) is the one case in which a dispatch that has no void reason is
+    followed by another: exactly one more, which counts toward the three, and which
+    either repeats the finding (undefined, and nothing follows) or does not (the first
+    was the rig's, and the rule goes on as for any dispatch). Where two dispatches both
+    report a day, the figures the claim reads for that day must be identical or the scorer
+    refuses. The outcome is a fixed function of the pinned commit and the five files, so a
+    repeat after a failure lets no choice in. Three dispatches without a result: not
+    measured. A listed day that fails an integrity check in every dispatch makes the claim
+    undefined, as does a finding repeated in two dispatches (above); there is no spare
+    day unless one is approved and written into the prediction before the pin.
+  - **Departures from the earlier records, each named.**
+    - A placement after the input's end, a markout with no mid, and a tool setting or
+      summary that differs from the prediction were void reasons in both earlier
+      predictions (D23 to D30). Here they are findings on a file that passed its checks:
+      a void is for the rig, and each of these is our tool's doing on sound data, so a
+      re-dispatch may not wash it out.
+    - Fewer than 50 stocks chosen was a void reason in both. Here it makes the claim
+      undefined: how many large-tick stocks a day has is a fact about the day, the same in
+      every dispatch.
+    - D29 set jobs of about 10 minutes, or a run split by stock. This is one job of about
+      107 minutes under a 300-minute limit, because the pooled interval needs each stock's
+      sums from all five days in one place and nothing per stock may leave the runner
+      (D11). What D29's rule protected is kept another way: each day's aggregates are
+      uploaded, and a line of them logged, as soon as that day is reduced.
+  - **Before the pin,** each by its own dispatch and none reading a held-out day: a
+    synthetic dry run; a preflight (build, the five HEADs against the table, disk, and the
+    pin gate refusing); and one calibration run on D30's day, a second read of the one
+    file D30's OK covers (Control, 2026-12-30). The calibration run gives the number of
+    eligible large-tick stocks on that day, the seen-day value of the frozen statistic,
+    and whether fetching a file as up to 4 byte ranges at once is faster (the joined file
+    must have D30's recorded sha256; on any refusal or rate-limit answer the job falls
+    back to one connection, logs it and does not retry in parallel). The prediction lists
+    everything these runs showed and freezes the fetch method.
+  - **These five days can be scored once.** After the scored job they are seen; no second
+    claim on them can be called held out. A third null closes the question on this data.
+- **Alternatives:**
+  - gross QV as the primary, as the two scored studies had it (the seen Nasdaq large-tick
+    group already spans 0 at 23 stocks; kept as a reported line with its own verdict);
+  - one flat credit for every stock ($0.0015 is stricter than the rule, $0.0020 looser for
+    Nasdaq-listed names; the first is a reported line);
+  - BX days (9 unread files, far smaller, but the seen BX day had 3 large-tick stocks in
+    its 50 and 15 stocks with under 10 fills);
+  - `S101819-v50.txt.gz` (2019-10-18) in place of the March day: nearer in date, but
+    another naming family, so its format is not vouched for by the seen file's name;
+  - one job per day with the pooled interval formed from the per-day interval ends (needs
+    no stock identity across days, but is wider than the data warrants, and these days
+    can be scored only once);
+  - a t interval over the five daily values as the day rule (above);
+  - the 50 most active stocks with their large-tick subgroup, as before (about 23 a day on
+    the seen day: too few stocks for the claim);
+  - tiered credits or a full fee model (which tier a firm earns is a fact about the firm,
+    not the market; the base line is the one every member gets).
+- **Why:** the target is a statement about large-tick stocks net of the venue's rebate
+  over days nobody has read. The seen data says the sign turns on the rebate, so leaving
+  it out would spend the only unread days on a question the seen day has all but answered.
+- **Limits:** one flat base credit per listing market, no tiers and no other fee;
+  Nasdaq's own mid, not the NBBO; five published sample days from March 2019 to January
+  2020, near month ends, one of them an announcement day; an order with no size and no
+  market impact; hidden liquidity seen only as trades; a 60 s markout; stocks never named.
+- **Addendum, 2026-12-31 (Verifier 4's carried item, before the prediction is pushed).**
+  The departures list above leaves two out. "Any handler anomaly" and "no messages read"
+  were void reasons in the Nasdaq prediction (D30 added both; the BX prediction had
+  neither). Under D32 each is a finding on a file that passed its checks, for the reason
+  given there: a misread book on sound data is our handler's doing, so a re-dispatch may
+  not wash it out.
+- Savi:
