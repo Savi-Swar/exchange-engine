@@ -1,6 +1,6 @@
 {
  "_doc": "Every number in README.md prose and in site.py page text. 'measured' must match the JSON value at 'path'; 'computed' must match its compute over committed files; 'quoted' must be in its committed file; 'literal' and 'site_literal' are not measurements and say why, and each literal has a kind (unsourced: no committed source yet, counted against unsourced_literal_ceiling). Checked by `uv run readme-check` in CI.",
- "unsourced_literal_ceiling": 219,
+ "unsourced_literal_ceiling": 186,
  "measured": [
   {
    "context": "ticks every 41 ns (24 MHz)",
@@ -201,19 +201,19 @@
    "path": "check.applied_messages"
   },
   {
-   "context": "per replica was 70.3, 71.6 and",
+   "context": "in the samples taken at kills was 70.3, 71.6 and",
    "number": "70.3",
    "file": "bench/results/chaos-20261204T153020Z.json",
    "path": "replica_rss_mb.peak_per_replica.0"
   },
   {
-   "context": "per replica was 70.3, 71.6 and",
+   "context": "in the samples taken at kills was 70.3, 71.6 and",
    "number": "71.6",
    "file": "bench/results/chaos-20261204T153020Z.json",
    "path": "replica_rss_mb.peak_per_replica.1"
   },
   {
-   "context": "71.6 and 70.5 MB",
+   "context": "71.6 and 70.5 MiB",
    "number": "70.5",
    "file": "bench/results/chaos-20261204T153020Z.json",
    "path": "replica_rss_mb.peak_per_replica.2"
@@ -285,44 +285,10 @@
    "path": "extra_elections.within_failovers"
   },
   {
-   "context": "started with 6.6 GB of swap",
-   "number": "6.6",
-   "favourable": "none",
-   "reason": "swap in use on the machine: machine state, not the engine's result",
-   "file": "bench/results/chaos-20261204T153020Z.json",
-   "path": "machine_before.swap_used_mb",
-   "scale": 0.001
-  },
-  {
    "context": "stopped itself at kill 221",
    "number": "221",
    "file": "bench/results/aborted-chaos-20261204T151603Z.json",
    "path": "harness_result.failovers.221.kill"
-  },
-  {
-   "context": "reached 1.7 to 2.6 GB per replica",
-   "number": "1.7",
-   "favourable": "low",
-   "file": "bench/results/aborted-chaos-20261204T151603Z.json",
-   "path": "harness_result.replica_rss_mb.peak_per_replica.2",
-   "scale": 0.001
-  },
-  {
-   "context": "reached 1.7 to 2.6 GB per replica",
-   "number": "2.6",
-   "favourable": "low",
-   "file": "bench/results/aborted-chaos-20261204T151603Z.json",
-   "path": "harness_result.replica_rss_mb.max_at_any_kill",
-   "scale": 0.001
-  },
-  {
-   "context": "swap 7.8 GB",
-   "number": "7.8",
-   "favourable": "none",
-   "reason": "swap in use on the machine: machine state, not the engine's result",
-   "file": "bench/results/aborted-chaos-20261204T151603Z.json",
-   "path": "harness_result.machine_after.swap_used_mb",
-   "scale": 0.001
   },
   {
    "context": "the 1-minute load 47",
@@ -345,7 +311,7 @@
    "path": "harness_result.kills"
   },
   {
-   "context": "It still started with 3,040 MB",
+   "context": "It still started with 3,040 MiB",
    "number": "3,040",
    "favourable": "none",
    "reason": "swap in use on the machine: machine state, not the engine's result",
@@ -661,13 +627,13 @@
    "path": "rungs.200_bots.sizing.cpp_host_probe.group"
   },
   {
-   "context": "peaked at 44.3 MB RSS",
+   "context": "peaked at 44.3 MiB RSS",
    "number": "44.3",
    "file": "bench/results/ladder-cpphost-47611799804.json",
    "path": "rungs.200_bots.sizing.cpp_host_probe.peak_rss_mb"
   },
   {
-   "context": "against 46.3 MB for one",
+   "context": "against 46.3 MiB for one",
    "number": "46.3",
    "file": "bench/results/ladder-cpphost-47611799804.json",
    "path": "rungs.200_bots.sizing.probe_peak_rss_mb"
@@ -1000,12 +966,6 @@
    "scale": 0.002
   },
   {
-   "context": "and each costs about 212 bytes (Linux RSS",
-   "number": "212",
-   "file": "bench/results/soak24-memory-attribution-20261207.json",
-   "path": "bytes_per_resting_order"
-  },
-  {
    "context": "(at most 1,519,663 of 1,572,864 entries)",
    "number": "1,519,663",
    "file": "bench/results/soak24-memory-attribution-20261207.json",
@@ -1054,19 +1014,19 @@
    "path": "achieved_rate_max"
   },
   {
-   "context": "from about 140 MB to 917",
+   "context": "from about 140 MiB to 917",
    "number": "140",
    "file": "bench/results/soaks-soak24-47667912661.json",
    "path": "rss_mb_max_shard_first_max"
   },
   {
-   "context": "140 MB to 917 to 929 MB",
+   "context": "140 MiB to 917 to 929 MiB",
    "number": "917",
    "file": "bench/results/soaks-soak24-47667912661.json",
    "path": "rss_mb_max_shard_last_min"
   },
   {
-   "context": "140 MB to 917 to 929 MB",
+   "context": "140 MiB to 917 to 929 MiB",
    "number": "929",
    "file": "bench/results/soaks-soak24-47667912661.json",
    "path": "rss_mb_max_shard_last_max"
@@ -1084,28 +1044,16 @@
    "path": "passes"
   },
   {
-   "context": "memory went from 139.9 MB to 165.1 MB",
+   "context": "memory went from 139.9 MiB to 165.1 MiB",
    "number": "139.9",
    "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
    "path": "memory.rss_mb_first_max"
   },
   {
-   "context": "memory went from 139.9 MB to 165.1 MB",
+   "context": "memory went from 139.9 MiB to 165.1 MiB",
    "number": "165.1",
    "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
    "path": "memory.rss_mb_last_max"
-  },
-  {
-   "context": "0.56 bytes per message summed over the shards, against 67.0",
-   "number": "0.56",
-   "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
-   "path": "memory.second_half_bytes_per_message_sum"
-  },
-  {
-   "context": "0.56 bytes per message summed over the shards, against 67.0",
-   "number": "67.0",
-   "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
-   "path": "memory.unbounded_run_bytes_per_message"
   },
   {
    "context": "7,936,810 orders sent and answered and 7,936,810",
@@ -1138,13 +1086,6 @@
    "path": "check.achieved_rate"
   },
   {
-   "context": "memory grows about 119 times slower",
-   "number": "119",
-   "favourable": "high",
-   "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
-   "path": "memory.unbounded_over_bounded_bytes_per_message"
-  },
-  {
    "context": "(configured; the job printed 1.1 h, with samples to 3,600 s)",
    "number": "1.1",
    "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
@@ -1169,31 +1110,31 @@
    "path": "memory.second_half_to_s"
   },
   {
-   "context": "the 3 shards grew by 1.0, 0.2 and 0.9 MB",
+   "context": "the 3 shards grew by 1.0, 0.2 and 0.9 MiB",
    "number": "3",
    "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
    "path": "shards"
   },
   {
-   "context": "the 3 shards grew by 1.0, 0.2 and 0.9 MB",
+   "context": "the 3 shards grew by 1.0, 0.2 and 0.9 MiB",
    "number": "1.0",
    "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
    "path": "memory.second_half_growth_mb_per_shard.0"
   },
   {
-   "context": "the 3 shards grew by 1.0, 0.2 and 0.9 MB",
+   "context": "the 3 shards grew by 1.0, 0.2 and 0.9 MiB",
    "number": "0.2",
    "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
    "path": "memory.second_half_growth_mb_per_shard.1"
   },
   {
-   "context": "the 3 shards grew by 1.0, 0.2 and 0.9 MB",
+   "context": "the 3 shards grew by 1.0, 0.2 and 0.9 MiB",
    "number": "0.9",
    "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
    "path": "memory.second_half_growth_mb_per_shard.2"
   },
   {
-   "context": "in that window (0.6 MB)",
+   "context": "in that window (0.6 MiB)",
    "number": "0.6",
    "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
    "path": "memory.between_shard_spread_mb_max_1800_3600"
@@ -7164,7 +7105,7 @@
    "path": "days.0.load_1m.median"
   },
   {
-   "context": "the 3 shards used 0.31 cores between them for all their work",
+   "context": "the 3 shards used 0.32 cores between them for all their work",
    "number": "3",
    "file": "bench/results/week-day-48157683130.json",
    "path": "config.shards"
@@ -18797,20 +18738,20 @@
   "path": "rounds.3.aggregate_rate"
  },
  {
-  "context": "the whole Nasdaq BX day of 2019-12-30, 29,156,757 messages, through the ITCH 5.0 handler at 23.2 ns per message, 43.1 million messages/s on one thread (Apple M4; 4 of the 12 processes are flagged contended)",
+  "context": "the whole Nasdaq BX day of 2019-12-30, 29,156,757 messages, through the ITCH 5.0 handler at 23.2 ns per message, 43.1 million messages/s on one thread in process (Apple M4; 4 of the 12 processes are flagged contended)",
   "number": "29,156,757",
   "file": "bench/results/itch-handler-bx-20261224.json",
   "path": "messages"
  },
  {
-  "context": "the whole Nasdaq BX day of 2019-12-30, 29,156,757 messages, through the ITCH 5.0 handler at 23.2 ns per message, 43.1 million messages/s on one thread (Apple M4; 4 of the 12 processes are flagged contended)",
+  "context": "the whole Nasdaq BX day of 2019-12-30, 29,156,757 messages, through the ITCH 5.0 handler at 23.2 ns per message, 43.1 million messages/s on one thread in process (Apple M4; 4 of the 12 processes are flagged contended)",
   "number": "23.2",
   "favourable": "low",
   "file": "bench/results/itch-handler-bx-20261224.json",
   "path": "summary.arms.vector.ns_per_msg_median"
  },
  {
-  "context": "the whole Nasdaq BX day of 2019-12-30, 29,156,757 messages, through the ITCH 5.0 handler at 23.2 ns per message, 43.1 million messages/s on one thread (Apple M4; 4 of the 12 processes are flagged contended)",
+  "context": "the whole Nasdaq BX day of 2019-12-30, 29,156,757 messages, through the ITCH 5.0 handler at 23.2 ns per message, 43.1 million messages/s on one thread in process (Apple M4; 4 of the 12 processes are flagged contended)",
   "number": "43.1",
   "favourable": "high",
   "file": "bench/results/itch-handler-bx-20261224.json",
@@ -18818,7 +18759,7 @@
   "scale": 1e-06
  },
  {
-  "context": "the whole Nasdaq BX day of 2019-12-30, 29,156,757 messages, through the ITCH 5.0 handler at 23.2 ns per message, 43.1 million messages/s on one thread (Apple M4; 4 of the 12 processes are flagged contended)",
+  "context": "the whole Nasdaq BX day of 2019-12-30, 29,156,757 messages, through the ITCH 5.0 handler at 23.2 ns per message, 43.1 million messages/s on one thread in process (Apple M4; 4 of the 12 processes are flagged contended)",
   "number": "12",
   "file": "bench/results/itch-handler-bx-20261224.json",
   "path": "summary.arms.vector.processes"
@@ -18829,834 +18770,834 @@
   "file": "bench/results/chaos-20261204T153020Z.json",
   "path": "replicas"
  },
-  {
+ {
    "context": "| BX day, replace | 0.71 | 0.71 / 0.71",
    "number": "0.71",
    "file": "bench/results/book-h2h-bx-20261230.json",
    "path": "attempts.0.figures.bx.class_rate.replace.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "| BX day, replace | 0.71 | 0.71 / 0.71 | none",
    "number": "0.71",
    "file": "bench/results/book-h2h-bx-20261230.json",
    "path": "attempts.0.figures.bx.class_rate.replace.groups.ours_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "| BX day, replace | 0.71 | 0.71 / 0.71 | none |",
    "number": "0.71",
    "file": "bench/results/book-h2h-bx-20261230.json",
    "path": "attempts.0.figures.bx.class_rate.replace.groups.liquibook_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "no claim or band | | BX day, reject | 0.19 | 0.17 / 0.20",
    "number": "0.19",
    "file": "bench/results/book-h2h-bx-20261230.json",
    "path": "attempts.0.figures.bx.class_rate.reject.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "claim or band | | BX day, reject | 0.19 | 0.17 / 0.20 | none",
    "number": "0.17",
    "file": "bench/results/book-h2h-bx-20261230.json",
    "path": "attempts.0.figures.bx.class_rate.reject.groups.ours_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "or band | | BX day, reject | 0.19 | 0.17 / 0.20 | none |",
    "number": "0.20",
    "file": "bench/results/book-h2h-bx-20261230.json",
    "path": "attempts.0.figures.bx.class_rate.reject.groups.liquibook_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "was faster on both, ours/Liquibook 0.71 on replace",
    "number": "0.71",
    "file": "bench/results/book-h2h-bx-20261230.json",
    "path": "attempts.0.figures.bx.class_rate.replace.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "on both, ours/Liquibook 0.71 on replace and 0.19 on reject.",
    "number": "0.19",
    "file": "bench/results/book-h2h-bx-20261230.json",
    "path": "attempts.0.figures.bx.class_rate.reject.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "9V45 the pre-registered reading missed (0.91; its row",
    "number": "0.91",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.0.figures.nq.class_rate.match.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "on the AMD EPYC 9V45: ours/Liquibook 0.91, \"about as",
    "number": "0.91",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.0.figures.nq.class_rate.match.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "0.91)\" (yes on the Xeon 6975P-C, 1.05). On the BX",
    "number": "1.05",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.1.figures.nq.class_rate.match.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "type: Liquibook is faster on rejects (0.20 to 0.46 on",
    "number": "0.20",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.1.figures.bx.class_rate.reject.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "Liquibook is faster on rejects (0.20 to 0.46 on the BX",
    "number": "0.46",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.0.figures.bx.class_rate.reject.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "On the Nasdaq stocks, all operations 2.42 and 2.76, add",
    "number": "2.42",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.0.figures.nq.blended.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "the Nasdaq stocks, all operations 2.42 and 2.76, add 1.33 and",
    "number": "2.76",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.1.figures.nq.blended.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "stocks, all operations 2.42 and 2.76, add 1.33 and 1.47,",
    "number": "1.33",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.0.figures.nq.class_rate.add.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "all operations 2.42 and 2.76, add 1.33 and 1.47, cancel 2.65",
    "number": "1.47",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.1.figures.nq.class_rate.add.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "2.42 and 2.76, add 1.33 and 1.47, cancel 2.65 and 2.63",
    "number": "2.65",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.0.figures.nq.class_rate.cancel.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "2.76, add 1.33 and 1.47, cancel 2.65 and 2.63 (EPYC 9V45,",
    "number": "2.63",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.1.figures.nq.class_rate.cancel.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "both order groups) read no: ours/Liquibook 0.91, in the",
    "number": "0.91",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.0.figures.nq.class_rate.match.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "0.91)\"; on the Xeon 6975P-C it read yes, 1.05. On the BX",
    "number": "1.05",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.1.figures.nq.class_rate.match.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "BX day, all operations | 1.87 (1.87 / 1.86)",
    "number": "1.87",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.0.claims.1_bx_blended.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "BX day, all operations | 1.87 (1.87 / 1.86) |",
    "number": "1.87",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.0.claims.1_bx_blended.groups.ours_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "BX day, all operations | 1.87 (1.87 / 1.86) | 1.52 (1.51",
    "number": "1.86",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.0.claims.1_bx_blended.groups.liquibook_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "day, all operations | 1.87 (1.87 / 1.86) | 1.52 (1.51 / 1.53)",
    "number": "1.52",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.1.claims.1_bx_blended.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "all operations | 1.87 (1.87 / 1.86) | 1.52 (1.51 / 1.53) |",
    "number": "1.51",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.1.claims.1_bx_blended.groups.ours_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "| 1.87 (1.87 / 1.86) | 1.52 (1.51 / 1.53) | 1.29 to",
    "number": "1.53",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.1.claims.1_bx_blended.groups.liquibook_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "to 2.20 | held on both | | BX day, add | 1.22 (1.22 / 1.22)",
    "number": "1.22",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.0.claims.2a_bx_add.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "2.20 | held on both | | BX day, add | 1.22 (1.22 / 1.22) |",
    "number": "1.22",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.0.claims.2a_bx_add.groups.ours_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "held on both | | BX day, add | 1.22 (1.22 / 1.22) | 1.13 (1.13",
    "number": "1.22",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.0.claims.2a_bx_add.groups.liquibook_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "both | | BX day, add | 1.22 (1.22 / 1.22) | 1.13 (1.13 / 1.13)",
    "number": "1.13",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.1.claims.2a_bx_add.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "BX day, add | 1.22 (1.22 / 1.22) | 1.13 (1.13 / 1.13) |",
    "number": "1.13",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.1.claims.2a_bx_add.groups.ours_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "add | 1.22 (1.22 / 1.22) | 1.13 (1.13 / 1.13) | 0.80 to",
    "number": "1.13",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.1.claims.2a_bx_add.groups.liquibook_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "to 1.87 | held on both | | BX day, match | 1.18 (1.18 / 1.18)",
    "number": "1.18",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.0.claims.2b_bx_match.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "| held on both | | BX day, match | 1.18 (1.18 / 1.18) |",
    "number": "1.18",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.0.claims.2b_bx_match.groups.ours_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "on both | | BX day, match | 1.18 (1.18 / 1.18) | 1.20 (1.19",
    "number": "1.18",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.0.claims.2b_bx_match.groups.liquibook_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "| | BX day, match | 1.18 (1.18 / 1.18) | 1.20 (1.19 / 1.21)",
    "number": "1.20",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.1.claims.2b_bx_match.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "BX day, match | 1.18 (1.18 / 1.18) | 1.20 (1.19 / 1.21) |",
    "number": "1.19",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.1.claims.2b_bx_match.groups.ours_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "match | 1.18 (1.18 / 1.18) | 1.20 (1.19 / 1.21) | 0.96 to",
    "number": "1.21",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.1.claims.2b_bx_match.groups.liquibook_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "to 2.14 | held on both | | BX day, cancel | 1.49 (1.47 / 1.50)",
    "number": "1.49",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.0.claims.2c_bx_cancel.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "| held on both | | BX day, cancel | 1.49 (1.47 / 1.50) |",
    "number": "1.47",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.0.claims.2c_bx_cancel.groups.ours_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "on both | | BX day, cancel | 1.49 (1.47 / 1.50) | 1.72 (1.72",
    "number": "1.50",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.0.claims.2c_bx_cancel.groups.liquibook_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "| | BX day, cancel | 1.49 (1.47 / 1.50) | 1.72 (1.72 / 1.72)",
    "number": "1.72",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.1.claims.2c_bx_cancel.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "BX day, cancel | 1.49 (1.47 / 1.50) | 1.72 (1.72 / 1.72) |",
    "number": "1.72",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.1.claims.2c_bx_cancel.groups.ours_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "cancel | 1.49 (1.47 / 1.50) | 1.72 (1.72 / 1.72) | 1.27 to",
    "number": "1.72",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.1.claims.2c_bx_cancel.groups.liquibook_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "2.20 | held on both | | BX day, replace | 1.56 (1.57 / 1.56)",
    "number": "1.56",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.0.figures.bx.class_rate.replace.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "| held on both | | BX day, replace | 1.56 (1.57 / 1.56) |",
    "number": "1.57",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.0.figures.bx.class_rate.replace.groups.ours_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "on both | | BX day, replace | 1.56 (1.57 / 1.56) | 1.40 (1.37",
    "number": "1.56",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.0.figures.bx.class_rate.replace.groups.liquibook_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "| | BX day, replace | 1.56 (1.57 / 1.56) | 1.40 (1.37 / 1.40)",
    "number": "1.40",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.1.figures.bx.class_rate.replace.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "day, replace | 1.56 (1.57 / 1.56) | 1.40 (1.37 / 1.40) |",
    "number": "1.37",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.1.figures.bx.class_rate.replace.groups.ours_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "replace | 1.56 (1.57 / 1.56) | 1.40 (1.37 / 1.40) | none |",
    "number": "1.40",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.1.figures.bx.class_rate.replace.groups.liquibook_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "no claim or band | | BX day, reject | 0.46 (0.50 / 0.45)",
    "number": "0.46",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.0.figures.bx.class_rate.reject.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "no claim or band | | BX day, reject | 0.46 (0.50 / 0.45) |",
    "number": "0.50",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.0.figures.bx.class_rate.reject.groups.ours_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "or band | | BX day, reject | 0.46 (0.50 / 0.45) | 0.20 (0.19",
    "number": "0.45",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.0.figures.bx.class_rate.reject.groups.liquibook_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "| | BX day, reject | 0.46 (0.50 / 0.45) | 0.20 (0.19 / 0.20)",
    "number": "0.20",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.1.figures.bx.class_rate.reject.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "BX day, reject | 0.46 (0.50 / 0.45) | 0.20 (0.19 / 0.20) |",
    "number": "0.19",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.1.figures.bx.class_rate.reject.groups.ours_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "reject | 0.46 (0.50 / 0.45) | 0.20 (0.19 / 0.20) | none |",
    "number": "0.20",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.1.figures.bx.class_rate.reject.groups.liquibook_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "stress case (synthetic flow), blended | 122.75 (119.98 /",
    "number": "122.75",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.0.kept.2_flow_blended.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "case (synthetic flow), blended | 122.75 (119.98 / 124.02) |",
    "number": "119.98",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.0.kept.2_flow_blended.groups.ours_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "flow), blended | 122.75 (119.98 / 124.02) | 73.65",
    "number": "124.02",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.0.kept.2_flow_blended.groups.liquibook_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "flow), blended | 122.75 (119.98 / 124.02) | 73.65 (68.77 /",
    "number": "73.65",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.1.kept.2_flow_blended.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "blended | 122.75 (119.98 / 124.02) | 73.65 (68.77 / 75.45) | at",
    "number": "68.77",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.1.kept.2_flow_blended.groups.ours_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "| 122.75 (119.98 / 124.02) | 73.65 (68.77 / 75.45) | at least",
    "number": "75.45",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.1.kept.2_flow_blended.groups.liquibook_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "| held on both | | Kept: Phases, cancel | 45.02 (45.02 /",
    "number": "45.02",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.0.kept.3a_phase_cancel.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "on both | | Kept: Phases, cancel | 45.02 (45.02 / 43.79) |",
    "number": "45.02",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.0.kept.3a_phase_cancel.groups.ours_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "| | Kept: Phases, cancel | 45.02 (45.02 / 43.79) | 27.62",
    "number": "43.79",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.0.kept.3a_phase_cancel.groups.liquibook_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "Phases, cancel | 45.02 (45.02 / 43.79) | 27.62 (27.33 /",
    "number": "27.62",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.1.kept.3a_phase_cancel.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "cancel | 45.02 (45.02 / 43.79) | 27.62 (27.33 / 27.93) | at",
    "number": "27.33",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.1.kept.3a_phase_cancel.groups.ours_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "| 45.02 (45.02 / 43.79) | 27.62 (27.33 / 27.93) | at least 5",
    "number": "27.93",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.1.kept.3a_phase_cancel.groups.liquibook_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "5 | held on both | | Kept: Phases, add | 3.42 (3.42 / 3.37)",
    "number": "3.42",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.0.kept.3b_phase_add.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "held on both | | Kept: Phases, add | 3.42 (3.42 / 3.37) |",
    "number": "3.42",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.0.kept.3b_phase_add.groups.ours_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "both | | Kept: Phases, add | 3.42 (3.42 / 3.37) | 2.90 (2.91",
    "number": "3.37",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.0.kept.3b_phase_add.groups.liquibook_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "Kept: Phases, add | 3.42 (3.42 / 3.37) | 2.90 (2.91 / 2.91)",
    "number": "2.90",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.1.kept.3b_phase_add.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "Phases, add | 3.42 (3.42 / 3.37) | 2.90 (2.91 / 2.91) | at",
    "number": "2.91",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.1.kept.3b_phase_add.groups.ours_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "add | 3.42 (3.42 / 3.37) | 2.90 (2.91 / 2.91) | at least",
    "number": "2.91",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.1.kept.3b_phase_add.groups.liquibook_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "| held on both | | Kept: Phases, match | 1.59 (1.52 / 1.69)",
    "number": "1.59",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.0.kept.3c_phase_match.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "on both | | Kept: Phases, match | 1.59 (1.52 / 1.69) |",
    "number": "1.52",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.0.kept.3c_phase_match.groups.ours_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "both | | Kept: Phases, match | 1.59 (1.52 / 1.69) | 1.73 (1.70",
    "number": "1.69",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.0.kept.3c_phase_match.groups.liquibook_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "Kept: Phases, match | 1.59 (1.52 / 1.69) | 1.73 (1.70 / 1.73)",
    "number": "1.73",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.1.kept.3c_phase_match.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "Phases, match | 1.59 (1.52 / 1.69) | 1.73 (1.70 / 1.73) | at",
    "number": "1.70",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.1.kept.3c_phase_match.groups.ours_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "match | 1.59 (1.52 / 1.69) | 1.73 (1.70 / 1.73) | at least 1",
    "number": "1.73",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.1.kept.3c_phase_match.groups.liquibook_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "| |---|---|---|---|---| | All operations | 2.42 (2.40 / 2.49)",
    "number": "2.42",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.0.figures.nq.blended.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "All operations | 2.42 (2.40 / 2.49) |",
    "number": "2.40",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.0.figures.nq.blended.groups.ours_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "All operations | 2.42 (2.40 / 2.49) | 2.76 (2.73",
    "number": "2.49",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.0.figures.nq.blended.groups.liquibook_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "All operations | 2.42 (2.40 / 2.49) | 2.76 (2.73 / 2.77)",
    "number": "2.76",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.1.figures.nq.blended.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "All operations | 2.42 (2.40 / 2.49) | 2.76 (2.73 / 2.77) | at",
    "number": "2.73",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.1.figures.nq.blended.groups.ours_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "| 2.42 (2.40 / 2.49) | 2.76 (2.73 / 2.77) | at least",
    "number": "2.77",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.1.figures.nq.blended.groups.liquibook_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "| at least 1.2 | yes on both | | Add | 1.33 (1.33 / 1.39)",
    "number": "1.33",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.0.figures.nq.class_rate.add.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "at least 1.2 | yes on both | | Add | 1.33 (1.33 / 1.39) |",
    "number": "1.33",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.0.figures.nq.class_rate.add.groups.ours_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "1.2 | yes on both | | Add | 1.33 (1.33 / 1.39) | 1.47 (1.48",
    "number": "1.39",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.0.figures.nq.class_rate.add.groups.liquibook_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "yes on both | | Add | 1.33 (1.33 / 1.39) | 1.47 (1.48 / 1.45)",
    "number": "1.47",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.1.figures.nq.class_rate.add.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "both | | Add | 1.33 (1.33 / 1.39) | 1.47 (1.48 / 1.45) | at",
    "number": "1.48",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.1.figures.nq.class_rate.add.groups.ours_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "| | Add | 1.33 (1.33 / 1.39) | 1.47 (1.48 / 1.45) | at least 1",
    "number": "1.45",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.1.figures.nq.class_rate.add.groups.liquibook_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "| at least 1 | yes on both | | Match | 0.91 (0.90 / 0.96)",
    "number": "0.91",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.0.figures.nq.class_rate.match.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "at least 1 | yes on both | | Match | 0.91 (0.90 / 0.96) |",
    "number": "0.90",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.0.figures.nq.class_rate.match.groups.ours_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "1 | yes on both | | Match | 0.91 (0.90 / 0.96) | 1.05 (1.05",
    "number": "0.96",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.0.figures.nq.class_rate.match.groups.liquibook_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "on both | | Match | 0.91 (0.90 / 0.96) | 1.05 (1.05 / 1.05)",
    "number": "1.05",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.1.figures.nq.class_rate.match.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "both | | Match | 0.91 (0.90 / 0.96) | 1.05 (1.05 / 1.05) | at",
    "number": "1.05",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.1.figures.nq.class_rate.match.groups.ours_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "Match | 0.91 (0.90 / 0.96) | 1.05 (1.05 / 1.05) | at least 1",
    "number": "1.05",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.1.figures.nq.class_rate.match.groups.liquibook_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "9V45, yes on the Xeon 6975P-C | | Cancel | 2.65 (2.58 / 2.75)",
    "number": "2.65",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.0.figures.nq.class_rate.cancel.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "yes on the Xeon 6975P-C | | Cancel | 2.65 (2.58 / 2.75) |",
    "number": "2.58",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.0.figures.nq.class_rate.cancel.groups.ours_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "the Xeon 6975P-C | | Cancel | 2.65 (2.58 / 2.75) | 2.63 (2.64",
    "number": "2.75",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.0.figures.nq.class_rate.cancel.groups.liquibook_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "6975P-C | | Cancel | 2.65 (2.58 / 2.75) | 2.63 (2.64 / 2.62)",
    "number": "2.63",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.1.figures.nq.class_rate.cancel.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "| | Cancel | 2.65 (2.58 / 2.75) | 2.63 (2.64 / 2.62) | at",
    "number": "2.64",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.1.figures.nq.class_rate.cancel.groups.ours_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "Cancel | 2.65 (2.58 / 2.75) | 2.63 (2.64 / 2.62) | at least 1",
    "number": "2.62",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.1.figures.nq.class_rate.cancel.groups.liquibook_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "| at least 1 | yes on both | | Replace | 1.80 (1.77 / 1.87)",
    "number": "1.80",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.0.figures.nq.class_rate.replace.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "least 1 | yes on both | | Replace | 1.80 (1.77 / 1.87) |",
    "number": "1.77",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.0.figures.nq.class_rate.replace.groups.ours_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "1 | yes on both | | Replace | 1.80 (1.77 / 1.87) | 1.95 (1.96",
    "number": "1.87",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.0.figures.nq.class_rate.replace.groups.liquibook_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "on both | | Replace | 1.80 (1.77 / 1.87) | 1.95 (1.96 / 1.96)",
    "number": "1.95",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.1.figures.nq.class_rate.replace.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "| | Replace | 1.80 (1.77 / 1.87) | 1.95 (1.96 / 1.96) |",
    "number": "1.96",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.1.figures.nq.class_rate.replace.groups.ours_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "Replace | 1.80 (1.77 / 1.87) | 1.95 (1.96 / 1.96) | none |",
    "number": "1.96",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.1.figures.nq.class_rate.replace.groups.liquibook_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "| recorded, no claim or band | | Reject | 0.70 (0.67 / 0.73)",
    "number": "0.70",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.0.figures.nq.class_rate.reject.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "no claim or band | | Reject | 0.70 (0.67 / 0.73) |",
    "number": "0.67",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.0.figures.nq.class_rate.reject.groups.ours_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "no claim or band | | Reject | 0.70 (0.67 / 0.73) | 0.76 (0.73",
    "number": "0.73",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.0.figures.nq.class_rate.reject.groups.liquibook_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "or band | | Reject | 0.70 (0.67 / 0.73) | 0.76 (0.73 / 0.79)",
    "number": "0.76",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.1.figures.nq.class_rate.reject.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "| | Reject | 0.70 (0.67 / 0.73) | 0.76 (0.73 / 0.79) |",
    "number": "0.73",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.1.figures.nq.class_rate.reject.groups.ours_first",
    "favourable": "high"
   },
-  {
+ {
    "context": "Reject | 0.70 (0.67 / 0.73) | 0.76 (0.73 / 0.79) | none |",
    "number": "0.79",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.1.figures.nq.class_rate.reject.groups.liquibook_first",
    "favourable": "high"
   },
-  {
-   "context": "day** (each CPU model scored alone): ours 27.38 against",
+ {
+   "context": "add orders; each CPU model scored alone): ours 27.38 against",
    "number": "27.38",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.0.figures.bx.blended.ours",
    "favourable": "high",
    "scale": 1e-06
   },
-  {
+ {
    "context": "alone): ours 27.38 against Liquibook's 14.62 million",
    "number": "14.62",
    "file": "bench/results/book-h2h-rematch-20261231.json",
@@ -19664,7 +19605,7 @@
    "favourable": "low",
    "scale": 1e-06
   },
-  {
+ {
    "context": "million operations/s on the Xeon 6975P-C, 21.58 against 14.13",
    "number": "21.58",
    "file": "bench/results/book-h2h-rematch-20261231.json",
@@ -19672,7 +19613,7 @@
    "favourable": "high",
    "scale": 1e-06
   },
-  {
+ {
    "context": "on the Xeon 6975P-C, 21.58 against 14.13 on the EPYC",
    "number": "14.13",
    "file": "bench/results/book-h2h-rematch-20261231.json",
@@ -19680,244 +19621,355 @@
    "favourable": "low",
    "scale": 1e-06
   },
-  {
+ {
    "context": "CPU model scored alone): ours/Liquibook 0.46 and 0.20 on",
    "number": "0.46",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.0.figures.bx.class_rate.reject.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "scored alone): ours/Liquibook 0.46 and 0.20 on the BX day",
    "number": "0.20",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.1.figures.bx.class_rate.reject.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "the BX day (Xeon 6975P-C, EPYC 9V74), where 417 of the",
    "number": "417",
    "file": "bench/results/book-h2h-rematch-run-20261231.json",
    "path": "bx.0.streams.bx.class_counts.reject"
   },
-  {
+ {
    "context": "(Xeon 6975P-C, EPYC 9V74), where 417 of the 4,839,295 timed",
    "number": "4,839,295",
    "file": "bench/results/book-h2h-rematch-run-20261231.json",
    "path": "bx.0.streams.bx.ops_per_pass.0"
   },
-  {
+ {
    "context": "4,839,295 timed operations are rejects, and 0.70 and 0.76 on",
    "number": "0.70",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.0.figures.nq.class_rate.reject.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "timed operations are rejects, and 0.70 and 0.76 on the Nasdaq",
    "number": "0.76",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.1.figures.nq.class_rate.reject.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "stocks (EPYC 9V45, Xeon 6975P-C), where 8,359 of the",
    "number": "8,359",
    "file": "bench/results/book-h2h-rematch-run-20261231.json",
    "path": "nq.0.streams.nq.class_counts.reject"
   },
-  {
+ {
    "context": "9V45, Xeon 6975P-C), where 8,359 of the 25,666,475 are. - **The",
    "number": "25,666,475",
    "file": "bench/results/book-h2h-rematch-run-20261231.json",
    "path": "nq.0.streams.nq.ops_per_pass.0"
   },
-  {
+ {
    "context": "the Xeon 6975P-C it is above every class (1.87 on BX, the",
    "number": "1.87",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.0.figures.bx.blended.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "(1.87 on BX, the highest class replace at 1.56; 2.76 on",
    "number": "1.56",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.0.figures.bx.class_rate.replace.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "on BX, the highest class replace at 1.56; 2.76 on Nasdaq,",
    "number": "2.76",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.1.figures.nq.blended.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "1.56; 2.76 on Nasdaq, the highest cancel at 2.63). Reject is",
    "number": "2.63",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.1.figures.nq.class_rate.cancel.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "scored job, each CPU model scored alone (0.20 to 0.76). The",
    "number": "0.20",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.1.figures.bx.class_rate.reject.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "job, each CPU model scored alone (0.20 to 0.76). The",
    "number": "0.76",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.1.figures.nq.class_rate.reject.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "and match below BX's; add came out higher (1.33 and 1.47",
    "number": "1.33",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.0.figures.nq.class_rate.add.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "below BX's; add came out higher (1.33 and 1.47 against 1.13",
    "number": "1.47",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.1.figures.nq.class_rate.add.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "add came out higher (1.33 and 1.47 against 1.13 and 1.22,",
    "number": "1.13",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.1.claims.2a_bx_add.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "out higher (1.33 and 1.47 against 1.13 and 1.22, across the",
    "number": "1.22",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.0.claims.2a_bx_add.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "**The EPYC 9V74 ran in both runs:** 0.78 on",
    "number": "0.78",
    "file": "bench/results/book-h2h-bx-20261230.json",
    "path": "attempts.0.claims.1_bx_blended.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "ran in both runs:** 0.78 on 2026-12-30, 1.52 here. Two",
    "number": "1.52",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.1.claims.1_bx_blended.ratio",
    "favourable": "high"
   },
-  {
+ {
    "context": "process; pre-registered, four GitHub-hosted VMs (4 vCPUs), dated 2026-12-31 |",
    "number": "4",
    "file": "bench/results/book-h2h-rematch-run-20261231.json",
    "path": "bx.0.machine.nproc"
   },
-  {
+ {
    "context": "Nasdaq day of 2019-12-30, the match reading (>= 1 on the ratio and both order",
    "number": "1",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "frozen.targets.match"
   },
-  {
+ {
    "context": "| 1.87 (1.87 / 1.86) | 1.52 (1.51 / 1.53) | 1.29 to 2.20 | held on both | |",
    "number": "1.29",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "frozen.bands.blended.0"
   },
-  {
+ {
    "context": "(1.87 / 1.86) | 1.52 (1.51 / 1.53) | 1.29 to 2.20 | held on both | | BX day,",
    "number": "2.20",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "frozen.bands.blended.1"
   },
-  {
+ {
    "context": "add | 1.22 (1.22 / 1.22) | 1.13 (1.13 / 1.13) | 0.80 to 1.87 | held on both | |",
    "number": "0.80",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "frozen.bands.add.0"
   },
-  {
+ {
    "context": "(1.22 / 1.22) | 1.13 (1.13 / 1.13) | 0.80 to 1.87 | held on both | | BX day,",
    "number": "1.87",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "frozen.bands.add.1"
   },
-  {
+ {
    "context": "| 1.18 (1.18 / 1.18) | 1.20 (1.19 / 1.21) | 0.96 to 2.14 | held on both | |",
    "number": "0.96",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "frozen.bands.match.0"
   },
-  {
+ {
    "context": "(1.18 / 1.18) | 1.20 (1.19 / 1.21) | 0.96 to 2.14 | held on both | | BX day,",
    "number": "2.14",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "frozen.bands.match.1"
   },
-  {
+ {
    "context": "| 1.49 (1.47 / 1.50) | 1.72 (1.72 / 1.72) | 1.27 to 2.20 | held on both | |",
    "number": "1.27",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "frozen.bands.cancel.0"
   },
-  {
+ {
    "context": "(1.47 / 1.50) | 1.72 (1.72 / 1.72) | 1.27 to 2.20 | held on both | | BX day,",
    "number": "2.20",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "frozen.bands.blended.1"
   },
-  {
+ {
    "context": "/ 124.02) | 73.65 (68.77 / 75.45) | at least 10 | held on both | | Kept:",
    "number": "10",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.0.kept.2_flow_blended.lo"
   },
-  {
+ {
    "context": "/ 43.79) | 27.62 (27.33 / 27.93) | at least 5 | held on both | | Kept:",
    "number": "5",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.0.kept.3a_phase_cancel.lo"
   },
-  {
+ {
    "context": "(1.52 / 1.69) | 1.73 (1.70 / 1.73) | at least 1 | held on both | | Nasdaq",
    "number": "1",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "frozen.targets.match"
   },
-  {
+ {
    "context": "(2.40 / 2.49) | 2.76 (2.73 / 2.77) | at least 1.2 | yes on both | | Add | 1.33",
    "number": "1.2",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "frozen.targets.blended"
   },
-  {
+ {
    "context": "(1.33 / 1.39) | 1.47 (1.48 / 1.45) | at least 1 | yes on both | | Match |",
    "number": "1",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "frozen.targets.match"
   },
-  {
+ {
    "context": "(0.90 / 0.96) | 1.05 (1.05 / 1.05) | at least 1 | **missed** on the EPYC",
    "number": "1",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "frozen.targets.match"
   },
-  {
+ {
    "context": "(2.58 / 2.75) | 2.63 (2.64 / 2.62) | at least 1 | yes on both | | Replace |",
    "number": "1",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "frozen.targets.match"
-  }
+  },
+ {
+  "context": "(10 segments of 4.8 h on separate 3-replica runners",
+  "number": "10",
+  "file": "bench/results/soaks-chaos48-47559915624.json",
+  "path": "segments"
+ },
+ {
+  "context": "on separate 3-replica runners, not one 48-hour cluster",
+  "number": "48",
+  "file": "bench/results/soaks-chaos48-47559915624.json",
+  "path": "hours",
+  "favourable": "none",
+  "reason": "the run's summed hours of faults (48.01), named to the hour; a duration, not a figure of merit"
+ },
+ {
+  "context": "found 1 duplicate accept in segment 8 over 48 hours of summed load",
+  "number": "1",
+  "file": "bench/results/soaks-chaos48-47559915624.json",
+  "path": "segment_8_summary.check.duplicate_accepts"
+ },
+ {
+  "context": "found 1 duplicate accept in segment 8 over 48 hours of summed load",
+  "number": "48",
+  "file": "bench/results/soaks-chaos48-47559915624.json",
+  "path": "hours",
+  "favourable": "none",
+  "reason": "the run's summed hours of faults (48.01), named to the hour; a duration, not a figure of merit"
+ },
+ {
+  "context": "so the 4% here is",
+  "number": "4",
+  "file": "bench/results/ab-idhist-m4-20261205T2117Z.json",
+  "path": "bench_invocations.cost_fast_pct",
+  "favourable": "low"
+ },
+ {
+  "context": "about 0.98 GB (0.91 GiB; see Limits)",
+  "number": "0.98",
+  "favourable": "low",
+  "file": "bench/results/soaks-soak24-47667912661.json",
+  "path": "rss_mb_max_shard_last_max",
+  "scale": 0.001048576
+ },
+ {
+  "context": "about 0.98 GB (0.91 GiB; see Limits)",
+  "number": "0.91",
+  "favourable": "low",
+  "file": "bench/results/soaks-soak24-47667912661.json",
+  "path": "rss_mb_max_shard_last_max",
+  "scale": 0.0009765625
+ },
+ {
+  "context": "started with 7.0 GB (6.5 GiB) of swap",
+  "number": "7.0",
+  "favourable": "none",
+  "reason": "swap in use on the machine: machine state, not the engine's result; sysctl vm.swapusage reports MiB",
+  "file": "bench/results/chaos-20261204T153020Z.json",
+  "path": "machine_before.swap_used_mb",
+  "scale": 0.001048576
+ },
+ {
+  "context": "started with 7.0 GB (6.5 GiB) of swap",
+  "number": "6.5",
+  "favourable": "none",
+  "reason": "swap in use on the machine: machine state, not the engine's result; sysctl vm.swapusage reports MiB",
+  "file": "bench/results/chaos-20261204T153020Z.json",
+  "path": "machine_before.swap_used_mb",
+  "scale": 0.0009765625
+ },
+ {
+  "context": "swap 8.2 GB (7.6 GiB)",
+  "number": "8.2",
+  "favourable": "none",
+  "reason": "swap in use on the machine: machine state, not the engine's result; sysctl vm.swapusage reports MiB",
+  "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+  "path": "harness_result.machine_after.swap_used_mb",
+  "scale": 0.001048576
+ },
+ {
+  "context": "swap 8.2 GB (7.6 GiB)",
+  "number": "7.6",
+  "favourable": "none",
+  "reason": "swap in use on the machine: machine state, not the engine's result; sysctl vm.swapusage reports MiB",
+  "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+  "path": "harness_result.machine_after.swap_used_mb",
+  "scale": 0.0009765625
+ },
+ {
+  "context": "the write-up's own 212 bytes took MiB as MB",
+  "number": "212",
+  "file": "bench/results/soak24-memory-attribution-20261207.json",
+  "path": "bytes_per_resting_order",
+  "favourable": "none",
+  "reason": "the record's own field, quoted to say it took MiB as MB; the README's figure beside it is the corrected one"
+ },
+ {
+  "context": "the result files' own per-message fields, 0.56 and 67.0, took MiB as MB",
+  "number": "0.56",
+  "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+  "path": "memory.second_half_bytes_per_message_sum",
+  "favourable": "none",
+  "reason": "the record's own field, quoted to say it took MiB as MB; the README's figure beside it is the corrected one"
+ },
+ {
+  "context": "the result files' own per-message fields, 0.56 and 67.0, took MiB as MB",
+  "number": "67.0",
+  "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+  "path": "memory.unbounded_run_bytes_per_message",
+  "favourable": "none",
+  "reason": "the record's own field, quoted to say it took MiB as MB; the README's figure beside it is the corrected one"
+ }
  ],
  "literal": [
   {
@@ -20575,12 +20627,6 @@
    "kind": "config"
   },
   {
-   "context": "(prices 1.5x at mid-day)",
-   "number": "1.5",
-   "reason": "intraday value curve in pacing_sim_main.cpp: 1.0 + 0.5 sin(pi t)",
-   "kind": "unsourced"
-  },
-  {
    "context": "budgets set to 20 to 80% of what each advertiser",
    "number": "20",
    "reason": "budget fraction 0.2 + 0.8 u in pacing_sim_main.cpp",
@@ -20761,7 +20807,7 @@
    "kind": "date"
   },
   {
-   "context": "two browser processes over 1 GB resident",
+   "context": "two browser processes over 1 GiB resident",
    "number": "1",
    "reason": "threshold for a heavy process in exchange_sdk.machine.machine_state",
    "kind": "target"
@@ -20833,12 +20879,6 @@
    "kind": "label"
   },
   {
-   "context": "so the 4% here is",
-   "number": "4",
-   "reason": "repeats the M4 cost declared above (bench_invocations.cost_fast_pct)",
-   "kind": "unsourced"
-  },
-  {
    "context": "Tested with gRPC 1.51 on Linux",
    "number": "1.51",
    "reason": "gRPC version tested (Ubuntu 24.04 package)",
@@ -20894,21 +20934,9 @@
   },
   {
    "context": "(10 segments of 4.8 h on separate 3-replica runners",
-   "number": "10",
-   "reason": "chaos48 suite configuration in soaks.yml on the claude/simulated-competition branch (segments), not a measurement",
-   "kind": "unsourced"
-  },
-  {
-   "context": "(10 segments of 4.8 h on separate 3-replica runners",
    "number": "4.8",
    "reason": "chaos48 suite configuration in soaks.yml (hours per segment), not a measurement",
    "kind": "config"
-  },
-  {
-   "context": "on separate 3-replica runners, not one 48-hour cluster",
-   "number": "48",
-   "reason": "the suite's name and its summed hours (10 x 4.8), not a measurement",
-   "kind": "unsourced"
   },
   {
    "context": "(10 segments of 4.8 h on separate 3-replica runners",
@@ -20918,20 +20946,8 @@
   },
   {
    "context": "found 1 duplicate accept in segment 8 over 48 hours of summed load",
-   "number": "1",
-   "reason": "duplicate_accepts of the first chaos48 run (Actions run 47559915624), committed on the claude/simulated-competition branch as bench/results/soaks-chaos48-47559915624.json, not yet on main",
-   "kind": "unsourced"
-  },
-  {
-   "context": "found 1 duplicate accept in segment 8 over 48 hours of summed load",
    "number": "8",
    "reason": "the segment of that run with the duplicate accept (same file, segment_8_summary), not yet on main",
-   "kind": "unsourced"
-  },
-  {
-   "context": "found 1 duplicate accept in segment 8 over 48 hours of summed load",
-   "number": "48",
-   "reason": "the suite's summed hours (10 x 4.8), not a measurement",
    "kind": "unsourced"
   },
   {
@@ -21013,18 +21029,6 @@
    "kind": "target"
   },
   {
-   "context": "deleted the leader 5.6 to 5.9 s",
-   "number": "5.6",
-   "reason": "derived from bench/results/zoneloss-kind-48079425233.json, not one field: each cycle's t_delete minus the previous cycle's t_uncordon plus ready_after_uncordon_s gives 5.75, 5.84, 5.64 and 5.87 s",
-   "kind": "unsourced"
-  },
-  {
-   "context": "deleted the leader 5.6 to 5.9 s",
-   "number": "5.9",
-   "reason": "derived from bench/results/zoneloss-kind-48079425233.json, not one field: each cycle's t_delete minus the previous cycle's t_uncordon plus ready_after_uncordon_s gives 5.75, 5.84, 5.64 and 5.87 s",
-   "kind": "unsourced"
-  },
-  {
    "context": "still undelivered 1 s after the last order",
    "number": "1",
    "reason": "md_fanout's fixed drain: it waits 1 s after its last order, then cancels every stream (src/server/md_fanout_main.cpp)",
@@ -21059,12 +21063,6 @@
    "number": "50",
    "reason": "the probe's slow-fsync bound in ms (fsync_probe.over_50ms), a threshold",
    "kind": "target"
-  },
-  {
-   "context": "14,441 windows with none down would bound availability above 99.979% at 95%",
-   "number": "99.979",
-   "reason": "derived: the rule of three puts the 95% bound on the down rate at 3 in 14,441 (async.windows of soaks-chaos-ab-48079182533.json), and 100 x (1 - 3/14441) = 99.9792",
-   "kind": "unsourced"
   },
   {
    "context": "14,441 windows with none down would bound availability above 99.979% at 95%",
@@ -21115,58 +21113,16 @@
    "kind": "config"
   },
   {
-   "context": "in 4 of 20 cycles",
-   "number": "4",
-   "reason": "counted from bench/results/zoneloss-kind-48111764395-r0-settle5.json and -r1-settle5.json: cycles[].longest_silence_ms above 1000 in cycles 2, 3, 5 and 9 of r0 and none of r1",
-   "kind": "unsourced"
-  },
-  {
-   "context": "in 4 of 20 cycles",
-   "number": "20",
-   "reason": "counted from bench/results/zoneloss-kind-48111764395-r0-settle5.json and -r1-settle5.json: cycles[].longest_silence_ms above 1000 in cycles 2, 3, 5 and 9 of r0 and none of r1",
-   "kind": "unsourced"
-  },
-  {
    "context": "a peer whose name lookup plus connect takes longer than 1 s is never reached",
    "number": "1",
    "reason": "kPeerChannelRenewMs in src/server/channel_args.h (1,000 ms), the renewal interval",
    "kind": "config"
   },
   {
-   "context": "its first poll lands 0.19 to 0.45 s after Ready",
-   "number": "0.19",
-   "reason": "derived: the smallest cycles[].catch_up.first_answer_after_ready_s over the three post-fix files (zoneloss-kind-48111764395-r0-settle5, -r1-settle5, 48115300927-r0-settle40) is 0.192",
-   "kind": "unsourced"
-  },
-  {
-   "context": "its first poll lands 0.19 to 0.45 s after Ready",
-   "number": "0.45",
-   "reason": "derived: the largest cycles[].catch_up.first_answer_after_ready_s over the three post-fix files (zoneloss-kind-48111764395-r0-settle5, -r1-settle5, 48115300927-r0-settle40) is 0.451",
-   "kind": "unsourced"
-  },
-  {
    "context": "it polls every 0.25 s",
    "number": "0.25",
    "reason": "the catchup probe's --interval default in sdk/python/exchange_sdk/zoneloss.py",
    "kind": "config"
-  },
-  {
-   "context": "all 30 cycles after the fix had caught up by the second poll",
-   "number": "30",
-   "reason": "counted: 10 cycles in each of the three post-fix files (zoneloss-kind-48111764395-r0-settle5, -r1-settle5, 48115300927-r0-settle40); cycles[].catch_up.polls is 1 in 12 and 2 in 18",
-   "kind": "unsourced"
-  },
-  {
-   "context": "(6 of its 10 cycles on the second poll)",
-   "number": "6",
-   "reason": "counted: cycles[].catch_up.polls == 2 in zoneloss-kind-48090891297-r0.json",
-   "kind": "unsourced"
-  },
-  {
-   "context": "(6 of its 10 cycles on the second poll)",
-   "number": "10",
-   "reason": "the cycles in zoneloss-kind-48090891297-r0.json",
-   "kind": "unsourced"
   },
   {
    "context": "All 4 came when the new leader had itself been replaced one cycle earlier",
@@ -21229,69 +21185,9 @@
    "kind": "config"
   },
   {
-   "context": "the 3 shards used 0.31 cores between them for all their work",
-   "number": "0.31",
-   "reason": "sum of the three shards' cores in days.0.cpu.venue of bench/results/week-day-48157683130.json (0.117 + 0.116 + 0.081)",
-   "kind": "unsourced"
-  },
-  {
-   "context": "out of the 1.24 cores the harness measured per process",
-   "number": "1.24",
-   "reason": "sum of venue_cores, host_groups_cores and singles_by_kind cores in days.0.cpu of bench/results/week-day-48157683130.json (0.412 + 0.467 + 0.361)",
-   "kind": "unsourced"
-  },
-  {
-   "context": "a compete day has 17 to 24 market-data streams per shard",
-   "number": "17",
-   "reason": "from compete_week.py, bots.py and bot_host.cpp: per shard, 12 gRPC-feed hosts + the websocket gateway's reader + 4 flood bots (BotRunner opens one stream per shard without md_ws)",
-   "kind": "unsourced"
-  },
-  {
-   "context": "a compete day has 17 to 24 market-data streams per shard",
-   "number": "24",
-   "reason": "17 plus the 7 vanish bots on the gRPC feed, each alive only 40 to 160 s of the day; badfix runs in the FIX hosts on the websocket feed",
-   "kind": "unsourced"
-  },
-  {
-   "context": "an estimated 8,500 to 24,000 updates/s",
-   "number": "8,500",
-   "reason": "502 messages/s x 1 update x 17 streams (8,534), rounded; bench/predictions/2026-12-08-compete-fanout-load.md",
-   "kind": "unsourced"
-  },
-  {
-   "context": "an estimated 8,500 to 24,000 updates/s",
-   "number": "24,000",
-   "reason": "502 messages/s x 2 updates x 24 streams (24,096), rounded; bench/predictions/2026-12-08-compete-fanout-load.md",
-   "kind": "unsourced"
-  },
-  {
-   "context": "did not stop entirely: 13 over the run, at most 5 in a segment",
-   "number": "13",
-   "reason": "sum of by_segment[].quiet.elections in bench/results/soaks-chaos48-48359006636.json (segments 2, 3, 5, 6, 7: 2+3+2+1+5)",
-   "kind": "unsourced"
-  },
-  {
-   "context": "did not stop entirely: 13 over the run, at most 5 in a segment",
-   "number": "5",
-   "reason": "the largest by_segment[].quiet.elections in bench/results/soaks-chaos48-48359006636.json (segment 7)",
-   "kind": "unsourced"
-  },
-  {
-   "context": "with that flag had 0 down windows in 172,823 and 13 elections",
-   "number": "13",
-   "reason": "sum of by_segment[].quiet.elections in bench/results/soaks-chaos48-48359006636.json (segments 2, 3, 5, 6, 7: 2+3+2+1+5)",
-   "kind": "unsourced"
-  },
-  {
    "context": "one run, and it is 46 commits after",
    "number": "46",
    "reason": "git log --oneline 0e0aaa3..31e6ecb | wc -l",
-   "kind": "unsourced"
-  },
-  {
-   "context": "bound availability above 99.998% at 95% only",
-   "number": "99.998",
-   "reason": "1 - 3/172,823 = 0.9999826 (rule of three: 95% upper bound on the down-window rate after 0 of 172,823), truncated; derived, valid only for independent windows, which the README says they are not",
    "kind": "unsourced"
   },
   {
@@ -21359,18 +21255,6 @@
    "number": "1,000",
    "reason": "the base configuration of scripts/md_trace_profile.sh; configuration",
    "kind": "config"
-  },
-  {
-   "context": "still 1.6 to 1.7 ms of the runner per update",
-   "number": "1.6",
-   "reason": "6.51 us x 1,000 deliveries / 4 cores; derived from the marginal cost above",
-   "kind": "unsourced"
-  },
-  {
-   "context": "still 1.6 to 1.7 ms of the runner per update",
-   "number": "1.7",
-   "reason": "6.96 us x 1,000 deliveries / 4 cores; derived from the marginal cost above",
-   "kind": "unsourced"
   },
   {
    "context": "about the 2 ms target",
@@ -22340,12 +22224,6 @@
   "kind": "config"},
   {"context": "sy, 1.00 to 1.75 GiB at 50% CPU. T", "number": "50", "reason": "the two sizings' definitions in scripts/cost_model.py SIZINGS: CPU requested = 1x or 2x the CPU used (Pods 100% or 50% busy)",
   "kind": "config"},
-  {"context": ".75 GiB at 50% CPU. The 24-hour so", "number": "24", "reason": "rounded from the 24-hour soak's largest shard, 917 to 929 MB per 4.8 h segment (Limits; bench/results/soaks-soak24*.json); 0.84 GiB = 0.9 GB / 2^30",
-  "kind": "unsourced"},
-  {"context": "'s memory grow to about 0.9 GB (0.8", "number": "0.9", "reason": "rounded from the 24-hour soak's largest shard, 917 to 929 MB per 4.8 h segment (Limits; bench/results/soaks-soak24*.json); 0.84 GiB = 0.9 GB / 2^30",
-  "kind": "unsourced"},
-  {"context": "y grow to about 0.9 GB (0.84 GiB; se", "number": "0.84", "reason": "rounded from the 24-hour soak's largest shard, 917 to 929 MB per 4.8 h segment (Limits; bench/results/soaks-soak24*.json); 0.84 GiB = 0.9 GB / 2^30",
-  "kind": "unsourced"},
   {"context": "oup are priced alone; a 10-shard v", "number": "10", "reason": "the roadmap's 10-shard venue",
   "kind": "target"},
   {
@@ -24058,18 +23936,6 @@
   "context": "a run past about 13M messages would double again",
   "number": "13",
   "reason": "arithmetic: the third doubling's position 6.536M (the plan's addendum) times 2",
-  "kind": "unsourced"
- },
- {
-  "context": "the larger reserve costs about 320 MiB per shard, 3.2 GiB across ten",
-  "number": "320",
-  "reason": "arithmetic: 8 books x (524,288 x 48-byte orders + 1,048,576 x 16-byte id slots) = 320 MiB",
-  "kind": "unsourced"
- },
- {
-  "context": "the larger reserve costs about 320 MiB per shard, 3.2 GiB across ten",
-  "number": "3.2",
-  "reason": "arithmetic: ten shards x 320 MiB",
   "kind": "unsourced"
  },
   {
@@ -26527,7 +26393,7 @@
   "kind": "target"
  },
  {
-  "context": "the whole Nasdaq BX day of 2019-12-30, 29,156,757 messages, through the ITCH 5.0 handler at 23.2 ns per message, 43.1 million messages/s on one thread (Apple M4; 4 of the 12 processes are flagged contended)",
+  "context": "the whole Nasdaq BX day of 2019-12-30, 29,156,757 messages, through the ITCH 5.0 handler at 23.2 ns per message, 43.1 million messages/s on one thread in process (Apple M4; 4 of the 12 processes are flagged contended)",
   "number": "2019",
   "reason": "date of the BX day",
   "kind": "date"
@@ -26538,216 +26404,222 @@
   "reason": "date of the scored run (the prediction's date)",
   "kind": "date"
  },
-  {
+ {
    "context": "In the pre-registered rematch after that change (2026-12-31), this repo's book was",
    "number": "2026",
    "reason": "date of the rematch's scored runs (its prediction and result names)",
    "kind": "date"
   },
-  {
+ {
    "context": "on two CPU models (every claim held) and on the 24 most active stocks of a",
    "number": "24",
    "reason": "the Nasdaq stage's stocks: the 24 tickers with the most add orders, the prediction's frozen rule",
    "kind": "config"
   },
-  {
+ {
    "context": "an AMD EPYC 9V74 (the original's model), and the 24 most active stocks of the",
    "number": "24",
    "reason": "the Nasdaq stage's stocks: the 24 tickers with the most add orders, the prediction's frozen rule",
    "kind": "config"
   },
-  {
+ {
    "context": "the 24 most active stocks of the Nasdaq day of 2019-12-30 on an AMD EPYC 9V45",
    "number": "2019",
    "reason": "date of the BX and Nasdaq ITCH files (2019-12-30)",
    "kind": "date"
   },
-  {
+ {
    "context": "of 2019-12-30 on an AMD EPYC 9V45 and the Xeon 6975P-C; one thread, in process;",
    "number": "6975",
    "reason": "part of the CPU model name",
    "kind": "name"
   },
-  {
+ {
    "context": "four GitHub-hosted VMs (4 vCPUs), dated 2026-12-31 | **The Nasdaq match",
    "number": "2026",
    "reason": "date of the rematch's scored runs (its prediction and result names)",
    "kind": "date"
   },
-  {
+ {
    "context": "on match (ours/Liquibook 0.91)\" (yes on the Xeon 6975P-C, 1.05). On the BX day",
    "number": "6975",
    "reason": "part of the CPU model name",
    "kind": "name"
   },
-  {
+ {
    "context": "thread: \"Against Liquibook on a real day (BX, 2019-12-30), on AMD EPYC 9V74",
    "number": "2019",
    "reason": "date of the BX and Nasdaq ITCH files (2019-12-30)",
    "kind": "date"
   },
-  {
+ {
    "context": "on a real day (BX, 2019-12-30), on AMD EPYC 9V74 80-Core Processor and Intel(R)",
    "number": "80",
    "reason": "part of the CPU model name",
    "kind": "name"
   },
-  {
+ {
    "context": "EPYC 9V74 80-Core Processor and Intel(R) Xeon(R) 6975P-C: faster than Liquibook on",
    "number": "6975",
    "reason": "part of the CPU model name",
    "kind": "name"
   },
-  {
+ {
    "context": "and 1.47, cancel 2.65 and 2.63 (EPYC 9V45, Xeon 6975P-C). The change's costs",
    "number": "6975",
    "reason": "part of the CPU model name",
    "kind": "name"
   },
-  {
+ {
    "context": "Liquibook, the rematch after the id-map change (2026-12-31) **One reading missed:",
    "number": "2026",
    "reason": "date of the rematch's scored runs (its prediction and result names)",
    "kind": "date"
   },
-  {
+ {
    "context": "Nasdaq match on the AMD EPYC 9V45.** On the 24 most active stocks of the",
    "number": "24",
    "reason": "the Nasdaq stage's stocks: the 24 tickers with the most add orders, the prediction's frozen rule",
    "kind": "config"
   },
-  {
+ {
    "context": "the 24 most active stocks of the Nasdaq day of 2019-12-30, the match reading (>=",
    "number": "2019",
    "reason": "date of the BX and Nasdaq ITCH files (2019-12-30)",
    "kind": "date"
   },
-  {
+ {
    "context": "on match (ours/Liquibook 0.91)\"; on the Xeon 6975P-C it read yes, 1.05. On the",
    "number": "6975",
    "reason": "part of the CPU model name",
    "kind": "name"
   },
-  {
+ {
    "context": "streams and Liquibook commit as [the run of 2026-12-30], rerun at the merge",
    "number": "2026",
    "reason": "date of the original head-to-head run",
    "kind": "date"
   },
-  {
+ {
    "context": "(each CPU model scored alone) | Xeon 6975P-C: pooled (ours first /",
    "number": "6975",
    "reason": "part of the CPU model name",
    "kind": "name"
   },
-  {
+ {
    "context": "pooled (ours first / Liquibook first) | Xeon 6975P-C: pooled (ours first /",
    "number": "6975",
    "reason": "part of the CPU model name",
    "kind": "name"
   },
-  {
+ {
    "context": "1 | **missed** on the EPYC 9V45, yes on the Xeon 6975P-C | | Cancel | 2.65 (2.58 /",
    "number": "6975",
    "reason": "part of the CPU model name",
    "kind": "name"
   },
-  {
+ {
    "context": "14.62 million operations/s on the Xeon 6975P-C, 21.58 against 14.13 on",
    "number": "6975",
    "reason": "part of the CPU model name",
    "kind": "name"
   },
-  {
+ {
    "context": "ours/Liquibook 0.46 and 0.20 on the BX day (Xeon 6975P-C, EPYC 9V74), where 417 of",
    "number": "6975",
    "reason": "part of the CPU model name",
    "kind": "name"
   },
-  {
+ {
    "context": "and 0.76 on the Nasdaq stocks (EPYC 9V45, Xeon 6975P-C), where 8,359 of the",
    "number": "6975",
    "reason": "part of the CPU model name",
    "kind": "name"
   },
-  {
+ {
    "context": "dispatches,** at the tag , none void: BX (Xeon 6975P-C) and (EPYC 9V74), where",
    "number": "6975",
    "reason": "part of the CPU model name",
    "kind": "name"
   },
-  {
+ {
    "context": "models were scored; Nasdaq (EPYC 9V45) and (Xeon 6975P-C). The prediction gave the",
    "number": "6975",
    "reason": "part of the CPU model name",
    "kind": "name"
   },
-  {
+ {
    "context": "Nasdaq job 1 was dispatched at 16:27:02Z on 2026-12-31 and the ruling was",
    "number": "2026",
    "reason": "date of the rematch's scored runs (its prediction and result names)",
    "kind": "date"
   },
-  {
+ {
    "context": "is not a mean of the class ratios:** on the Xeon 6975P-C it is above every class",
    "number": "6975",
    "reason": "part of the CPU model name",
    "kind": "name"
   },
-  {
+ {
    "context": "- **The EPYC 9V74 ran in both runs:** 0.78 on 2026-12-30, 1.52 here. Two runs",
    "number": "2026",
    "reason": "date of the original head-to-head run",
    "kind": "date"
   },
-  {
+ {
    "context": "models new to this head-to-head:** the Xeon 6975P-C and the EPYC 9V45; the",
    "number": "6975",
    "reason": "part of the CPU model name",
    "kind": "name"
   },
-  {
+ {
    "context": "model, and the attribution ran on an EPYC 7763 and a Xeon Platinum 8370C.",
    "number": "7763",
    "reason": "part of the CPU model name",
    "kind": "name"
   },
-  {
+ {
    "context": "ran on an EPYC 7763 and a Xeon Platinum 8370C. ### A real day: Nasdaq BX,",
    "number": "8370",
    "reason": "part of the CPU model name",
    "kind": "name"
   },
-  {
+ {
    "context": "Nasdaq job 1 was dispatched at 16:27:02Z",
    "number": "1",
    "reason": "names the first Nasdaq job",
    "kind": "label"
   },
-  {
+ {
    "context": "dispatched at 16:27:02Z on 2026-12-31",
    "number": "16",
    "reason": "time of day (UTC) on 2026-12-31: Nasdaq job 1's creation time on GitHub and the coordinator's recorded ruling",
    "kind": "date"
   },
-  {
+ {
    "context": "the ruling was recorded at 16:27:25Z, before",
    "number": "16",
    "reason": "time of day (UTC) on 2026-12-31: Nasdaq job 1's creation time on GitHub and the coordinator's recorded ruling",
    "kind": "date"
   },
-  {
+ {
    "context": "not before job 1. - **The all-operations",
    "number": "1",
    "reason": "names the first Nasdaq job",
    "kind": "label"
   },
-  {
+ {
    "context": "below the all-operations ratio and below 1 on every scored job",
    "number": "1",
    "reason": "a ratio of 1 is parity between the two books",
    "kind": "target"
-  }
+  },
+ {
+  "context": "the primary stream is the Nasdaq BX day of 2019-12-30, the 24 stocks",
+  "number": "2019",
+  "reason": "date of the BX day",
+  "kind": "date"
+ }
  ],
  "computed": [
  {
@@ -35498,7 +35370,7 @@
   "favourable": "low"
  },
  {
-  "context": "the whole Nasdaq BX day of 2019-12-30, 29,156,757 messages, through the ITCH 5.0 handler at 23.2 ns per message, 43.1 million messages/s on one thread (Apple M4; 4 of the 12 processes are flagged contended)",
+  "context": "the whole Nasdaq BX day of 2019-12-30, 29,156,757 messages, through the ITCH 5.0 handler at 23.2 ns per message, 43.1 million messages/s on one thread in process (Apple M4; 4 of the 12 processes are flagged contended)",
   "number": "4",
   "compute": {
    "op": "count",
@@ -35551,6 +35423,1322 @@
   },
   "scale": 1e-06,
   "favourable": "low"
+ },
+ {
+  "context": "in 4 of 20 cycles",
+  "number": "4",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/zoneloss-kind-48111764395-r0-settle5.json",
+     "path": "cycles"
+    },
+    {
+     "file": "bench/results/zoneloss-kind-48111764395-r1-settle5.json",
+     "path": "cycles"
+    }
+   ],
+   "where": [
+    [
+     "longest_silence_ms",
+     ">",
+     1000
+    ]
+   ]
+  }
+ },
+ {
+  "context": "in 4 of 20 cycles",
+  "number": "20",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/zoneloss-kind-48111764395-r0-settle5.json",
+     "path": "cycles"
+    },
+    {
+     "file": "bench/results/zoneloss-kind-48111764395-r1-settle5.json",
+     "path": "cycles"
+    }
+   ]
+  }
+ },
+ {
+  "context": "its first poll lands 0.19 to 0.45 s after Ready",
+  "number": "0.19",
+  "compute": {
+   "op": "min",
+   "args": [
+    {
+     "file": "bench/results/zoneloss-kind-48111764395-r0-settle5.json",
+     "path": "cycles"
+    },
+    {
+     "file": "bench/results/zoneloss-kind-48111764395-r1-settle5.json",
+     "path": "cycles"
+    },
+    {
+     "file": "bench/results/zoneloss-kind-48115300927-r0-settle40.json",
+     "path": "cycles"
+    }
+   ],
+   "field": "catch_up.first_answer_after_ready_s"
+  },
+  "favourable": "none",
+  "reason": "the time a replacement's first answer came after Ready: a description of the catch-up, not a figure of merit"
+ },
+ {
+  "context": "its first poll lands 0.19 to 0.45 s after Ready",
+  "number": "0.45",
+  "compute": {
+   "op": "max",
+   "args": [
+    {
+     "file": "bench/results/zoneloss-kind-48111764395-r0-settle5.json",
+     "path": "cycles"
+    },
+    {
+     "file": "bench/results/zoneloss-kind-48111764395-r1-settle5.json",
+     "path": "cycles"
+    },
+    {
+     "file": "bench/results/zoneloss-kind-48115300927-r0-settle40.json",
+     "path": "cycles"
+    }
+   ],
+   "field": "catch_up.first_answer_after_ready_s"
+  },
+  "favourable": "none",
+  "reason": "the time a replacement's first answer came after Ready: a description of the catch-up, not a figure of merit"
+ },
+ {
+  "context": "all 30 cycles after the fix had caught up by the second poll",
+  "number": "30",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/zoneloss-kind-48111764395-r0-settle5.json",
+     "path": "cycles"
+    },
+    {
+     "file": "bench/results/zoneloss-kind-48111764395-r1-settle5.json",
+     "path": "cycles"
+    },
+    {
+     "file": "bench/results/zoneloss-kind-48115300927-r0-settle40.json",
+     "path": "cycles"
+    }
+   ],
+   "where": [
+    [
+     "catch_up.polls",
+     "<=",
+     2
+    ]
+   ]
+  }
+ },
+ {
+  "context": "(6 of its 10 cycles on the second poll)",
+  "number": "6",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/zoneloss-kind-48090891297-r0.json",
+     "path": "cycles"
+    }
+   ],
+   "where": [
+    [
+     "catch_up.polls",
+     "==",
+     2
+    ]
+   ]
+  }
+ },
+ {
+  "context": "(6 of its 10 cycles on the second poll)",
+  "number": "10",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/zoneloss-kind-48090891297-r0.json",
+     "path": "cycles"
+    }
+   ]
+  }
+ },
+ {
+  "context": "deleted the leader 5.6 to 5.9 s",
+  "number": "5.6",
+  "compute": {
+   "op": "min",
+   "args": [
+    {
+     "op": "sub",
+     "args": [
+      {
+       "file": "bench/results/zoneloss-kind-48079425233.json",
+       "path": "cycles.1.t_delete"
+      },
+      {
+       "op": "add",
+       "args": [
+        {
+         "file": "bench/results/zoneloss-kind-48079425233.json",
+         "path": "cycles.0.t_uncordon"
+        },
+        {
+         "file": "bench/results/zoneloss-kind-48079425233.json",
+         "path": "cycles.0.ready_after_uncordon_s"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "op": "sub",
+     "args": [
+      {
+       "file": "bench/results/zoneloss-kind-48079425233.json",
+       "path": "cycles.2.t_delete"
+      },
+      {
+       "op": "add",
+       "args": [
+        {
+         "file": "bench/results/zoneloss-kind-48079425233.json",
+         "path": "cycles.1.t_uncordon"
+        },
+        {
+         "file": "bench/results/zoneloss-kind-48079425233.json",
+         "path": "cycles.1.ready_after_uncordon_s"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "op": "sub",
+     "args": [
+      {
+       "file": "bench/results/zoneloss-kind-48079425233.json",
+       "path": "cycles.3.t_delete"
+      },
+      {
+       "op": "add",
+       "args": [
+        {
+         "file": "bench/results/zoneloss-kind-48079425233.json",
+         "path": "cycles.2.t_uncordon"
+        },
+        {
+         "file": "bench/results/zoneloss-kind-48079425233.json",
+         "path": "cycles.2.ready_after_uncordon_s"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "op": "sub",
+     "args": [
+      {
+       "file": "bench/results/zoneloss-kind-48079425233.json",
+       "path": "cycles.4.t_delete"
+      },
+      {
+       "op": "add",
+       "args": [
+        {
+         "file": "bench/results/zoneloss-kind-48079425233.json",
+         "path": "cycles.3.t_uncordon"
+        },
+        {
+         "file": "bench/results/zoneloss-kind-48079425233.json",
+         "path": "cycles.3.ready_after_uncordon_s"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "favourable": "none",
+  "reason": "the time from a replacement's Ready to the next leader deletion, set by the test's schedule, not a figure of merit"
+ },
+ {
+  "context": "deleted the leader 5.6 to 5.9 s",
+  "number": "5.9",
+  "compute": {
+   "op": "max",
+   "args": [
+    {
+     "op": "sub",
+     "args": [
+      {
+       "file": "bench/results/zoneloss-kind-48079425233.json",
+       "path": "cycles.1.t_delete"
+      },
+      {
+       "op": "add",
+       "args": [
+        {
+         "file": "bench/results/zoneloss-kind-48079425233.json",
+         "path": "cycles.0.t_uncordon"
+        },
+        {
+         "file": "bench/results/zoneloss-kind-48079425233.json",
+         "path": "cycles.0.ready_after_uncordon_s"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "op": "sub",
+     "args": [
+      {
+       "file": "bench/results/zoneloss-kind-48079425233.json",
+       "path": "cycles.2.t_delete"
+      },
+      {
+       "op": "add",
+       "args": [
+        {
+         "file": "bench/results/zoneloss-kind-48079425233.json",
+         "path": "cycles.1.t_uncordon"
+        },
+        {
+         "file": "bench/results/zoneloss-kind-48079425233.json",
+         "path": "cycles.1.ready_after_uncordon_s"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "op": "sub",
+     "args": [
+      {
+       "file": "bench/results/zoneloss-kind-48079425233.json",
+       "path": "cycles.3.t_delete"
+      },
+      {
+       "op": "add",
+       "args": [
+        {
+         "file": "bench/results/zoneloss-kind-48079425233.json",
+         "path": "cycles.2.t_uncordon"
+        },
+        {
+         "file": "bench/results/zoneloss-kind-48079425233.json",
+         "path": "cycles.2.ready_after_uncordon_s"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "op": "sub",
+     "args": [
+      {
+       "file": "bench/results/zoneloss-kind-48079425233.json",
+       "path": "cycles.4.t_delete"
+      },
+      {
+       "op": "add",
+       "args": [
+        {
+         "file": "bench/results/zoneloss-kind-48079425233.json",
+         "path": "cycles.3.t_uncordon"
+        },
+        {
+         "file": "bench/results/zoneloss-kind-48079425233.json",
+         "path": "cycles.3.ready_after_uncordon_s"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "favourable": "none",
+  "reason": "the time from a replacement's Ready to the next leader deletion, set by the test's schedule, not a figure of merit"
+ },
+ {
+  "context": "did not stop entirely: 13 over the run, at most 5 in a segment",
+  "number": "13",
+  "compute": {
+   "op": "sum",
+   "args": [
+    {
+     "file": "bench/results/soaks-chaos48-48359006636.json",
+     "path": "by_segment"
+    }
+   ],
+   "field": "quiet.elections"
+  }
+ },
+ {
+  "context": "did not stop entirely: 13 over the run, at most 5 in a segment",
+  "number": "5",
+  "compute": {
+   "op": "max",
+   "args": [
+    {
+     "file": "bench/results/soaks-chaos48-48359006636.json",
+     "path": "by_segment"
+    }
+   ],
+   "field": "quiet.elections"
+  }
+ },
+ {
+  "context": "with that flag had 0 down windows in 172,823 and 13 elections",
+  "number": "13",
+  "compute": {
+   "op": "sum",
+   "args": [
+    {
+     "file": "bench/results/soaks-chaos48-48359006636.json",
+     "path": "by_segment"
+    }
+   ],
+   "field": "quiet.elections"
+  }
+ },
+ {
+  "context": "bound availability above 99.998% at 95% only",
+  "number": "99.998",
+  "compute": {
+   "op": "mul",
+   "args": [
+    {
+     "const": 100
+    },
+    {
+     "op": "sub",
+     "args": [
+      {
+       "const": 1
+      },
+      {
+       "op": "div",
+       "args": [
+        {
+         "const": 3
+        },
+        {
+         "file": "bench/results/soaks-chaos48-48359006636.json",
+         "path": "availability.windows"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "favourable": "high",
+  "reason": "rule of three: the 95% upper bound on the down-window rate after 0 down windows is 3 over the windows; valid only for independent windows, which the README says they are not"
+ },
+ {
+  "context": "14,441 windows with none down would bound availability above 99.979% at 95%",
+  "number": "99.979",
+  "compute": {
+   "op": "mul",
+   "args": [
+    {
+     "const": 100
+    },
+    {
+     "op": "sub",
+     "args": [
+      {
+       "const": 1
+      },
+      {
+       "op": "div",
+       "args": [
+        {
+         "const": 3
+        },
+        {
+         "file": "bench/results/soaks-chaos-ab-48079182533.json",
+         "path": "async.windows"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "favourable": "high",
+  "reason": "rule of three: the 95% upper bound on the down-window rate after 0 down windows is 3 over the windows"
+ },
+ {
+  "context": ".75 GiB at 50% CPU. The 24-hour so",
+  "number": "24",
+  "compute": {
+   "op": "mul",
+   "args": [
+    {
+     "file": "bench/results/soaks-soak24-47667912661.json",
+     "path": "segments"
+    },
+    {
+     "file": "bench/results/soaks-soak24-47667912661.json",
+     "path": "configured_hours_per_segment"
+    }
+   ]
+  }
+ },
+ {
+  "context": "out of the 1.24 cores the harness measured per process",
+  "number": "1.24",
+  "compute": {
+   "op": "sum",
+   "args": [
+    {
+     "file": "bench/results/week-day-48157683130.json",
+     "path": "days.0.cpu.venue_cores"
+    },
+    {
+     "op": "sum",
+     "args": [
+      {
+       "file": "bench/results/week-day-48157683130.json",
+       "path": "days.0.cpu.host_groups_cores.*"
+      }
+     ]
+    },
+    {
+     "op": "sum",
+     "args": [
+      {
+       "file": "bench/results/week-day-48157683130.json",
+       "path": "days.0.cpu.singles_by_kind.*.cores"
+      }
+     ]
+    }
+   ]
+  },
+  "favourable": "high"
+ },
+ {
+  "context": "still 1.6 to 1.7 ms of the runner per update",
+  "number": "1.6",
+  "compute": {
+   "op": "div",
+   "args": [
+    {
+     "op": "mul",
+     "args": [
+      {
+       "op": "min",
+       "args": [
+        {
+         "file": "bench/results/mdtrace-gha-48491078010-20261210.json",
+         "path": "runs"
+        }
+       ],
+       "where": [
+        [
+         "config",
+         "!=",
+         "pinned"
+        ],
+        [
+         "config",
+         "!=",
+         "senders4"
+        ]
+       ],
+       "pair": {
+        "by": [
+         "repeat"
+        ],
+        "side": "config",
+        "sides": [
+         "base",
+         "subs100"
+        ]
+       },
+       "each": {
+        "op": "div",
+        "args": [
+         {
+          "op": "sub",
+          "args": [
+           {
+            "field": "fanout.client_cpu_s",
+            "side": "base"
+           },
+           {
+            "field": "fanout.client_cpu_s",
+            "side": "subs100"
+           }
+          ]
+         },
+         {
+          "op": "sub",
+          "args": [
+           {
+            "field": "fanout.deliveries",
+            "side": "base"
+           },
+           {
+            "field": "fanout.deliveries",
+            "side": "subs100"
+           }
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "const": 1000
+      }
+     ]
+    },
+    {
+     "file": "bench/results/mdtrace-gha-48491078010-20261210.json",
+     "path": "nproc"
+    }
+   ]
+  },
+  "scale": 1000.0,
+  "favourable": "high"
+ },
+ {
+  "context": "still 1.6 to 1.7 ms of the runner per update",
+  "number": "1.7",
+  "compute": {
+   "op": "div",
+   "args": [
+    {
+     "op": "mul",
+     "args": [
+      {
+       "op": "max",
+       "args": [
+        {
+         "file": "bench/results/mdtrace-gha-48491078010-20261210.json",
+         "path": "runs"
+        }
+       ],
+       "where": [
+        [
+         "config",
+         "!=",
+         "pinned"
+        ],
+        [
+         "config",
+         "!=",
+         "senders4"
+        ]
+       ],
+       "pair": {
+        "by": [
+         "repeat"
+        ],
+        "side": "config",
+        "sides": [
+         "base",
+         "subs100"
+        ]
+       },
+       "each": {
+        "op": "div",
+        "args": [
+         {
+          "op": "sub",
+          "args": [
+           {
+            "field": "fanout.client_cpu_s",
+            "side": "base"
+           },
+           {
+            "field": "fanout.client_cpu_s",
+            "side": "subs100"
+           }
+          ]
+         },
+         {
+          "op": "sub",
+          "args": [
+           {
+            "field": "fanout.deliveries",
+            "side": "base"
+           },
+           {
+            "field": "fanout.deliveries",
+            "side": "subs100"
+           }
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "const": 1000
+      }
+     ]
+    },
+    {
+     "file": "bench/results/mdtrace-gha-48491078010-20261210.json",
+     "path": "nproc"
+    }
+   ]
+  },
+  "scale": 1000.0,
+  "favourable": "high"
+ },
+ {
+  "context": "the 3 shards used 0.32 cores between them for all their work",
+  "number": "0.32",
+  "compute": {
+   "op": "add",
+   "args": [
+    {
+     "file": "bench/results/week-day-48157683130.json",
+     "path": "days.0.cpu.venue.shard0.cores"
+    },
+    {
+     "op": "add",
+     "args": [
+      {
+       "file": "bench/results/week-day-48157683130.json",
+       "path": "days.0.cpu.venue.shard1.cores"
+      },
+      {
+       "file": "bench/results/week-day-48157683130.json",
+       "path": "days.0.cpu.venue.shard2.cores"
+      }
+     ]
+    }
+   ]
+  },
+  "favourable": "low"
+ },
+ {
+  "context": "the larger reserve takes about 320 MiB per shard in all (the whole reserve, not its increase over the default), 3.2 GiB across ten",
+  "number": "3.2",
+  "compute": {
+   "op": "div",
+   "args": [
+    {
+     "op": "mul",
+     "args": [
+      {
+       "const": 10
+      },
+      {
+       "op": "div",
+       "args": [
+        {
+         "op": "mul",
+         "args": [
+          {
+           "op": "count",
+           "args": [
+            {
+             "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+             "path": "raw.0.rounds.0.books"
+            }
+           ]
+          },
+          {
+           "op": "add",
+           "args": [
+            {
+             "op": "mul",
+             "args": [
+              {
+               "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+               "path": "raw.0.rounds.0.book_reserve.orders"
+              },
+              {
+               "const": 48
+              }
+             ]
+            },
+            {
+             "op": "mul",
+             "args": [
+              {
+               "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+               "path": "raw.0.rounds.0.book_reserve.id_slots"
+              },
+              {
+               "const": 16
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "const": 1048576
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "const": 1024
+    }
+   ]
+  },
+  "favourable": "low",
+  "reason": "the reserve as the ten-shard reserve run recorded it (8 books of 524,288 orders and 1,048,576 id slots) times the 48-byte order and 16-byte id slot, in MiB; arithmetic, not a measurement of memory; ten shards, in GiB"
+ },
+ {
+  "context": "the larger reserve takes about 320 MiB per shard in all (the whole reserve, not its increase over the default), 3.2 GiB across ten",
+  "number": "320",
+  "compute": {
+   "op": "div",
+   "args": [
+    {
+     "op": "mul",
+     "args": [
+      {
+       "op": "count",
+       "args": [
+        {
+         "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+         "path": "raw.0.rounds.0.books"
+        }
+       ]
+      },
+      {
+       "op": "add",
+       "args": [
+        {
+         "op": "mul",
+         "args": [
+          {
+           "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+           "path": "raw.0.rounds.0.book_reserve.orders"
+          },
+          {
+           "const": 48
+          }
+         ]
+        },
+        {
+         "op": "mul",
+         "args": [
+          {
+           "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+           "path": "raw.0.rounds.0.book_reserve.id_slots"
+          },
+          {
+           "const": 16
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "const": 1048576
+    }
+   ]
+  },
+  "favourable": "low",
+  "reason": "the reserve as the ten-shard reserve run recorded it (8 books of 524,288 orders and 1,048,576 id slots) times the 48-byte order and 16-byte id slot, in MiB; arithmetic, not a measurement of memory"
+ },
+ {
+  "context": "memory grows about 118 times slower",
+  "number": "118",
+  "compute": {
+   "op": "div",
+   "args": [
+    {
+     "op": "div",
+     "args": [
+      {
+       "op": "sum",
+       "args": [
+        {
+         "file": "bench/results/soak24-memory-attribution-20261207.json",
+         "path": "soak24_growth.segments"
+        }
+       ],
+       "each": {
+        "op": "div",
+        "args": [
+         {
+          "op": "mul",
+          "args": [
+           {
+            "field": "rss_sum_growth_mb"
+           },
+           {
+            "const": 1048576
+           }
+          ]
+         },
+         {
+          "field": "sent"
+         }
+        ]
+       }
+      },
+      {
+       "op": "count",
+       "args": [
+        {
+         "file": "bench/results/soak24-memory-attribution-20261207.json",
+         "path": "soak24_growth.segments"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "op": "mul",
+       "args": [
+        {
+         "op": "add",
+         "args": [
+          {
+           "op": "sub",
+           "args": [
+            {
+             "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+             "path": "timeline.6.rss_mb.0"
+            },
+            {
+             "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+             "path": "timeline.3.rss_mb.0"
+            }
+           ]
+          },
+          {
+           "op": "add",
+           "args": [
+            {
+             "op": "sub",
+             "args": [
+              {
+               "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+               "path": "timeline.6.rss_mb.1"
+              },
+              {
+               "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+               "path": "timeline.3.rss_mb.1"
+              }
+             ]
+            },
+            {
+             "op": "sub",
+             "args": [
+              {
+               "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+               "path": "timeline.6.rss_mb.2"
+              },
+              {
+               "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+               "path": "timeline.3.rss_mb.2"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "const": 1048576
+        }
+       ]
+      },
+      {
+       "op": "sub",
+       "args": [
+        {
+         "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+         "path": "timeline.6.client.sent"
+        },
+        {
+         "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+         "path": "timeline.3.client.sent"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "favourable": "high",
+  "reason": "the unbounded run's mean bytes per message over the bounded run's; rss_mb is MiB (ps KiB / 1024), so growth in bytes is MiB x 2^20"
+ },
+ {
+  "context": "0.60 bytes per message summed over the shards, against 70.2",
+  "number": "0.60",
+  "compute": {
+   "op": "div",
+   "args": [
+    {
+     "op": "mul",
+     "args": [
+      {
+       "op": "add",
+       "args": [
+        {
+         "op": "sub",
+         "args": [
+          {
+           "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+           "path": "timeline.6.rss_mb.0"
+          },
+          {
+           "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+           "path": "timeline.3.rss_mb.0"
+          }
+         ]
+        },
+        {
+         "op": "add",
+         "args": [
+          {
+           "op": "sub",
+           "args": [
+            {
+             "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+             "path": "timeline.6.rss_mb.1"
+            },
+            {
+             "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+             "path": "timeline.3.rss_mb.1"
+            }
+           ]
+          },
+          {
+           "op": "sub",
+           "args": [
+            {
+             "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+             "path": "timeline.6.rss_mb.2"
+            },
+            {
+             "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+             "path": "timeline.3.rss_mb.2"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "const": 1048576
+      }
+     ]
+    },
+    {
+     "op": "sub",
+     "args": [
+      {
+       "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+       "path": "timeline.6.client.sent"
+      },
+      {
+       "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+       "path": "timeline.3.client.sent"
+      }
+     ]
+    }
+   ]
+  },
+  "favourable": "low",
+  "reason": "the three shards' RSS growth from the 1,800 s to the 3,600 s sample over the orders sent between them; rss_mb is MiB (ps KiB / 1024), so growth in bytes is MiB x 2^20"
+ },
+ {
+  "context": "0.60 bytes per message summed over the shards, against 70.2",
+  "number": "70.2",
+  "compute": {
+   "op": "div",
+   "args": [
+    {
+     "op": "sum",
+     "args": [
+      {
+       "file": "bench/results/soak24-memory-attribution-20261207.json",
+       "path": "soak24_growth.segments"
+      }
+     ],
+     "each": {
+      "op": "div",
+      "args": [
+       {
+        "op": "mul",
+        "args": [
+         {
+          "field": "rss_sum_growth_mb"
+         },
+         {
+          "const": 1048576
+         }
+        ]
+       },
+       {
+        "field": "sent"
+       }
+      ]
+     }
+    },
+    {
+     "op": "count",
+     "args": [
+      {
+       "file": "bench/results/soak24-memory-attribution-20261207.json",
+       "path": "soak24_growth.segments"
+      }
+     ]
+    }
+   ]
+  },
+  "favourable": "high",
+  "reason": "soak24's mean over its 5 segments of summed RSS growth over orders sent, the comparison's baseline, so rounded down; rss_mb is MiB (ps KiB / 1024), so growth in bytes is MiB x 2^20"
+ },
+ {
+  "context": "and each costs about 223 bytes (Linux RSS",
+  "number": "223",
+  "compute": {
+   "op": "div",
+   "args": [
+    {
+     "op": "div",
+     "args": [
+      {
+       "op": "sum",
+       "args": [
+        {
+         "file": "bench/results/soak24-memory-attribution-20261207.json",
+         "path": "soak24_growth.segments"
+        }
+       ],
+       "each": {
+        "op": "div",
+        "args": [
+         {
+          "op": "mul",
+          "args": [
+           {
+            "field": "rss_sum_growth_mb"
+           },
+           {
+            "const": 1048576
+           }
+          ]
+         },
+         {
+          "field": "sent"
+         }
+        ]
+       }
+      },
+      {
+       "op": "count",
+       "args": [
+        {
+         "file": "bench/results/soak24-memory-attribution-20261207.json",
+         "path": "soak24_growth.segments"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "file": "bench/results/soak24-memory-attribution-20261207.json",
+     "path": "flow_per_pass.resting_per_message"
+    }
+   ]
+  },
+  "favourable": "low",
+  "reason": "bytes per message over resting orders per message, as the write-up divides them; rss_mb is MiB (ps KiB / 1024), so growth in bytes is MiB x 2^20"
+ },
+ {
+  "context": "the highest recorded resident memory sample was 2.3 to 3.2 GB (2.1 to 3.0 GiB) per replica",
+  "number": "2.3",
+  "compute": {
+   "op": "min",
+   "args": [
+    {
+     "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+     "path": "harness_result.replica_rss_mb.peak_per_replica.0"
+    },
+    {
+     "op": "max",
+     "args": [
+      {
+       "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+       "path": "harness_result.replica_rss_mb.peak_per_replica.1"
+      },
+      {
+       "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+       "path": "harness_result.replica_rss_mb.at_end.1"
+      }
+     ]
+    },
+    {
+     "op": "max",
+     "args": [
+      {
+       "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+       "path": "harness_result.replica_rss_mb.peak_per_replica.2"
+      },
+      {
+       "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+       "path": "harness_result.replica_rss_mb.at_end.2"
+      }
+     ]
+    }
+   ]
+  },
+  "scale": 0.001048576,
+  "favourable": "low",
+  "reason": "each replica's highest recorded sample: the larger of its maximum over the samples at kills and its sample at the end (replica 0 has none at the end); rss_mb is MiB"
+ },
+ {
+  "context": "the highest recorded resident memory sample was 2.3 to 3.2 GB (2.1 to 3.0 GiB) per replica",
+  "number": "3.2",
+  "compute": {
+   "op": "max",
+   "args": [
+    {
+     "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+     "path": "harness_result.replica_rss_mb.peak_per_replica.0"
+    },
+    {
+     "op": "max",
+     "args": [
+      {
+       "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+       "path": "harness_result.replica_rss_mb.peak_per_replica.1"
+      },
+      {
+       "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+       "path": "harness_result.replica_rss_mb.at_end.1"
+      }
+     ]
+    },
+    {
+     "op": "max",
+     "args": [
+      {
+       "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+       "path": "harness_result.replica_rss_mb.peak_per_replica.2"
+      },
+      {
+       "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+       "path": "harness_result.replica_rss_mb.at_end.2"
+      }
+     ]
+    }
+   ]
+  },
+  "scale": 0.001048576,
+  "favourable": "low",
+  "reason": "each replica's highest recorded sample: the larger of its maximum over the samples at kills and its sample at the end (replica 0 has none at the end); rss_mb is MiB"
+ },
+ {
+  "context": "the highest recorded resident memory sample was 2.3 to 3.2 GB (2.1 to 3.0 GiB) per replica",
+  "number": "2.1",
+  "compute": {
+   "op": "min",
+   "args": [
+    {
+     "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+     "path": "harness_result.replica_rss_mb.peak_per_replica.0"
+    },
+    {
+     "op": "max",
+     "args": [
+      {
+       "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+       "path": "harness_result.replica_rss_mb.peak_per_replica.1"
+      },
+      {
+       "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+       "path": "harness_result.replica_rss_mb.at_end.1"
+      }
+     ]
+    },
+    {
+     "op": "max",
+     "args": [
+      {
+       "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+       "path": "harness_result.replica_rss_mb.peak_per_replica.2"
+      },
+      {
+       "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+       "path": "harness_result.replica_rss_mb.at_end.2"
+      }
+     ]
+    }
+   ]
+  },
+  "scale": 0.0009765625,
+  "favourable": "low",
+  "reason": "each replica's highest recorded sample: the larger of its maximum over the samples at kills and its sample at the end (replica 0 has none at the end); rss_mb is MiB"
+ },
+ {
+  "context": "the highest recorded resident memory sample was 2.3 to 3.2 GB (2.1 to 3.0 GiB) per replica",
+  "number": "3.0",
+  "compute": {
+   "op": "max",
+   "args": [
+    {
+     "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+     "path": "harness_result.replica_rss_mb.peak_per_replica.0"
+    },
+    {
+     "op": "max",
+     "args": [
+      {
+       "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+       "path": "harness_result.replica_rss_mb.peak_per_replica.1"
+      },
+      {
+       "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+       "path": "harness_result.replica_rss_mb.at_end.1"
+      }
+     ]
+    },
+    {
+     "op": "max",
+     "args": [
+      {
+       "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+       "path": "harness_result.replica_rss_mb.peak_per_replica.2"
+      },
+      {
+       "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+       "path": "harness_result.replica_rss_mb.at_end.2"
+      }
+     ]
+    }
+   ]
+  },
+  "scale": 0.0009765625,
+  "favourable": "low",
+  "reason": "each replica's highest recorded sample: the larger of its maximum over the samples at kills and its sample at the end (replica 0 has none at the end); rss_mb is MiB"
  }
  ],
  "quoted": [
@@ -35673,76 +36861,195 @@
   "quote": "the half-spread plus a 0.3-tick Nasdaq rebate, 0.8 ticks",
   "reason": "D32: Moallemi and Yuan's text sets the liquidity premium to the half-spread plus this rebate, and their Table 3 order values fit a 0.8-tick premium (the paper as posted on the first author's site, read 2026-12-30, by the D32 session); D28 did not take it"
  },
-  {
+ {
    "context": "as fast as Liquibook on match (ours/Liquibook 0.91)\" (yes on the Xeon 6975P-C,",
    "number": "0.91",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "quote": "(ours/Liquibook 0.91)",
    "reason": "the scorer's frozen wording, assembled from the record (figures rounded down)"
   },
-  {
+ {
    "context": "than Liquibook on all operations (ours/Liquibook 1.52 to 1.87); faster than",
    "number": "1.52",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "quote": "(ours/Liquibook 1.52 to 1.87)",
    "reason": "the scorer's frozen wording, assembled from the record (figures rounded down)"
   },
-  {
+ {
    "context": "on all operations (ours/Liquibook 1.52 to 1.87); faster than Liquibook on",
    "number": "1.87",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "quote": "(ours/Liquibook 1.52 to 1.87)",
    "reason": "the scorer's frozen wording, assembled from the record (figures rounded down)"
   },
-  {
+ {
    "context": "faster than Liquibook on add (ours/Liquibook 1.13 to 1.22); faster than",
    "number": "1.13",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "quote": "(ours/Liquibook 1.13 to 1.22)",
    "reason": "the scorer's frozen wording, assembled from the record (figures rounded down)"
   },
-  {
+ {
    "context": "than Liquibook on add (ours/Liquibook 1.13 to 1.22); faster than Liquibook on",
    "number": "1.22",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "quote": "(ours/Liquibook 1.13 to 1.22)",
    "reason": "the scorer's frozen wording, assembled from the record (figures rounded down)"
   },
-  {
+ {
    "context": "faster than Liquibook on match (ours/Liquibook 1.18 to 1.20); faster than",
    "number": "1.18",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "quote": "(ours/Liquibook 1.18 to 1.20)",
    "reason": "the scorer's frozen wording, assembled from the record (figures rounded down)"
   },
-  {
+ {
    "context": "than Liquibook on match (ours/Liquibook 1.18 to 1.20); faster than Liquibook on",
    "number": "1.20",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "quote": "(ours/Liquibook 1.18 to 1.20)",
    "reason": "the scorer's frozen wording, assembled from the record (figures rounded down)"
   },
-  {
+ {
    "context": "faster than Liquibook on cancel (ours/Liquibook 1.49 to 1.72).\" All operations is",
    "number": "1.49",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "quote": "(ours/Liquibook 1.49 to 1.72)",
    "reason": "the scorer's frozen wording, assembled from the record (figures rounded down)"
   },
-  {
+ {
    "context": "than Liquibook on cancel (ours/Liquibook 1.49 to 1.72).\" All operations is the",
    "number": "1.72",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "quote": "(ours/Liquibook 1.49 to 1.72)",
    "reason": "the scorer's frozen wording, assembled from the record (figures rounded down)"
   },
-  {
+ {
    "context": "as fast as Liquibook on match (ours/Liquibook 0.91)\"; on the Xeon 6975P-C it",
    "number": "0.91",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "quote": "(ours/Liquibook 0.91)",
    "reason": "the scorer's frozen wording, assembled from the record (figures rounded down)"
-  }
+  },
+ {
+  "context": "a compete day has 17 to 24 market-data streams per shard",
+  "number": "17",
+  "file": "bench/predictions/2026-12-08-compete-fanout-load.md",
+  "quote": "13 + 4 + up to 7 = 17 to 24 streams per shard",
+  "reason": "counted from compete_week.py, bots.py and bot_host.cpp in the prediction's outcome: 13 streams on the gRPC and websocket feeds, 4 flood bots, and up to 7 vanish bots alive 40 to 160 s"
+ },
+ {
+  "context": "a compete day has 17 to 24 market-data streams per shard",
+  "number": "24",
+  "file": "bench/predictions/2026-12-08-compete-fanout-load.md",
+  "quote": "13 + 4 + up to 7 = 17 to 24 streams per shard",
+  "reason": "counted from compete_week.py, bots.py and bot_host.cpp in the prediction's outcome: 13 streams on the gRPC and websocket feeds, 4 flood bots, and up to 7 vanish bots alive 40 to 160 s"
+ },
+ {
+  "context": "an estimated 8,500 to 24,000 updates/s",
+  "number": "8,500",
+  "file": "bench/predictions/2026-12-08-compete-fanout-load.md",
+  "quote": "A compete day delivers about 8,500 to 24,000 updates/s across its shards",
+  "reason": "the prediction outcome's estimate, 502 messages/s x 1 to 2 updates x 17 to 24 streams, rounded; an estimate, not a measurement"
+ },
+ {
+  "context": "an estimated 8,500 to 24,000 updates/s",
+  "number": "24,000",
+  "file": "bench/predictions/2026-12-08-compete-fanout-load.md",
+  "quote": "A compete day delivers about 8,500 to 24,000 updates/s across its shards",
+  "reason": "the prediction outcome's estimate, 502 messages/s x 1 to 2 updates x 17 to 24 streams, rounded; an estimate, not a measurement"
+ },
+ {
+  "context": "(prices 1.5x at mid-day)",
+  "number": "1.5",
+  "file": "src/auction/pacing_sim_main.cpp",
+  "quote": "0.5x at the day's edges, 1.5x in the middle",
+  "reason": "the simulator's intraday value curve, a setting of the simulation"
+ },
+ {
+  "context": "there and in the rematch, the BX day is the 24 stocks with the most add orders, not the whole day",
+  "number": "24",
+  "file": "bench/predictions/2026-12-30-book-h2h.md",
+  "quote": "Nasdaq BX 2019-12-30, the 24 stocks with the most add orders",
+  "reason": "the h2h harness's bx stream as the prediction defines it (no record holds the stock count)"
+ },
+ {
+  "context": "the primary stream is the Nasdaq BX day of 2019-12-30, the 24 stocks with the most add orders, as",
+  "number": "24",
+  "file": "bench/predictions/2026-12-30-book-h2h.md",
+  "quote": "Nasdaq BX 2019-12-30, the 24 stocks with the most add orders",
+  "reason": "the h2h harness's bx stream as the prediction defines it (no record holds the stock count)"
+ },
+ {
+  "context": "BX day of the row above (the 24 stocks with the most add orders), at the merge of #252",
+  "number": "24",
+  "file": "bench/predictions/2026-12-30-book-h2h.md",
+  "quote": "Nasdaq BX 2019-12-30, the 24 stocks with the most add orders",
+  "reason": "the h2h harness's bx stream as the prediction defines it (no record holds the stock count)"
+ },
+ {
+  "context": "one thread, the Nasdaq BX day (the 24 stocks with the most add orders), on an AMD EPYC 9V45",
+  "number": "24",
+  "file": "bench/predictions/2026-12-30-book-h2h.md",
+  "quote": "Nasdaq BX 2019-12-30, the 24 stocks with the most add orders",
+  "reason": "the h2h harness's bx stream as the prediction defines it (no record holds the stock count)"
+ },
+ {
+  "context": "The BX day here is the 24 stocks with the most add orders, not the whole day.",
+  "number": "24",
+  "file": "bench/predictions/2026-12-30-book-h2h.md",
+  "quote": "Nasdaq BX 2019-12-30, the 24 stocks with the most add orders",
+  "reason": "the h2h harness's bx stream as the prediction defines it (no record holds the stock count)"
+ },
+ {
+  "context": "In the table, \"BX day\" is the 24 stocks with the most add orders.",
+  "number": "24",
+  "file": "bench/predictions/2026-12-30-book-h2h.md",
+  "quote": "Nasdaq BX 2019-12-30, the 24 stocks with the most add orders",
+  "reason": "the h2h harness's bx stream as the prediction defines it (no record holds the stock count)"
+ },
+ {
+  "context": "**The BX day (the 24 stocks with the most add orders), in process, one job",
+  "number": "24",
+  "file": "bench/predictions/2026-12-30-book-h2h.md",
+  "quote": "Nasdaq BX 2019-12-30, the 24 stocks with the most add orders",
+  "reason": "the h2h harness's bx stream as the prediction defines it (no record holds the stock count)"
+ },
+ {
+  "context": "On the BX day (the 24 stocks with the most add orders) every claim and target reading held",
+  "number": "24",
+  "file": "bench/predictions/2026-12-30-book-h2h.md",
+  "quote": "Nasdaq BX 2019-12-30, the 24 stocks with the most add orders",
+  "reason": "the h2h harness's bx stream as the prediction defines it (no record holds the stock count)"
+ },
+ {
+  "context": "In the first table, \"BX day\" is the 24 stocks with the most add orders.",
+  "number": "24",
+  "file": "bench/predictions/2026-12-30-book-h2h.md",
+  "quote": "Nasdaq BX 2019-12-30, the 24 stocks with the most add orders",
+  "reason": "the h2h harness's bx stream as the prediction defines it (no record holds the stock count)"
+ },
+ {
+  "context": "carry a claim:** on the BX day (the 24 stocks with the most add orders) all operations",
+  "number": "24",
+  "file": "bench/predictions/2026-12-30-book-h2h.md",
+  "quote": "Nasdaq BX 2019-12-30, the 24 stocks with the most add orders",
+  "reason": "the h2h harness's bx stream as the prediction defines it (no record holds the stock count)"
+ },
+ {
+  "context": "**Throughput, BX day** (the 24 stocks with the most add orders; each CPU model",
+  "number": "24",
+  "file": "bench/predictions/2026-12-30-book-h2h.md",
+  "quote": "Nasdaq BX 2019-12-30, the 24 stocks with the most add orders",
+  "reason": "the h2h harness's bx stream as the prediction defines it (no record holds the stock count)"
+ },
+ {
+  "context": "pinned, on BX (the 24 stocks with the most add orders) as in the scored run",
+  "number": "24",
+  "file": "bench/predictions/2026-12-30-book-h2h.md",
+  "quote": "Nasdaq BX 2019-12-30, the 24 stocks with the most add orders",
+  "reason": "the h2h harness's bx stream as the prediction defines it (no record holds the stock count)"
+ }
  ],
  "instruments": [
  {
@@ -38420,7 +39727,7 @@
    "Intel(R) Xeon(R) 6975P-C"
   ]
  },
-  {
+ {
    "label": "each CPU model scored alone",
    "reason": "the rematch scores each CPU model's job alone against the same bands and readings (the prediction's two-model rule, never pooled); figures from different models stand side by side, each labelled with its model, and no figure is formed across models",
    "models": [
@@ -38429,7 +39736,7 @@
     "Intel(R) Xeon(R) 6975P-C"
    ]
   },
-  {
+ {
    "label": "across the two stages' CPU models",
    "reason": "the prediction's expectation compares the Nasdaq stage (EPYC 9V45, Xeon 6975P-C) with the BX stage (Xeon 6975P-C, EPYC 9V74); the pairs span the stages' models, and the one model in both, the Xeon 6975P-C, is compared on its own in the prediction's result addendum",
    "models": [

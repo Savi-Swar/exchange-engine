@@ -219,8 +219,8 @@ def markdown(d: dict) -> str:
     lines = [
         f"Measured {d['utc'][:10]} at commit `{d['commit'][:7]}` on {m.get('cpu', '?')} "
         f"({m.get('cores', '?')} cores). Load average at start {m['state']['load_avg'][0]}, swap "
-        f"in use {m['state'].get('swap_used_mb')} MB, {len(m['state']['heavy_processes'] or [])} "
-        "other process(es) above half a core or 1 GB.",
+        f"in use {m['state'].get('swap_used_mb')} MiB, {len(m['state']['heavy_processes'] or [])} "
+        "other process(es) above half a core or 1 GiB.",
         "",
         f"Core alone: second-price auctions with reserve and pacing, {d['core_bidders']} bidders, "
         f"{fmt_int(d['core_count'], 'none')} auctions per process, median of {d['repeat']} "

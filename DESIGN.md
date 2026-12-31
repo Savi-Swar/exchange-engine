@@ -779,7 +779,7 @@ messages, and 100M needs about 794/s. That day was still `over_limit`: the
 The target stays 100M; recovering the rate means cutting the per-message work
 (market-data fan-out) or splitting the population across runners. The same day
 on main (run 48157683130) was over the limit again (median 10.36). Server-side
-fan-out is the smaller lever. The three shards used 0.31 cores in all. Fan-out
+fan-out is the smaller lever. The three shards used 0.32 cores in all. Fan-out
 costs about 18 µs of server CPU per delivered update, and a shard serves 17 to
 24 streams in a compete day (run 48158018505). At the update rates a compete
 day produces, that run's load did not rise off its baseline. Splitting comes
@@ -2310,7 +2310,7 @@ storage-engine commit; tests about the file format skip themselves there.
 
 ## 16. Per-order copies folded into the book (as built, 2026-12-10)
 
-**Problem.** Each resting order cost about 212 bytes of shard memory, 128 to 144
+**Problem.** Each resting order cost about 223 bytes of shard memory, 128 to 144
 of them in two per-order hash maps that copied what the book's `Order` already
 holds: the server's `own_` (account, total, filled; routes the drop copy) and
 the market-data builder's `live_` (side, price, remaining, total; keeps the L2
@@ -3357,7 +3357,7 @@ the fixed costs: $0.125 per hour alone passes $0.50 per million messages below a
 Autopilot's machines. The competition venue's gRPC, FIX and websocket bytes were not recorded and are
 not priced; its worst day would reach $0.50 per million new orders at about 1.97 kB of responses per
 message. Replication and log bytes leave out framing. The shard runs recorded no memory (they get the
-ratio and floor), and the 24-hour soak saw a shard grow to about 0.9 GB. Clients are not counted, nor
+ratio and floor), and the 24-hour soak saw a shard grow to about 0.98 GB. Clients are not counted, nor
 the free tier or the first free GiB of transfer. Committed-use and Spot prices would lower every
 number; the Balanced class (in the price file) would raise compute by about 45%.
 
@@ -3467,7 +3467,7 @@ run at fcea2d7 under the HARD bench lock, 09:16 to 09:43Z, harness at normal pri
 **Limits.**
 - *Machine:* the lock held other sessions' guarded steps, not their other processes.
   Load before each process was 1.38 to 1.86 (gate: under 1.5 and at most 1.5 busy
-  cores, 120 s cap); swap 5.6 GB used throughout, 80% of memory free. 9 of the 38
+  cores, 120 s cap); swap 5.8 to 5.9 GB (5.4 to 5.5 GiB) used throughout, 80% of memory free. 9 of the 38
   processes are flagged contended: 4 started after the 120 s cap with the load still
   at 1.5 or more, and 6 had a foreign process at half a core or more just before or
   after (category `other` for 5 of them, `system` for 1); one process is in both
