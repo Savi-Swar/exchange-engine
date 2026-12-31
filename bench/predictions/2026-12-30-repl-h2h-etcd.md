@@ -780,3 +780,59 @@ tests.
    clients), 8,064,000 (the memory check's writes) and 20% (the memory floor). In the
    client's tests: a response time exact to its bucket at 19, 20 and 25 ms, a pacer 25 ms
    late charged in both histograms, and order ids counting from 1 on each connection.
+
+## Addendum 2, 2026-12-31 17:47 UTC: one held id changed on main; before the pin, before any scored dispatch
+
+Nothing above this line is changed. No scored dispatch has been made, and no rate or
+latency of either system has been seen.
+
+**What happened.** "Which engine, held by content" says that if main changes one of the
+nine held paths before this change lands, the pin's commit fails the engine check and the
+ids need a dated addendum before any scored run. Main did: #261, merged as
+`d5765b5bf65e7cae4500619f297e1e87ccd81dcb`, adds one line to the top `CMakeLists.txt`
+(line 29):
+
+    add_subdirectory(src/itch_h2h)
+
+So that file's id went from `c2eef71df092418ed7f02a80295fe2b59157e6d6` to
+`788d744ebd6d4c20e1467175626ded992a8a81d0`. The other eight ids are as they were, on that main
+and here. The check did what it is for: at the merge of this branch with that main, before
+the manifest was touched, `scripts/repl_h2h_engine_check.sh` refused the commit and named
+the file and both ids, so a job at the pin would have stopped with `why=engine_tree`
+before fetching or building anything.
+
+**What changed here.** This branch is merged with main `d5765b5` (#258, #259, #260, #263
+and #261 since the main named above; only #261 touches a held path). The manifest's line
+for `CMakeLists.txt` now holds the new id, and its comment names the new main. The server's
+sources, the client's two files, `proto` and `cmake` are untouched: the engine is the one
+this file was written about, built by a top-level file with one more line.
+
+**What that line adds, and how it was checked.** `src/itch_h2h/CMakeLists.txt` declares
+two cache variables and three functions for another head-to-head. It adds targets of its
+own only when `EXCHANGE_ITCH_H2H_CPPTRADER_DIR` is set, which this job never passes (the
+job configures with `-DEXCHANGE_BUILD_GRPC=ON`, plus the tests in the unit stage, and
+builds `exchange_server` and `repl_h2h_client` only). The functions are otherwise used by
+`tests/CMakeLists.txt` for test programs of that other head-to-head.
+
+Not taken on trust: read from a build's own records, on the Mac with ninja, in one build
+directory, before the merge (at `9bc8f323e69882045b188ed0ad503670595ea746`) and after it
+(build files regenerated from the merged tree):
+
+- what `exchange_server` and `repl_h2h_client` are built from (`ninja -t inputs`, then
+  `ninja -t deps` for each object): 133 inputs, 9 objects, 64 files of this repository,
+  the same lists byte for byte before and after, and the same 64 files the manifest was
+  first derived from;
+- the commands that compile and link them (`ninja -t commands`): 16, byte for byte the
+  same, so no flag of either program moved;
+- after the build files were regenerated, ninja had no work to do for either program.
+
+The limit stated above still holds: these records are macOS's, not re-derived on Linux.
+The runner does not repeat the comparison; the job there builds the two programs by name
+and nothing else.
+
+**What stands.** The claims, the four probabilities (C1 0.42, S100 0.32, S20 0.10, C2
+0.65, set on 2026-12-30 and not revised), the rules, the scorer as Addendum 1 left it, the
+driver and the job script. Not rerun: the memory check, since the server's sources are
+the ones it ran on. Run again at the new head, before the pin: the unit stage and the
+repository's CI-equivalent from a clean build directory. Neither can be named here by
+number, since this file is part of the commit they run on; both are in the pull request.
