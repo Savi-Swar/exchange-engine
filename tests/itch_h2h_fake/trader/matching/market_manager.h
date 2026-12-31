@@ -16,7 +16,13 @@
 // It is not CppTrader: no matching, no market, stop or iceberg orders, no handler calls,
 // std containers instead of its pools, AVL trees and hash map. The real library is compiled
 // and tested only on offload runners.
+//
+// For the adapter's own "nothing is left" checks it can also be told to misbehave: with one
+// of the three fake_keep_* switches on, the matching Delete call reports success and deletes
+// nothing. The switches exist only here (ITCH_H2H_FAKE_MARKET_MANAGER says so to the tests).
 #pragma once
+
+#define ITCH_H2H_FAKE_MARKET_MANAGER 1
 
 #include <algorithm>
 #include <cstddef>
@@ -113,6 +119,10 @@ class MarketManager {
   typedef std::vector<OrderBook*> OrderBooks;
   typedef std::unordered_map<uint64_t, OrderNode*> Orders;
 
+  static inline bool fake_keep_orders = false;
+  static inline bool fake_keep_books = false;
+  static inline bool fake_keep_symbols = false;
+
   MarketManager() = default;
   explicit MarketManager(MarketHandler&) {}
   MarketManager(const MarketManager&) = delete;
@@ -144,6 +154,7 @@ class MarketManager {
   }
   ErrorCode DeleteSymbol(uint32_t id) {
     if (id >= symbols_.size() || symbols_[id] == nullptr) return ErrorCode::SYMBOL_NOT_FOUND;
+    if (fake_keep_symbols) return ErrorCode::OK;
     delete symbols_[id];
     symbols_[id] = nullptr;
     return ErrorCode::OK;
@@ -158,6 +169,7 @@ class MarketManager {
   ErrorCode DeleteOrderBook(uint32_t id) {
     if (id >= order_books_.size() || order_books_[id] == nullptr)
       return ErrorCode::ORDER_BOOK_NOT_FOUND;
+    if (fake_keep_books) return ErrorCode::OK;
     // The book's orders stay in orders_, off any level.
     for (OrderBook::Levels* side : {&order_books_[id]->bids_, &order_books_[id]->asks_})
       for (LevelNode& level : *side) {
@@ -188,6 +200,7 @@ class MarketManager {
   }
   ErrorCode DeleteOrder(uint64_t id) {
     if (id == 0) return ErrorCode::ORDER_ID_INVALID;
+    if (fake_keep_orders) return ErrorCode::OK;
     const auto it = orders_.find(id);
     if (it == orders_.end()) return ErrorCode::ORDER_NOT_FOUND;
     OrderNode* o = it->second;

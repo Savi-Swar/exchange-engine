@@ -233,6 +233,34 @@ def test_a_group_pairs_each_base_process_with_its_own_neighbour(tmp_path):
     assert g["base_first"] == pytest.approx(200.0 / 75.0)  # 200 / median(100, 50)
 
 
+def test_a_block_figure_is_the_median_over_its_processes_on_each_side(tmp_path):
+    # ours processes 0, 3, 4, 7 and base processes 1, 2, 5, 6, all different: the median of
+    # four is neither the smallest (which would favour this repo on ours) nor the largest.
+    ours_ns = {0: 40.0, 3: 50.0, 4: 60.0, 7: 90.0}
+    base_ns = {1: 150.0, 2: 200.0, 5: 220.0, 6: 300.0}
+
+    def ours(arm, i):
+        return ours_ns[i] if arm == "mm" else OURS_NS
+
+    def base(arm, i):
+        return base_ns[i] if arm == "mm" else BASE_NS[arm]
+
+    r = one(tmp_path, ours=ours, base_ns=base)
+    b = r["figures"]["blocks"]["mm"]
+    assert b["ours_ns"] == pytest.approx(55.0)  # not 40 (the smallest), not the mean 60
+    assert b["base_ns"] == pytest.approx(210.0)  # not 300 (the largest), not the mean 217.5
+    assert b["ratio"] == pytest.approx(210.0 / 55.0)
+    # A group is one pair of processes of each side: (0, 1), (4, 5) and (3, 2), (7, 6).
+    assert b["groups"]["ours_first"] == pytest.approx(185.0 / 50.0)
+    assert b["groups"]["base_first"] == pytest.approx(250.0 / 70.0)
+    # This repo's figure for the job: the median over the plain-build blocks' ours
+    # processes (mm: 40, 50, 60, 90; mm_warm, opt, agg: 50 each).
+    assert r["figures"]["ours_ns"] == pytest.approx(50.0)
+    r2 = one(tmp_path, name="e", ours=lambda arm, i: {0: 40.0, 3: 45.0, 4: 60.0, 7: 90.0}[i])
+    assert r2["figures"]["ours_ns"] == pytest.approx(52.5)  # not 40
+    assert r2["figures"]["blocks"]["mm_lto"]["ours_ns"] == pytest.approx(52.5)
+
+
 def test_a_claim_is_judged_unrounded(tmp_path):
     r = one(tmp_path, base_ns={**BASE_NS, "mm_lto_warm": 99.99})
     assert r["l3"]["ratio"] == pytest.approx(1.9998)
@@ -374,6 +402,9 @@ VOIDS = [
         edit("time-small-1-small", lambda t: t["config"].update(ref_log2=18)),
         "handler sizes: small 1",
     ),
+    (edit("time-mm-0-ours", lambda t: t.update(reuse=True)), "handler sizes: mm 0"),
+    (edit("time-mm_warm-3-ours", lambda t: t.update(reuse=True)), "handler sizes: mm_warm 3"),
+    (edit("time-small-2-small", lambda t: t.update(reuse=True)), "handler sizes: small 2"),
     (edit("time-mm-0-ours", lambda t: t["passes"].pop()), "pass count: mm 0"),
     (
         edit("time-mm-0-ours", lambda t: t["passes"].insert(0, dict(t["passes"][0]))),
@@ -651,6 +682,10 @@ def test_a_parity_difference_the_reference_does_not_lay_at_us_is_a_void_with_cou
         lambda f: (f["job"].update(parity_failed="opt"), f["parity-opt"].update(parity=False)),
         lambda f: f["job"].update(parity_failed=""),
         lambda f: f["parity-mm"].update(parity=True),
+        lambda f: f["parity-mm"].update(parity=None),  # no verdict: the gate did not finish
+        lambda f: f["parity-mm"].pop("parity"),
+        lambda f: f.pop("parity-mm"),  # the parity process died before writing its file
+        lambda f: f.update({"parity-mm": None}),  # or left one that does not parse
         lambda f: f["job"].update(pinned=0),
         lambda f: f["job"].update(stage="dry"),
         lambda f: f["job"].update(done=0),
@@ -1010,6 +1045,45 @@ def test_the_head_to_head_compiles_nothing_of_the_matching_engine():
     ]
     doc = _doc()
     assert all(f"`{Path(o).name}`" in doc for o in ours)
+
+
+def test_the_scorers_arm_names_views_and_sizes_are_the_programs_own():
+    """Read from the C++, not from the scorer: each baseline's name and view as its adapter
+    declares them, the view's spelling in the JSON, and the handler's default sizes."""
+    import re
+
+    src = REPO / "src"
+    names = re.search(
+        r'return v == View::L3 \? "(\w+)" : v == View::L2Counted \? "(\w+)" : "(\w+)";',
+        (src / "itch_h2h" / "view.h").read_text(),
+    )
+    assert names, "view_name() changed shape"
+    spelled = {"L3": names.group(1), "L2Counted": names.group(2), "L2": names.group(3)}
+    assert spelled == {"L3": "l3", "L2Counted": "l2_counted", "L2": "l2"}
+    for arm, header in (
+        ("mm", "cpptrader_l3_arm.h"),
+        ("opt", "variant_opt.h"),
+        ("agg", "variant_agg.h"),
+    ):
+        text = (src / "itch_h2h" / header).read_text()
+        name = re.search(r'static constexpr const char\* kName = "(\w+)";', text).group(1)
+        view = re.search(r"static constexpr View kView = View::(\w+);", text).group(1)
+        assert sc.ARM[arm]["base"] == name, arm
+        assert sc.ARM[arm]["view"] == spelled[view], arm
+    for arm in sc.L3_ARMS:
+        assert (sc.ARM[arm]["base"], sc.ARM[arm]["view"]) == (sc.ARM["mm"]["base"], "l3")
+    handler = (src / "itch" / "handler.h").read_text()
+    order_cap = int(re.search(r"uint32_t order_cap = 1u << (\d+);", handler).group(1))
+    level_cap = int(re.search(r"uint32_t level_cap = 1u << (\d+);", handler).group(1))
+    ref_log2 = int(re.search(r"uint32_t ref_log2 = (\d+);", handler).group(1))
+    in_handler = {"order_cap": 1 << order_cap, "level_cap": 1 << level_cap, "ref_log2": ref_log2}
+    assert in_handler == sc.OURS_CONFIG
+    # The driver writes the sizes it ran with under these keys, from the Config it was given.
+    driver = (src / "itch_h2h" / "driver.h").read_text()
+    for key in sc.OURS_CONFIG:
+        assert f'.num("{key}", a.cfg.{key})' in driver
+    assert '.str("view", view_name(Base::kView))' in driver
+    assert '.str("base", Base::kName)' in driver
 
 
 def test_the_scorer_restates_the_job(tmp_path):

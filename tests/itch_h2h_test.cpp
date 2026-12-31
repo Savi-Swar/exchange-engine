@@ -203,6 +203,10 @@ struct Leaky : BaseArm {  // says its recycle left something behind
 struct ShortCount : BaseArm {
   uint64_t messages() const { return BaseArm::messages() - 1; }
 };
+struct ErrorsHidden : BaseArm {  // counts what it could not type as messages it typed
+  uint64_t messages() const { return BaseArm::messages() + BaseArm::errors(); }
+  uint64_t errors() const { return 0; }
+};
 struct Counting : BaseArm {
   static inline int fresh_calls = 0;
   static inline int recycle_calls = 0;
@@ -496,6 +500,30 @@ TEST(ItchH2H, RecycleLeavesNothingAndTheNextDayStartsClean) {
   EXPECT_EQ(arm.live_orders(), 7u);
 }
 
+#if defined(ITCH_H2H_FAKE_MARKET_MANAGER)
+// The L3 adapter's recycle() checks three things itself: no order, no order book and no
+// symbol is left. The real library deletes what it is asked to, so each check is seen to
+// fail only here, against a stand-in manager told to keep one kind.
+TEST(ItchH2H, RecycleSaysSoWhenAnOrderABookOrASymbolIsLeft) {
+  using Manager = CppTrader::Matching::MarketManager;
+  const Day d = busy_day();
+  for (bool* keep :
+       {&Manager::fake_keep_orders, &Manager::fake_keep_books, &Manager::fake_keep_symbols}) {
+    BaseArm arm;
+    arm.fresh();
+    arm.feed(d.b.data(), d.b.size());
+    *keep = true;
+    const bool clean = arm.recycle();
+    *keep = false;
+    EXPECT_FALSE(clean);
+  }
+  BaseArm arm;
+  arm.fresh();
+  arm.feed(d.b.data(), d.b.size());
+  EXPECT_TRUE(arm.recycle());
+}
+#endif
+
 TEST(ItchH2H, FixedSizeVariantsRefuseADayPastTheirArrays) {
   Day ok, far_locate, far_ref;
   ok.R(1).A(1, 10, 'B', 100, 5000);
@@ -663,6 +691,31 @@ TEST(ItchH2HDriver, ATimedPassThatDidNotCountEveryMessageIsExitCode2) {
   EXPECT_EQ(run_driver(args), 0);
   EXPECT_EQ(run_driver_as<ShortCount>(args), 2);
   EXPECT_TRUE(has(slurp(out), "\"ok\":false"));
+}
+
+TEST(ItchH2HDriver, ATimedPassCountsTheTypesCppTraderHasNoNameFor) {
+  Day d = busy_day();
+  d.other('h').other('O');  // typed by this repo's parser, not by CppTrader's
+  const Scan sc = itch_h2h::scan(d.b.data(), d.b.size(), 1);
+  ASSERT_EQ(itch_h2h::expected_base_errors(sc), 2u);
+  const std::string day = write_day(d.b, "untyped.itch");
+  const std::string out = temp_path("untyped.json");
+  const std::vector<std::string> args = {"--mode",  "time", "--arm",  "base",
+                                         "--input", day,    "--json", out};
+  // Every frame of the day is in each pass's count, the two untyped ones as errors.
+  ASSERT_EQ(run_driver(args), 0);
+  const std::string j = slurp(out);
+  EXPECT_TRUE(has(j, "\"ok\":true")) << j;
+  EXPECT_TRUE(has(j, "\"messages\":" + std::to_string(sc.frames.messages) + ","));
+  EXPECT_TRUE(has(j, "\"errors\":2"));
+  EXPECT_FALSE(has(j, "\"errors\":0"));
+  // A baseline whose errors are not the day's own count of those types fails the pass,
+  // though its two counts still add up to the frames.
+  EXPECT_EQ(run_driver_as<ErrorsHidden>(args), 2);
+  EXPECT_TRUE(has(slurp(out), "\"ok\":false"));
+  // This repo's handler types all of them.
+  ASSERT_EQ(run_driver({"--mode", "time", "--arm", "ours", "--input", day, "--json", out}), 0);
+  EXPECT_TRUE(has(slurp(out), "\"messages\":" + std::to_string(sc.frames.messages) + ","));
 }
 
 TEST(ItchH2HDriver, ADayPastAFixedArrayIsRefusedBeforeAnythingRuns) {

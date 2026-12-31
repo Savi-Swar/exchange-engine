@@ -1197,3 +1197,8 @@ printed as one. Nothing is built or fetched yet.
 - *2026-12-31:* the Nasdaq preflight failed its rule; the coordinator agreed to drop that
   claim as designed, with no third blind run and no change to the rule after the fact.
   The scored cap is the BX day's own 4.
+- *2026-12-31, later:* Savi has not signed D33. Control has approved going ahead to the pin
+  without that signature, on these grounds: every claim is on the BX day, which the signed
+  D17 already covers, and the run can be repeated. That approval is Control's, not
+  Savi's, and it covers the BX day only; any other day goes back to Control first. The
+  "Savi:" line above stays empty until Savi fills it.
