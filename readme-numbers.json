@@ -20807,7 +20807,7 @@
    "kind": "date"
   },
   {
-   "context": "two browser processes over 1 GB resident",
+   "context": "two browser processes over 1 GiB resident",
    "number": "1",
    "reason": "threshold for a heavy process in exchange_sdk.machine.machine_state",
    "kind": "target"

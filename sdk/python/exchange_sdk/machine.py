@@ -2,7 +2,7 @@
 
 The benchmark protocol (one session benchmarks at a time) asks every run to
 record the load average, swap in use, and any foreign process using more than
-half a core or more than 1 GB resident, so a reader can tell a quiet run from a
+half a core or more than 1 GiB resident, so a reader can tell a quiet run from a
 contended one without trusting the load average alone.
 """
 

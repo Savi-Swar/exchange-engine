@@ -3467,7 +3467,7 @@ run at fcea2d7 under the HARD bench lock, 09:16 to 09:43Z, harness at normal pri
 **Limits.**
 - *Machine:* the lock held other sessions' guarded steps, not their other processes.
   Load before each process was 1.38 to 1.86 (gate: under 1.5 and at most 1.5 busy
-  cores, 120 s cap); swap 5.6 GB used throughout, 80% of memory free. 9 of the 38
+  cores, 120 s cap); swap 5.8 to 5.9 GB (5.4 to 5.5 GiB) used throughout, 80% of memory free. 9 of the 38
   processes are flagged contended: 4 started after the 120 s cap with the load still
   at 1.5 or more, and 6 had a foreign process at half a core or more just before or
   after (category `other` for 5 of them, `system` for 1); one process is in both
