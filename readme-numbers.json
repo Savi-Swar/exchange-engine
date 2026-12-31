@@ -37042,6 +37042,13 @@
   "file": "bench/predictions/2026-12-30-book-h2h.md",
   "quote": "Nasdaq BX 2019-12-30, the 24 stocks with the most add orders",
   "reason": "the h2h harness's bx stream as the prediction defines it (no record holds the stock count)"
+ },
+ {
+  "context": "pinned, on BX (the 24 stocks with the most add orders) as in the scored run",
+  "number": "24",
+  "file": "bench/predictions/2026-12-30-book-h2h.md",
+  "quote": "Nasdaq BX 2019-12-30, the 24 stocks with the most add orders",
+  "reason": "the h2h harness's bx stream as the prediction defines it (no record holds the stock count)"
  }
  ],
  "instruments": [

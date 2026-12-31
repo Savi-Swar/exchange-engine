@@ -79,3 +79,12 @@ def test_each_bullet_on_the_stream_states_the_scope():
         hits = [flat(x) for x in lines() if x.startswith(start)]
         assert len(hits) == 1, start
         assert SCOPE in hits[0][:160], start
+
+
+ATTRIBUTION = "### Why add and match were slower than Liquibook's: the attribution (2026-12-30)"
+
+
+def test_the_attribution_runs_bullet_states_the_scope():
+    runs = [flat(x) for x in section(ATTRIBUTION) if x.startswith("- **Runs**:")]
+    assert len(runs) == 1
+    assert f"on BX ({SCOPE}) as in the scored run" in runs[0]
