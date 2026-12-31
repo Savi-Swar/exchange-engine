@@ -11603,13 +11603,13 @@
    "path": "rounds.3.aggregate_rate"
   },
   {
-   "context": "one 10.036 s window at 1M/s per shard",
-   "number": "10.036",
-   "favourable": "none",
-   "reason": "the length of the measurement window: a property of the run, not a result",
-   "file": "bench/results/ten-shards-gha-50549981570.json",
-   "path": "rounds.3.window_s"
-  },
+  "context": "at ten shards the window was 10.036 s",
+  "number": "10.036",
+  "favourable": "none",
+  "reason": "the length of the measurement window: a property of the run, not a result",
+  "file": "bench/results/ten-shards-gha-50549981570.json",
+  "path": "rounds.3.window_s"
+ },
   {
    "context": "on 10 GitHub runners of 4 vCPUs each (10 runners of 5 CPU models)",
    "number": "10",
@@ -18764,6 +18764,70 @@
   "favourable": "low",
   "file": "bench/results/fill-grade-nasdaq-20261226.json",
   "path": "outcome.report.large_tick.qv.h60.ci95.1"
+ },
+ {
+  "context": "20,363,675 messages/s on one thread in process, p99 216 ns per message (a bucket upper edge; Apple M4, 1M synthetic messages)",
+  "number": "20,363,675",
+  "file": "bench/results/2026-12-05T215246+0000.json",
+  "path": "books.fast.msgs_per_sec_median"
+ },
+ {
+  "context": "0 of 4,068,021 acknowledged orders lost through 1,000 Raft leader kills (3 replicas, fsync off)",
+  "number": "0",
+  "file": "bench/results/chaos-20261204T153020Z.json",
+  "path": "check.lost_acknowledged"
+ },
+ {
+  "context": "0 of 4,068,021 acknowledged orders lost through 1,000 Raft leader kills (3 replicas, fsync off)",
+  "number": "4,068,021",
+  "file": "bench/results/chaos-20261204T153020Z.json",
+  "path": "check.acknowledged"
+ },
+ {
+  "context": "0 of 4,068,021 acknowledged orders lost through 1,000 Raft leader kills (3 replicas, fsync off)",
+  "number": "1,000",
+  "file": "bench/results/chaos-20261204T153020Z.json",
+  "path": "kills"
+ },
+ {
+  "context": "9,964,045 orders/s answered together by ten shards on ten machines, every shard log replayed identically; the 2 ms RTT p99 target was missed",
+  "number": "9,964,045",
+  "favourable": "high",
+  "file": "bench/results/ten-shards-gha-50549981570.json",
+  "path": "rounds.3.aggregate_rate"
+ },
+ {
+  "context": "the whole Nasdaq BX day of 2019-12-30, 29,156,757 messages, through the ITCH 5.0 handler at 23.2 ns per message, 43.1 million messages/s on one thread (Apple M4; 4 of the 12 processes are flagged contended)",
+  "number": "29,156,757",
+  "file": "bench/results/itch-handler-bx-20261224.json",
+  "path": "messages"
+ },
+ {
+  "context": "the whole Nasdaq BX day of 2019-12-30, 29,156,757 messages, through the ITCH 5.0 handler at 23.2 ns per message, 43.1 million messages/s on one thread (Apple M4; 4 of the 12 processes are flagged contended)",
+  "number": "23.2",
+  "favourable": "low",
+  "file": "bench/results/itch-handler-bx-20261224.json",
+  "path": "summary.arms.vector.ns_per_msg_median"
+ },
+ {
+  "context": "the whole Nasdaq BX day of 2019-12-30, 29,156,757 messages, through the ITCH 5.0 handler at 23.2 ns per message, 43.1 million messages/s on one thread (Apple M4; 4 of the 12 processes are flagged contended)",
+  "number": "43.1",
+  "favourable": "high",
+  "file": "bench/results/itch-handler-bx-20261224.json",
+  "path": "summary.arms.vector.msgs_per_sec_median",
+  "scale": 1e-06
+ },
+ {
+  "context": "the whole Nasdaq BX day of 2019-12-30, 29,156,757 messages, through the ITCH 5.0 handler at 23.2 ns per message, 43.1 million messages/s on one thread (Apple M4; 4 of the 12 processes are flagged contended)",
+  "number": "12",
+  "file": "bench/results/itch-handler-bx-20261224.json",
+  "path": "summary.arms.vector.processes"
+ },
+ {
+  "context": "0 of 4,068,021 acknowledged orders lost through 1,000 Raft leader kills (3 replicas, fsync off)",
+  "number": "3",
+  "file": "bench/results/chaos-20261204T153020Z.json",
+  "path": "replicas"
  }
  ],
  "literal": [
@@ -21526,11 +21590,11 @@
    "kind": "unsourced"
   },
   {
-   "context": "one 10.036 s window at 1M/s per shard",
-   "number": "1",
-   "reason": "the per-shard offered rate of rounds 0 to 3, 1,000,000/s (bench/predictions/2026-12-18-ten-shards.md)",
-   "kind": "config"
-  },
+  "context": "answered together at 1M/s per shard",
+  "number": "1",
+  "reason": "the per-shard offered rate of rounds 0 to 3, 1,000,000/s (bench/predictions/2026-12-18-ten-shards.md)",
+  "kind": "config"
+ },
   {
    "context": "on 10 GitHub runners of 4 vCPUs each (10 runners of 5 CPU models)",
    "number": "5",
@@ -22920,17 +22984,11 @@
   "kind": "unsourced"
  },
   {
-   "context": "A scored rerun (2026-12-25) with every book reserved at 524,288 orders, on 10 runners of six CPU models",
-   "number": "2026",
-   "reason": "the run's date (2026-12-25 UTC)",
-   "kind": "date"
-  },
-  {
-   "context": "A scored rerun (2026-12-25) with every book reserved at 524,288 orders, on 10 runners of six CPU models",
-   "number": "524,288",
-   "reason": "the reserve the plan sets for every book (--initial-orders 524288; bench/predictions/2026-12-25-tenshard-reserve.md)",
-   "kind": "config"
-  },
+  "context": "A scored rerun (2026-12-25) with every book reserved",
+  "number": "2026",
+  "reason": "the run's date (2026-12-25 UTC)",
+  "kind": "date"
+ },
   {
    "context": "**The scored attempt with the larger reserve (2026-12-25): claim 1 MISSED; claims 2 and 3 held.**",
    "number": "2026",
@@ -25372,6 +25430,18 @@
   "number": "2013",
   "reason": "the year of Moallemi and Yuan's Table 3 sample, quoted from the frozen prediction",
   "kind": "name"
+ },
+ {
+  "context": "9,964,045 orders/s answered together by ten shards on ten machines, every shard log replayed identically; the 2 ms RTT p99 target was missed",
+  "number": "2",
+  "reason": "claim 3's bound in bench/predictions/2026-12-18-ten-shards.md",
+  "kind": "target"
+ },
+ {
+  "context": "the whole Nasdaq BX day of 2019-12-30, 29,156,757 messages, through the ITCH 5.0 handler at 23.2 ns per message, 43.1 million messages/s on one thread (Apple M4; 4 of the 12 processes are flagged contended)",
+  "number": "2019",
+  "reason": "date of the BX day",
+  "kind": "date"
  }
  ],
  "computed": [
@@ -26673,19 +26743,6 @@
        ]
       }
      ]
-    }
-   ]
-  }
- },
- {
-  "context": "A scored rerun (2026-12-25) with every book reserved at 524,288 orders, on 10 runners of six CPU models",
-  "number": "10",
-  "compute": {
-   "op": "count",
-   "args": [
-    {
-     "file": "bench/results/tenshard-reserve-gha-51776372289.json",
-     "path": "cells_reported"
     }
    ]
   }
@@ -31361,76 +31418,6 @@
   }
  },
  {
-  "context": "where the same cell is 1.12 to 1.32 ms (bucket upper edges) with the callback client",
-  "number": "1.12",
-  "compute": {
-   "op": "min",
-   "args": [
-    {
-     "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
-     "path": "rows"
-    }
-   ],
-   "where": [
-    [
-     "client",
-     "==",
-     "cb1conn"
-    ],
-    [
-     "arm",
-     "==",
-     "engine"
-    ]
-   ],
-   "each": {
-    "op": "upper_edge",
-    "args": [
-     {
-      "field": "loadgen.rtt.p99_ns"
-     }
-    ]
-   }
-  },
-  "scale": 1e-06,
-  "favourable": "low"
- },
- {
-  "context": "where the same cell is 1.12 to 1.32 ms (bucket upper edges) with the callback client",
-  "number": "1.32",
-  "compute": {
-   "op": "max",
-   "args": [
-    {
-     "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
-     "path": "rows"
-    }
-   ],
-   "where": [
-    [
-     "client",
-     "==",
-     "cb1conn"
-    ],
-    [
-     "arm",
-     "==",
-     "engine"
-    ]
-   ],
-   "each": {
-    "op": "upper_edge",
-    "args": [
-     {
-      "field": "loadgen.rtt.p99_ns"
-     }
-    ]
-   }
-  },
-  "scale": 1e-06,
-  "favourable": "low"
- },
- {
   "context": "RTT p99 **1.12 to 1.32 ms** in 3 runs (bucket upper edges), every shard log replayed identically; the earlier",
   "number": "1.12",
   "compute": {
@@ -31734,36 +31721,6 @@
     {
      "file": "bench/results/tenshard-reserve-gha-51776372289.json",
      "path": "cells.0.rtt_ns.p99_ns"
-    }
-   ]
-  },
-  "scale": 1e-06,
-  "favourable": "low"
- },
- {
-  "context": "RTT p99 **MISSED** again, 117.5 ms on one runner against 0.28 to 1.45 ms on the other nine (bucket upper edges), where the claim needed every runner under 2 ms",
-  "number": "0.28",
-  "compute": {
-   "op": "upper_edge",
-   "args": [
-    {
-     "file": "bench/results/tenshard-reserve-gha-51776372289.json",
-     "path": "cells.7.rtt_ns.p99_ns"
-    }
-   ]
-  },
-  "scale": 1e-06,
-  "favourable": "low"
- },
- {
-  "context": "RTT p99 **MISSED** again, 117.5 ms on one runner against 0.28 to 1.45 ms on the other nine (bucket upper edges), where the claim needed every runner under 2 ms",
-  "number": "1.45",
-  "compute": {
-   "op": "upper_edge",
-   "args": [
-    {
-     "file": "bench/results/tenshard-reserve-gha-51776372289.json",
-     "path": "cells.3.rtt_ns.p99_ns"
     }
    ]
   },
@@ -34220,6 +34177,75 @@
   },
   "favourable": "none",
   "reason": "an exact bucket lower edge in ns, printed whole"
+ },
+ {
+  "context": "20,363,675 messages/s on one thread in process, p99 216 ns per message (a bucket upper edge; Apple M4, 1M synthetic messages)",
+  "number": "216",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/2026-12-05T215246+0000.json",
+     "path": "books.fast.p99_ns_median"
+    }
+   ]
+  },
+  "favourable": "low"
+ },
+ {
+  "context": "the whole Nasdaq BX day of 2019-12-30, 29,156,757 messages, through the ITCH 5.0 handler at 23.2 ns per message, 43.1 million messages/s on one thread (Apple M4; 4 of the 12 processes are flagged contended)",
+  "number": "4",
+  "compute": {
+   "op": "count",
+   "args": [
+    {
+     "file": "bench/results/itch-handler-bx-20261224.json",
+     "path": "processes"
+    }
+   ],
+   "where": [
+    [
+     "arm",
+     "==",
+     "vector"
+    ],
+    [
+     "contended",
+     "==",
+     true
+    ]
+   ]
+  }
+ },
+ {
+  "context": "RTT p99 **MISSED** again, 117.5 ms on one runner against 0.28 to 1.45 ms on the other nine (bucket upper edges), where the claim needed every runner under 2 ms",
+  "number": "0.28",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+     "path": "cells.7.rtt_ns.p99_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
+ },
+ {
+  "context": "RTT p99 **MISSED** again, 117.5 ms on one runner against 0.28 to 1.45 ms on the other nine (bucket upper edges), where the claim needed every runner under 2 ms",
+  "number": "1.45",
+  "compute": {
+   "op": "upper_edge",
+   "args": [
+    {
+     "file": "bench/results/tenshard-reserve-gha-51776372289.json",
+     "path": "cells.3.rtt_ns.p99_ns"
+    }
+   ]
+  },
+  "scale": 1e-06,
+  "favourable": "low"
  }
  ],
  "quoted": [
@@ -37005,6 +37031,17 @@
   "reason": "the memory bullet gives this A/B's base slope (Xeon 6975P-C) beside the committed fold A/B figure (EPYC 9V45) only to say which command reproduces the latter; the label states the models differ and no ratio is taken across them",
   "models": [
    "AMD EPYC 9V45 96-Core Processor",
+   "Intel(R) Xeon(R) 6975P-C"
+  ]
+ },
+ {
+  "label": "by ten shards on ten machines",
+  "reason": "the lead line repeats the ten-shard row's aggregate: one coordinated run, every runner's answers over one window, on the 10 runners of 5 CPU models its row names",
+  "models": [
+   "AMD EPYC 7763 64-Core Processor",
+   "AMD EPYC 9V45 96-Core Processor",
+   "AMD EPYC 9V74 80-Core Processor",
+   "INTEL(R) XEON(R) PLATINUM 8573C",
    "Intel(R) Xeon(R) 6975P-C"
   ]
  }

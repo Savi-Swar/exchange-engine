@@ -773,7 +773,7 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "1",
-        "one 10.036 s window at 1M/s per shard",
+        "answered together at 1M/s per shard",
         [
             (
                 "CONFIG",
@@ -788,23 +788,8 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "2026",
-        "A scored rerun (2026-12-25) with every book reserved at 524,288 orders, on 10 runners of six CPU models",
+        "A scored rerun (2026-12-25) with every book reserved",
         [("DATE", "the run's date (2026-12-25 UTC)")],
-    ),
-    (
-        "524,288",
-        "A scored rerun (2026-12-25) with every book reserved at 524,288 orders, on 10 runners of six CPU models",
-        [
-            (
-                "CONFIG",
-                "the reserve the plan sets for every book (--initial-orders 524288; bench/predictions/2026-12-25-tenshard-reserve.md)",
-            )
-        ],
-    ),
-    (
-        "10",
-        "A scored rerun (2026-12-25) with every book reserved at 524,288 orders, on 10 runners of six CPU models",
-        [("expr", "len(j(RESERVE)['cells_reported'])")],
     ),
     (
         "2",
