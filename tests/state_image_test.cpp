@@ -218,6 +218,70 @@ TEST(StateImage, IdHistoryRoundTripsBeforeAndAfterTheRingWraps) {
   }
 }
 
+// Books deeper than the id map's 1,024-order start (BookConfig::initial_ids): 8,000
+// resting orders over 4 symbols that do not cross, then random_flow's mix with its ids
+// moved past them. Cuts fall inside the deep part, so images hold books of up to ~2,000
+// orders; a restore into a default book grows its id map while it restores.
+std::vector<Message> deep_flow(uint64_t seed) {
+  std::vector<Message> v;
+  OrderId next[4] = {1, 1, 1, 1};
+  for (size_t i = 0; i < 8000; ++i) {
+    Message m{};
+    m.kind = MsgKind::New;
+    m.symbol = static_cast<SymbolId>(i % 4);
+    m.side = (i / 4) % 2 ? Side::Buy : Side::Sell;
+    m.tif = TimeInForce::GTC;
+    m.order_id = next[m.symbol]++;
+    m.account = static_cast<AccountId>(1 + i % 6);
+    m.price = static_cast<Price>(m.side == Side::Buy ? 50 + i % 45 : 106 + i % 45);
+    m.qty = static_cast<Qty>(1 + i % 20);
+    v.push_back(m);
+  }
+  for (Message m : random_flow(seed, 4000)) {
+    m.order_id += 100000;
+    if (m.kind == MsgKind::Replace) m.orig_order_id += 100000;
+    v.push_back(m);
+  }
+  return v;
+}
+
+TEST(StateImage, DeepBooksRestoreIntoTheDefaultIdMap) {
+  for (uint64_t seed = 1; seed <= 2; ++seed) {
+    check_cuts<FastEngine>(deep_flow(seed), 4, RiskLimits{});
+    check_cuts<MapEngine>(deep_flow(seed), 4, RiskLimits{});
+  }
+}
+
+// An image is the same whatever the id map's starting size: one written by a shard whose
+// books start at 65,536 ids (the default before 2026-12-30, --initial-orders 65536) loads
+// into a default shard, which then answers the rest of the flow exactly as the writer does.
+TEST(StateImage, AnImageFromALargeIdMapLoadsIntoTheDefaultOne) {
+  const auto flow = deep_flow(3);
+  BookConfig big;
+  big.initial_ids = size_t{1} << 16;
+  for (size_t cut : {size_t{6000}, size_t{9000}}) {
+    SCOPED_TRACE("cut at " + std::to_string(cut));
+    Shard<FastEngine> a(4, RiskLimits{}, big), small(4, RiskLimits{});
+    for (size_t i = 0; i < cut; ++i) {
+      a.apply(flow[i]);
+      small.apply(flow[i]);
+    }
+    const std::string image = a.save();
+    EXPECT_EQ(small.save(), image);  // the starting size is not in the image
+    Shard<FastEngine> b(4, RiskLimits{});
+    ASSERT_TRUE(b.load(image));
+    ASSERT_GE(b.risk.engine().book(0).open_orders(), 1500u);
+    EXPECT_LT(b.risk.engine().book(0).id_slots(), a.risk.engine().book(0).id_slots());
+    a.events.clear();
+    for (size_t i = cut; i < flow.size(); ++i) {
+      a.apply(flow[i]);
+      b.apply(flow[i]);
+    }
+    EXPECT_TRUE(a.events == b.events);
+    EXPECT_EQ(a.save(), b.save());
+  }
+}
+
 TEST(StateImage, IdHistoryRefusesAnImageForASmallerRing) {
   BookConfig big, small;
   big.id_history = 64;

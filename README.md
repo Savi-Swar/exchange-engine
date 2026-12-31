@@ -28,6 +28,7 @@ Misses stay in the table, marked in their rows: 5 rows say **not met**, one says
 | ITCH 5.0 handler, in process (Apple M4): the whole BX day of 2019-12-30, 29,156,757 messages into every stock's book, one thread | **23.2 ns per message**, the median of 12 process medians (5 timed passes each, the processes run one after another; process medians 22.5 to 24.1 ns), so **43.1 million messages/s** on one thread; 4 of the 12 processes are flagged contended in the record ([result](bench/results/itch-handler-bx-20261224.json)) |
 | Matching, one shard in process (Apple M4, 1M synthetic messages) | **20,363,675 messages/s**, p99 216 ns per message (a bucket upper edge) |
 | **The matching core against Liquibook**: one thread, in process, the same order streams through this repo's book and Liquibook at commit `c2bc8e6` (header-only, std::multimap price levels); the primary stream is the Nasdaq BX day of 2019-12-30 as 4,839,295 operations; one pre-registered run on an AMD EPYC 9V74 GitHub-hosted VM (4 vCPUs), dated 2026-12-30 | **Primary held**, in the frozen wording: "about as fast as Liquibook on a real day (BX, 2019-12-30): ours/Liquibook 0.78" (inside its band of 0.6 to 1.6), **but Liquibook was the faster book on that day**: 13.99 against our 11.01 million operations/s. **The add and match claims missed**, below their band of 0.5 to 2.0 (ours/Liquibook 0.42 on add, 0.41 on match), in the frozen wording "Liquibook is faster on add on the real day" and "Liquibook is faster on match on the real day", more than twice as fast on both; ours was faster on cancel, 1.57. In the deep-book stress case (synthetic flow, about 20,000 orders a side), 75.69. 6 of the 8 claims held. See [the head-to-head](#the-matching-core-against-liquibook-on-the-bx-day-2026-12-30) |
+| **The id map started small by default** (2026-12-30; an A/B of main against the change, not pre-registered): in process, one thread, the Nasdaq BX day, on an AMD EPYC 9V45 | **2.26x** blended operations/s, change over main. Costs, on an Intel Xeon 6975P-C: order-entry RTT p99 1.16x in the first server run (the change at its bucket's upper edge over the base arm at its lower edge, median over pairs), not cleared by the second; shard memory 128.6 against 74.9 bytes per resting order at defaults; and in process, phases-bench cancel p50 1.14x. See [the id map's starting size](#the-id-maps-starting-size-a-default-for-shallow-books-2026-12-30) |
 | Replay | byte-identical trade log, checked in CI on every push |
 | Real order flow: Nasdaq BX's day of 2019-12-30 for 24 stocks (4,811,565 records), 3 shards at 150,000 orders/s in total, **binary protocol, single host**: the shards and the client share one Apple M4 over loopback | RTT p50 **21.6 to 23.6 µs**, p99 **65.6 to 376.9 µs** in 3 runs (bucket upper edges), every shard log replayed identically; in process the day runs at 11.6 million messages/s, p99 216 ns and p99.9 464 ns per message (bucket upper edges, medians of 9 runs) (see [A real day](#a-real-day-nasdaq-bx-2019-12-30)). With every run started after a cool-down reading of at most 0.5 busy cores (the BX runs read 0.2 to 0.3 just before launch): RTT p99 **73.8 to 77.9 µs**, p99.9 163.9 to 237.6 µs in 3 runs (bucket upper edges) |
 | Replicated order entry, 3 Raft replicas and the client on one 4 vCPU Actions runner, binary protocol, 25,000 orders/s, the replicas on one gRPC stream per peer (the path before Raft over TCP became the default in #119; see Raft over plain TCP) | RTT p99 **0.263 to 2.360 ms** on all six scored runners, of three CPU models, each the upper edge of its histogram bucket: 0.263 to 0.345 ms on four Xeon 6975P-C, 0.689 to 2.360 ms on an EPYC 9V45 and 0.787 to 1.049 ms on a Xeon Platinum 8370C; 0.185 to 0.313 of the previous replication path's in the same runs (change at its bucket's upper edge over the previous path at its lower edge), as medians: each runner's median over its pairs that ran the same arm first. The worst of the 24 pairs on the four Xeon 6975P-C runners was 4.2x (runner 0, run 49334040036, pair 6; base p99 at its bucket's lower edge over change p99 at its upper edge), and no change p99 there exceeded 0.35 ms (see Pipelined replication) |
@@ -508,6 +509,91 @@ measured in the same job, in alternating processes (ABBA, one book per process, 
 - **Disclosed: the dry run failed, and the budget changed before any timed run.** The blind dry run (offload run `52699187999`) stopped A6 with a segmentation fault: the stream rewrite's own engine ran before A6's shared table was sized. The fix (`8f2c5c5`) changes A6 only; every other build preprocesses to the same bytes as before it. The plan allowed a fix and a retry within three dispatches, which would have left one timed job and no attribution; the coordinator replaced the retry with none, in the plan's first addendum, before any timing existed, so the two timed jobs were dispatches two and three of three. Also before any timed run, the report's parity gate was brought in line with the plan (in the reverse job it had compared against the base that runs last).
 - **The default build is unchanged**: every hook sits under `H2H_ABLATE`, which is 0 unless a diagnostic target sets it, and `tests/ablate_default_test.cpp` checks that no hook is compiled in and that the duplicate, band and self-trade checks act. The diagnostic binaries are built only with `EXCHANGE_H2H_ABLATE_BUILDS` (off by default).
 - Plan (the arms, the gate, the formulas, the rules, both addenda): `bench/predictions/2026-12-30-book-h2h-attribution-plan.md`; record: `bench/results/book-h2h-attribution-20261230.json` (`scripts/book_h2h_attr_report.py build|check`). A diagnostic, not a claim: no table row. A fix, if any, comes later as its own frozen prediction.
+
+### The id map's starting size: a default for shallow books (2026-12-30)
+
+**What changed: one default.** Every book's id map now starts sized for 1,024 orders
+(2,048 slots, 32 KiB) instead of 65,536 (2 MiB); the order pool keeps its reserve of
+65,536. The map's structure, hash and probing are unchanged, and every check stays: the
+duplicate check, the id history, the price band, self-trade prevention and the events. A
+shallow book now probes a small table. A book that grows doubles its map as it goes, up to
+the size it had before, so a deep book gains nothing and pays for the doublings. 1,024 is
+the value the attribution's A7 arm used, not a tuned one. It is the default everywhere
+because a map built for 65,536 orders in every book does not fit a venue with thousands of
+symbols; its costs are measured below. On the server `--initial-orders N` now sets both
+sizes, so `--initial-orders 65536` builds every book as before. What follows is an A/B of
+main against this change, three offload jobs, not a pre-registered claim; a rematch against Liquibook comes later as its own frozen
+prediction, and no claim rests on these runs.
+
+- **The BX day, in process, one job on an AMD EPYC 9V45** (offload run `52752828455`):
+  change/main 2.26 blended (2.29 with main first in its pair, 2.16 with the change first;
+  the same build against itself, A/A, 0.93 and 0.99), and 3.25 on add, 4.05 on match, 1.10
+  on cancel. In the same job ours/Liquibook was 0.73 for main and 1.67 for the change
+  (1.65 with the change first, 1.70 with Liquibook first); per class 1.23 on add, 1.45 on
+  match, 1.67 on cancel. Before any timing, both builds' fill and book hashes were equal on
+  all four h2h streams, the change equal to Liquibook on all four, and replay's event logs
+  equal on five flows (the fixture's equal to its committed hash).
+- **Moved against the change, in process:** on the phases bench, cancel p50 went from 360
+  to 411 ns, 1.14 (1.19 and 1.10 by order; A/A 0.99 and 1.06), and the cancel rate pointed
+  the same way, 0.90, inside its A/A spread (1.02 and 0.87). Replay's p99 on a deep
+  one-book flow: the change's was in the bucket from 672 to 704 ns in all four processes,
+  main's in that bucket in two of four and in the bucket below in the other two. **In its
+  favour:** the phases bench's add rate, 1.49 (A/A 1.01 and 0.91), and replay on the 1M flow, 1.07 (A/A 1.00 and 0.95). The deep-book flow, the
+  phases blended rate and the ptlike stream stayed inside their A/A spread.
+- **How to read the latency figures**: the book_h2h per-op quantiles (phases) are exact
+  ranks over every op. The replay and load-generator percentiles are histogram bucket lower
+  edges: the true value can be up to 6.25% above the printed one. The server ratios below
+  are medians of per-pair ratios of those raw lower edges, so each can be off by up to one
+  bucket, 6.25%, either way, except the one marked as taken at bucket edges.
+- **The server's binary order entry, 50,000 orders/s on a pinned shard, Intel Xeon
+  6975P-C** (offload run `52755509743`; base = the same binary with
+  `--initial-orders 65536`, books built as main builds them; 6 pairs with a balanced first
+  arm, A/A of the default 4 pairs; median of per-pair ratios): **RTT p99 rose: 1.16 with
+  the change at its bucket's upper edge over base at its lower edge, 1.10 on the raw lower
+  edges** (raw, 1.13 with base first, 1.07 with the change first; A/A 1.03, by order 1.06
+  and 1.03), above its A/A in both orders. p99.9 was 1.00 against an A/A of 0.95 (0.95 and 0.95 by
+  order), which counts against the change under the same rule; p50 did not move. That
+  input is the first million messages of the ten-shard sizing's flow, whose books hold at
+  least 39,675 live orders each by then, so the change's map doubles several times per
+  book inside the timed runs. Whether the doublings explain the p99 rise is an untested
+  hypothesis.
+- **A second e2e run, made because the first run's p99 pointed against the change**
+  (offload run `52761065044`, on an AMD EPYC 7763, a different model; 12 pairs, A/A 6
+  pairs, new seeds, its decision rule written before dispatch): **not reproduced in a
+  second run** for p99, p99.9 or max. p99 was 0.94 against an A/A of 6.46, p99.9 1.05
+  against 1.59, max 0.9653 against an A/A of 0.9651 (above its A/A in one order only, 0.9802
+  against 0.9656 with the change first and 0.9497 against 0.9645 with base first, so not
+  reproduced by the rule). On that runner each
+  run's p99 fell in one of two modes about six times apart, in both arms and in the A/A,
+  so this run's floor is far too wide to see a shift the size of the first run's: it
+  neither confirms nor clears it. Both runs pooled (secondary): p99 1.06 against an A/A of
+  1.09.
+- **Memory: a cost of the default.** With the id map starting small, the slope of shard
+  memory over resting orders (`scripts/mem_per_order.py`, 24 books, 943,876 resting) was
+  128.6 bytes per resting order against 74.9 for books built as before, on the Xeon
+  6975P-C: the slope now includes each map growing from 32 KiB to 2 MiB at this depth.
+  Final resident memory was 222.3 against 220.0 MB. The README's 76.0 bytes per resting
+  order (below) reproduces only with `--server-arg=--initial-orders --server-arg=65536`;
+  the 74.9 here is on a different CPU model (Xeon 6975P-C against the fold A/B's EPYC 9V45).
+- **The ten-shard cell** (1M orders/s offered for 10 s on one runner, ABBA, two runs per
+  arm): RTT p99 56.6 and 62.9 ms for base (bucket lower edges), 63.0 and 65.1 ms for the
+  change (bucket upper edges). No A/A ran on this cell, so these four runs have no floor to
+  be read against. The scored ten-shard configuration passes
+  `--initial-orders 524288`, which now sets both sizes, so it is unaffected.
+- **Reproducing an older result**: every server result committed before 2026-12-30 ran with
+  each book's id map built for 65,536 orders, which is `--initial-orders 65536` today.
+  These harnesses can pass it: `ten_shards_cell.py --server-arg` (and `ten-shards.yml`'s
+  `server_args`), `mem_per_order.py --server-arg`, `e2e_profile.py --base-args` and
+  `--change-args`, `server_cpu_breakdown.py --server-args`; `tenshard_diag.py` adds it
+  itself, and the scored ten-shard run's `--initial-orders 524288` already sets both sizes.
+  These cannot pass it yet, so they reproduce an older result only at that result's own
+  commit: `uv run e2e`, `m4_3shard.py`, `soak`, `compete-week`, `chaos`, the multi-host
+  cell, `trace_cost_ab.py`, and `md_trace_profile.sh` and `udp_cost_profile.sh` (their
+  server flags are fixed per configuration inside the script), and the in-process tools
+  `replay`, `book_h2h` and `handoff_bench`, which have no server flags.
+- Jobs: `scripts/idmap_ab_job.sh --stage inproc|server [--only e2e]`; record:
+  `bench/results/idmap-ab-20261230.json` (`scripts/idmap_ab_report.py build|check`). A
+  diagnostic A/B, not a claim; its headline row gives the costs beside the gain.
 
 ### A real day: Nasdaq BX, 2019-12-30
 
@@ -1705,6 +1791,11 @@ cmake -S . -B build -G Ninja -DEXCHANGE_BUILD_GRPC=ON && cmake --build build
 cd tools && uv run gen-flow ../bench/flow_600k_24sym.bin -n 600000 -k 24 -s 3
 uv run e2e --input ../bench/flow_600k_24sym.bin --shards 3 --symbols 24 --rate 150000 --with-echo
 ```
+
+Every server result committed before 2026-12-30 ran with each book's id map built for
+65,536 orders, which is `exchange_server --initial-orders 65536` today; the id map now
+starts small. Which harnesses can pass that flag, and which reproduce an older result only
+at its own commit: [Reproducing an older result](#the-id-maps-starting-size-a-default-for-shallow-books-2026-12-30).
 
 Market data (L2 deltas, trade ticks, snapshots) over UDP and a gRPC server stream:
 

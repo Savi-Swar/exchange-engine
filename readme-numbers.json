@@ -18799,7 +18799,485 @@
   "number": "9",
   "file": "bench/results/bx-replay-score-20261217.json",
   "path": "inproc_summary.latency_runs.bx"
- }
+ },
+  {
+   "context": "change/main 2.26 blended",
+   "number": "2.26",
+   "favourable": "high",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "inproc.figures.bx.rates.blended.ratio"
+  },
+  {
+   "context": "(2.29 with main first in its pair",
+   "number": "2.29",
+   "favourable": "high",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "inproc.figures.bx.rates.blended.groups.main_first"
+  },
+  {
+   "context": "2.16 with the change first;",
+   "number": "2.16",
+   "favourable": "high",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "inproc.figures.bx.rates.blended.groups.change_first"
+  },
+  {
+   "context": "A/A, 0.93 and",
+   "number": "0.93",
+   "favourable": "none",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "inproc.figures.bx.rates.blended.aa.main",
+   "reason": "the A/A noise floor (the same build against itself), not a result of the change"
+  },
+  {
+   "context": "0.93 and 0.99), and",
+   "number": "0.99",
+   "favourable": "none",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "inproc.figures.bx.rates.blended.aa.change",
+   "reason": "the A/A noise floor (the same build against itself), not a result of the change"
+  },
+  {
+   "context": "and 3.25 on add",
+   "number": "3.25",
+   "favourable": "high",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "inproc.figures.bx.rates.add.ratio"
+  },
+  {
+   "context": "4.05 on match, 1.10",
+   "number": "4.05",
+   "favourable": "high",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "inproc.figures.bx.rates.match.ratio"
+  },
+  {
+   "context": "on match, 1.10 on cancel. In the same job",
+   "number": "1.10",
+   "favourable": "high",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "inproc.figures.bx.rates.cancel.ratio"
+  },
+  {
+   "context": "ours/Liquibook was 0.73 for main",
+   "number": "0.73",
+   "favourable": "high",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "inproc.figures.bx.vs_liquibook.blended.main_over_liquibook"
+  },
+  {
+   "context": "and 1.67 for the change (",
+   "number": "1.67",
+   "favourable": "high",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "inproc.figures.bx.vs_liquibook.blended.change_over_liquibook"
+  },
+  {
+   "context": "(1.65 with the change first",
+   "number": "1.65",
+   "favourable": "high",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "inproc.figures.bx.vs_liquibook.blended.change_groups.change_first"
+  },
+  {
+   "context": "1.70 with Liquibook first",
+   "number": "1.70",
+   "favourable": "high",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "inproc.figures.bx.vs_liquibook.blended.change_groups.liquibook_first"
+  },
+  {
+   "context": "per class 1.23 on add",
+   "number": "1.23",
+   "favourable": "high",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "inproc.figures.bx.vs_liquibook.add.change_over_liquibook"
+  },
+  {
+   "context": "1.45 on match, 1.67 on cancel. Before",
+   "number": "1.45",
+   "favourable": "high",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "inproc.figures.bx.vs_liquibook.match.change_over_liquibook"
+  },
+  {
+   "context": "on match, 1.67 on cancel. Before",
+   "number": "1.67",
+   "favourable": "high",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "inproc.figures.bx.vs_liquibook.cancel.change_over_liquibook"
+  },
+  {
+   "context": "cancel p50 went from 360",
+   "number": "360",
+   "favourable": "high",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "inproc.figures.phases.latency.cancel.p50_ns.main",
+   "reason": "main is the baseline arm: its latency rounds down, so the change's rise is not understated"
+  },
+  {
+   "context": "to 411 ns, 1.14",
+   "number": "411",
+   "favourable": "low",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "inproc.figures.phases.latency.cancel.p50_ns.change"
+  },
+  {
+   "context": "411 ns, 1.14 (",
+   "number": "1.14",
+   "favourable": "low",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "inproc.figures.phases.latency.cancel.p50_ns.ratio"
+  },
+  {
+   "context": "1.14 (1.19 and",
+   "number": "1.19",
+   "favourable": "low",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "inproc.figures.phases.latency.cancel.p50_ns.groups.main_first"
+  },
+  {
+   "context": "1.19 and 1.10 by order",
+   "number": "1.10",
+   "favourable": "low",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "inproc.figures.phases.latency.cancel.p50_ns.groups.change_first"
+  },
+  {
+   "context": "by order; A/A 0.99 and",
+   "number": "0.99",
+   "favourable": "none",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "inproc.figures.phases.latency.cancel.p50_ns.aa.main",
+   "reason": "the A/A noise floor (the same build against itself), not a result of the change"
+  },
+  {
+   "context": "A/A 0.99 and 1.06), and the cancel",
+   "number": "1.06",
+   "favourable": "none",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "inproc.figures.phases.latency.cancel.p50_ns.aa.change",
+   "reason": "the A/A noise floor (the same build against itself), not a result of the change"
+  },
+  {
+   "context": "the same way, 0.90, inside",
+   "number": "0.90",
+   "favourable": "high",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "inproc.figures.phases.rates.cancel.ratio"
+  },
+  {
+   "context": "A/A spread (1.02 and",
+   "number": "1.02",
+   "favourable": "none",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "inproc.figures.phases.rates.cancel.aa.main",
+   "reason": "the A/A noise floor (the same build against itself), not a result of the change"
+  },
+  {
+   "context": "(1.02 and 0.87)",
+   "number": "0.87",
+   "favourable": "none",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "inproc.figures.phases.rates.cancel.aa.change",
+   "reason": "the A/A noise floor (the same build against itself), not a result of the change"
+  },
+  {
+   "context": "add rate, 1.49 (",
+   "number": "1.49",
+   "favourable": "high",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "inproc.figures.phases.rates.add.ratio"
+  },
+  {
+   "context": "1.49 (A/A 1.01 and",
+   "number": "1.01",
+   "favourable": "none",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "inproc.figures.phases.rates.add.aa.main",
+   "reason": "the A/A noise floor (the same build against itself), not a result of the change"
+  },
+  {
+   "context": "1.01 and 0.91), and replay",
+   "number": "0.91",
+   "favourable": "none",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "inproc.figures.phases.rates.add.aa.change",
+   "reason": "the A/A noise floor (the same build against itself), not a result of the change"
+  },
+  {
+   "context": "the 1M flow, 1.07 (",
+   "number": "1.07",
+   "favourable": "high",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "inproc.figures.replay.flow_1m.msgs_per_sec.ratio"
+  },
+  {
+   "context": "1.07 (A/A 1.00 and",
+   "number": "1.00",
+   "favourable": "none",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "inproc.figures.replay.flow_1m.msgs_per_sec.aa.main",
+   "reason": "the A/A noise floor (the same build against itself), not a result of the change"
+  },
+  {
+   "context": "A/A 1.00 and 0.95). The deep-book",
+   "number": "0.95",
+   "favourable": "none",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "inproc.figures.replay.flow_1m.msgs_per_sec.aa.change",
+   "reason": "the A/A noise floor (the same build against itself), not a result of the change"
+  },
+  {
+   "context": "1.10 on the raw lower edges**",
+   "number": "1.10",
+   "favourable": "low",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "server.figures.e2e.p99_ns.ratio"
+  },
+  {
+   "context": "(raw, 1.13 with base first",
+   "number": "1.13",
+   "favourable": "low",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "server.figures.e2e.p99_ns.groups.base"
+  },
+  {
+   "context": "1.07 with the change first; A/A 1.03",
+   "number": "1.07",
+   "favourable": "low",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "server.figures.e2e.p99_ns.groups.change"
+  },
+  {
+   "context": "change first; A/A 1.03, by order",
+   "number": "1.03",
+   "favourable": "none",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "server.figures.e2e_aa.p99_ns.ratio",
+   "reason": "the A/A noise floor (the same build against itself), not a result of the change"
+  },
+  {
+   "context": "by order 1.06 and",
+   "number": "1.06",
+   "favourable": "none",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "server.figures.e2e_aa.p99_ns.groups.base",
+   "reason": "the A/A noise floor (the same build against itself), not a result of the change"
+  },
+  {
+   "context": "1.06 and 1.03), above",
+   "number": "1.03",
+   "favourable": "none",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "server.figures.e2e_aa.p99_ns.groups.change",
+   "reason": "the A/A noise floor (the same build against itself), not a result of the change"
+  },
+  {
+   "context": "p99.9 was 1.00 against",
+   "number": "1.00",
+   "favourable": "low",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "server.figures.e2e.p999_ns.ratio"
+  },
+  {
+   "context": "an A/A of 0.95 (",
+   "number": "0.95",
+   "favourable": "none",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "server.figures.e2e_aa.p999_ns.ratio",
+   "reason": "the A/A noise floor (the same build against itself), not a result of the change"
+  },
+  {
+   "context": "(0.95 and",
+   "number": "0.95",
+   "favourable": "none",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "server.figures.e2e_aa.p999_ns.groups.base",
+   "reason": "the A/A noise floor (the same build against itself), not a result of the change"
+  },
+  {
+   "context": "and 0.95 by order",
+   "number": "0.95",
+   "favourable": "none",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "server.figures.e2e_aa.p999_ns.groups.change",
+   "reason": "the A/A noise floor (the same build against itself), not a result of the change"
+  },
+  {
+   "context": "p99 was 0.94 against",
+   "number": "0.94",
+   "favourable": "low",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "e2e_second.figures.e2e.p99_ns.ratio"
+  },
+  {
+   "context": "an A/A of 6.46,",
+   "number": "6.46",
+   "favourable": "none",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "e2e_second.figures.e2e_aa.p99_ns.ratio",
+   "reason": "the A/A noise floor (the same build against itself), not a result of the change"
+  },
+  {
+   "context": "p99.9 1.05 against",
+   "number": "1.05",
+   "favourable": "low",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "e2e_second.figures.e2e.p999_ns.ratio"
+  },
+  {
+   "context": "against 1.59, max",
+   "number": "1.59",
+   "favourable": "none",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "e2e_second.figures.e2e_aa.p999_ns.ratio",
+   "reason": "the A/A noise floor (the same build against itself), not a result of the change"
+  },
+  {
+   "context": "max 0.9653 against an A/A",
+   "number": "0.9653",
+   "favourable": "low",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "e2e_second.figures.e2e.max_ns.ratio"
+  },
+  {
+   "context": "against an A/A of 0.9651 (above",
+   "number": "0.9651",
+   "favourable": "none",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "e2e_second.figures.e2e_aa.max_ns.ratio",
+   "reason": "the A/A noise floor (the same build against itself), not a result of the change"
+  },
+  {
+   "context": "only, 0.9802\n  against",
+   "number": "0.9802",
+   "favourable": "low",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "e2e_second.figures.e2e.max_ns.groups.change"
+  },
+  {
+   "context": "against 0.9656 with the change first",
+   "number": "0.9656",
+   "favourable": "none",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "e2e_second.figures.e2e_aa.max_ns.groups.change",
+   "reason": "the A/A noise floor (the same build against itself), not a result of the change"
+  },
+  {
+   "context": "and 0.9497 against",
+   "number": "0.9497",
+   "favourable": "low",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "e2e_second.figures.e2e.max_ns.groups.base"
+  },
+  {
+   "context": "against 0.9645 with base first",
+   "number": "0.9645",
+   "favourable": "none",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "e2e_second.figures.e2e_aa.max_ns.groups.base",
+   "reason": "the A/A noise floor (the same build against itself), not a result of the change"
+  },
+  {
+   "context": "p99 1.06 against an A/A of 1.09",
+   "number": "1.06",
+   "favourable": "low",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "e2e_second.pooled_with_server.e2e.p99_ns.ratio"
+  },
+  {
+   "context": "against an A/A of 1.09.",
+   "number": "1.09",
+   "favourable": "none",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "e2e_second.pooled_with_server.e2e_aa.p99_ns.ratio",
+   "reason": "the A/A noise floor (the same build against itself), not a result of the change"
+  },
+  {
+   "context": "24 books, 943,876 resting",
+   "number": "943,876",
+   "favourable": "none",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "server.figures.memory.change.final_resting",
+   "reason": "the resting orders at the last sample, a size of the run, not a result"
+  },
+  {
+   "context": "was 128.6 bytes per resting order",
+   "number": "128.6",
+   "favourable": "low",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "server.figures.memory.change.bytes_per_resting_order"
+  },
+  {
+   "context": "against 74.9 for books built as before",
+   "number": "74.9",
+   "favourable": "high",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "server.figures.memory.base.bytes_per_resting_order",
+   "reason": "base is the baseline arm: its memory rounds down (the opposite tag to the change's), so the cost is not understated"
+  },
+  {
+   "context": "memory was 222.3 against",
+   "number": "222.3",
+   "favourable": "low",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "server.figures.memory.change.final_rss_bytes",
+   "scale": 1e-06
+  },
+  {
+   "context": "against 220.0 MB",
+   "number": "220.0",
+   "favourable": "high",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "server.figures.memory.base.final_rss_bytes",
+   "reason": "base is the baseline arm: its memory rounds down (the opposite tag to the change's), so the cost is not understated",
+   "scale": 1e-06
+  },
+  {
+   "context": "The README's 76.0 bytes per resting order (below)",
+   "number": "76.0",
+   "favourable": "low",
+   "file": "bench/results/fold-ab-gha-48586851049-20261210.json",
+   "path": "summary.memory.pooled.new_median"
+  },
+  {
+   "context": "the 74.9 here is on a different CPU model",
+   "number": "74.9",
+   "favourable": "high",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "server.figures.memory.base.bytes_per_resting_order",
+   "reason": "base is the baseline arm: its memory rounds down (the opposite tag to the change's), so the cost is not understated"
+  },
+  {
+   "context": "**2.26x** blended operations/s",
+   "number": "2.26",
+   "favourable": "high",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "inproc.figures.bx.rates.blended.ratio"
+  },
+  {
+   "context": "shard memory 128.6 against",
+   "number": "128.6",
+   "favourable": "low",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "server.figures.memory.change.bytes_per_resting_order"
+  },
+  {
+   "context": "128.6 against 74.9 bytes per resting order at defaults",
+   "number": "74.9",
+   "favourable": "high",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "server.figures.memory.base.bytes_per_resting_order",
+   "reason": "base is the baseline arm: its memory rounds down (the opposite tag to the change's), so the cost is not understated"
+  },
+  {
+   "context": "phases-bench cancel p50 1.14x",
+   "number": "1.14",
+   "favourable": "low",
+   "file": "bench/results/idmap-ab-20261230.json",
+   "path": "inproc.figures.phases.latency.cancel.p50_ns.ratio"
+  }
  ],
  "literal": [
   {
@@ -25233,7 +25711,181 @@
   "number": "5",
   "reason": "claim 4's bound in bench/predictions/2026-12-17-multihost-cell.md",
   "kind": "target"
- }
+ },
+  {
+   "context": "### The id map's starting size: a default for shallow books (2026-12-30)",
+   "number": "2026",
+   "reason": "date of the A/B runs and of the change",
+   "kind": "date"
+  },
+  {
+   "context": "now starts sized for 1,024 orders",
+   "number": "1,024",
+   "reason": "the new default, BookConfig::initial_ids (src/exchange/types.h)",
+   "kind": "config"
+  },
+  {
+   "context": "(2,048 slots, 32 KiB)",
+   "number": "2,048",
+   "reason": "slots for 1,024 orders: BookConfig::initial_ids in src/exchange/types.h (2x slots, a power of two)",
+   "kind": "config"
+  },
+  {
+   "context": "(2,048 slots, 32 KiB)",
+   "number": "32",
+   "reason": "2,048 slots of 16 bytes (src/exchange/order_book.h IdMap)",
+   "kind": "config"
+  },
+  {
+   "context": "instead of 65,536 (2 MiB)",
+   "number": "65,536",
+   "reason": "the old start, BookConfig::initial_orders, which sized the id map until 2026-12-30",
+   "kind": "config"
+  },
+  {
+   "context": "instead of 65,536 (2 MiB)",
+   "number": "2",
+   "reason": "131,072 slots of 16 bytes",
+   "kind": "config"
+  },
+  {
+   "context": "keeps its reserve of 65,536",
+   "number": "65,536",
+   "reason": "BookConfig::initial_orders (src/exchange/types.h)",
+   "kind": "config"
+  },
+  {
+   "context": "the doublings. 1,024 is the value",
+   "number": "1,024",
+   "reason": "the A7 arm's start (src/h2h/ours_arm.h)",
+   "kind": "config"
+  },
+  {
+   "context": "and replay on the 1M flow, 1.07",
+   "number": "1",
+   "reason": "the 1M-message flow, gen-flow -n 1000000 -k 4 -s 1 (scripts/idmap_ab_job.sh)",
+   "kind": "config"
+  },
+  {
+   "context": "binary order entry, 50,000 orders/s on a pinned shard",
+   "number": "50,000",
+   "reason": "the e2e cell's offered rate (sleep-engine-50000-pinned, scripts/idmap_ab_job.sh)",
+   "kind": "config"
+  },
+  {
+   "context": "them; 6 pairs with a balanced",
+   "number": "6",
+   "reason": "e2e_profile.py --repeat 6 in scripts/idmap_ab_job.sh",
+   "kind": "config"
+  },
+  {
+   "context": "A/A of the default 4 pairs",
+   "number": "4",
+   "reason": "e2e_profile.py --repeat 4 in scripts/idmap_ab_job.sh",
+   "kind": "config"
+  },
+  {
+   "context": "on an AMD EPYC 7763, a different model",
+   "number": "7763,",
+   "reason": "CPU model name, AMD EPYC 7763 (the second run's runner)",
+   "kind": "name"
+  },
+  {
+   "context": "model; 12 pairs, A/A",
+   "number": "12",
+   "reason": "e2e_profile.py --repeat 12 under --only e2e (scripts/idmap_ab_job.sh)",
+   "kind": "config"
+  },
+  {
+   "context": "A/A 6 pairs, new seeds",
+   "number": "6",
+   "reason": "e2e_profile.py --repeat 6 under --only e2e (scripts/idmap_ab_job.sh)",
+   "kind": "config"
+  },
+  {
+   "context": "24 books, 943,876",
+   "number": "24",
+   "reason": "mem_per_order.py --symbols 24 (scripts/idmap_ab_job.sh)",
+   "kind": "config"
+  },
+  {
+   "context": "on the Xeon 6975P-C: the slope",
+   "number": "6975",
+   "reason": "CPU model name, Intel Xeon 6975P-C",
+   "kind": "name"
+  },
+  {
+   "context": "growing from 32 KiB to 2 MiB",
+   "number": "32",
+   "reason": "2,048 slots of 16 bytes",
+   "kind": "config"
+  },
+  {
+   "context": "from 32 KiB to 2 MiB at this depth",
+   "number": "2",
+   "reason": "131,072 slots of 16 bytes, the size a map reaches past 32,768 live orders",
+   "kind": "config"
+  },
+  {
+   "context": "model (Xeon 6975P-C against",
+   "number": "6975",
+   "reason": "CPU model name, Intel Xeon 6975P-C",
+   "kind": "name"
+  },
+  {
+   "context": "(1M orders/s offered for 10 s on one runner",
+   "number": "1",
+   "reason": "the cell's round, 1@1000000 (scripts/idmap_ab_job.sh)",
+   "kind": "config"
+  },
+  {
+   "context": "orders/s offered for 10 s on one runner",
+   "number": "10",
+   "reason": "ten_shards_cell.py --seconds 10 (scripts/idmap_ab_job.sh)",
+   "kind": "config"
+  },
+  {
+   "context": "| **The id map started small by default** (2026-12-30;",
+   "number": "2026",
+   "reason": "date of the change and its A/B",
+   "kind": "date"
+  },
+  {
+   "context": "Costs, on an Intel Xeon 6975P-C:",
+   "number": "6975",
+   "reason": "CPU model name, Intel Xeon 6975P-C",
+   "kind": "name"
+  },
+  {
+   "context": "a map built for 65,536 orders in every book",
+   "number": "65,536",
+   "reason": "BookConfig::initial_orders, which sized the id map until 2026-12-30",
+   "kind": "config"
+  },
+  {
+   "context": "off by up to one bucket, 6.25%, either way",
+   "number": "6.25",
+   "reason": "16 sub-buckets per power of two (src/exchange/histogram.h): one bucket is at most 6.25% of its lower edge",
+   "kind": "config"
+  },
+  {
+   "context": "every server result committed before 2026-12-30 ran",
+   "number": "2026",
+   "reason": "the date the id map's default changed",
+   "kind": "date"
+  },
+  {
+   "context": "each book's id map built for 65,536 orders, which is",
+   "number": "65,536",
+   "reason": "BookConfig::initial_orders before 2026-12-30",
+   "kind": "config"
+  },
+  {
+   "context": "Every server result committed before 2026-12-30 ran with each book's id map built for",
+   "number": "2026",
+   "reason": "the date the id map's default changed",
+   "kind": "date"
+  }
  ],
  "computed": [
  {
@@ -32549,7 +33201,182 @@
   },
   "scale": 1e-06,
   "favourable": "low"
- }
+ },
+  {
+   "context": "in the bucket from 672 to 704 ns in all four processes",
+   "number": "672",
+   "compute": {
+    "op": "lower_edge",
+    "args": [
+     {
+      "op": "min",
+      "args": [
+       {
+        "file": "bench/results/idmap-ab-20261230.json",
+        "path": "inproc.figures.replay.deep_1m.p99_ns.per_process.change.*"
+       }
+      ]
+     }
+    ]
+   },
+   "favourable": "high",
+   "reason": "the lower edge of the change's lowest per-process p99 bucket; with the next entry (the upper edge of its highest) it pins all four processes to one bucket"
+  },
+  {
+   "context": "in the bucket from 672 to 704 ns in all four processes",
+   "number": "704",
+   "compute": {
+    "op": "upper_edge",
+    "args": [
+     {
+      "op": "max",
+      "args": [
+       {
+        "file": "bench/results/idmap-ab-20261230.json",
+        "path": "inproc.figures.replay.deep_1m.p99_ns.per_process.change.*"
+       }
+      ]
+     }
+    ]
+   },
+   "favourable": "low"
+  },
+  {
+   "context": "**RTT p99 rose: 1.16 with the change",
+   "number": "1.16",
+   "compute": {
+    "op": "median",
+    "args": [
+     {
+      "file": "bench/results/idmap-ab-20261230.json",
+      "path": "server.figures.e2e.p99_ns.pairs.*"
+     }
+    ],
+    "each": {
+     "op": "div",
+     "args": [
+      {
+       "op": "upper_edge",
+       "args": [
+        {
+         "field": "change_ns"
+        }
+       ]
+      },
+      {
+       "op": "lower_edge",
+       "args": [
+        {
+         "field": "base_ns"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "favourable": "low",
+   "reason": "median over the 6 pairs of the change's p99 at its bucket's upper edge over base's at its lower edge: a ratio against the change, so the edge choice can only raise it"
+  },
+  {
+   "context": "order-entry RTT p99 1.16x in the first server run",
+   "number": "1.16",
+   "compute": {
+    "op": "median",
+    "args": [
+     {
+      "file": "bench/results/idmap-ab-20261230.json",
+      "path": "server.figures.e2e.p99_ns.pairs.*"
+     }
+    ],
+    "each": {
+     "op": "div",
+     "args": [
+      {
+       "op": "upper_edge",
+       "args": [
+        {
+         "field": "change_ns"
+        }
+       ]
+      },
+      {
+       "op": "lower_edge",
+       "args": [
+        {
+         "field": "base_ns"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "favourable": "low",
+   "reason": "median over the 6 pairs of the change's p99 at its bucket's upper edge over base's at its lower edge: a ratio against the change, so the edge choice can only raise it"
+  },
+  {
+   "context": "RTT p99 56.6 and 62.9 ms for base",
+   "number": "56.6",
+   "compute": {
+    "op": "lower_edge",
+    "args": [
+     {
+      "file": "bench/results/idmap-ab-20261230.json",
+      "path": "server.figures.ten_shard_cell.0.p99_ns"
+     }
+    ]
+   },
+   "favourable": "high",
+   "scale": 1e-06,
+   "reason": "base's first run (ABBA position 1) at its bucket's lower edge, the baseline rounded down"
+  },
+  {
+   "context": "56.6 and 62.9 ms for base (bucket",
+   "number": "62.9",
+   "compute": {
+    "op": "lower_edge",
+    "args": [
+     {
+      "file": "bench/results/idmap-ab-20261230.json",
+      "path": "server.figures.ten_shard_cell.3.p99_ns"
+     }
+    ]
+   },
+   "favourable": "high",
+   "scale": 1e-06,
+   "reason": "base's second run (ABBA position 4) at its bucket's lower edge, the baseline rounded down"
+  },
+  {
+   "context": "63.0 and 65.1 ms for the\n  change",
+   "number": "63.0",
+   "compute": {
+    "op": "upper_edge",
+    "args": [
+     {
+      "file": "bench/results/idmap-ab-20261230.json",
+      "path": "server.figures.ten_shard_cell.2.p99_ns"
+     }
+    ]
+   },
+   "favourable": "low",
+   "scale": 1e-06,
+   "reason": "the change's second run (ABBA position 3) at its bucket's upper edge, rounded up"
+  },
+  {
+   "context": "63.0 and 65.1 ms for the\n  change",
+   "number": "65.1",
+   "compute": {
+    "op": "upper_edge",
+    "args": [
+     {
+      "file": "bench/results/idmap-ab-20261230.json",
+      "path": "server.figures.ten_shard_cell.1.p99_ns"
+     }
+    ]
+   },
+   "favourable": "low",
+   "scale": 1e-06,
+   "reason": "the change's first run (ABBA position 2) at its bucket's upper edge, rounded up"
+  }
  ],
  "quoted": [
  {
@@ -32656,6 +33483,13 @@
   "file": "bench/predictions/2026-12-29-m4-grpc-submsec.md",
   "quote": "response p99 from the intended send is 0.85 to 1.11 ms",
   "reason": "the frozen verdict of the pre-registered attempt, quoted in the row; the figures are bucket lower edges, as the record writes them"
+ },
+ {
+  "context": "least 39,675 live orders",
+  "number": "39,675",
+  "file": "bench/predictions/2026-12-25-tenshard-reserve-sizing.json",
+  "quote": "\"1000000\": { \"resting\": [ 40756, 39701, 40450, 40293, 40016, 40736, 39675, 39947 ]",
+  "reason": "the smallest book's resting orders at the sizing's 1M checkpoint (peak the same); the e2e input, gen-flow -n 1000000 -k 8 -s 1, is the first million messages of that flow (a byte prefix, checked locally)"
  }
  ],
  "instruments": [
@@ -34734,6 +35568,77 @@
    }
   ],
   "chain": "scripts/multihost_cell.py pingpong(): 100 timed TCP ping-pongs before and after each run; p99 is the nearest-rank element of the sorted raw RTTs in ms."
+ },
+ {
+  "files": [
+   "bench/results/idmap-ab-20261230.json"
+  ],
+  "fields": [
+   "inproc.figures.*.latency.*"
+  ],
+  "instrument": "exact",
+  "producer": [
+   {
+    "file": "src/h2h/harness.h",
+    "text": "inline Quantiles exact_quantiles(std::vector<uint32_t>& v) {"
+   },
+   {
+    "file": "src/h2h/main.cpp",
+    "text": "j.dbl(\"p50_ns\", ns(q[c].p50))"
+   },
+   {
+    "file": "scripts/idmap_ab_report.py",
+    "text": "lambda t, c=c, q=q: sc.proc_quantile(t, c, q),"
+   }
+  ],
+  "chain": "book_h2h exact_quantiles (rank over every op's TSC ticks) -> main.cpp p50_ns/p99_ns per latency pass -> scripts/idmap_ab_report.py inproc_figures: book_h2h_score's proc_quantile per process, then the arm medians and per-pair ratios"
+ },
+ {
+  "files": [
+   "bench/results/idmap-ab-20261230.json"
+  ],
+  "fields": [
+   "inproc.figures.replay.*"
+  ],
+  "instrument": "histogram",
+  "derived": true,
+  "producer": [
+   {
+    "file": "src/replay/main.cpp",
+    "text": "static_cast<unsigned long long>(r.hist.percentile(99)),"
+   },
+   {
+    "file": "scripts/idmap_ab_report.py",
+    "text": "lambda t, key=key: runs_med(t, key),"
+   }
+  ],
+  "chain": "replay's LatencyHistogram percentile(99) per run (a bucket lower edge) -> scripts/idmap_ab_report.py: median over a process's runs (per_process), then arm medians and per-pair ratios; medians and ratios, so not all bucket edges"
+ },
+ {
+  "files": [
+   "bench/results/idmap-ab-20261230.json"
+  ],
+  "fields": [
+   "server.figures.*",
+   "e2e_second.*"
+  ],
+  "instrument": "histogram",
+  "derived": true,
+  "producer": [
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "static_cast<unsigned long long>(h.percentile(99)),"
+   },
+   {
+    "file": "src/server/loadgen_main.cpp",
+    "text": "json += pct(total.rtt, \"rtt\")"
+   },
+   {
+    "file": "scripts/idmap_ab_report.py",
+    "text": "\"p99_ns\": rtt.get(\"p99_ns\"),"
+   }
+  ],
+  "chain": "loadgen's RTT LatencyHistogram percentile(99/99.9) per run (bucket lower edges) -> e2e_profile.py rows -> scripts/idmap_ab_report.py e2e_figures: per-pair base_ns/change_ns as written, the median of per-pair ratios, ratios by first arm and the A/A; ratios, so not bucket edges"
  }
  ],
  "cross_machine": [
@@ -35242,6 +36147,14 @@
   "models": [
    "AMD EPYC 7763 64-Core Processor",
    "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz"
+  ]
+ },
+ {
+  "label": "on a different CPU model (Xeon 6975P-C against the fold A/B's EPYC 9V45)",
+  "reason": "the memory bullet gives this A/B's base slope (Xeon 6975P-C) beside the committed fold A/B figure (EPYC 9V45) only to say which command reproduces the latter; the label states the models differ and no ratio is taken across them",
+  "models": [
+   "AMD EPYC 9V45 96-Core Processor",
+   "Intel(R) Xeon(R) 6975P-C"
   ]
  }
  ],

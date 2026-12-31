@@ -63,6 +63,11 @@ def _rd(
 
 BUF_1M = ("--log-buffer-bytes", str(1 << 20))  # a real 1 MiB stdio buffer per log
 RESERVE = ("--initial-orders", str(1 << 19))  # no pool or id-map growth up to 524,288 per book
+# Every round's shard gets the reserve the study ran with (65,536 orders, 131,072 id slots
+# per book) before its own flags. Since 2026-12-30 the server's id map starts at 1,024
+# without the flag; the flag sets both, so the rounds reproduce the 2026-12-25 server and
+# DEFAULT_RESERVE below still holds. A round's own --initial-orders comes later and wins.
+STUDY_RESERVE = ("--initial-orders", str(1 << 16))
 
 
 ROUNDS = [
@@ -809,7 +814,7 @@ def server_cmd(build: Path, rd: dict, d: Path, port: int, bport: int, srv_pin) -
         srv_cmd += ["--log-dir", str(d / "log")]
     if rd["trace"]:
         srv_cmd += ["--order-trace", "--order-trace-file", str(d / "srv-trace.bin")]
-    srv_cmd += rd.get("extra", [])
+    srv_cmd += list(STUDY_RESERVE) + rd.get("extra", [])
     return srv_cmd
 
 

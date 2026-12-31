@@ -379,7 +379,8 @@ def test_the_cell_header_keeps_the_shard_args_and_drops_the_host_on_request():
     assert cmd[cmd.index("--binary-port") + 1] == "5002"
 
 
-def run_cell(tmp_path: Path, reserve: int) -> dict:
+def run_cell(tmp_path: Path, reserve: int | None) -> dict:
+    tmp_path.mkdir(parents=True, exist_ok=True)
     flow = tmp_path / "flow.bin"
     subprocess.run(
         [sys.executable, "-m", "exchange_tools.gen_flow", str(flow), "-n", "100000", "-k", "8",
@@ -390,7 +391,8 @@ def run_cell(tmp_path: Path, reserve: int) -> dict:
         [sys.executable, "-B", str(REPO / "scripts" / "ten_shards_cell.py"), "--build",
          str(BUILD), "--input", str(flow), "--out", str(out), "--cell", "0", "--rounds",
          "1@50000x1", "--work", str(tmp_path / "work"), "--omit-host",
-         "--server-arg=--initial-orders", f"--server-arg={reserve}", "--server-arg=--book-stats"],
+         *(["--server-arg=--initial-orders", f"--server-arg={reserve}"] if reserve else []),
+         "--server-arg=--book-stats"],
         capture_output=True, text=True, timeout=120,
     )  # fmt: skip
     assert r.returncode == 0, r.stderr[-2000:]
@@ -429,6 +431,25 @@ def test_a_shard_that_grows_past_its_reserve_shows_it_in_every_book(tmp_path):
         assert b["pool_initial"] == 1024 and b["id_initial"] == 2048
         assert b["peak"] > 1024
         assert b["pool_capacity"] > b["pool_initial"] and b["id_slots"] > b["id_initial"]
+
+
+@pytest.mark.skipif(not SERVER.exists(), reason="needs the gRPC build")
+def test_without_the_flag_the_id_map_starts_small_and_the_flag_sets_both(tmp_path):
+    """Since 2026-12-30 a default shard's books reserve 65,536 orders but start their id
+    maps at 1,024 (2,048 slots); --initial-orders N sets both, so --initial-orders 65536
+    gives the 131,072 id slots every book had before. The log replays the same either way."""
+    row = run_cell(tmp_path / "default", None)["rounds"][0]
+    assert row["book_reserve"] is None  # no arm flag: the server prints no reserve line
+    assert sorted(b["book"] for b in row["books"]) == list(range(8))
+    for b in row["books"]:
+        assert b["pool_initial"] == 65_536 and b["id_initial"] == 2048
+        assert b["peak"] > 1024 and b["id_slots"] > b["id_initial"]  # these books grew
+    assert row["replay"]["identical"] is True
+    row = run_cell(tmp_path / "old", 65_536)["rounds"][0]
+    assert row["book_reserve"] is None  # 65,536 is the pool's default: still no line
+    for b in row["books"]:
+        assert b["pool_initial"] == 65_536 and b["id_initial"] == b["id_slots"] == 131_072
+    assert row["replay"]["identical"] is True
 
 
 def test_the_workflow_carries_the_scored_inputs_and_keeps_the_12_18_defaults():

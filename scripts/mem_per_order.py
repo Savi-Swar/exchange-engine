@@ -11,6 +11,11 @@ first 10% of the final count) is the memory each resting order costs.
         --input ../bench/flow_600k_24sym.bin --symbols 24 --loops 5 --out /tmp/m.json
 
 Linux reads RSS from /proc; macOS from `ps` (diagnostics only there).
+
+--server-arg ARG (repeatable) passes ARG on to exchange_server. Since 2026-12-30 a
+default book starts its id map at 1,024 orders and grows it, so the map's doublings fall
+inside the fitted slope; `--server-arg=--initial-orders --server-arg=65536` gives every
+book the 131,072 id slots it had from the start before (the figures committed up to then).
 """
 
 from __future__ import annotations
@@ -80,6 +85,9 @@ def main() -> int:
     ap.add_argument("--loops", type=int, default=5)
     ap.add_argument("--rate", type=float, default=0, help="loadgen --rate (0 = as fast as it goes)")
     ap.add_argument("--label", default="")
+    ap.add_argument(
+        "--server-arg", action="append", default=[], help="passed on to exchange_server"
+    )
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
     server = a.server or a.build / "src/server/exchange_server"
@@ -100,6 +108,7 @@ def main() -> int:
                 str(a.symbols),
                 "--log-dir",
                 logdir,
+                *a.server_arg,
             ],
             stderr=subprocess.DEVNULL,
         )
@@ -158,6 +167,7 @@ def main() -> int:
         "_source": "scripts/mem_per_order.py",
         "label": a.label,
         "server": str(server),
+        "server_args": a.server_arg,
         "input": str(a.input),
         "symbols": a.symbols,
         "loops": a.loops,
