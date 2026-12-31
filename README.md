@@ -396,7 +396,7 @@ Context, each figure reported, not scored:
 |---|---|
 | QV at 1 s (95% interval) | 0.0071 [−0.0196, 0.0384], spans 0 |
 | QV at 10 s (95% interval) | −0.0649 [−0.1051, −0.0301] |
-| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0291, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013; their values count Nasdaq's 0.3-tick rebate in an order's premium (half-spread plus rebate), ours count none (D28), so the two are not like for like |
+| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0291, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013; their values count Nasdaq's 0.3-tick rebate in an order's premium (half-spread plus rebate, D32), ours count none (D28), and a credit on every fill moves the gap by the credit times the difference in fill rates (D32), so the two are not like for like |
 | peak live orders in the book | 1,924,078 |
 | tool peak RSS / lowest MemAvailable, KB | 376,888 / 14,524,848 |
 
@@ -629,7 +629,7 @@ at most 1.5 busy cores; the reading just before launch was 0.5 to 4.6.
   22.6 to 23.6 µs, p99 73.8 to 77.9 µs and p99.9 163.9 to 237.6 µs in 3 runs (bucket upper edges), every
   shard log replayed identically. The synthetic engine runs now spread 1.09x (94.3 to
   102.4 µs, bucket lower edges, as for the baseline input), so the inputs can be told apart: the real day's p99 was 0.71 to 0.78 of
-  synthetic's with matching and 0.76 to 0.81 without (the echo arm). Most of the gap
+  synthetic's with matching and 0.76 to 0.81 without (the echo arm), each a ratio of bucket lower edges. Most of the gap
   is there without matching, so it is mostly outside the engine; this run does not
   say where. Prediction (6 of 8 held):
   `bench/predictions/2026-12-17-bx-quiet-gate.md`; result:

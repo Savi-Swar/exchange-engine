@@ -855,6 +855,25 @@ def test_a_table_sentence_carries_the_label_only_when_every_edge_in_the_table_is
     assert not any("is a bucket upper edge" in x for x in errs), errs
 
 
+def test_an_entry_with_both_edges_in_an_upper_table_says_lower_edge_in_its_row():
+    """A ratio of ours (upper edge) over a baseline (lower edge) holds both ops: it is
+    "mixed", never "upper", so the table's upper-edge sentence does not cover it."""
+    both = {
+        "context": "| r | 1.16 |",
+        "number": "1.16",
+        "compute": {
+            "op": "div",
+            "args": [{"op": "upper_edge", "args": [READ]}, {"op": "lower_edge", "args": [READ]}],
+        },
+    }
+    assert readme_check.edge_side(both) == "mixed"
+    pre = f"{readme_check.TABLE_UPPER}.\n\n| | |\n|---|---|\n"
+    errs = labels(pre + "| r | 1.16 |\n", both)
+    assert any("reads a bucket lower edge in a table" in x for x in errs), errs
+    ok = pre + "| r | 1.16 (ours at its upper edge over the base's lower edge) |\n"
+    assert labels(ok, {**both, "context": "| r | 1.16 (ours"}) == []
+
+
 def test_a_headline_row_with_a_bare_histogram_read_states_the_resolution_in_its_row():
     m = {
         "context": "| x | p99 0.328 ms |",
@@ -894,6 +913,26 @@ def test_a_lower_edge_sentence_with_no_lower_edge_figure_left_is_stale(tmp_path)
     other = f"## A\n\nThese {RES}.\n\n## B\n\np99 0.328 ms\n"
     errs = p99_repo(tmp_path, other, [decl()])
     assert any("section '## A" in e and "prints none" in e for e in errs), errs
+
+
+def test_readme_check_runs_the_edge_checks(tmp_path):
+    """Through run(), as the CLI calls it: an unlabelled upper-edge figure is a problem,
+    and so is a section that says its percentiles may be lower edges with none left."""
+    up = {
+        "context": "p99 0.345 ms",
+        "number": "0.345",
+        "compute": {"op": "upper_edge", "args": [READ]},
+        "scale": 1e-6,
+        "favourable": "low",
+    }
+    assert p99_repo(tmp_path, "## B\n\np99 0.345 ms (a bucket upper edge)\n", [decl()], up) == []
+    errs = p99_repo(tmp_path, "## B\n\np99 0.345 ms\n", [decl()], up)
+    assert any("is a bucket upper edge: say so" in e for e in errs), errs
+    maybe = (
+        f"## B\n\nThese may be {RES.removeprefix('are ')}.\n\np99 0.345 ms (a bucket upper edge)\n"
+    )
+    errs = p99_repo(tmp_path, maybe, [decl()], up)
+    assert any("prints none with no edge op" in e for e in errs), errs
 
 
 def test_an_unknown_instrument_needs_may_be(tmp_path):

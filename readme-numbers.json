@@ -18736,13 +18736,13 @@
   "scale": 1e-06
  },
  {
-  "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0291, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013; their values count Nasdaq's 0.3-tick rebate in an order's premium (half-spread plus rebate), ours count none (D28), so the two are not like for like |",
+  "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0291, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013; their values count Nasdaq's 0.3-tick rebate in an order's premium (half-spread plus rebate, D32), ours count none (D28), and a credit on every fill moves the gap by the credit times the difference in fill rates (D32), so the two are not like for like |",
   "number": "23",
   "file": "bench/results/fill-grade-nasdaq-20261226.json",
   "path": "outcome.report.large_tick.stocks"
  },
  {
-  "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0291, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013; their values count Nasdaq's 0.3-tick rebate in an order's premium (half-spread plus rebate), ours count none (D28), so the two are not like for like |",
+  "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0291, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013; their values count Nasdaq's 0.3-tick rebate in an order's premium (half-spread plus rebate, D32), ours count none (D28), and a credit on every fill moves the gap by the credit times the difference in fill rates (D32), so the two are not like for like |",
   "number": "0.0072",
   "favourable": "none",
   "reason": "QV, the queue value of the market data: the effect the claims test, not a figure of merit",
@@ -18751,7 +18751,7 @@
   "scale": -1.0
  },
  {
-  "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0291, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013; their values count Nasdaq's 0.3-tick rebate in an order's premium (half-spread plus rebate), ours count none (D28), so the two are not like for like |",
+  "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0291, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013; their values count Nasdaq's 0.3-tick rebate in an order's premium (half-spread plus rebate, D32), ours count none (D28), and a credit on every fill moves the gap by the credit times the difference in fill rates (D32), so the two are not like for like |",
   "number": "0.0291",
   "favourable": "low",
   "file": "bench/results/fill-grade-nasdaq-20261226.json",
@@ -18759,7 +18759,7 @@
   "scale": -1.0
  },
  {
-  "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0291, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013; their values count Nasdaq's 0.3-tick rebate in an order's premium (half-spread plus rebate), ours count none (D28), so the two are not like for like |",
+  "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0291, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013; their values count Nasdaq's 0.3-tick rebate in an order's premium (half-spread plus rebate, D32), ours count none (D28), and a credit on every fill moves the gap by the credit times the difference in fill rates (D32), so the two are not like for like |",
   "number": "0.0165",
   "favourable": "low",
   "file": "bench/results/fill-grade-nasdaq-20261226.json",
@@ -25338,37 +25338,37 @@
   "kind": "target"
  },
  {
-  "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0291, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013; their values count Nasdaq's 0.3-tick rebate in an order's premium (half-spread plus rebate), ours count none (D28), so the two are not like for like |",
+  "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0291, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013; their values count Nasdaq's 0.3-tick rebate in an order's premium (half-spread plus rebate, D32), ours count none (D28), and a credit on every fill moves the gap by the credit times the difference in fill rates (D32), so the two are not like for like |",
   "number": "60",
   "reason": "the 60 s markout, the primary horizon (D28)",
   "kind": "target"
  },
  {
-  "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0291, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013; their values count Nasdaq's 0.3-tick rebate in an order's premium (half-spread plus rebate), ours count none (D28), so the two are not like for like |",
+  "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0291, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013; their values count Nasdaq's 0.3-tick rebate in an order's premium (half-spread plus rebate, D32), ours count none (D28), and a credit on every fill moves the gap by the credit times the difference in fill rates (D32), so the two are not like for like |",
   "number": "0",
   "reason": "zero, the bound the frozen rule compares the interval with",
   "kind": "target"
  },
  {
-  "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0291, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013; their values count Nasdaq's 0.3-tick rebate in an order's premium (half-spread plus rebate), ours count none (D28), so the two are not like for like |",
+  "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0291, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013; their values count Nasdaq's 0.3-tick rebate in an order's premium (half-spread plus rebate, D32), ours count none (D28), and a credit on every fill moves the gap by the credit times the difference in fill rates (D32), so the two are not like for like |",
   "number": "3",
   "reason": "Moallemi and Yuan's Table 3, quoted from the frozen prediction's 'Reported, not scored'",
   "kind": "name"
  },
  {
-  "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0291, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013; their values count Nasdaq's 0.3-tick rebate in an order's premium (half-spread plus rebate), ours count none (D28), so the two are not like for like |",
+  "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0291, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013; their values count Nasdaq's 0.3-tick rebate in an order's premium (half-spread plus rebate, D32), ours count none (D28), and a credit on every fill moves the gap by the credit times the difference in fill rates (D32), so the two are not like for like |",
   "number": "0.05",
   "reason": "Moallemi and Yuan's Table 3 range, low end (gap in ticks), quoted from the frozen prediction",
   "kind": "name"
  },
  {
-  "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0291, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013; their values count Nasdaq's 0.3-tick rebate in an order's premium (half-spread plus rebate), ours count none (D28), so the two are not like for like |",
+  "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0291, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013; their values count Nasdaq's 0.3-tick rebate in an order's premium (half-spread plus rebate, D32), ours count none (D28), and a credit on every fill moves the gap by the credit times the difference in fill rates (D32), so the two are not like for like |",
   "number": "0.17",
   "reason": "Moallemi and Yuan's Table 3 range, high end (gap in ticks), quoted from the frozen prediction",
   "kind": "name"
  },
  {
-  "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0291, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013; their values count Nasdaq's 0.3-tick rebate in an order's premium (half-spread plus rebate), ours count none (D28), so the two are not like for like |",
+  "context": "| large-tick stocks (reported, not scored, n = 23): QV at 60 s, beside Moallemi and Yuan's Table 3 range as a comparison | −0.0072 [−0.0291, 0.0165], spans 0; their range: gap 0.05 to 0.17 ticks, nine large-tick Nasdaq stocks, 2013; their values count Nasdaq's 0.3-tick rebate in an order's premium (half-spread plus rebate, D32), ours count none (D28), and a credit on every fill moves the gap by the credit times the difference in fill rates (D32), so the two are not like for like |",
   "number": "2013",
   "reason": "the year of Moallemi and Yuan's Table 3 sample, quoted from the frozen prediction",
   "kind": "name"
@@ -34339,8 +34339,8 @@
   "context": "count Nasdaq's 0.3-tick rebate",
   "number": "0.3",
   "file": "DECISIONS.md",
-  "quote": "their 0.3-tick rebate",
-  "reason": "D28: Moallemi and Yuan's rebate, not taken here; their section 4 sets the liquidity premium to half-spread plus this rebate"
+  "quote": "the half-spread plus a 0.3-tick Nasdaq rebate, 0.8 ticks",
+  "reason": "D32: Moallemi and Yuan's text sets the liquidity premium to the half-spread plus this rebate, and their Table 3 order values fit a 0.8-tick premium (the paper as posted on the first author's site, read 2026-12-30, by the D32 session); D28 did not take it"
  }
  ],
  "instruments": [
