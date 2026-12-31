@@ -3,13 +3,19 @@
 //
 //   itch_fillgrade FILE | --synthetic EVENTS [--synth-seed S] [--synth-stocks N]
 //                  --orders CSV [--json OUT] [--seed S] [--stocks N] [--per-stock K]
-//                  [--cut-ns T]
+//                  [--cut-ns T] [--large-tick-only] [--stock-ids CSV] [--synth-names]
 //
 // --orders writes one row per hypothetical order: per-stock and per-order data, for the
 // reduction on the same machine only (scripts/fillgrade_summarize.py); it never goes in
 // git, an artifact or a log (D11, D29). --json (stdout without it) holds aggregates only:
 // counts, the configuration, the handler's counters. --cut-ns T feeds only the messages
 // stamped before T (a nanosecond boundary: the look-ahead test, D26).
+//
+// D32 (the held-out days): --large-tick-only keeps the large-tick stocks of D26's ranking
+// and takes the first N of them; --stock-ids writes one row per chosen stock (its rank,
+// the 8 bytes of its symbol in hex, its Market Category byte), per-stock data under the
+// same rule as --orders: runner-local, never in git, an artifact or a log. Without these
+// flags every output is what it was before them.
 #include <cinttypes>
 #include <cstdio>
 #include <cstdlib>
@@ -35,6 +41,8 @@ struct Args {
   uint16_t synth_stocks = 60;
   std::string orders;
   std::string json;
+  std::string stock_ids;
+  bool synth_names = false;
   fg::Config cfg;
   uint64_t cut_ns = 0;
 };
@@ -43,7 +51,8 @@ struct Args {
   std::fprintf(stderr,
                "itch_fillgrade: %s\nusage: itch_fillgrade FILE | --synthetic EVENTS "
                "[--synth-seed S] [--synth-stocks N] --orders CSV [--json OUT] [--seed S] "
-               "[--stocks N] [--per-stock K] [--cut-ns T]\n",
+               "[--stocks N] [--per-stock K] [--cut-ns T] [--large-tick-only] "
+               "[--stock-ids CSV] [--synth-names]\n",
                why);
   std::exit(2);
 }
@@ -81,6 +90,12 @@ Args parse_args(int argc, char** argv) {
       a.cfg.per_stock = static_cast<uint32_t>(num(next()));
     else if (k == "--cut-ns")
       a.cut_ns = num(next());
+    else if (k == "--large-tick-only")
+      a.cfg.large_tick_only = true;
+    else if (k == "--stock-ids")
+      a.stock_ids = next();
+    else if (k == "--synth-names")
+      a.synth_names = true;
     else if (!k.empty() && k[0] == '-')
       usage(("unknown flag " + k).c_str());
     else
@@ -88,6 +103,7 @@ Args parse_args(int argc, char** argv) {
   }
   if (a.input.empty() == (a.synthetic == 0)) usage("give FILE or --synthetic EVENTS");
   if (a.orders.empty()) usage("--orders is required");
+  if (a.synth_names && !a.synthetic) usage("--synth-names needs --synthetic");
   return a;
 }
 
@@ -144,15 +160,44 @@ void write_orders(const std::string& path, const fg::FillGrade& g) {
   }
 }
 
+// D32: one row per chosen stock, by rank. The symbol is the Stock Directory's 8 bytes in
+// hex (no quoting to get wrong); the category is the byte's number. Runner-local only.
+template <class H>
+void write_stock_ids(const std::string& path, const H& h, const fg::FillGrade& g) {
+  FILE* f = std::fopen(path.c_str(), "w");
+  if (!f) {
+    std::fprintf(stderr, "itch_fillgrade: cannot write %s\n", path.c_str());
+    std::exit(1);
+  }
+  std::fprintf(f, "stock,symbol_hex,market_category\n");
+  const auto& locs = g.chosen_locates_runner_local();
+  for (size_t r = 0; r < locs.size(); ++r) {
+    std::string name = h.ticker(locs[r]);
+    name.resize(8, ' ');
+    std::fprintf(f, "%zu,", r);
+    for (const char ch : name)
+      std::fprintf(f, "%02x", static_cast<unsigned>(static_cast<uint8_t>(ch)));
+    std::fprintf(f, ",%u\n", static_cast<unsigned>(g.market_category_by_rank(r)));
+  }
+  if (std::fclose(f) != 0) {
+    std::fprintf(stderr, "itch_fillgrade: write error on %s\n", path.c_str());
+    std::exit(1);
+  }
+}
+
 std::string json_meta(const Args& a, size_t bytes_fed, uintmax_t file_bytes, const Counters& c,
                       const fg::FillGrade& g) {
   const fg::Counts& n = g.n;
   const fg::Config& cfg = g.config();
-  uint64_t anomalies = c.frames.unknown + c.frames.bad_length + c.replace_to_zero +
-                       c.exec_exceeds_remaining + c.locate_mismatch + c.bad_side;
-  for (int t = 0; t < 256; ++t)
-    anomalies += c.unknown_ref[static_cast<size_t>(t)] + c.duplicate_ref[static_cast<size_t>(t)] +
-                 c.zero_shares[static_cast<size_t>(t)];
+  uint64_t unknown_ref = 0, duplicate_ref = 0, zero_shares = 0;
+  for (int t = 0; t < 256; ++t) {
+    unknown_ref += c.unknown_ref[static_cast<size_t>(t)];
+    duplicate_ref += c.duplicate_ref[static_cast<size_t>(t)];
+    zero_shares += c.zero_shares[static_cast<size_t>(t)];
+  }
+  const uint64_t anomalies = c.frames.unknown + c.frames.bad_length + c.replace_to_zero +
+                             c.exec_exceeds_remaining + c.locate_mismatch + c.bad_side +
+                             unknown_ref + duplicate_ref + zero_shares;
   std::string name = a.input;
   if (const size_t slash = name.find_last_of('/'); slash != std::string::npos)
     name = name.substr(slash + 1);
@@ -173,9 +218,10 @@ std::string json_meta(const Args& a, size_t bytes_fed, uintmax_t file_bytes, con
                 ", \"stocks\": %u, \"per_stock\": %u, "
                 "\"min_bid\": %u, \"window_start_ns\": %" PRIu64 ", \"window_end_ns\": %" PRIu64
                 ", \"place_start_ns\": %" PRIu64 ", \"place_end_ns\": %" PRIu64
-                ", \"cutoff_ns\": %" PRIu64 ", \"cut_ns\": %" PRIu64 "},\n",
+                ", \"cutoff_ns\": %" PRIu64 ", \"cut_ns\": %" PRIu64 "%s},\n",
                 cfg.seed, cfg.stocks, cfg.per_stock, cfg.min_bid, cfg.window_start, cfg.window_end,
-                cfg.place_start, cfg.place_end, cfg.cutoff, a.cut_ns);
+                cfg.place_start, cfg.place_end, cfg.cutoff, a.cut_ns,
+                cfg.large_tick_only ? ", \"large_tick_only\": true" : "");
   s += buf;
   std::snprintf(buf, sizeof buf,
                 "  \"handler\": {\"messages\": %" PRIu64
@@ -197,6 +243,21 @@ std::string json_meta(const Args& a, size_t bytes_fed, uintmax_t file_bytes, con
       n.skipped_after_end, n.unknown_ref, n.opp_add_live, n.opp_exec_live, n.c_fires_truth,
       n.c_with_display, n.markouts_one_sided, n.markouts_no_mid);
   s += buf;
+  if (cfg.large_tick_only) {
+    // D32's counts, only with its flag: without it the JSON is what it always was. The
+    // anomaly classes sum to handler.anomalies (a nonzero one is a finding to describe).
+    std::snprintf(buf, sizeof buf,
+                  "  \"heldout\": {\"eligible\": %" PRIu64 ", \"eligible_large_tick\": %" PRIu64
+                  ", \"anomaly_classes\": {\"unknown_type\": %" PRIu64 ", \"bad_length\": %" PRIu64
+                  ", \"replace_to_zero\": %" PRIu64 ", \"exec_exceeds_remaining\": %" PRIu64
+                  ", \"locate_mismatch\": %" PRIu64 ", \"bad_side\": %" PRIu64
+                  ", \"unknown_ref\": %" PRIu64 ", \"duplicate_ref\": %" PRIu64
+                  ", \"zero_shares\": %" PRIu64 "}},\n",
+                  n.eligible, n.eligible_large_tick, c.frames.unknown, c.frames.bad_length,
+                  c.replace_to_zero, c.exec_exceeds_remaining, c.locate_mismatch, c.bad_side,
+                  unknown_ref, duplicate_ref, zero_shares);
+    s += buf;
+  }
   s += "  \"arms\": [";
   for (int i = 0; i < fg::kArms; ++i) {
     s += i ? ", \"" : "\"";
@@ -223,6 +284,7 @@ int main(int argc, char** argv) {
     sc.seed = a.synth_seed;
     sc.events = a.synthetic;
     sc.stocks = a.synth_stocks;
+    sc.names = a.synth_names;
     data = fg::synthetic_day(sc);
   } else {
     if (!streamed) {
@@ -273,6 +335,7 @@ int main(int argc, char** argv) {
   }
   h->observer().finish(*h);
   write_orders(a.orders, h->observer());
+  if (!a.stock_ids.empty()) write_stock_ids(a.stock_ids, *h, h->observer());
   const std::string meta = json_meta(a, fed, file_bytes, h->counters(), h->observer());
   if (a.json.empty()) {
     std::fputs(meta.c_str(), stdout);

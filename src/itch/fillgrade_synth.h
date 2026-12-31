@@ -34,7 +34,17 @@ struct SynthConfig {
   uint64_t end = hm(16, 0);
   uint64_t halt_start = hm(11, 0);  // the halted stock: H 'H' here, H 'T' at halt_end
   uint64_t halt_end = hm(11, 10);
+  // D32's dry run: each stock gets its own made-up name ("SYN" and its index, the same on
+  // every seed, so a stock recurs across synthetic days) and a Market Category that cycles
+  // through Nasdaq's codes, the other exchanges' and one that is not a code. Off: every
+  // stock is "SYNTHETC" with no category, the bytes the earlier tests and dry runs read.
+  bool names = false;
 };
+
+// Market Category by synthetic stock when SynthConfig::names is set: Nasdaq's three
+// tiers, NYSE, three other exchanges, IEX, and a space (ITCH's "not available").
+inline constexpr char kSynthMarkets[] = {'Q', 'N', 'G', 'P', 'S', 'Z', 'A', 'V', ' '};
+inline constexpr size_t kSynthMarketCount = sizeof kSynthMarkets;
 
 class SynthDay {
  public:
@@ -62,12 +72,13 @@ class SynthDay {
     ts_ = c_.start - 30 * kMin;
     for (Stock& k : stocks_) {
       uint8_t* m = frame('R', k.loc);
-      std::memcpy(m + 11, "SYNTHETC", 8);
+      name(m + 11, k.loc);
+      if (c_.names) m[19] = static_cast<uint8_t>(kSynthMarkets[(k.loc - 1u) % kSynthMarketCount]);
     }
     ts_ = c_.start - 2 * kMin;
     for (Stock& k : stocks_) {
       uint8_t* m = frame('H', k.loc);
-      std::memcpy(m + 11, "SYNTHETC", 8);
+      name(m + 11, k.loc);
       m[19] = 'T';
     }
     ts_ = c_.start - kMin;
@@ -110,6 +121,19 @@ class SynthDay {
     std::map<uint32_t, Queue, std::greater<uint32_t>> bids;  // best first
     std::map<uint32_t, Queue> asks;                          // best first
   };
+
+  // The stock's 8-byte name: "SYNTHETC", or with `names` "SYN" and the locate in 5 digits.
+  void name(uint8_t* at, uint16_t loc) const {
+    if (!c_.names) {
+      std::memcpy(at, "SYNTHETC", 8);
+      return;
+    }
+    std::memcpy(at, "SYN", 3);
+    for (int i = 0; i < 5; ++i) {
+      at[7 - i] = static_cast<uint8_t>('0' + loc % 10);
+      loc = static_cast<uint16_t>(loc / 10);
+    }
+  }
 
   // ---- message writing
   uint8_t* frame(char t, uint16_t loc) {
