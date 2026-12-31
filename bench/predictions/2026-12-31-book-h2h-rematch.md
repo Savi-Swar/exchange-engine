@@ -1,0 +1,246 @@
+# The book head-to-head rematch: the id map that starts small, against Liquibook on two CPU models
+
+Written 2026-12-31, before any dispatch of this rematch. The scorer is
+`scripts/book_h2h_rematch_score.py`, and its constants are this file's numbers; a test
+(`tools/tests/test_book_h2h_rematch_score.py`) reads them back from this file. The result goes in
+`bench/results/book-h2h-rematch-*.json` and under `## Results` below, whichever way it comes out.
+Nothing above `## Results` is edited after this file is pushed. Corrections go in a dated
+addendum. Where this text and the scorer disagree before the pin, the scorer moves to the text's
+strictest reading. A verifier reads the scorer before the pin tag is cut.
+
+## What this is
+
+A replication. The original head-to-head (`bench/predictions/2026-12-30-book-h2h.md`, scored
+on an AMD EPYC 9V74) found Liquibook faster on the BX day: ours/Liquibook 0.78 blended, add
+0.42, match 0.41, cancel 1.57. An attribution study then found the id side dominant on add and
+match, and an A/B (PR 252, `bench/results/idmap-ab-20261230.json`) measured the change that
+shipped: each book's id map now starts sized for 1,024 orders instead of 65,536. In that A/B,
+in process, on an AMD EPYC 9V45, change/Liquibook was 1.671 blended (1.658 change first, 1.702
+Liquibook first), 1.234 on add, 1.453 on match and 1.679 on cancel. **Phase 2 already measured
+the effect; this rematch asks whether it holds on fresh runners, on two CPU models, with
+Liquibook in the same job.** It runs on what PR 252 shipped, on main, and nothing else changes
+in the book.
+
+Every claim is scoped against Liquibook at commit c2bc8e6, as in the original. The harness, the
+streams, the parity gate, the process order (ours, Liquibook, Liquibook, ours, twice; order
+groups ours-first 0/1 and 4/5, Liquibook-first 3/2 and 7/6), the figures and the void rules are
+the original's, unchanged: the rematch scorer imports `scripts/book_h2h_score.py` (byte for byte
+the copy pinned with the original) and uses its reading of a dispatch.
+
+## Claims (the BX stage)
+
+All are ratios ours / Liquibook from one job (higher means this repo's book is faster). Each
+holds on a model only when the job's ratio **and** both order groups are inside the band, and
+holds overall only when it holds on **both scored models** (the two-model rule, below).
+
+0. **Parity gate:** equal on all four streams, otherwise void (the original's rule).
+1. **Primary, the real day, unchanged in definition:** BX blended, in the band below.
+2. **The real day per op type, new bands:** BX add, match and cancel ops per second (the
+   original's class rate: the class's op count over its summed per-op time, less the stamps'
+   own cost).
+3. **Kept from the original unchanged**, so the two runs stay comparable: flow blended at or
+   above 10 (band 30 to 300 reported in or out), phases cancel at or above 5 (band 8 to 60
+   reported), phases add at or above 1.5, phases match at or above 1.0.
+
+## Bands
+
+**The rule (approved before this file):**
+
+- low = (the lower Phase 2 order group) / (max/min) x 0.9
+- high = (the higher Phase 2 order group) x (max/min) / 0.9
+- max/min is the spread of main/Liquibook across four CPU models in committed records. The 0.9
+  is a noise allowance: Phase 2's worst BX A/A ratio was 0.93 (main against main), rounded down.
+- Edges round toward a narrower band, which is against this repo.
+
+**The inputs**, all on main:
+
+- Phase 2's change/Liquibook order groups, AMD EPYC 9V45 (`bench/results/idmap-ab-20261230.json`,
+  `inproc.figures.bx.vs_liquibook`).
+- main/Liquibook on four models: the EPYC 9V45 (Phase 2's main arm, same file); the EPYC 9V74
+  (the original's scored run, `bench/results/book-h2h-bx-20261230.json`); the Xeon Platinum
+  8370C and the EPYC 7763 (the base build of the attribution study,
+  `bench/results/book-h2h-attribution-20261230.json`, its forward and reverse jobs: Liquibook's
+  time per op over the base build's). **Two of the four come from the attribution build, not
+  from main's own scored harness run.**
+
+| Class | main/Liquibook: 9V45, 9V74, 8370C, 7763 | max/min | Phase 2 order groups | Arithmetic | Band |
+|---|---|---|---|---|---|
+| Blended | 0.7376, 0.7880, 0.8584, 0.8548 | 1.1638 | 1.6580 / 1.7027 | 1.2821 to 2.2018 | **1.29 to 2.20** |
+| Add | 0.3793, 0.4288, 0.4788, 0.5163 | 1.3612 | 1.2076 / 1.2419 | 0.7984 to 1.8783 | **0.80 to 1.87** |
+| Match | 0.3581, 0.4161, 0.4588, 0.4662 | 1.3017 | 1.3853 / 1.4830 | 0.9578 to 2.1451 | **0.96 to 2.14** |
+| Cancel | 1.5213, 1.5723, 1.3714, 1.6075 | 1.1721 | 1.6419 / 1.6951 | 1.2607 to 2.2076 | **1.27 to 2.20** |
+
+Every figure in the table is cut to four places, toward zero; the arithmetic uses the unrounded
+values from the files (`python3 -I` over the three files reproduces each column).
+
+**The scaling assumption, labelled as one:** the spread comes from main's ratio and is applied
+to the change's, which assumes the change scales across CPU models the way main does. Nothing
+measured the change on more than one model before this rematch.
+
+**Committed evidence against that assumption.** The attribution study's A7 arm started both
+the id map **and the order pool** at 1,024 entries, so **it is a different build from what PR
+252 shipped** (which keeps the pool at 65,536). On the Xeon 8370C, where main/Liquibook is the
+highest of the four models, A7 read ours/Liquibook **0.87 on add and 0.86 on match** (Liquibook's
+time per op over A7's: 0.8748 and 0.8675); on the EPYC 7763, 1.23 and 1.15. Under the
+assumption, the change on the 8370C would read about 1.45 x 0.4588 / 0.3581 = 1.86 on match.
+That reading sits below match's band (0.96) and near add's low edge (0.80). It is priced into
+the target readings' probabilities below; the bands are not moved for it. Control's reason,
+quoted: "widening a band after evidence that points low would make it easier to hit; a lower
+stated probability is the honest version."
+
+**Earlier band figures, dropped.** A draft of this rematch computed other bands (blended 1.21 to
+1.99, add 0.78 to 1.56, match 0.78 to 1.88, cancel 1.35 to 2.03) by a method that was never
+approved: a per-model estimate of change/Liquibook (two of them the A7 arm above, one a product
+of ratios from two machines), widened by 0.9 and rounded outward. Those figures are not used.
+
+**Probabilities that each band claim holds on both models:** blended 0.70, add 0.55, match 0.50,
+cancel 0.75. The kept claims: flow 0.95, phases cancel 0.95, phases add 0.80, phases match 0.80
+(Phase 2, change/Liquibook on the 9V45: flow 80.3, phases cancel 42.3, add 2.46, match 1.55).
+
+## Target readings (Control's, yes or no)
+
+Each reads yes only when the BX ratio and both order groups are at or above the target on both
+scored models; with one scored model it reads "two-model requirement not met". These are
+targets, not bands: the bands above are what the evidence predicts, and no band was moved
+toward a target.
+
+| Reading | Target | P(yes) |
+|---|---|---|
+| blended | >= 1.2 | 0.75 |
+| add | >= 1 | 0.40 |
+| match | >= 1 | 0.45 |
+| cancel | >= 1 | 0.90 |
+
+Without the 8370C A7 readings the add and match figures would have been about 0.65 and 0.75: on
+the 9V45 the lower order groups were 1.207 and 1.385, and on the 7763 A7 read 1.23 and 1.15. The
+lower figures price in the chance that a scored model reads like A7 on the 8370C; they are not
+lower still because the shipped build keeps the pool at 65,536 and may do better there than A7
+did.
+
+## The two-model rule and the stopping rule (BX stage)
+
+- Dispatch `book_h2h_job.sh --stage scored` at the pin tag, one job in flight. Each job runs
+  both orders inside itself, as the original.
+- The first job that is not void on each CPU model is that model's scored job. A later job that
+  is not void on a model already scored is recorded, not scored.
+- Stop once two distinct models each have a scored job. **Cap: 6 dispatches**, every outcome
+  counted; an offload exit 75 (not dispatched) is not a dispatch. A directory after the second
+  scored job is void ("after the scored dispatches").
+- Each model's job is scored alone against the same bands, never pooled across models. A claim
+  holds overall only if it holds on both scored jobs; each model's verdicts are reported.
+- **If the cap is reached with one model:** that model's verdicts are reported, and every
+  combined claim, reading and class reads "two-model requirement not met". Nothing is
+  extrapolated to a second model.
+- Any x86 model is accepted and named; void rules are the original's (parity on all streams,
+  pinning, invariant TSC and residual, op counts, the switch-rate cap, one model per job).
+
+## Frozen wording
+
+Per class (all operations, add, match, cancel), from the BX ratio and both order groups on both
+scored models, unrounded:
+
+- **faster:** every one of those six values at or above 1.0 (the same as on the figure rounded
+  down to two places);
+- **about as fast:** not faster, and every value at or above 0.6, the original band's lower edge
+  (its upper edge is replaced by the faster rule);
+- **slower:** otherwise.
+
+The phrases, with R the lower and higher model ratio rounded down ("1.31 to 1.52", or one figure
+when both print the same):
+
+- "faster than Liquibook on X (ours/Liquibook R)"
+- "about as fast as Liquibook on X (ours/Liquibook R)"
+- "Liquibook is faster on X (ours/Liquibook R)"
+
+The headline is assembled by rule: "Against Liquibook on a real day (BX, 2019-12-30), on M1 and M2: "
+followed by the four phrases in the order all operations, add, match, cancel, joined by "; ",
+with a full stop. With one scored model the headline is "two-model requirement not met". The
+scorer holds these strings (`PHRASE`, `BX_HEAD`, `NOT_MET`).
+
+## The Nasdaq stage (secondary, separate)
+
+- **The day:** the Nasdaq main-exchange ITCH file of 2019-12-30 (D30, `12302019.NASDAQ_ITCH50.gz`,
+  3,524,013,057 bytes, sha256 `ef03df46a27e6bda4dead017f84c2e3979df7211f02c7868b51d53fceb99c689`,
+  the checksum both fill-grade dispatches logged; Nasdaq publishes none). **This day was already
+  seen:** the fill study read it. It is described as "the 24 most active stocks of a Nasdaq day",
+  never as the full day.
+- **The 24 stocks:** the BX rule, frozen: the 24 tickers with the most add orders (A + F), ties
+  by ticker in byte order, chosen by a counting pass over the day. The job streams the 3.5 GB
+  file twice in chunks (`map_itch_file`, never held whole; a test checks it writes what the
+  whole-buffer mapping writes), keeps the 24 tickers' engine records and deletes the day; every
+  process then reads those records as stream `nq`, through the same rewrite as BX. No ticker
+  name or per-stock count leaves the runner (D11).
+- **One blind dry run before the pin** (`--stage nq-dry`, all 8 processes `--blind`): parity,
+  op counts, memory and time. If parity fails there, or the job cannot finish on a hosted
+  runner, the Nasdaq stage is dropped before the pin and an addendum says so. Never after.
+- **At the pin:** `--stage nq`. **Cap: 2 dispatches** of its own, run after the BX stage. The
+  first job that is not void on each CPU model is scored for that model; a later one on the same
+  model is recorded. No two-model requirement: each model's readings are reported as they are.
+- **Void rules:** the original's, for the one stream `nq` and the job stage `nq`; the op count
+  per timed pass must equal the parity run's own count (this day has no count fixed in advance).
+- **No band.** No figure of either book on this day exists in any committed record, and a band
+  borrowed from BX would be a guess. Target readings only, per model, each yes when the ratio and
+  both order groups are at or above the target:
+
+| Reading | Target | P(yes) |
+|---|---|---|
+| nq blended | >= 1.2 | 0.45 |
+| nq add | >= 1 | 0.35 |
+| nq match | >= 1 | 0.40 |
+| nq cancel | >= 1 | 0.85 |
+
+  The most active Nasdaq stocks carry far more orders than BX's: deeper books grow the id map
+  past its small start (the flow stream's case) and make Liquibook's cancel walk longer, hence a
+  higher cancel figure and lower add and match figures than on BX.
+- **Its wording**, per model, by the same class rule on that model's three values, then the
+  four phrases joined as for BX (`NQ_HEAD`):
+  "Against Liquibook on the 24 most active stocks of a Nasdaq day (2019-12-30), on M: "
+
+## Rounding
+
+Control's rule, as in the original: a ratio ours/theirs prints rounded down, our latencies and
+allocation counts up, their throughput up and their latency down. Claims and readings are
+judged on unrounded values.
+
+## Order of work
+
+PR 252 merged (main `cb8a426`) → this file, the scorer and the Nasdaq job stages in one PR, with
+the CI-equivalent → the Nasdaq blind dry run → a verifier's scorer read → the pin tag → the BX
+dispatches → the Nasdaq dispatches → the outcome PR.
+
+## The commands (offload, at the pin)
+
+```
+~/Projects/bin/offload -L -t 60 Savi-Swar/exchange-engine <pin SHA> 'bash scripts/book_h2h_job.sh --stage scored'
+~/Projects/bin/offload -L -t 90 Savi-Swar/exchange-engine <pin SHA> 'bash scripts/book_h2h_job.sh --stage nq'
+python3 scripts/book_h2h_rematch_score.py build OUT.json <pin SHA> --bx DIR... [--nq DIR...]   # then: check OUT.json --bx DIR... --nq DIR...
+```
+
+## Scoring and reporting
+
+`build` keeps every attempt with its status (scored, recorded or void, with reasons) and writes
+the combined BX verdicts, the target readings, the wording and the Nasdaq readings; `check`
+recomputes from the same directories and must agree. The outcome PR commits the scorer's JSON
+(aggregates only) and fills `## Results` with every claim and reading, held or not.
+
+## Results
+
+Not run yet.
+
+## Addendum 2026-12-31 13:52 UTC, before the pin: the Nasdaq blind dry run
+
+Appended by script after `date -u`; every value is read from the run's log, not typed. The text
+above is unchanged (a byte prefix). No scored dispatch has run and no timing figure of the dry
+run was read: its timed processes ran `--blind`, and its log holds booleans and counts only.
+
+- **The run:** offload run `52942739369` at commit `87ac0776a4c034bb587339212d31b7d5e855642a` (the CI-equivalent passed at the same
+  commit), on an `Intel(R) Xeon(R) 6973P-C` (4 vCPUs, `Ubuntu 26.04.1 LTS`, `GNU 15.2.0`). The log reads
+  `RESULT book_h2h_job stage=nq-dry ok=1 bad=0 parity=1 pinned=1 streams=1 order=8` and `--- rc=0 seconds=1567`; 0 processes reaped,
+  0 alive after the group kill.
+- **Counts:** the streamed mapping read 268,744,780 messages and wrote 25,477,279
+  engine records for 24 stocks. Parity against Liquibook: equal (`equal=1`),
+  25,666,475 operations, every resting order of both books compared
+  26 times (`books=26`).
+- **Nasdaq stage kept.** Parity held and the job finished on a hosted runner, so neither
+  condition for dropping it is met. The claims, readings, caps, wording and void rules above
+  are unchanged.
