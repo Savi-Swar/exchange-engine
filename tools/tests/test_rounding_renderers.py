@@ -9,11 +9,13 @@ from __future__ import annotations
 
 import json
 import math
+import statistics
 from pathlib import Path
 
 import pytest
 
 from exchange_tools import auction_bench, bench, e2e, mdfanout, scale, site, soak, zones
+from exchange_tools.histogram_edges import edges
 from exchange_tools.readme_check import BLOCK, chaos_block, pacing_block
 from exchange_tools.site import fmt_int, fmt_ns, load_all
 
@@ -96,8 +98,12 @@ def test_e2e_block_engine_against_itself_echo_as_the_control():
     out = e2e.markdown(d)
     assert out == readme_block("e2e")
     s, e = d["summary"], d["echo_summary"]
-    p50 = ceil(s["rtt_p50_ns"] / 1000, 2).replace(",", "")
+    # ours: the median of the runs' bucket upper edges (loadgen writes lower edges)
+    up50 = statistics.median(edges(r["loadgen"]["rtt"]["p50_ns"])[1] for r in d["runs"])
+    p50 = ceil(up50 / 1000, 2).replace(",", "")
+    assert up50 > s["rtt_p50_ns"]
     assert f"| {floor(s['achieved_rate_median'])} | {p50} µs |" in out
+    assert "| 3670.02 µs | 130023.43 µs |" in out  # 3,670,016 and 130,023,424 ns, the upper edges
     echo = next(ln for ln in out.splitlines() if ln.startswith("| echo"))
     p50 = floor(e["rtt_p50_ns"] / 1000, 2).replace(",", "")
     top = floor(e["rtt_max_ns"] / 1000, 2).replace(",", "")
@@ -235,6 +241,8 @@ def test_site_echo_rows_are_the_control():
     assert f"<td>{ceil(e['achieved_rate_median'])}</td>" in echo  # 146,924.5/s
     assert f"<td>{site_ns(e['rtt_p50_ns'], floor)}</td>" in echo  # 2,097,152 ns: 2.09 ms
     assert f"<td>{floor(s['achieved_rate_median'])}</td>" in engine
+    up50 = statistics.median(edges(r["loadgen"]["rtt"]["p50_ns"])[1] for r in d["runs"])
+    assert f"<td>{site_ns(up50, ceil)}</td>" in engine  # ours: the bucket upper edge
     q = next(
         x
         for x in site.of_kind(RESULTS, "e2e-grpc")
@@ -248,7 +256,9 @@ def test_site_echo_rows_are_the_control():
             f"<td>{site.esc(r['client'])}</td><td>{site.esc(r['arm'])}</td>"
             f"<td>{r.get('block', r['run'])}</td>"
         )
-        p99s = site_ns(lg["rtt"]["p99_ns"], floor if r["arm"] == "echo" else ceil)
+        echo_arm = r["arm"] == "echo"
+        v = lg["rtt"]["p99_ns"] if echo_arm else edges(lg["rtt"]["p99_ns"])[1]
+        p99s = site_ns(v, floor if echo_arm else ceil)
         rate = (ceil if r["arm"] == "echo" else floor)(lg["achieved_rate"])
         want = f"{head}<td>{rate}</td><td>{p99s}</td>"
         assert any(row.startswith(want) for row in rows), (r["arm"], p99s)
