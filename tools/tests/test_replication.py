@@ -19,6 +19,7 @@ import subprocess
 import sys
 import threading
 import time
+import types
 import uuid
 from pathlib import Path
 
@@ -2150,6 +2151,87 @@ SWAP_PARTS = ("rewrite_create", "rewrite_write", "rewrite_flush", "rewrite_aside
 REWRITE_COVER_NUM, REWRITE_COVER_DEN = 7, 10
 
 
+def rewrite_counts_settled(xs: list, rename: bool) -> bool:
+    """No log rewrite is in flight in any replica's Info. The store counts each part as
+    it ends (`close` near the start of replace_log, `open` and `cpu` at its end,
+    raft/file_log_store.h), and the loop counts `rewrite` only once replace_log has
+    returned (stat(Stage::Rewrite) in server/replica.h), so an Info read while a
+    rewrite runs shows `close` at rewrite + 1 (PR CI 52932505268: close 3, rewrite 2)."""
+    parts = ("rewrite_close", "rewrite_write", "rewrite_open", "rewrite_cpu")
+    for x in xs:
+        st = {s.name: s for s in x.raft_stages}
+        n = st["rewrite"].count
+        if any(st[p].count != n for p in parts + (() if rename else SWAP_PARTS)):
+            return False
+    return True
+
+
+def settled_rewrite_infos(c: Cluster, rename: bool, timeout: float = 10.0) -> list:
+    """Every replica's Info, read again until no rewrite is in flight in any of them, or
+    the last read once `timeout` has passed: the caller's assertions then fail on it
+    as they would have, so a part that never matches `rewrite` is still caught."""
+    end = time.time() + timeout
+    xs = answered(c)
+    while not rewrite_counts_settled(xs, rename) and time.time() < end:
+        time.sleep(0.02)
+        xs = answered(c)
+    return xs
+
+
+def test_rewrite_infos_are_read_again_while_a_rewrite_is_in_flight():
+    """settled_rewrite_infos reads again while any part's count differs from rewrite's
+    in any replica (close at rewrite + 1: a rewrite in flight), and after its timeout
+    hands back the last read, so a part that never matches still fails the caller's
+    assertions."""
+
+    def info(rewrite: int = 2, swap: int | None = None, **part: int):
+        counts = {p: rewrite if swap is None else swap for p in SWAP_PARTS}
+        counts.update(rewrite_close=rewrite, rewrite_write=rewrite)
+        counts.update(rewrite_open=rewrite, rewrite_cpu=rewrite, rewrite=rewrite)
+        counts.update(part)
+        return types.SimpleNamespace(
+            raft_stages=[types.SimpleNamespace(name=k, count=v) for k, v in counts.items()]
+        )
+
+    class Replies:  # a Cluster as answered() uses it: each read is one round of replies,
+        def __init__(self, *rounds):  # one per replica; the last round repeats
+            self.rounds, self.reads = [list(r) for r in rounds], 0
+            self.n = len(self.rounds[0])
+
+        def answer(self, i: int, timeout: float = 5.0):
+            if i == 0:
+                self.reads += 1
+                if self.reads > 1 and len(self.rounds) > 1:
+                    self.rounds.pop(0)
+            return self.rounds[0][i]
+
+    def counts(xs, name):
+        return [next(s.count for s in x.raft_stages if s.name == name) for x in xs]
+
+    # close at rewrite + 1 in the only replica: read until it settles
+    r = Replies([info(rewrite_close=3)], [info(rewrite_close=3)], [info()])
+    assert counts(settled_rewrite_infos(r, False), "rewrite_close") == [2] and r.reads == 3
+    # each other part counted ahead of rewrite holds it too
+    for name in ("rewrite_write", "rewrite_open", "rewrite_cpu", *SWAP_PARTS):
+        r = Replies([info(**{name: 3})], [info()])
+        assert counts(settled_rewrite_infos(r, False), name) == [2] and r.reads == 2, name
+    # only the second replica in flight (the CI failure was replica 1)
+    r = Replies([info(), info(rewrite_close=3)], [info(), info()])
+    assert counts(settled_rewrite_infos(r, False), "rewrite_close") == [2, 2] and r.reads == 2
+    r = Replies([info()])
+    assert counts(settled_rewrite_infos(r, False), "rewrite_close") == [2] and r.reads == 1
+    stuck = Replies([info(), info(rewrite_close=3)])
+    t0 = time.time()
+    assert counts(settled_rewrite_infos(stuck, False, timeout=0.2), "rewrite_close") == [2, 3]
+    assert time.time() - t0 >= 0.2 and stuck.reads > 2
+    # --raft-rename-over counts none of the swap's own parts: 0 there is settled
+    r = Replies([info(swap=0)])
+    assert counts(settled_rewrite_infos(r, True), "rewrite_close") == [2] and r.reads == 1
+    r = Replies([info(swap=0)])
+    assert counts(settled_rewrite_infos(r, False, timeout=0.1), "rewrite_close") == [2]
+    assert r.reads > 1
+
+
 def schedstat_off() -> bool:
     """Linux keeping no scheduler info: /proc/thread-self/schedstat reads zeros."""
     try:
@@ -2184,7 +2266,9 @@ def test_info_times_each_part_of_every_log_rewrite(tmp_path, rename, files):
         # election timeout loses its seat): the orders follow it.
         run_orders(c, c.leader(), 1, 200, follow=True)
         wait_for(lambda: all(x.snapshots_taken >= 1 for x in answered(c)), "no image", c)
-        for i, x in enumerate(answered(c)):
+        # One read of all three with no rewrite in flight: a part counted before the
+        # loop counts its step is not a part counted twice.
+        for i, x in enumerate(settled_rewrite_infos(c, bool(rename))):
             st = {s.name: s for s in x.raft_stages}
             n = st["rewrite"].count
             assert n >= 1, (i, n)
