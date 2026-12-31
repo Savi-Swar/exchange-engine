@@ -552,6 +552,79 @@ def test_blind_reduction_of_a_rung_keeps_booleans_only(tmp_path):
     assert driver(tmp_path, "scored").public(rec) is rec
 
 
+STAND_IN_ETCDCTL = r"""
+import json, sys
+a = sys.argv[1:]
+fmt = a[a.index("-w") + 1]
+eps = a[a.index("--endpoints") + 1].split(",")
+counts = json.load(open(__file__ + ".counts"))
+if "get" in a and "--count-only" in a:
+    if fmt != "fields":  # etcdctl 3.7: get_command.go:106 at the pinned commit
+        print("Error: --count-only is only for `--write-out=fields`", file=sys.stderr)
+        sys.exit(128)
+    assert len(eps) == 1 and "--prefix" in a and "--consistency=s" in a
+    print('"ClusterID" : 1470\n"MemberID" : 99\n"Revision" : 7\n"RaftTerm" : 2')
+    print('"More" : false')
+    for line in counts[eps[0]]:
+        print(line)
+elif a[-2:] == ["endpoint", "hashkv"] and fmt == "json":
+    print(json.dumps([{"Endpoint": e, "HashKV": {"hash": 5, "hash_revision": 7}} for e in eps]))
+else:
+    sys.exit(2)
+"""
+
+
+def stand_in_etcdctl(tmp: Path, lines_by_member: list[list[str]]):
+    """An EtcdCluster whose etcdctl is a script of this test's: it refuses what etcdctl 3.7
+    refuses and prints the count the way etcdctl's fields printer does."""
+    tool = tmp / "etcdctl"
+    tool.write_text(f"#!{sys.executable}\n{STAND_IN_ETCDCTL}")
+    tool.chmod(0o755)
+    c = H.EtcdCluster(tmp, tmp / "root", H.Procs(tmp / "pids"))
+    Path(f"{tool}.counts").write_text(json.dumps(dict(zip(c.urls, lines_by_member, strict=True))))
+    return c
+
+
+def test_etcd_key_counts_are_read_from_the_fields_output(tmp_path):
+    c = stand_in_etcdctl(tmp_path, [['"Count" : 200000'], ['"Count" : 199999'], ['"Count" : 0']])
+    assert c.state() == {"keys": [200000, 199999, 0], "hashes": ["5@7"] * 3}
+    # Asking for the count as JSON is what etcdctl 3.7 refuses (the unit stage's first run).
+    with pytest.raises(H.Harness, match="rc 128"):
+        c.ctl("get", "", "--prefix", "--count-only", "--consistency=s", endpoints=c.urls[:1])
+
+
+@pytest.mark.parametrize("lines", [[], ['"Count" : 3', '"Count" : 4'], ['"Count" : x']])
+def test_an_etcd_key_count_that_is_missing_or_double_is_an_error_not_zero(tmp_path, lines):
+    c = stand_in_etcdctl(tmp_path, [lines] * 3)
+    with pytest.raises(H.Harness, match="no one count"):
+        c.state()
+
+
+def test_the_job_prints_no_time_of_a_server_log_line():
+    """On a failed unit step the job prints the servers' last lines into a public log. The
+    time each was written is cut: when a step ended is not for that log."""
+    job = (Path(H.__file__).parent / "repl_h2h_job.sh").read_text()
+    cut = [x.strip() for x in job.splitlines() if x.strip().startswith('sed -E \'s/"ts"')]
+    assert len(cut) == 1
+    expr = cut[0].split("'")[1]
+    lines = [
+        '{"level":"info","ts":"2026-12-31T08:18:44.429830Z","caller":"embed/etcd.go:622","msg":"x"}',
+        "2026-12-31T08:18:44.429830Z replica 1: stopped",
+        "2026-12-31 08:18:44.429 replica 1: stopped",
+        "no time here",
+    ]
+    r = subprocess.run(
+        ["sed", "-E", expr], input="\n".join(lines) + "\n", capture_output=True, text=True
+    )
+    assert r.returncode == 0
+    assert r.stdout.splitlines() == [
+        '{"level":"info","caller":"embed/etcd.go:622","msg":"x"}',
+        "replica 1: stopped",
+        "replica 1: stopped",
+        "no time here",
+    ]
+
+
 def test_strace_lines_are_counted_inside_the_phase(tmp_path):
     f = tmp_path / "strace.0"
     f.write_text(

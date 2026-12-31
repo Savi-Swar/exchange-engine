@@ -134,14 +134,16 @@ commit=$(git rev-parse HEAD)
 drc=$?
 # The driver's own complaints (which step failed, an exception's name). In the unit stage,
 # where nothing is timed at more than the lowest rate, also the servers' last lines for a
-# step that went wrong, without any line that states a duration.
+# step that went wrong, without any line that states a duration and without the time each
+# line was written (the log is public: when a step ended is not for it).
 grep -E '^repl_h2h: ' "$work/driver.err" | head -40
 if ((drc != 0)); then
   grep -vE '^repl_h2h: ' "$work/driver.err" | tail -15
   if [[ $stage == unit && -d $run/errors ]]; then
     for f in "$run"/errors/*/*; do
       echo "--- $(basename "$(dirname "$f")")/$(basename "$f")"
-      grep -viE 'took|duration|latency|elapsed|slow|[0-9]ms|[0-9]µs|[0-9]s"' "$f" | tail -12 | cut -c1-400
+      grep -viE 'took|duration|latency|elapsed|slow|[0-9]ms|[0-9]µs|[0-9]s"' "$f" | tail -12 |
+        sed -E 's/"ts":"[^"]*",?//; s/^[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9:.]+Z? ?//' | cut -c1-400
     done
   fi
 fi

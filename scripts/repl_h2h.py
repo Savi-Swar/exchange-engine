@@ -317,22 +317,34 @@ class EtcdCluster:
         for i in range(3):
             wait_port(ETCD_CLIENT + i)
 
-    def ctl(self, *args: str, endpoints: list[str] | None = None, timeout: float = 20.0):
-        cmd = [
-            str(self.etcdctl),
-            "--endpoints",
-            ",".join(endpoints or self.urls),
-            "-w",
-            "json",
-            *args,
-        ]
+    def ctl_text(
+        self, fmt: str, *args: str, endpoints: list[str] | None = None, timeout: float = 20.0
+    ) -> str:
+        cmd = [str(self.etcdctl), "--endpoints", ",".join(endpoints or self.urls), "-w", fmt, *args]
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
         if r.returncode != 0:
             raise Harness(f"etcdctl {args[0]} failed: rc {r.returncode}")
+        return r.stdout
+
+    def ctl(self, *args: str, endpoints: list[str] | None = None, timeout: float = 20.0):
+        out = self.ctl_text("json", *args, endpoints=endpoints, timeout=timeout)
         try:
-            return json.loads(r.stdout)
+            return json.loads(out)
         except json.JSONDecodeError:
             raise Harness(f"etcdctl {args[0]}: output is not JSON") from None
+
+    def count(self, url: str) -> int:
+        """Keys in one member's own store: a serializable read of that member alone. etcdctl
+        3.7 takes --count-only with --write-out=fields and nothing else (rc 128 otherwise:
+        etcdctl/ctlv3/command/get_command.go:106 at the pinned commit); the fields printer
+        ends with a `"Count" : N` line (printer_fields.go:77)."""
+        out = self.ctl_text(
+            "fields", "get", "", "--prefix", "--count-only", "--consistency=s", endpoints=[url]
+        )
+        found = re.findall(r'^"Count" : (\d+)$', out, re.MULTILINE)
+        if len(found) != 1:
+            raise Harness("etcdctl get: its fields output names no one count")
+        return int(found[0])
 
     def status(self) -> list[dict]:
         st = self.ctl("endpoint", "status")
@@ -408,10 +420,7 @@ class EtcdCluster:
         return False
 
     def state(self) -> dict:
-        keys = []
-        for u in self.urls:  # each member's own store: a serializable read
-            got = self.ctl("get", "", "--prefix", "--count-only", "--consistency=s", endpoints=[u])
-            keys.append(int(got.get("count", 0)))
+        keys = [self.count(u) for u in self.urls]
         hk = self.ctl("endpoint", "hashkv")
         by = {x["Endpoint"]: x["HashKV"] for x in hk}
         hashes = [(by[u].get("hash", 0), by[u].get("hash_revision", 0)) for u in self.urls]
