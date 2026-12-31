@@ -5,6 +5,8 @@
 #include <gtest/gtest.h>
 
 #include <cstdint>
+#include <cstdio>
+#include <cstring>
 #include <deque>
 #include <string>
 #include <vector>
@@ -477,4 +479,54 @@ TEST(H2hItch, ABadSideOrATruncatedFeedFails) {
   ItchFeed g;
   g.add(1, 1, 'B', 5, "AAA", 10000);
   EXPECT_FALSE(map_itch(g.bytes.data(), g.bytes.size() - 2, 1, 100, out, st, err));
+}
+
+TEST(H2hItch, TheStreamedMappingWritesWhatTheWholeBufferMappingWrites) {
+  // map_itch_file reads the day in chunks (the Nasdaq day is never held whole); a chunk of a
+  // few bytes splits every message, so each pass resumes mid-message many times.
+  ItchFeed f;
+  f.add(1, 500, 'B', 30, "AAA", 10000);
+  f.add(2, 501, 'S', 10, "BBB", 10100);
+  f.add(2, 502, 'S', 12, "BBB", 10200);
+  f.exec(1, 500, 10);
+  f.cancel(2, 501, 4);
+  f.replace(2, 502, 600, 40, 10300);
+  f.add(3, 700, 'B', 9, "CCC", 9900);
+  f.del(2, 600);
+  f.add(1, 701, 'S', 7, "AAA", 10100);
+  const std::string path = testing::TempDir() + "h2h_streamed_itch.bin";
+  FILE* fp = std::fopen(path.c_str(), "wb");
+  ASSERT_NE(fp, nullptr);
+  ASSERT_EQ(std::fwrite(f.bytes.data(), 1, f.bytes.size(), fp), f.bytes.size());
+  std::fclose(fp);
+  for (const size_t top : {size_t{1}, size_t{2}}) {
+    std::vector<Message> whole;
+    ItchMapStats ws;
+    std::string err;
+    ASSERT_TRUE(map_itch(f.bytes.data(), f.bytes.size(), top, 100, whole, ws, err)) << err;
+    for (const size_t chunk : {size_t{3}, size_t{7}, size_t{1} << 16}) {
+      std::vector<Message> streamed;
+      ItchMapStats ss;
+      std::deque<std::string> tickers;
+      ASSERT_TRUE(map_itch_file(path, top, 100, streamed, ss, tickers, err, chunk)) << err;
+      ASSERT_EQ(streamed.size(), whole.size()) << "top " << top << " chunk " << chunk;
+      EXPECT_EQ(std::memcmp(streamed.data(), whole.data(), whole.size() * sizeof(Message)), 0);
+      EXPECT_EQ(ss.messages, ws.messages);
+      EXPECT_EQ(ss.symbols, ws.symbols);
+      EXPECT_EQ(ss.live_at_end, ws.live_at_end);
+      EXPECT_EQ(ss.engine_ids_used, ws.engine_ids_used);
+      EXPECT_EQ(tickers.size(), top);
+    }
+  }
+  std::vector<Message> out;
+  ItchMapStats st;
+  std::deque<std::string> tickers;
+  std::string err;
+  EXPECT_FALSE(map_itch_file(path, 4, 100, out, st, tickers, err, 7));  // three tickers only
+  fp = std::fopen(path.c_str(), "wb");
+  ASSERT_NE(fp, nullptr);
+  ASSERT_EQ(std::fwrite(f.bytes.data(), 1, f.bytes.size() - 2, fp), f.bytes.size() - 2);
+  std::fclose(fp);
+  EXPECT_FALSE(map_itch_file(path, 1, 100, out, st, tickers, err, 7));  // ends inside a message
+  std::remove(path.c_str());
 }

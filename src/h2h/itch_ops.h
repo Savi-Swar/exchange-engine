@@ -31,6 +31,7 @@
 
 #include "exchange/types.h"
 #include "itch/itch.h"
+#include "itch/load.h"
 
 namespace h2h {
 
@@ -416,20 +417,11 @@ struct Converter {
 
 }  // namespace detail
 
-// The `top` tickers by add orders (A + F), ties by ticker in byte order: one counting pass.
-inline bool top_tickers(const uint8_t* buf, size_t n, size_t top, std::deque<std::string>& out,
-                        std::string& err) {
-  detail::Counter c;
-  itch::FrameStats fs;
-  const size_t used = itch::parse(buf, n, c, fs);
-  if (!c.ok) {
-    err = c.err;
-    return false;
-  }
-  if (used != n) {
-    err = "the input ends inside a message";
-    return false;
-  }
+namespace detail {
+
+// The `top` tickers of a finished counting pass, by add orders (A + F), ties by ticker in
+// byte order.
+inline bool rank_top(const Counter& c, size_t top, std::deque<std::string>& out, std::string& err) {
   std::vector<std::pair<uint64_t, std::string>> ranked;
   for (size_t loc = 0; loc < 65536; ++loc)
     if (c.adds[loc]) ranked.emplace_back(c.adds[loc], c.dir.ticker_of(static_cast<uint16_t>(loc)));
@@ -446,15 +438,34 @@ inline bool top_tickers(const uint8_t* buf, size_t n, size_t top, std::deque<std
   return true;
 }
 
-// The conversion pass for the given tickers (symbols 0..k-1 in that order).
-inline bool map_itch_tickers(const uint8_t* buf, size_t n, const std::deque<std::string>& tickers,
-                             uint32_t tick, std::vector<exchange::Message>& out, ItchMapStats& st,
+}  // namespace detail
+
+// The `top` tickers by add orders (A + F), ties by ticker in byte order: one counting pass.
+inline bool top_tickers(const uint8_t* buf, size_t n, size_t top, std::deque<std::string>& out,
+                        std::string& err) {
+  detail::Counter c;
+  itch::FrameStats fs;
+  const size_t used = itch::parse(buf, n, c, fs);
+  if (!c.ok) {
+    err = c.err;
+    return false;
+  }
+  if (used != n) {
+    err = "the input ends inside a message";
+    return false;
+  }
+  return detail::rank_top(c, top, out, err);
+}
+
+namespace detail {
+
+inline bool start_conversion(Converter& c, const std::deque<std::string>& tickers, uint32_t tick,
+                             std::vector<exchange::Message>& out, ItchMapStats& st,
                              std::string& err) {
   if (tickers.empty() || tick < 1) {
     err = "no tickers, or a tick below 1";
     return false;
   }
-  detail::Converter c;
   for (size_t i = 0; i < tickers.size(); ++i) {
     if (!c.index.emplace(tickers[i], static_cast<int>(i)).second) {
       err = "a ticker is listed twice";
@@ -467,14 +478,17 @@ inline bool map_itch_tickers(const uint8_t* buf, size_t n, const std::deque<std:
   st = ItchMapStats{};
   st.symbols = tickers.size();
   out.clear();
-  itch::FrameStats fs;
-  const size_t used = itch::parse(buf, n, c, fs);
-  st.messages = fs.messages;
+  return true;
+}
+
+inline bool finish_conversion(Converter& c, ItchMapStats& st, uint64_t messages, bool whole,
+                              std::string& err) {
+  st.messages = messages;
   if (!c.ok) {
     err = c.err;
     return false;
   }
-  if (used != n) {
+  if (!whole) {
     err = "the input ends inside a message";
     return false;
   }
@@ -487,11 +501,58 @@ inline bool map_itch_tickers(const uint8_t* buf, size_t n, const std::deque<std:
   return true;
 }
 
+}  // namespace detail
+
+// The conversion pass for the given tickers (symbols 0..k-1 in that order).
+inline bool map_itch_tickers(const uint8_t* buf, size_t n, const std::deque<std::string>& tickers,
+                             uint32_t tick, std::vector<exchange::Message>& out, ItchMapStats& st,
+                             std::string& err) {
+  detail::Converter c;
+  if (!detail::start_conversion(c, tickers, tick, out, st, err)) return false;
+  itch::FrameStats fs;
+  const size_t used = itch::parse(buf, n, c, fs);
+  return detail::finish_conversion(c, st, fs.messages, used == n, err);
+}
+
 inline bool map_itch(const uint8_t* buf, size_t n, size_t top, uint32_t tick,
                      std::vector<exchange::Message>& out, ItchMapStats& st, std::string& err) {
   std::deque<std::string> tickers;
   if (!top_tickers(buf, n, top, tickers, err)) return false;
   return map_itch_tickers(buf, n, tickers, tick, out, st, err);
+}
+
+// The same two passes over a file streamed in chunks of `chunk` bytes (itch::stream_file), so
+// a day too large to hold in memory (the Nasdaq day, D30) is never loaded whole: the counting
+// pass, then the conversion of the chosen tickers. `tickers` gets the chosen tickers in symbol
+// order. A test checks it writes what map_itch writes from the whole buffer.
+inline bool map_itch_file(const std::string& path, size_t top, uint32_t tick,
+                          std::vector<exchange::Message>& out, ItchMapStats& st,
+                          std::deque<std::string>& tickers, std::string& err,
+                          size_t chunk = size_t{1} << 24) {
+  detail::Counter count;
+  itch::FrameStats fs1;
+  size_t left = 0;
+  if (!itch::stream_file(
+          path, chunk, [&](const uint8_t* p, size_t n) { return itch::parse(p, n, count, fs1); },
+          &left, err))
+    return false;
+  if (!count.ok) {
+    err = count.err;
+    return false;
+  }
+  if (left != 0) {
+    err = "the input ends inside a message";
+    return false;
+  }
+  if (!detail::rank_top(count, top, tickers, err)) return false;
+  detail::Converter c;
+  if (!detail::start_conversion(c, tickers, tick, out, st, err)) return false;
+  itch::FrameStats fs2;
+  if (!itch::stream_file(
+          path, chunk, [&](const uint8_t* p, size_t n) { return itch::parse(p, n, c, fs2); }, &left,
+          err))
+    return false;
+  return detail::finish_conversion(c, st, fs2.messages, left == 0, err);
 }
 
 }  // namespace h2h

@@ -279,19 +279,21 @@ Loaded load_stream(const Args& a) {
     std::vector<Message> ops = rewrite_common(recs, L.rewrite);
     L.rewritten = true;
     L.segs.push_back({"bx", std::move(ops), true, true});
-  } else if (a.stream == "flow") {
+  } else if (a.stream == "flow" || a.stream == "nq") {
+    // nq: the records `--mode dump --stream nq` wrote from the Nasdaq day (the bx path's
+    // mapping, streamed), then the same rewrite as bx and flow.
     std::vector<Message> recs;
     if (!load_flow(a.input, recs, err)) die(err);
     L.source_records = recs.size();
     std::vector<Message> ops = rewrite_common(recs, L.rewrite);
     L.rewritten = true;
-    L.segs.push_back({"flow", std::move(ops), true, true});
+    L.segs.push_back({a.stream, std::move(ops), true, true});
   } else if (a.stream == "phases") {
     L.segs = make_phases(a.phase);
   } else if (a.stream == "ptlike") {
     L.segs.push_back({"ptlike", make_ptlike(a.pt_n, a.pt_seed), true, true});
   } else {
-    die("--stream must be bx, flow, phases or ptlike");
+    die("--stream must be bx, nq, flow, phases or ptlike");
   }
   return L;
 }
@@ -569,20 +571,29 @@ int main(int argc, char** argv) {
   if (a.passes < 1 || a.lat_passes < 0 || a.warmup < 0) die("bad pass counts");
 
   if (a.mode == "dump") {
-    if (a.stream != "bx" || a.out.empty()) die("dump needs --stream bx and --out");
-    std::vector<uint8_t> day;
+    // --stream bx loads the day whole; --stream nq streams it twice (map_itch_file), for a day
+    // too large to hold (the Nasdaq day): the records it writes are what --stream nq reads.
+    if ((a.stream != "bx" && a.stream != "nq") || a.out.empty())
+      die("dump needs --stream bx or nq, and --out");
     std::string err;
-    if (!itch::load(a.input, day, err)) die(err);
     std::vector<Message> recs;
     ItchMapStats st;
-    if (!map_itch(day.data(), day.size(), a.top, a.tick, recs, st, err)) die(err);
+    if (a.stream == "bx") {
+      std::vector<uint8_t> day;
+      if (!itch::load(a.input, day, err)) die(err);
+      if (!map_itch(day.data(), day.size(), a.top, a.tick, recs, st, err)) die(err);
+    } else {
+      std::deque<std::string> tickers;
+      if (!map_itch_file(a.input, a.top, a.tick, recs, st, tickers, err)) die(err);
+    }
     FILE* f = std::fopen(a.out.c_str(), "wb");
     if (!f) die(a.out + ": cannot write");
     if (!recs.empty() && std::fwrite(recs.data(), sizeof(Message), recs.size(), f) != recs.size())
       die("short write");
     std::fclose(f);
-    std::printf("RESULT book_h2h ok=1 mode=dump records=%llu\n",
-                static_cast<unsigned long long>(recs.size()));
+    std::printf("RESULT book_h2h ok=1 mode=dump stream=%s records=%llu symbols=%zu messages=%llu\n",
+                a.stream.c_str(), static_cast<unsigned long long>(recs.size()), st.symbols,
+                static_cast<unsigned long long>(st.messages));
     return 0;
   }
 

@@ -38,14 +38,16 @@ def h2h_bin() -> Path:
     pytest.skip("book_h2h not built (set EXCHANGE_BOOK_H2H or build into ./build)")
 
 
-def dump(h2h: Path, src: Path, out: Path, top: int, tick: int = 100):
+def dump(h2h: Path, src: Path, out: Path, top: int, tick: int = 100, stream: str = "bx"):
+    """`--stream bx` loads the day whole; `--stream nq` streams it twice in chunks (the
+    Nasdaq day's path, bench/predictions/2026-12-31-book-h2h-rematch.md)."""
     return subprocess.run(
         [
             str(h2h),
             "--mode",
             "dump",
             "--stream",
-            "bx",
+            stream,
             "--input",
             str(src),
             "--out",
@@ -159,6 +161,10 @@ def test_random_days_map_to_the_converters_bytes(tmp_path_factory, h2h_bin, acti
     assert r.returncode == 0, r.stdout + r.stderr
     assert cpp_out.read_bytes() == py_bytes
     assert f"records={len(py_bytes) // 48}" in r.stdout
+    src = next(tmp.glob("day.itch*"))
+    nq = dump(h2h_bin, src, tmp / "nq.bin", top, stream="nq")
+    assert nq.returncode == 0, nq.stdout + nq.stderr
+    assert (tmp / "nq.bin").read_bytes() == py_bytes
 
 
 def test_ties_in_the_add_count_go_by_ticker(tmp_path, h2h_bin):
@@ -343,3 +349,15 @@ def test_the_same_arm_hashes_the_same_in_two_processes(tmp_path, h2h_bin):
     _, c = run_mode(h2h_bin, tmp_path, "--arm", "map", *args)
     assert a["hash"] == b["hash"] == c["hash"]
     assert a["hash"]["n_fills"] > 0
+
+
+@pytest.mark.parametrize("stream", ["bx", "nq"])
+def test_a_bad_feed_fails_the_whole_and_the_streamed_mapping(tmp_path, h2h_bin, stream):
+    f = Feed()
+    bad = tmp_path / "bad.itch"
+    bad.write_bytes(frame([f.add(1, 1, "B", 5, "AAA", 10_000), f.add(1, 2, "Q", 5, "AAA", 10_000)]))
+    cut = tmp_path / "cut.itch"
+    cut.write_bytes(frame([f.add(1, 1, "B", 5, "AAA", 10_000)])[:-3])
+    for src in (bad, cut):
+        r = dump(h2h_bin, src, tmp_path / "o.bin", 1, stream=stream)
+        assert r.returncode != 0 and "ok=0" in r.stdout, src.name
