@@ -119,3 +119,23 @@ def test_main_writes_one_record_per_dispatch_in_order(tmp_path, capsys):
     assert [f["cpu_model"] for f in doc["bx"]] == ["Test CPU", "B"]
     capsys.readouterr()
     assert fa.main(["x", str(out)]) == 2
+
+
+def test_sizes_and_growths_are_recorded_for_our_sides_only(tmp_path):
+    def mutate(files):
+        for name, t in files.items():
+            if name.startswith("time-") and not name.endswith("-base"):
+                n = 6 if name.endswith("-small") else 0
+                for p in t["passes"]:
+                    p.update({k: n for k in fa.GROWTHS})
+        # One pass that grew once: the side's passes no longer agree.
+        files["time-mm-4-ours"]["passes"][3]["ref_table_growths"] = 1
+
+    b = fa.facts(dispatch(tmp_path, mutate=mutate))["blocks"]
+    assert b["small"]["config"] == {"ours": sc.OURS_CONFIG, "small": sc.SMALL_CONFIG}
+    assert b["small"]["growths_per_pass"] == {
+        "ours": dict.fromkeys(fa.GROWTHS, 0),
+        "small": dict.fromkeys(fa.GROWTHS, 6),
+    }
+    assert b["mm"]["growths_per_pass"] == {"ours": None}
+    assert b["opt"]["config"] == {"ours": sc.OURS_CONFIG}

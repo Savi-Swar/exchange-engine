@@ -27,6 +27,20 @@
       "type": "Release",
       "view": "l2"
      },
+     "config": {
+      "ours": {
+       "level_cap": 65536,
+       "order_cap": 131072,
+       "ref_log2": 18
+      }
+     },
+     "growths_per_pass": {
+      "ours": {
+       "level_pool_growths": 0,
+       "order_pool_growths": 0,
+       "ref_table_growths": 0
+      }
+     },
      "hit_passes": {
       "base": 0,
       "ours": 0
@@ -65,6 +79,20 @@
       "standin": false,
       "type": "Release",
       "view": "l3"
+     },
+     "config": {
+      "ours": {
+       "level_cap": 65536,
+       "order_cap": 131072,
+       "ref_log2": 18
+      }
+     },
+     "growths_per_pass": {
+      "ours": {
+       "level_pool_growths": 0,
+       "order_pool_growths": 0,
+       "ref_table_growths": 0
+      }
      },
      "hit_passes": {
       "base": 0,
@@ -105,6 +133,20 @@
       "type": "Release",
       "view": "l3"
      },
+     "config": {
+      "ours": {
+       "level_cap": 65536,
+       "order_cap": 131072,
+       "ref_log2": 18
+      }
+     },
+     "growths_per_pass": {
+      "ours": {
+       "level_pool_growths": 0,
+       "order_pool_growths": 0,
+       "ref_table_growths": 0
+      }
+     },
      "hit_passes": {
       "base": 0,
       "ours": 0
@@ -143,6 +185,20 @@
       "standin": false,
       "type": "Release",
       "view": "l3"
+     },
+     "config": {
+      "ours": {
+       "level_cap": 65536,
+       "order_cap": 131072,
+       "ref_log2": 18
+      }
+     },
+     "growths_per_pass": {
+      "ours": {
+       "level_pool_growths": 0,
+       "order_pool_growths": 0,
+       "ref_table_growths": 0
+      }
      },
      "hit_passes": {
       "base": 0,
@@ -183,6 +239,20 @@
       "type": "Release",
       "view": "l3"
      },
+     "config": {
+      "ours": {
+       "level_cap": 65536,
+       "order_cap": 131072,
+       "ref_log2": 18
+      }
+     },
+     "growths_per_pass": {
+      "ours": {
+       "level_pool_growths": 0,
+       "order_pool_growths": 0,
+       "ref_table_growths": 0
+      }
+     },
      "hit_passes": {
       "base": 0,
       "ours": 0
@@ -222,6 +292,20 @@
       "type": "Release",
       "view": "l2_counted"
      },
+     "config": {
+      "ours": {
+       "level_cap": 65536,
+       "order_cap": 131072,
+       "ref_log2": 18
+      }
+     },
+     "growths_per_pass": {
+      "ours": {
+       "level_pool_growths": 0,
+       "order_pool_growths": 0,
+       "ref_table_growths": 0
+      }
+     },
      "hit_passes": {
       "base": 0,
       "ours": 0
@@ -260,6 +344,30 @@
       "standin": false,
       "type": "Release",
       "view": "l3"
+     },
+     "config": {
+      "ours": {
+       "level_cap": 65536,
+       "order_cap": 131072,
+       "ref_log2": 18
+      },
+      "small": {
+       "level_cap": 2048,
+       "order_cap": 2048,
+       "ref_log2": 14
+      }
+     },
+     "growths_per_pass": {
+      "ours": {
+       "level_pool_growths": 0,
+       "order_pool_growths": 0,
+       "ref_table_growths": 0
+      },
+      "small": {
+       "level_pool_growths": 5,
+       "order_pool_growths": 6,
+       "ref_table_growths": 4
+      }
      },
      "hit_passes": {
       "ours": 0,
@@ -424,6 +532,20 @@
       "type": "Release",
       "view": "l2"
      },
+     "config": {
+      "ours": {
+       "level_cap": 65536,
+       "order_cap": 131072,
+       "ref_log2": 18
+      }
+     },
+     "growths_per_pass": {
+      "ours": {
+       "level_pool_growths": 0,
+       "order_pool_growths": 0,
+       "ref_table_growths": 0
+      }
+     },
      "hit_passes": {
       "base": 0,
       "ours": 0
@@ -462,6 +584,20 @@
       "standin": false,
       "type": "Release",
       "view": "l3"
+     },
+     "config": {
+      "ours": {
+       "level_cap": 65536,
+       "order_cap": 131072,
+       "ref_log2": 18
+      }
+     },
+     "growths_per_pass": {
+      "ours": {
+       "level_pool_growths": 0,
+       "order_pool_growths": 0,
+       "ref_table_growths": 0
+      }
      },
      "hit_passes": {
       "base": 0,
@@ -502,6 +638,20 @@
       "type": "Release",
       "view": "l3"
      },
+     "config": {
+      "ours": {
+       "level_cap": 65536,
+       "order_cap": 131072,
+       "ref_log2": 18
+      }
+     },
+     "growths_per_pass": {
+      "ours": {
+       "level_pool_growths": 0,
+       "order_pool_growths": 0,
+       "ref_table_growths": 0
+      }
+     },
      "hit_passes": {
       "base": 0,
       "ours": 0
@@ -540,6 +690,20 @@
       "standin": false,
       "type": "Release",
       "view": "l3"
+     },
+     "config": {
+      "ours": {
+       "level_cap": 65536,
+       "order_cap": 131072,
+       "ref_log2": 18
+      }
+     },
+     "growths_per_pass": {
+      "ours": {
+       "level_pool_growths": 0,
+       "order_pool_growths": 0,
+       "ref_table_growths": 0
+      }
      },
      "hit_passes": {
       "base": 0,
@@ -580,6 +744,20 @@
       "type": "Release",
       "view": "l3"
      },
+     "config": {
+      "ours": {
+       "level_cap": 65536,
+       "order_cap": 131072,
+       "ref_log2": 18
+      }
+     },
+     "growths_per_pass": {
+      "ours": {
+       "level_pool_growths": 0,
+       "order_pool_growths": 0,
+       "ref_table_growths": 0
+      }
+     },
      "hit_passes": {
       "base": 0,
       "ours": 0
@@ -619,6 +797,20 @@
       "type": "Release",
       "view": "l2_counted"
      },
+     "config": {
+      "ours": {
+       "level_cap": 65536,
+       "order_cap": 131072,
+       "ref_log2": 18
+      }
+     },
+     "growths_per_pass": {
+      "ours": {
+       "level_pool_growths": 0,
+       "order_pool_growths": 0,
+       "ref_table_growths": 0
+      }
+     },
      "hit_passes": {
       "base": 0,
       "ours": 0
@@ -657,6 +849,30 @@
       "standin": false,
       "type": "Release",
       "view": "l3"
+     },
+     "config": {
+      "ours": {
+       "level_cap": 65536,
+       "order_cap": 131072,
+       "ref_log2": 18
+      },
+      "small": {
+       "level_cap": 2048,
+       "order_cap": 2048,
+       "ref_log2": 14
+      }
+     },
+     "growths_per_pass": {
+      "ours": {
+       "level_pool_growths": 0,
+       "order_pool_growths": 0,
+       "ref_table_growths": 0
+      },
+      "small": {
+       "level_pool_growths": 5,
+       "order_pool_growths": 6,
+       "ref_table_growths": 4
+      }
      },
      "hit_passes": {
       "ours": 0,

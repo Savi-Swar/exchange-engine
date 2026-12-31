@@ -6,11 +6,12 @@
 DIR is the offload directory the scorer read (offload.log plus the job's OUT files), in
 dispatch order. The record says which machine and builds a dispatch ran on, what its log's
 closing lines were, how many passes and processes each block timed, how many timed passes
-the scorer's disturbance rule counts as hit, what the parity gates compared, and each
-process's median ns per message in the order the processes ran: the facts the README states
-beside the scorer's figures. The spread of this repo's process medians is read from it, and
-the scorer does not print that. No per-order or per-stock data is read, and
-scripts/itch_h2h_score.py stays the only source of a claim's figure.
+the scorer's disturbance rule counts as hit, what the parity gates compared, the sizes this
+repo's handler started with and how often a pass grew them, and each process's median ns
+per message in the order the processes ran: the facts the README states beside the scorer's
+figures. The spread of this repo's process medians is read from it, and the scorer does not
+print that. No per-order or per-stock data is read, and scripts/itch_h2h_score.py stays the
+only source of a claim's figure.
 """
 
 from __future__ import annotations
@@ -29,6 +30,7 @@ _spec.loader.exec_module(sc)
 
 DAY = sc.DAYS["bx"]
 HOST = ("cpu_model", "kernel", "os", "nproc")
+GROWTHS = ("order_pool_growths", "level_pool_growths", "ref_table_growths")
 
 
 def only(found: set[str]) -> object:
@@ -40,7 +42,7 @@ def block(D: dict, arm: str) -> dict:
     """One block as it ran: counts, hit passes and process medians, per side."""
     n = len(sc.SMALL_ORDER) if arm == sc.SMALL else len(DAY["order"])
     out = {"processes": 0, "timed_passes": {}, "hit_passes": {}, "process_ns": {}}
-    builds = set()
+    builds, configs, growths = set(), {}, {}
     for i in range(n):
         t = sc.time_file(D, arm, DAY, i)
         if t is None:
@@ -53,7 +55,13 @@ def block(D: dict, arm: str) -> dict:
         out["hit_passes"][side] = out["hit_passes"].get(side, 0) + hit
         out["process_ns"].setdefault(side, []).append(sc.proc_ns(t))
         builds.add(json.dumps(t.get("build", {}), sort_keys=True))
+        if side != "base":  # this repo's handler: its sizes, and how often a pass grew them
+            configs.setdefault(side, set()).add(json.dumps(t.get("config"), sort_keys=True))
+            seen = growths.setdefault(side, set())
+            seen.update(json.dumps({k: p.get(k) for k in GROWTHS}, sort_keys=True) for p in ps)
     out["build"] = only(builds)
+    out["config"] = {s: only(v) for s, v in configs.items()}
+    out["growths_per_pass"] = {s: only(v) for s, v in growths.items()}
     return out
 
 
