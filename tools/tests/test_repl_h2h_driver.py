@@ -625,6 +625,89 @@ def test_the_job_prints_no_time_of_a_server_log_line():
     ]
 
 
+ENGINE_CHECK = Path(H.__file__).parent / "repl_h2h_engine_check.sh"
+
+
+def engine_repo(tmp: Path):
+    """A small repository with an engine folder and a file beside it, and a git that sees
+    only it."""
+    repo = tmp / "repo"
+    (repo / "src").mkdir(parents=True)
+    (repo / "src" / "a.cpp").write_text("int a;\n")
+    (repo / "CMakeLists.txt").write_text("project(x)\n")
+    (repo / "README.md").write_text("words\n")
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env |= {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
+
+    def git(*args: str) -> str:
+        ident = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+        r = subprocess.run(
+            ["git", *ident, *args], cwd=repo, env=env, capture_output=True, text=True, check=True
+        )
+        return r.stdout.strip()
+
+    def check(manifest: str) -> subprocess.CompletedProcess:
+        (tmp / "m").write_text(manifest)
+        return subprocess.run(
+            ["bash", str(ENGINE_CHECK), str(tmp / "m")],
+            cwd=repo, env=env, capture_output=True, text=True,
+        )  # fmt: skip
+
+    git("init", "-q")
+    git("add", ".")
+    git("commit", "-q", "-m", "one")
+    return repo, git, check
+
+
+def test_the_job_runs_only_on_the_engine_the_prediction_names(tmp_path):
+    repo, git, check = engine_repo(tmp_path)
+    ids = {p: git("rev-parse", f"HEAD:{p}") for p in ("src", "CMakeLists.txt")}
+    manifest = "# a comment\n\n" + "".join(f"{i} {p}\n" for p, i in ids.items())
+    r = check(manifest)
+    assert r.returncode == 0 and "2 paths are the prediction's" in r.stdout, r.stdout + r.stderr
+    # A change outside the named paths leaves the engine what it was.
+    (repo / "README.md").write_text("other words\n")
+    git("commit", "-q", "-am", "docs")
+    assert check(manifest).returncode == 0
+    # A change inside one is another engine: refused, and the line says which path.
+    (repo / "src" / "a.cpp").write_text("int a = 1;\n")
+    git("commit", "-q", "-am", "engine")
+    r = check(manifest)
+    assert r.returncode == 1 and r.stdout.startswith("engine: src is "), r.stdout
+    assert f"the prediction names {ids['src']}" in r.stdout
+
+
+@pytest.mark.parametrize(
+    ("manifest", "says"),
+    [
+        ("", "names no path"),
+        ("# only a comment\n", "names no path"),
+        ("0" * 40 + " nowhere\n", "nowhere is not in this commit"),
+        ("abc src\n", "bad manifest line"),
+        ("0" * 40 + "\n", "bad manifest line"),
+        ("0" * 40 + " src extra\n", "bad manifest line"),
+    ],
+)
+def test_an_engine_manifest_that_names_nothing_or_is_malformed_is_refused(tmp_path, manifest, says):
+    _, _, check = engine_repo(tmp_path)
+    r = check(manifest)
+    assert r.returncode == 1 and says in r.stdout, r.stdout + r.stderr
+
+
+def test_the_job_checks_the_engine_before_it_fetches_or_builds():
+    job = (Path(H.__file__).parent / "repl_h2h_job.sh").read_text()
+    at = job.index("scripts/repl_h2h_engine_check.sh bench/h2h/repl-h2h-engine.trees ||")
+    assert "why=engine_tree" in job[at : at + 200]
+    for later in ("apt-get", "curl ", "cmake -S", "mktemp"):
+        assert at < job.index(later), later
+    names = [
+        x.split()[1]
+        for x in (REPO / "bench/h2h/repl-h2h-engine.trees").read_text().splitlines()
+        if x and not x.startswith("#")
+    ]
+    assert names == ["src", "proto", "sdk/cpp", "cmake", "CMakeLists.txt"]
+
+
 def test_strace_lines_are_counted_inside_the_phase(tmp_path):
     f = tmp_path / "strace.0"
     f.write_text(

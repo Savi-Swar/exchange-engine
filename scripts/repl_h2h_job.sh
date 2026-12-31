@@ -20,6 +20,10 @@
 # runner's Go. Both live in the work dir, outside OUT, and are deleted however the job ends.
 # OUT is public: aggregates only, and in every stage but `scored` only what
 # scripts/repl_h2h.py's public() lets through.
+#
+# Every stage first checks that the server's and the client's sources are the ones the
+# prediction names (bench/h2h/repl-h2h-engine.trees): a commit of a later main with another
+# engine stops here with why=engine_tree.
 set -uo pipefail
 : "${OUT:?OUT must name the folder offload uploads}"
 
@@ -41,6 +45,10 @@ while (($#)); do
 done
 case $stage in unit | fill | blind | scored) ;; *) echo "repl_h2h_job: --stage unit|fill|blind|scored"; exit 2 ;; esac
 [[ $dispatch =~ ^[1-8]$ ]] || { echo "repl_h2h_job: --dispatch 1..8"; exit 2; }
+
+# The engine is the one the prediction names, by content, before anything is fetched or built.
+scripts/repl_h2h_engine_check.sh bench/h2h/repl-h2h-engine.trees ||
+  { echo "RESULT repl_h2h_job stage=$stage ok=0 why=engine_tree"; exit 1; }
 
 work=$(mktemp -d "${RUNNER_TEMP:-/tmp}/repl_h2h.XXXXXX") || exit 1
 case $work/ in "$(cd "$OUT" && pwd)"/*) echo "work dir inside OUT"; exit 1 ;; esac

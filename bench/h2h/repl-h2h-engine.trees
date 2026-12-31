@@ -1,0 +1,11 @@
+# The engine the etcd head-to-head's prediction is about
+# (bench/predictions/2026-12-30-repl-h2h-etcd.md): git ids of every path the server and the
+# client are built from, at main cb8a42660e2111d2558819c1dd0b62f9438708cd plus this change's
+# client and build target. scripts/repl_h2h_job.sh refuses any commit where one differs
+# (scripts/repl_h2h_engine_check.sh). Not checked by any test or CI job: main is free to
+# move on; only this job is held to these ids.
+45f531a976eebbea28eb15fea0a9adae613163b9 src
+884403c68e0c967eaebb64147650219e4277274f proto
+3acfab03760c29e83acac92c53472c4fa5c491d2 sdk/cpp
+f1a6cad5476114aee6fbb7dcdaa8ad2a7dd0566b cmake
+c2eef71df092418ed7f02a80295fe2b59157e6d6 CMakeLists.txt
