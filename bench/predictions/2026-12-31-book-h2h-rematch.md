@@ -226,3 +226,21 @@ recomputes from the same directories and must agree. The outcome PR commits the 
 ## Results
 
 Not run yet.
+
+## Addendum 2026-12-31 13:52 UTC, before the pin: the Nasdaq blind dry run
+
+Appended by script after `date -u`; every value is read from the run's log, not typed. The text
+above is unchanged (a byte prefix). No scored dispatch has run and no timing figure of the dry
+run was read: its timed processes ran `--blind`, and its log holds booleans and counts only.
+
+- **The run:** offload run `52942739369` at commit `87ac0776a4c034bb587339212d31b7d5e855642a` (the CI-equivalent passed at the same
+  commit), on an `Intel(R) Xeon(R) 6973P-C` (4 vCPUs, `Ubuntu 26.04.1 LTS`, `GNU 15.2.0`). The log reads
+  `RESULT book_h2h_job stage=nq-dry ok=1 bad=0 parity=1 pinned=1 streams=1 order=8` and `--- rc=0 seconds=1567`; 0 processes reaped,
+  0 alive after the group kill.
+- **Counts:** the streamed mapping read 268,744,780 messages and wrote 25,477,279
+  engine records for 24 stocks. Parity against Liquibook: equal (`equal=1`),
+  25,666,475 operations, every resting order of both books compared
+  26 times (`books=26`).
+- **Nasdaq stage kept.** Parity held and the job finished on a hosted runner, so neither
+  condition for dropping it is met. The claims, readings, caps, wording and void rules above
+  are unchanged.
