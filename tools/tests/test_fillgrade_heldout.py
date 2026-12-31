@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import copy
 import csv
+import hashlib
 import importlib.util
 import json
 import math
@@ -1149,6 +1150,67 @@ def test_the_prediction_says_what_it_must():
     assert "top tier" not in text
     assert hs.CAUSES == {"code": "not measured", "input": "undefined"}
     assert prediction().count("\n## Results\n") == 1
+
+
+# The prediction as first pushed (3416b4f): every later version must begin with these bytes.
+PUSHED_BYTES = 23269
+PUSHED_SHA256 = "ec8e122d00df1f4060cee6d1c85146616d3cee142ea990ccf80bf5d79b99c8b0"
+CALIBRATION = REPO / "bench/results/fill-grade-heldout-calibration-20261231.json"
+
+
+def test_the_prediction_still_begins_with_the_text_first_pushed():
+    data = (REPO / hs.PREDICTION).read_bytes()
+    assert hashlib.sha256(data[:PUSHED_BYTES]).hexdigest() == PUSHED_SHA256
+    assert data[PUSHED_BYTES:].startswith(b"\n## Addendum, 2026-12-31 (before the pin;")
+
+
+def down4(x: float) -> str:
+    return f"{math.floor(x * 1e4) / 1e4:.4f}".replace("-", "\u2212")
+
+
+def test_the_addendum_restates_the_committed_calibration_run():
+    cal = json.loads(CALIBRATION.read_text())
+    text = flat((REPO / hs.PREDICTION).read_bytes()[PUSHED_BYTES:].decode())
+    job = JOB.read_text()
+    # the seen day's file, and nothing else
+    assert cal["mode"] == "calibrate" and cal["rc"] == 0
+    assert cal["input"]["name"] == "12302019.NASDAQ_ITCH50.gz"
+    assert f"SEEN_SHA256={cal['input']['sha256']}\n" in job and cal["input"]["sha256"] in text
+    assert cal["host"]["input_sha256_by_day"] == [cal["input"]["sha256"]]
+    assert cal["meta"]["config"] == hs.CONFIG and cal["meta"]["handler"]["anomalies"] == 0
+    # the fetch rule the body froze: ranged only at 1.5 times the probe's rate or better
+    r = cal["ranged_fetch"]
+    assert r["ratio_to_probe"] == r["bytes_per_s"] / cal["probe"]["bytes_per_s"]
+    assert not r["refused"] and r["ratio_to_probe"] < 1.5
+    assert "\nSCORED_FETCH=single\n" in job and "**Fetch method: one connection per file,**" in text
+    assert f"{r['ratio_to_probe']:.2f} of the probe's rate" in text
+    # every figure the addendum prints of the seen day is the file's, rounded down
+    v = cal["pool"]["variants"]
+
+    def iv(o):
+        return f"{down4(o['value'])} [{down4(o['ci95'][0])}, {down4(o['ci95'][1])}]"
+
+    ot = v["listing"]["h60"]["estimators"]["on_touch"]
+    for s in (
+        f"QV net {iv(v['listing']['h60']['qv'])}",
+        f"QV gross {iv(v['gross']['h60']['qv'])}",
+        f"the credit term {iv(v['listing']['credit_term'])}",
+        f"net error {iv(ot['pnl_error'])}",
+        f"less 0.5 × QV net {iv(ot['pnl_error_minus_half_qv'])}",
+        f"flat 0.15, QV {iv(v['flat15']['h60']['qv'])}",
+        f"flat 0.305, QV {iv(v['flat305']['h60']['qv'])}",
+        f"{cal['meta']['heldout']['eligible']:,} stocks were eligible",
+        f"{cal['meta']['heldout']['eligible_large_tick']:,} of them large-tick",
+        f"{cal['meta']['handler']['messages']:,} messages",
+        "{nasdaq} Nasdaq, {nyse} NYSE, {other} other, {fallback} on the fallback".format(
+            **cal["listing_stocks"]
+        ),
+    ):
+        assert s in text, s
+    assert cal["pool"]["stocks_by_day"] == [50] and cal["pool"]["days"] == 1
+    # the committed file holds no per-stock shape (the reduction's own check)
+    hr.public(cal["pool"], set())
+    hr.public(cal["meta"], set())
 
 
 def test_the_job_prints_the_lines_the_scorer_reads():

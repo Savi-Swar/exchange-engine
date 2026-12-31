@@ -333,3 +333,56 @@ when the stocks largely repeat. Fixed before the calibration run.
 
 (Empty until the scored job has run. The outcome is appended here by script from the
 scorer's output.)
+
+## Addendum, 2026-12-31 (before the pin; what the three runs before it showed; no byte of a held-out file's body requested)
+
+Written 2026-12-31. The three runs the body announces were made, each as one offload dispatch
+at commit `3416b4fb54d2c3eb9f3b8d59bc869590bb8136c7`,
+the commit of this file's first push. Nothing above this line is changed.
+
+1. **Synthetic dry run** (offload run 52928796813, `--- rc=0`, 210 s): five synthetic days,
+   each with 50 large-tick stocks and no handler anomaly. The upload folder held the 15
+   day files, the pooled file and the host file, none with a stock's name in text or hex.
+   Its figures say nothing about the claim.
+2. **Preflight** (run 52930020953, `--- rc=0`, 17 s): the pin gate refused, there being no
+   tag; the five HEADs equal the table above in size, ETag and Last-Modified;
+   89,491,084 KB of disk free; no body requested.
+3. **Calibration on the seen day** (run 52930440751, `--- rc=0`, 1,529 s):
+   `12302019.NASDAQ_ITCH50.gz` only. Its aggregates are committed as
+   `bench/results/fill-grade-heldout-calibration-20261231.json`.
+   - The file's sha256 is `ef03df46a27e6bda4dead017f84c2e3979df7211f02c7868b51d53fceb99c689`,
+     the one the seen day's three dispatches logged; size and gzip CRC checked;
+     268,744,780 messages, 0 handler anomalies.
+   - 5,304 stocks were eligible and 808 of them large-tick; the first 50 were
+     taken, with 100,000 placements. By listing market: 18 Nasdaq, 14 NYSE, 18 other,
+     0 on the fallback credit.
+   - The statistic as frozen above, on this one day, with the interval over that day's
+     stocks. QV net 0.0240 [0.0047, 0.0470], which is QV gross
+     −0.0092 [−0.0293, 0.0149] plus the credit term
+     0.0331 [0.0310, 0.0353]. `on_touch`'s net error
+     0.0246 [0.0055, 0.0476]; that error less 0.5 × QV net
+     0.0126 [0.0030, 0.0241]. Fill rates: regular 0.2896,
+     front 0.4714, `on_touch` 0.4721. Figures are rounded down.
+   - The reported credits on this day: flat 0.15, QV 0.0181 [−0.0017, 0.0418];
+     flat 0.305, QV 0.0463 [0.0267, 0.0697].
+   - **This is the day that suggested the measure, and it is one day.** It is not a
+     result of the claim, and no condition is scored on it. It is not the 23 stocks of
+     the first paragraph either: those were the large-tick stocks among the day's 50 most
+     active; these are the day's 50 most active large-tick stocks, the frozen sample.
+4. **Fetch method: one connection per file,** by the rule fixed above. The probe read
+   67,108,864 bytes on one connection in 8.26 s (8.12 MB/s). The 4-range fetch
+   was not refused on any range and gave the recorded sha256, but the whole file took
+   1,415 s (2.49 MB/s): 0.31 of the probe's rate, where the rule needs 1.5.
+   `SCORED_FETCH=single` in the job is unchanged. The probe times a file's first 64 MiB
+   only: one connection's rate over a whole file was not measured on this runner.
+5. **Run time, revised.** The body's 107 minutes rested on one rate, about 4 MB/s. At the
+   2.49 MB/s this run saw over a whole file, the five files take about 152 minutes to
+   arrive, the tool about 7 (64 s for this file, scaled by size) and the reductions
+   about 2: about 165 minutes with the checks, above the body's "146 at worst" and under
+   the limit of 300. Below about 1.3 MB/s the job would pass the limit; that is a
+   dispatch with no result, the rig's, and open to another.
+6. **Probabilities.** HELD stays at about 35%. The seen day's QV net on the frozen
+   sample is inside the range the body assumed for it (+0.02 to +0.03), so it moves
+   nothing. One figure is revised: condition 4 failing was put under 5% and is now under
+   1%, since 808 large-tick stocks were eligible on the seen day and 50 are needed. No rule,
+   band or condition changes.
