@@ -3,8 +3,10 @@ verbatim, the plain fact beside them, and table verdicts that agree with the rec
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import re
+from decimal import ROUND_FLOOR, Decimal
 from pathlib import Path
 
 from exchange_tools.rounding import fmt
@@ -24,6 +26,8 @@ TABLE = {  # README table label -> claim in the record
     "Phases, match": "3c_phase_match",
 }
 MISSED = "the add and match claims missed"
+RECORDED = "recorded, no claim or band"
+CLASS_ROWS = {"add": "4a_bx_add", "match": "4c_bx_match", "cancel": "4b_bx_cancel"}
 
 
 def flat(text: str) -> str:
@@ -97,9 +101,55 @@ def test_each_table_verdict_agrees_with_the_record():
             continue
         cells = [c.strip() for c in line.strip("|").split("|")]
         label, verdict = cells[0], cells[-1]
+        if verdict == RECORDED:  # a class with no claim, checked below
+            continue
         key = TABLE[label]
         seen.add(key)
         held = verdict.startswith("held")
         assert held == claims[key]["held"], (label, verdict)
         assert held or verdict.startswith("**missed**"), (label, verdict)
     assert seen == set(claims)
+
+
+def floor2(v: float) -> str:
+    return f"{Decimal(repr(v)).quantize(Decimal('0.01'), rounding=ROUND_FLOOR):.2f}"
+
+
+def test_every_class_in_the_record_has_a_row_in_the_table():
+    """A class the record carries cannot drop out of the table: the claimed classes have their
+    claim rows, the others are marked recorded, with the record's figures rounded down."""
+    spec = importlib.util.spec_from_file_location(
+        "book_h2h_score", REPO / "scripts" / "book_h2h_score.py"
+    )
+    sc = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sc)
+    rates = scored()["figures"]["bx"]["class_rate"]
+    assert set(rates) == set(sc.CLASSES)
+    _, table = section()
+    rows = {
+        cells[0]: cells
+        for cells in ([c.strip() for c in line.strip("|").split("|")] for line in table)
+        if not set("".join(cells)) <= set("-")
+    }
+    for c in sc.CLASSES:
+        r = rows[f"BX day, {c}"]
+        if c in CLASS_ROWS:
+            assert TABLE[r[0]] == CLASS_ROWS[c]
+            continue
+        g = rates[c]["groups"]
+        assert r[1:] == [
+            floor2(rates[c]["ratio"]),
+            f"{floor2(g['ours_first'])} / {floor2(g['liquibook_first'])}",
+            "none",
+            RECORDED,
+        ], c
+    assert {k for k, r in rows.items() if r[-1] == RECORDED} == {
+        f"BX day, {c}" for c in set(sc.CLASSES) - set(CLASS_ROWS)
+    }
+    para = " ".join(flat(line) for line in readme()[readme().index(HEADING) :])
+    want = (
+        "- **Replace and reject, recorded with no claim or band:** Liquibook was faster on both, "
+        f"ours/Liquibook {floor2(rates['replace']['ratio'])} on replace and "
+        f"{floor2(rates['reject']['ratio'])} on reject."
+    )
+    assert want in para

@@ -73,6 +73,38 @@ if(EXCHANGE_H2H_LIQUIBOOK_DIR)
   target_compile_options(h2h_liquibook_tests PRIVATE -Wno-sign-conversion -Wno-conversion)
   gtest_discover_tests(h2h_liquibook_tests TEST_PREFIX "liquibook." PROPERTIES TIMEOUT 300)
 endif()
+# The ITCH head-to-head's adapters (src/itch_h2h) and driver, once per baseline (the
+# baselines' sources define the same global names, so each needs its own program): against
+# the stand-ins in tests/itch_h2h_fake everywhere, against the real CppTrader only when the
+# offload job passes EXCHANGE_ITCH_H2H_CPPTRADER_DIR (its fetched copy at the pinned commit).
+foreach(variant mm opt agg)
+  itch_h2h_tool(itch_h2h_standin_${variant} ${variant})
+  add_executable(itch_h2h_standin_${variant}_tests itch_h2h_test.cpp)
+  itch_h2h_flags(itch_h2h_standin_${variant}_tests)
+  foreach(t itch_h2h_standin_${variant} itch_h2h_standin_${variant}_tests)
+    target_include_directories(${t} PRIVATE ${PROJECT_SOURCE_DIR}/tests/itch_h2h_fake)
+    target_compile_definitions(${t} PRIVATE ITCH_H2H_STANDIN)
+  endforeach()
+  target_compile_definitions(itch_h2h_standin_${variant}_tests PRIVATE
+    ITCH_H2H_VARIANT_HEADER="itch_h2h/variant_${variant}.h")
+  target_link_libraries(itch_h2h_standin_${variant}_tests PRIVATE GTest::gtest_main)
+  target_compile_options(itch_h2h_standin_${variant}_tests PRIVATE
+    -Wno-sign-conversion -Wno-conversion)
+  gtest_discover_tests(itch_h2h_standin_${variant}_tests TEST_PREFIX "standin_${variant}."
+    PROPERTIES TIMEOUT 300)
+  if(EXCHANGE_ITCH_H2H_CPPTRADER_DIR)
+    add_executable(itch_h2h_cpptrader_${variant}_tests itch_h2h_test.cpp)
+    itch_h2h_flags(itch_h2h_cpptrader_${variant}_tests)
+    itch_h2h_real(itch_h2h_cpptrader_${variant}_tests)
+    target_compile_definitions(itch_h2h_cpptrader_${variant}_tests PRIVATE
+      ITCH_H2H_VARIANT_HEADER="itch_h2h/variant_${variant}.h")
+    target_link_libraries(itch_h2h_cpptrader_${variant}_tests PRIVATE GTest::gtest_main)
+    target_compile_options(itch_h2h_cpptrader_${variant}_tests PRIVATE
+      -Wno-sign-conversion -Wno-conversion)
+    # Not in ctest: the real L2 variants take about 10 GB each, so the job runs these one
+    # at a time.
+  endif()
+endforeach()
 # The simulator tests again with pipelined replication (raft_sim.h reads the
 # variable): safety, loss, partitions, restarts, snapshots and durable
 # acknowledgements must hold on both paths. One process, so a longer limit.

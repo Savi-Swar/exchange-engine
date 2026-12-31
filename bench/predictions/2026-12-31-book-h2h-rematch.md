@@ -244,3 +244,71 @@ run was read: its timed processes ran `--blind`, and its log holds booleans and 
 - **Nasdaq stage kept.** Parity held and the job finished on a hosted runner, so neither
   condition for dropping it is met. The claims, readings, caps, wording and void rules above
   are unchanged.
+
+## Result addendum 2026-12-31 17:03 UTC: the scored dispatches
+
+Appended by script after `date -u`; every figure is read from the scorer's record `bench/results/book-h2h-rematch-20261231.json` (`build` at the pin, `check` reports "same") and the run facts `bench/results/book-h2h-rematch-run-20261231.json`, not typed. The text above is unchanged (a byte prefix).
+
+- **The one miss: the Nasdaq match reading on the AMD EPYC 9V45.** Match >= 1 reads **no**: ours/Liquibook 0.91 (0.90 ours first, 0.96 Liquibook first), in the frozen wording "about as fast as Liquibook on match (ours/Liquibook 0.91)". Its stated P(yes) was 0.40. On the Intel Xeon 6975P-C the same reading is yes, 1.05. Every other claim and reading below held or reads yes.
+- **The four dispatches,** at the pin tag `book-h2h-rematch-pin` (commit `a089c8a676568ccde4d301c2b172adc3721c9d10`), each on a 4-vCPU GitHub-hosted runner, none void:
+
+  | Stage | Offload run | CPU model | Log | Status |
+  |---|---|---|---|---|
+  | BX | `52993862475` | Intel(R) Xeon(R) 6975P-C | `stage=scored ok=1 bad=0 parity=1 pinned=1 streams=4 order=8`, rc 0, 1241 s | scored, void: none |
+  | BX | `52997260247` | AMD EPYC 9V74 80-Core Processor | `stage=scored ok=1 bad=0 parity=1 pinned=1 streams=4 order=8`, rc 0, 822 s | scored, void: none |
+  | Nasdaq | `52999449319` | AMD EPYC 9V45 96-Core Processor | `stage=nq ok=1 bad=0 parity=1 pinned=1 streams=1 order=8`, rc 0, 779 s | scored, void: none |
+  | Nasdaq | `53001622668` | Intel(R) Xeon(R) 6975P-C | `stage=nq ok=1 bad=0 parity=1 pinned=1 streams=1 order=8`, rc 0, 914 s | scored, void: none |
+
+  The BX stage stopped after its second dispatch, the first two models each having a scored job (2 of the cap of 6). The switch-rate cap was hit in no wall pass of any dispatch, and no wall pass lacked its window.
+- **The Nasdaq dispatch rule, set by the coordinator after the pin and before any reading.** The text above gives the Nasdaq stage a cap of 2 and no stopping rule, so choosing whether to dispatch the second job after reading the first would be optional stopping. The ruling, recorded at 2026-12-31 16:27:25 UTC when no figure of either stage had been read: dispatch both, whatever the first gives, void or not; read neither beyond its void check and log line until the second has ended; then score once. The two Nasdaq jobs landed on two models, so both are scored.
+- **BX stage: every claim held on both CPU models,** each model scored alone against the same bands:
+
+  | Claim, ours/Liquibook | Intel Xeon 6975P-C (ours first / Liquibook first) | AMD EPYC 9V74 (ours first / Liquibook first) | Band | Verdict |
+  |---|---|---|---|---|
+  | BX day, all operations | 1.87 (1.87 / 1.86) | 1.52 (1.51 / 1.53) | 1.29 to 2.20 | held on both |
+  | BX day, add | 1.22 (1.22 / 1.22) | 1.13 (1.13 / 1.13) | 0.80 to 1.87 | held on both |
+  | BX day, match | 1.18 (1.18 / 1.18) | 1.20 (1.19 / 1.21) | 0.96 to 2.14 | held on both |
+  | BX day, cancel | 1.49 (1.47 / 1.50) | 1.72 (1.72 / 1.72) | 1.27 to 2.20 | held on both |
+  | Kept: deep-book stress case (synthetic flow), blended | 122.75 (119.98 / 124.02) | 73.65 (68.77 / 75.45) | >= 10 | held on both |
+  | Kept: phases, cancel | 45.02 (45.02 / 43.79) | 27.62 (27.33 / 27.93) | >= 5 | held on both |
+  | Kept: phases, add | 3.42 (3.42 / 3.37) | 2.90 (2.91 / 2.91) | >= 1.5 | held on both |
+  | Kept: phases, match | 1.59 (1.52 / 1.69) | 1.73 (1.70 / 1.73) | >= 1 | held on both |
+
+  Control's target readings on BX (blended >= 1.2, add, match and cancel >= 1, the ratio and both order groups on both models): all four read **yes**. The headline, assembled by the scorer from the frozen wording:
+
+  "Against Liquibook on a real day (BX, 2019-12-30), on AMD EPYC 9V74 80-Core Processor and Intel(R) Xeon(R) 6975P-C: faster than Liquibook on all operations (ours/Liquibook 1.52 to 1.87); faster than Liquibook on add (ours/Liquibook 1.13 to 1.22); faster than Liquibook on match (ours/Liquibook 1.18 to 1.20); faster than Liquibook on cancel (ours/Liquibook 1.49 to 1.72)."
+
+  It covers the BX day on these two CPU models, in process, one thread.
+- **Nasdaq stage (the 24 most active stocks of the 2019-12-30 Nasdaq day), per model, no band:**
+
+  | Reading, ours/Liquibook | AMD EPYC 9V45 (ours first / Liquibook first) | Intel Xeon 6975P-C (ours first / Liquibook first) | Target | Yes on |
+  |---|---|---|---|---|
+  | Nasdaq, all operations | 2.42 (2.40 / 2.49) | 2.76 (2.73 / 2.77) | >= 1.2 | AMD EPYC 9V45 and Intel Xeon 6975P-C |
+  | Nasdaq, add | 1.33 (1.33 / 1.39) | 1.47 (1.48 / 1.45) | >= 1 | AMD EPYC 9V45 and Intel Xeon 6975P-C |
+  | Nasdaq, match | 0.91 (0.90 / 0.96) | 1.05 (1.05 / 1.05) | >= 1 | Intel Xeon 6975P-C only |
+  | Nasdaq, cancel | 2.65 (2.58 / 2.75) | 2.63 (2.64 / 2.62) | >= 1 | AMD EPYC 9V45 and Intel Xeon 6975P-C |
+
+  The two readings in the frozen wording:
+
+  "Against Liquibook on the 24 most active stocks of a Nasdaq day (2019-12-30), on AMD EPYC 9V45 96-Core Processor: faster than Liquibook on all operations (ours/Liquibook 2.42); faster than Liquibook on add (ours/Liquibook 1.33); about as fast as Liquibook on match (ours/Liquibook 0.91); faster than Liquibook on cancel (ours/Liquibook 2.65)."
+  "Against Liquibook on the 24 most active stocks of a Nasdaq day (2019-12-30), on Intel(R) Xeon(R) 6975P-C: faster than Liquibook on all operations (ours/Liquibook 2.76); faster than Liquibook on add (ours/Liquibook 1.47); faster than Liquibook on match (ours/Liquibook 1.05); faster than Liquibook on cancel (ours/Liquibook 2.63)."
+- **Against the prediction's expectation for Nasdaq:** it expected a higher cancel figure and lower add and match figures than on BX. **The add expectation was wrong:** Nasdaq add came out higher, 1.33 and 1.47 against BX's 1.13 and 1.22 (each pair lowest first). Match came out lower, 0.91 and 1.05 against 1.18 and 1.20, and cancel higher, 2.63 and 2.65 against 1.49 and 1.72, as expected. On the one CPU model in both stages, the Xeon 6975P-C: add 1.47 on Nasdaq against 1.22 on BX, match 1.05 against 1.18, cancel 2.63 against 1.49.
+- **The all-operations ratio is not a mean of the class ratios.** On the Xeon 6975P-C it is above every class: 1.87 on BX against add 1.22, match 1.18, cancel 1.49, replace 1.56 and reject 0.46; 2.76 on Nasdaq against 1.47, 1.05, 2.63, 1.95 and 0.76. A weighted mean of rates measured one way cannot leave their range, and these are not measured one way: the all-operations figure is operations over wall-clock time in the wall passes, which carry no per-operation stamps; a class figure is its count over the summed per-operation time in the separate per-op passes, two TSC stamps around each operation, less the stamps' own cost (the median of an empty stamp pair). The two are not comparable. Why the gap goes this way on this model is not tested (for example, the stamps can change how much one operation overlaps the next, and the subtracted cost comes from an empty loop). In the original run (EPYC 9V74) the all-operations ratio, 0.78, lay inside its class range (0.19 reject to 1.57 cancel).
+- **The one model in both runs, not a scored comparison:** the AMD EPYC 9V74 read 0.78 in the original (2026-12-30, pin `book-h2h-pin`) and 1.52 here. These are two runs on different days and different VMs of the same model, at two commits with #252's id-map default between them; no claim compared them.
+- **CPU models:** scored here, the Intel Xeon 6975P-C (BX and Nasdaq), the AMD EPYC 9V74 (BX) and the AMD EPYC 9V45 (Nasdaq). The earlier head-to-head records name the EPYC 9V74 (the original's scored run) and the EPYC 7763 and Xeon Platinum 8370C (the attribution), so **the Xeon 6975P-C and the EPYC 9V45 are new to this head-to-head**. The Xeon 6973P-C ran only the blind dry run, which no claim reads.
+- **Costs:** the rematch measures the id-map default of #252; that change's costs (order-entry RTT p99, shard bytes per resting order, phases-bench cancel p50) are in its own README row and section, unchanged here.
+
+## Addendum 2026-12-31 17:43 UTC: replace and reject, recorded with no claim; the timing of the Nasdaq ruling
+
+Appended by script after `date -u`; every ratio is read from the scorer's record `bench/results/book-h2h-rematch-20261231.json` and every count from the run facts, not typed. The text above is unchanged (a byte prefix). The prediction made no claim and set no band on these two classes; the record carries them, and the README tables now list them, marked recorded.
+
+- **Liquibook is faster on reject on every scored job:** ours/Liquibook 0.46 (Intel Xeon 6975P-C) and 0.20 (AMD EPYC 9V74) on the BX day, 0.70 (AMD EPYC 9V45) and 0.76 (Intel Xeon 6975P-C) on the Nasdaq stocks. Rejects are 417 of the 4,839,295 timed operations per pass on the BX day and 8,359 of the 25,666,475 on the Nasdaq stocks: the class counts in the run facts `bench/results/book-h2h-rematch-run-20261231.json`, the same in every process of every dispatch, which the harness counts in its untimed pass. The BX count also follows from the table of `bench/predictions/2026-12-30-book-h2h.md` (the stream's total less its add, match, cancel and replace counts).
+- **Both classes, each job scored alone:**
+
+  | Class, ours/Liquibook, pooled (ours first / Liquibook first) | BX, Intel Xeon 6975P-C | BX, AMD EPYC 9V74 | Nasdaq, AMD EPYC 9V45 | Nasdaq, Intel Xeon 6975P-C |
+  |---|---|---|---|---|
+  | Replace | 1.56 (1.57 / 1.56) | 1.40 (1.37 / 1.40) | 1.80 (1.77 / 1.87) | 1.95 (1.96 / 1.96) |
+  | Reject | 0.46 (0.50 / 0.45) | 0.20 (0.19 / 0.20) | 0.70 (0.67 / 0.73) | 0.76 (0.73 / 0.79) |
+
+- **The headline in the result addendum above,** "faster than Liquibook on all operations", stays as frozen. All operations is the whole stream's pooled throughput over wall-clock time, not every operation type: Liquibook is faster on rejects (0.20 to 0.46 on the BX day; no claim).
+- **The timing of the Nasdaq ruling:** Nasdaq job 1 (`52999449319`) was dispatched at 2026-12-31 16:27:02Z (the run's creation time on GitHub), and the ruling was recorded at 16:27:25Z, before that job had finished. The ruling is recorded in the coordinator's notes and the lane's dispatch ledger, which are not in the repo. So "before any reading" is exact; "before job 1" would not be.

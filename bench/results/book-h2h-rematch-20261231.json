@@ -1,0 +1,1806 @@
+{
+ "bx": {
+  "attempts": [
+   {
+    "claims": {
+     "1_bx_blended": {
+      "groups": {
+       "liquibook_first": 1.864123035664197,
+       "ours_first": 1.8767322321979303
+      },
+      "held": true,
+      "hi": 2.2,
+      "lo": 1.29,
+      "ratio": 1.8734068099254972
+     },
+     "2a_bx_add": {
+      "groups": {
+       "liquibook_first": 1.2288293211176808,
+       "ours_first": 1.2275712164915
+      },
+      "held": true,
+      "hi": 1.87,
+      "lo": 0.8,
+      "ratio": 1.2283317453946352
+     },
+     "2b_bx_match": {
+      "groups": {
+       "liquibook_first": 1.1809320636068676,
+       "ours_first": 1.1859096323058176
+      },
+      "held": true,
+      "hi": 2.14,
+      "lo": 0.96,
+      "ratio": 1.183977937549481
+     },
+     "2c_bx_cancel": {
+      "groups": {
+       "liquibook_first": 1.507610189316934,
+       "ours_first": 1.478685959733734
+      },
+      "held": true,
+      "hi": 2.2,
+      "lo": 1.27,
+      "ratio": 1.4934136626230872
+     }
+    },
+    "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+    "dir": "offload-52993862475-o179873205241490",
+    "figures": {
+     "bx": {
+      "alloc_per_op": {
+       "liquibook": 0.5098631102257664,
+       "ours": 0.0
+      },
+      "blended": {
+       "groups": {
+        "liquibook_first": 1.864123035664197,
+        "ours_first": 1.8767322321979303
+       },
+       "liquibook": 14616900.0,
+       "ours": 27383400.0,
+       "ratio": 1.8734068099254972
+      },
+      "class_rate": {
+       "add": {
+        "groups": {
+         "liquibook_first": 1.2288293211176808,
+         "ours_first": 1.2275712164915
+        },
+        "liquibook": 14319567.42192808,
+        "ours": 17589179.244673073,
+        "ratio": 1.2283317453946352
+       },
+       "cancel": {
+        "groups": {
+         "liquibook_first": 1.507610189316934,
+         "ours_first": 1.478685959733734
+        },
+        "liquibook": 12438693.499436889,
+        "ours": 18576114.81724003,
+        "ratio": 1.4934136626230872
+       },
+       "match": {
+        "groups": {
+         "liquibook_first": 1.1809320636068676,
+         "ours_first": 1.1859096323058176
+        },
+        "liquibook": 15380747.76874743,
+        "ours": 18210466.021210365,
+        "ratio": 1.183977937549481
+       },
+       "reject": {
+        "groups": {
+         "liquibook_first": 0.45358618709962617,
+         "ours_first": 0.5032630370780543
+        },
+        "liquibook": 51398475.96113962,
+        "ours": 24134213.575772822,
+        "ratio": 0.4695511515559286
+       },
+       "replace": {
+        "groups": {
+         "liquibook_first": 1.5666998999218205,
+         "ours_first": 1.5710667060362689
+        },
+        "liquibook": 7196261.044253703,
+        "ours": 11293908.134068687,
+        "ratio": 1.5694133473780807
+       }
+      },
+      "latency": {
+       "add": {
+        "p50_ns": {
+         "liquibook": 83.3339,
+         "ours": 62.9634,
+         "theirs_over_ours": 1.3235292249147919
+        },
+        "p99_ns": {
+         "liquibook": 144.8155,
+         "ours": 184.816,
+         "theirs_over_ours": 0.7835658168123971
+        }
+       },
+       "cancel": {
+        "p50_ns": {
+         "liquibook": 89.2599,
+         "ours": 67.4079,
+         "theirs_over_ours": 1.3241756530020963
+        },
+        "p99_ns": {
+         "liquibook": 236.2975,
+         "ours": 112.96350000000001,
+         "theirs_over_ours": 2.0918039897843106
+        }
+       },
+       "match": {
+        "p50_ns": {
+         "liquibook": 75.5561,
+         "ours": 65.556,
+         "theirs_over_ours": 1.1525428641161755
+        },
+        "p99_ns": {
+         "liquibook": 187.779,
+         "ours": 178.8905,
+         "theirs_over_ours": 1.0496868195907552
+        }
+       },
+       "reject": {
+        "p50_ns": {
+         "liquibook": 33.3336,
+         "ours": 52.593,
+         "theirs_over_ours": 0.6338029775825679
+        },
+        "p99_ns": {
+         "liquibook": 160.7415,
+         "ours": 94.07475,
+         "theirs_over_ours": 1.7086572114196426
+        }
+       },
+       "replace": {
+        "p50_ns": {
+         "liquibook": 143.705,
+         "ours": 97.0377,
+         "theirs_over_ours": 1.480919271582076
+        },
+        "p99_ns": {
+         "liquibook": 418.5215,
+         "ours": 228.89,
+         "theirs_over_ours": 1.82848311415964
+        }
+       }
+      },
+      "liquibook_cancel_walked": {
+       "max": 24,
+       "mean": 1.90752,
+       "n": 2260413,
+       "p50": 1,
+       "p90": 4,
+       "p99": 7,
+       "p999": 10
+      }
+     },
+     "flow": {
+      "alloc_per_op": {
+       "liquibook": 0.6617735673854847,
+       "ours": 3.1610870187985895e-05
+      },
+      "blended": {
+       "groups": {
+        "liquibook_first": 124.02906274271687,
+        "ours_first": 119.98199362516245
+       },
+       "liquibook": 89523.85,
+       "ours": 10989850.0,
+       "ratio": 122.75890726326
+      },
+      "class_rate": {
+       "add": {
+        "groups": {
+         "liquibook_first": 5.337742791153683,
+         "ours_first": 5.198208465490732
+        },
+        "liquibook": 1807219.0884509324,
+        "ours": 9646470.661414295,
+        "ratio": 5.337742791153683
+       },
+       "cancel": {
+        "groups": {
+         "liquibook_first": 211.32886443366007,
+         "ours_first": 201.835567639959
+        },
+        "liquibook": 25946.24842263305,
+        "ours": 5483191.215468686,
+        "ratio": 211.32886443366007
+       },
+       "match": {
+        "groups": {
+         "liquibook_first": 2.179068270730494,
+         "ours_first": 2.0919769921297022
+        },
+        "liquibook": 3057860.416260546,
+        "ours": 6663286.609396097,
+        "ratio": 2.179068270730494
+       },
+       "reject": {
+        "groups": {
+         "liquibook_first": 1.3673002372939964,
+         "ours_first": 1.1588162248967215
+        },
+        "liquibook": 10088709.378918108,
+        "ours": 12932617.994867992,
+        "ratio": 1.2818902308646796
+       },
+       "replace": {
+        "groups": {
+         "liquibook_first": 190.8038280253315,
+         "ours_first": 184.66506765548377
+        },
+        "liquibook": 25599.40551092317,
+        "ours": 4884464.566656908,
+        "ratio": 190.8038280253315
+       }
+      },
+      "latency": {
+       "add": {
+        "p50_ns": {
+         "liquibook": 465.1885,
+         "ours": 91.1118,
+         "theirs_over_ours": 5.105688835035637
+        },
+        "p99_ns": {
+         "liquibook": 1370.75,
+         "ours": 267.4095,
+         "theirs_over_ours": 5.126033293506776
+        }
+       },
+       "cancel": {
+        "p50_ns": {
+         "liquibook": 19404.95,
+         "ours": 174.0755,
+         "theirs_over_ours": 111.47433154005014
+        },
+        "p99_ns": {
+         "liquibook": 216357.5,
+         "ours": 444.818,
+         "theirs_over_ours": 486.3955595322132
+        }
+       },
+       "match": {
+        "p50_ns": {
+         "liquibook": 316.2985,
+         "ours": 134.44549999999998,
+         "theirs_over_ours": 2.3526150001301644
+        },
+        "p99_ns": {
+         "liquibook": 850.7465,
+         "ours": 486.29999999999995,
+         "theirs_over_ours": 1.7494273082459388
+        }
+       },
+       "reject": {
+        "p50_ns": {
+         "liquibook": 74.81535,
+         "ours": 92.5933,
+         "theirs_over_ours": 0.8079996068830033
+        },
+        "p99_ns": {
+         "liquibook": 233.335,
+         "ours": 126.29750000000001,
+         "theirs_over_ours": 1.8475029196935806
+        }
+       },
+       "replace": {
+        "p50_ns": {
+         "liquibook": 19856.449999999997,
+         "ours": 195.9275,
+         "theirs_over_ours": 101.34590601115207
+        },
+        "p99_ns": {
+         "liquibook": 218676.0,
+         "ours": 451.855,
+         "theirs_over_ours": 483.95171017251107
+        }
+       }
+      },
+      "liquibook_cancel_walked": {
+       "max": 6908,
+       "mean": 879.208,
+       "n": 232327,
+       "p50": 505,
+       "p90": 2300,
+       "p99": 4374,
+       "p999": 5897
+      }
+     },
+     "phases": {
+      "alloc_per_op": {
+       "liquibook": 0.4444444444444444,
+       "ours": 5.333333333333333e-05
+      },
+      "blended": {
+       "groups": {
+        "liquibook_first": 20.460907787746983,
+        "ours_first": 20.41824143896514
+       },
+       "liquibook": 656502.0,
+       "ours": 13549300.0,
+       "ratio": 20.6386271481275
+      },
+      "class_rate": {
+       "add": {
+        "groups": {
+         "liquibook_first": 2.5714146390120907,
+         "ours_first": 2.7353298370389885
+        },
+        "liquibook": 4143957.7679871987,
+        "ours": 11106562.346541934,
+        "ratio": 2.6801823204720083
+       },
+       "cancel": {
+        "groups": {
+         "liquibook_first": 19.76259942378667,
+         "ours_first": 20.34711757527337
+        },
+        "liquibook": 304347.0099263246,
+        "ours": 6192584.394653818,
+        "ratio": 20.34711757527337
+       },
+       "match": {
+        "groups": {
+         "liquibook_first": 1.1877239902697425,
+         "ours_first": 1.29789711741506
+        },
+        "liquibook": 4710099.498170519,
+        "ours": 5995557.20600025,
+        "ratio": 1.272915191776527
+       },
+       "reject": {
+        "groups": {
+         "liquibook_first": null,
+         "ours_first": null
+        },
+        "liquibook": null,
+        "ours": null,
+        "ratio": null
+       },
+       "replace": {
+        "groups": {
+         "liquibook_first": null,
+         "ours_first": null
+        },
+        "liquibook": null,
+        "ours": null,
+        "ratio": null
+       }
+      },
+      "latency": {
+       "add": {
+        "p50_ns": {
+         "liquibook": 232.224,
+         "ours": 81.4821,
+         "theirs_over_ours": 2.8500001840895113
+        },
+        "p99_ns": {
+         "liquibook": 578.152,
+         "ours": 207.0385,
+         "theirs_over_ours": 2.7924854556036682
+        }
+       },
+       "cancel": {
+        "p50_ns": {
+         "liquibook": 2431.87,
+         "ours": 164.0755,
+         "theirs_over_ours": 14.821652227175903
+        },
+        "p99_ns": {
+         "liquibook": 10720.45,
+         "ours": 355.9285,
+         "theirs_over_ours": 30.119672911834822
+        }
+       },
+       "match": {
+        "p50_ns": {
+         "liquibook": 211.8535,
+         "ours": 150.3715,
+         "theirs_over_ours": 1.4088673718091527
+        },
+        "p99_ns": {
+         "liquibook": 654.449,
+         "ours": 559.634,
+         "theirs_over_ours": 1.1694232301825835
+        }
+       },
+       "reject": {
+        "p50_ns": {
+         "liquibook": null,
+         "ours": null,
+         "theirs_over_ours": null
+        },
+        "p99_ns": {
+         "liquibook": null,
+         "ours": null,
+         "theirs_over_ours": null
+        }
+       },
+       "replace": {
+        "p50_ns": {
+         "liquibook": null,
+         "ours": null,
+         "theirs_over_ours": null
+        },
+        "p99_ns": {
+         "liquibook": null,
+         "ours": null,
+         "theirs_over_ours": null
+        }
+       }
+      },
+      "liquibook_cancel_walked": {
+       "max": 294,
+       "mean": 63.3539,
+       "n": 200000,
+       "p50": 47,
+       "p90": 148,
+       "p99": 219,
+       "p999": 250
+      },
+      "phase_add": {
+       "groups": {
+        "liquibook_first": 3.3733402431471156,
+        "ours_first": 3.4216841544512313
+       },
+       "liquibook": 4463804.056316371,
+       "ours": 15297540.054443859,
+       "ratio": 3.4270187179917846
+      },
+      "phase_cancel": {
+       "groups": {
+        "liquibook_first": 43.79937045361122,
+        "ours_first": 45.020084844955
+       },
+       "liquibook": 316535.82339394797,
+       "ours": 14250806.979337797,
+       "ratio": 45.021150612712184
+      },
+      "phase_match": {
+       "groups": {
+        "liquibook_first": 1.6926669977500057,
+        "ours_first": 1.5249083140950495
+       },
+       "liquibook": 5316940.558059311,
+       "ours": 8505599.039937036,
+       "ratio": 1.5997167820588893
+      }
+     },
+     "ptlike": {
+      "alloc_per_op": {
+       "liquibook": 0.756967,
+       "ours": 1.2e-05
+      },
+      "blended": {
+       "groups": {
+        "liquibook_first": 1.4552871801519776,
+        "ours_first": 1.448351516001845
+       },
+       "liquibook": 8053915.0,
+       "ours": 11664900.0,
+       "ratio": 1.448351516001845
+      },
+      "class_rate": {
+       "add": {
+        "groups": {
+         "liquibook_first": 1.2545830013748454,
+         "ours_first": 1.2386917442071184
+        },
+        "liquibook": 7001606.979620306,
+        "ours": 8663769.108644335,
+        "ratio": 1.2373972337867738
+       },
+       "cancel": {
+        "groups": {
+         "liquibook_first": null,
+         "ours_first": null
+        },
+        "liquibook": null,
+        "ours": null,
+        "ratio": null
+       },
+       "match": {
+        "groups": {
+         "liquibook_first": 0.7597755837054292,
+         "ours_first": 0.7587848760541892
+        },
+        "liquibook": 10634606.876448266,
+        "ours": 8059305.764025992,
+        "ratio": 0.7578376763389706
+       },
+       "reject": {
+        "groups": {
+         "liquibook_first": null,
+         "ours_first": null
+        },
+        "liquibook": null,
+        "ours": null,
+        "ratio": null
+       },
+       "replace": {
+        "groups": {
+         "liquibook_first": null,
+         "ours_first": null
+        },
+        "liquibook": null,
+        "ours": null,
+        "ratio": null
+       }
+      },
+      "latency": {
+       "add": {
+        "p50_ns": {
+         "liquibook": 155.557,
+         "ours": 91.85255000000001,
+         "theirs_over_ours": 1.6935512405480302
+        },
+        "p99_ns": {
+         "liquibook": 259.6315,
+         "ours": 317.4095,
+         "theirs_over_ours": 0.817970161573614
+        }
+       },
+       "cancel": {
+        "p50_ns": {
+         "liquibook": null,
+         "ours": null,
+         "theirs_over_ours": null
+        },
+        "p99_ns": {
+         "liquibook": null,
+         "ours": null,
+         "theirs_over_ours": null
+        }
+       },
+       "match": {
+        "p50_ns": {
+         "liquibook": 97.7785,
+         "ours": 117.03800000000001,
+         "theirs_over_ours": 0.8354423349681299
+        },
+        "p99_ns": {
+         "liquibook": 292.96500000000003,
+         "ours": 366.299,
+         "theirs_over_ours": 0.7997974332444261
+        }
+       },
+       "reject": {
+        "p50_ns": {
+         "liquibook": null,
+         "ours": null,
+         "theirs_over_ours": null
+        },
+        "p99_ns": {
+         "liquibook": null,
+         "ours": null,
+         "theirs_over_ours": null
+        }
+       },
+       "replace": {
+        "p50_ns": {
+         "liquibook": null,
+         "ours": null,
+         "theirs_over_ours": null
+        },
+        "p99_ns": {
+         "liquibook": null,
+         "ours": null,
+         "theirs_over_ours": null
+        }
+       }
+      },
+      "liquibook_cancel_walked": {
+       "max": 0,
+       "mean": 0,
+       "n": 0,
+       "p50": 0,
+       "p90": 0,
+       "p99": 0,
+       "p999": 0
+      }
+     }
+    },
+    "kept": {
+     "2_flow_blended": {
+      "band": [
+       30.0,
+       300.0
+      ],
+      "groups": {
+       "liquibook_first": 124.02906274271687,
+       "ours_first": 119.98199362516245
+      },
+      "held": true,
+      "hi": null,
+      "in_band": true,
+      "kind": "lo",
+      "lo": 10.0,
+      "ratio": 122.75890726326
+     },
+     "3a_phase_cancel": {
+      "band": [
+       8.0,
+       60.0
+      ],
+      "groups": {
+       "liquibook_first": 43.79937045361122,
+       "ours_first": 45.020084844955
+      },
+      "held": true,
+      "hi": null,
+      "in_band": true,
+      "kind": "lo",
+      "lo": 5.0,
+      "ratio": 45.021150612712184
+     },
+     "3b_phase_add": {
+      "band": null,
+      "groups": {
+       "liquibook_first": 3.3733402431471156,
+       "ours_first": 3.4216841544512313
+      },
+      "held": true,
+      "hi": null,
+      "in_band": null,
+      "kind": "lo",
+      "lo": 1.5,
+      "ratio": 3.4270187179917846
+     },
+     "3c_phase_match": {
+      "band": null,
+      "groups": {
+       "liquibook_first": 1.6926669977500057,
+       "ours_first": 1.5249083140950495
+      },
+      "held": true,
+      "hi": null,
+      "in_band": null,
+      "kind": "lo",
+      "lo": 1.0,
+      "ratio": 1.5997167820588893
+     }
+    },
+    "status": "scored",
+    "targets": {
+     "add": true,
+     "blended": true,
+     "cancel": true,
+     "match": true
+    },
+    "void": []
+   },
+   {
+    "claims": {
+     "1_bx_blended": {
+      "groups": {
+       "liquibook_first": 1.5303190829686586,
+       "ours_first": 1.5167292156987469
+      },
+      "held": true,
+      "hi": 2.2,
+      "lo": 1.29,
+      "ratio": 1.5279693052625618
+     },
+     "2a_bx_add": {
+      "groups": {
+       "liquibook_first": 1.1393542405367876,
+       "ours_first": 1.130476884494735
+      },
+      "held": true,
+      "hi": 1.87,
+      "lo": 0.8,
+      "ratio": 1.135279262513629
+     },
+     "2b_bx_match": {
+      "groups": {
+       "liquibook_first": 1.211028392127584,
+       "ours_first": 1.1918576523797226
+      },
+      "held": true,
+      "hi": 2.14,
+      "lo": 0.96,
+      "ratio": 1.2069443387934213
+     },
+     "2c_bx_cancel": {
+      "groups": {
+       "liquibook_first": 1.7297968176167156,
+       "ours_first": 1.7246286445959114
+      },
+      "held": true,
+      "hi": 2.2,
+      "lo": 1.27,
+      "ratio": 1.7290967724441209
+     }
+    },
+    "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+    "dir": "offload-52997260247-o179873354576659",
+    "figures": {
+     "bx": {
+      "alloc_per_op": {
+       "liquibook": 0.5098631102257664,
+       "ours": 0.0
+      },
+      "blended": {
+       "groups": {
+        "liquibook_first": 1.5303190829686586,
+        "ours_first": 1.5167292156987469
+       },
+       "liquibook": 14126200.0,
+       "ours": 21584400.0,
+       "ratio": 1.5279693052625618
+      },
+      "class_rate": {
+       "add": {
+        "groups": {
+         "liquibook_first": 1.1393542405367876,
+         "ours_first": 1.130476884494735
+        },
+        "liquibook": 15823904.78034176,
+        "ours": 17964550.94911228,
+        "ratio": 1.135279262513629
+       },
+       "cancel": {
+        "groups": {
+         "liquibook_first": 1.7297968176167156,
+         "ours_first": 1.7246286445959114
+        },
+        "liquibook": 13806840.644778928,
+        "ours": 23873363.59653755,
+        "ratio": 1.7290967724441209
+       },
+       "match": {
+        "groups": {
+         "liquibook_first": 1.211028392127584,
+         "ours_first": 1.1918576523797226
+        },
+        "liquibook": 16879027.36301028,
+        "ours": 20372046.52012451,
+        "ratio": 1.2069443387934213
+       },
+       "reject": {
+        "groups": {
+         "liquibook_first": 0.20531908760896408,
+         "ours_first": 0.1924089693953158
+        },
+        "liquibook": 145800018.11516577,
+        "ours": 29346428.48693788,
+        "ratio": 0.20127863402429397
+       },
+       "replace": {
+        "groups": {
+         "liquibook_first": 1.4064278119603162,
+         "ours_first": 1.3797303093683182
+        },
+        "liquibook": 8050330.463126223,
+        "ours": 11341393.734620832,
+        "ratio": 1.4088109533601152
+       }
+      },
+      "latency": {
+       "add": {
+        "p50_ns": {
+         "liquibook": 80.1206,
+         "ours": 60.0905,
+         "theirs_over_ours": 1.333332223895624
+        },
+        "p99_ns": {
+         "liquibook": 140.211,
+         "ours": 220.332,
+         "theirs_over_ours": 0.6363623985621699
+        }
+       },
+       "cancel": {
+        "p50_ns": {
+         "liquibook": 90.1357,
+         "ours": 60.0905,
+         "theirs_over_ours": 1.4999991679217182
+        },
+        "p99_ns": {
+         "liquibook": 180.271,
+         "ours": 90.1357,
+         "theirs_over_ours": 1.9999955622467012
+        }
+       },
+       "match": {
+        "p50_ns": {
+         "liquibook": 70.1056,
+         "ours": 60.0905,
+         "theirs_over_ours": 1.166666944026094
+        },
+        "p99_ns": {
+         "liquibook": 160.241,
+         "ours": 200.302,
+         "theirs_over_ours": 0.7999970045231701
+        }
+       },
+       "reject": {
+        "p50_ns": {
+         "liquibook": 20.0302,
+         "ours": 50.0754,
+         "theirs_over_ours": 0.4000007987954165
+        },
+        "p99_ns": {
+         "liquibook": 140.211,
+         "ours": 80.1206,
+         "theirs_over_ours": 1.7499993759407695
+        }
+       },
+       "replace": {
+        "p50_ns": {
+         "liquibook": 130.196,
+         "ours": 90.1357,
+         "theirs_over_ours": 1.4444443211735194
+        },
+        "p99_ns": {
+         "liquibook": 315.475,
+         "ours": 270.407,
+         "theirs_over_ours": 1.1666672830215197
+        }
+       }
+      },
+      "liquibook_cancel_walked": {
+       "max": 24,
+       "mean": 1.90752,
+       "n": 2260413,
+       "p50": 1,
+       "p90": 4,
+       "p99": 7,
+       "p999": 10
+      }
+     },
+     "flow": {
+      "alloc_per_op": {
+       "liquibook": 0.6617735673854847,
+       "ours": 3.1610870187985895e-05
+      },
+      "blended": {
+       "groups": {
+        "liquibook_first": 75.45941120409205,
+        "ours_first": 68.7712826220906
+       },
+       "liquibook": 125777.5,
+       "ours": 9264380.0,
+       "ratio": 73.65689411858241
+      },
+      "class_rate": {
+       "add": {
+        "groups": {
+         "liquibook_first": 4.38727100961506,
+         "ours_first": 4.310605124820266
+        },
+        "liquibook": 2436590.123937781,
+        "ours": 10384955.09549572,
+        "ratio": 4.262085359975342
+       },
+       "cancel": {
+        "groups": {
+         "liquibook_first": 171.11765692871913,
+         "ours_first": 161.53447397145598
+        },
+        "liquibook": 34130.11086983549,
+        "ours": 5523747.693797132,
+        "ratio": 161.84382508640113
+       },
+       "match": {
+        "groups": {
+         "liquibook_first": 2.0380269386617647,
+         "ours_first": 1.970319805216539
+        },
+        "liquibook": 3573669.550257395,
+        "ours": 7091961.818105845,
+        "ratio": 1.984504084210876
+       },
+       "reject": {
+        "groups": {
+         "liquibook_first": 1.1360504383185748,
+         "ours_first": 0.9441377945862252
+        },
+        "liquibook": 18186879.036537,
+        "ours": 20423728.83280856,
+        "ratio": 1.1229925041991968
+       },
+       "replace": {
+        "groups": {
+         "liquibook_first": 143.72793667668088,
+         "ours_first": 136.73599602375654
+        },
+        "liquibook": 33567.29960850865,
+        "ours": 4620465.567179471,
+        "ratio": 137.64781859331558
+       }
+      },
+      "latency": {
+       "add": {
+        "p50_ns": {
+         "liquibook": 390.588,
+         "ours": 80.1206,
+         "theirs_over_ours": 4.875000936088846
+        },
+        "p99_ns": {
+         "liquibook": 1387.0900000000001,
+         "ours": 290.437,
+         "theirs_over_ours": 4.775872220137241
+        }
+       },
+       "cancel": {
+        "p50_ns": {
+         "liquibook": 13275.0,
+         "ours": 180.2715,
+         "theirs_over_ours": 73.63892795034157
+        },
+        "p99_ns": {
+         "liquibook": 199911.0,
+         "ours": 525.7915,
+         "theirs_over_ours": 380.2096458387022
+        }
+       },
+       "match": {
+        "p50_ns": {
+         "liquibook": 275.4145,
+         "ours": 140.211,
+         "theirs_over_ours": 1.964285969003858
+        },
+        "p99_ns": {
+         "liquibook": 856.289,
+         "ours": 490.739,
+         "theirs_over_ours": 1.7448969818987283
+        }
+       },
+       "reject": {
+        "p50_ns": {
+         "liquibook": 55.0829,
+         "ours": 70.1055,
+         "theirs_over_ours": 0.7857143876015433
+        },
+        "p99_ns": {
+         "liquibook": 180.271,
+         "ours": 90.1357,
+         "theirs_over_ours": 1.9999955622467012
+        }
+       },
+       "replace": {
+        "p50_ns": {
+         "liquibook": 13505.35,
+         "ours": 225.3395,
+         "theirs_over_ours": 59.93334501940406
+        },
+        "p99_ns": {
+         "liquibook": 200922.5,
+         "ours": 555.8365,
+         "theirs_over_ours": 361.4777007267425
+        }
+       }
+      },
+      "liquibook_cancel_walked": {
+       "max": 6908,
+       "mean": 879.208,
+       "n": 232327,
+       "p50": 505,
+       "p90": 2300,
+       "p99": 4374,
+       "p999": 5897
+      }
+     },
+     "phases": {
+      "alloc_per_op": {
+       "liquibook": 0.4444444444444444,
+       "ours": 5.333333333333333e-05
+      },
+      "blended": {
+       "groups": {
+        "liquibook_first": 13.425001490836847,
+        "ours_first": 13.012437125440236
+       },
+       "liquibook": 809860.0,
+       "ours": 10701500.0,
+       "ratio": 13.214012298421949
+      },
+      "class_rate": {
+       "add": {
+        "groups": {
+         "liquibook_first": 3.0842648984034837,
+         "ours_first": 3.0184419897621395
+        },
+        "liquibook": 4147942.3919995925,
+        "ours": 12759071.133529363,
+        "ratio": 3.076000080941003
+       },
+       "cancel": {
+        "groups": {
+         "liquibook_first": 14.367678335154736,
+         "ours_first": 14.917934407971174
+        },
+        "liquibook": 416528.32016981766,
+        "ours": 6127773.270477982,
+        "ratio": 14.71154054538165
+       },
+       "match": {
+        "groups": {
+         "liquibook_first": 1.54684639890686,
+         "ours_first": 1.6607851475562057
+        },
+        "liquibook": 4148644.2792763645,
+        "ours": 6855090.508051837,
+        "ratio": 1.6523688334270852
+       },
+       "reject": {
+        "groups": {
+         "liquibook_first": null,
+         "ours_first": null
+        },
+        "liquibook": null,
+        "ours": null,
+        "ratio": null
+       },
+       "replace": {
+        "groups": {
+         "liquibook_first": null,
+         "ours_first": null
+        },
+        "liquibook": null,
+        "ours": null,
+        "ratio": null
+       }
+      },
+      "latency": {
+       "add": {
+        "p50_ns": {
+         "liquibook": 240.362,
+         "ours": 60.0905,
+         "theirs_over_ours": 4.0
+        },
+        "p99_ns": {
+         "liquibook": 505.7615,
+         "ours": 240.362,
+         "theirs_over_ours": 2.1041657999184564
+        }
+       },
+       "cancel": {
+        "p50_ns": {
+         "liquibook": 1682.5349999999999,
+         "ours": 190.287,
+         "theirs_over_ours": 8.84209115704173
+        },
+        "p99_ns": {
+         "liquibook": 10996.55,
+         "ours": 455.6865,
+         "theirs_over_ours": 24.131831862475625
+        }
+       },
+       "match": {
+        "p50_ns": {
+         "liquibook": 240.362,
+         "ours": 150.226,
+         "theirs_over_ours": 1.6000026626549333
+        },
+        "p99_ns": {
+         "liquibook": 811.222,
+         "ours": 530.799,
+         "theirs_over_ours": 1.528303557467139
+        }
+       },
+       "reject": {
+        "p50_ns": {
+         "liquibook": null,
+         "ours": null,
+         "theirs_over_ours": null
+        },
+        "p99_ns": {
+         "liquibook": null,
+         "ours": null,
+         "theirs_over_ours": null
+        }
+       },
+       "replace": {
+        "p50_ns": {
+         "liquibook": null,
+         "ours": null,
+         "theirs_over_ours": null
+        },
+        "p99_ns": {
+         "liquibook": null,
+         "ours": null,
+         "theirs_over_ours": null
+        }
+       }
+      },
+      "liquibook_cancel_walked": {
+       "max": 294,
+       "mean": 63.3539,
+       "n": 200000,
+       "p50": 47,
+       "p90": 148,
+       "p99": 219,
+       "p999": 250
+      },
+      "phase_add": {
+       "groups": {
+        "liquibook_first": 2.911395163433732,
+        "ours_first": 2.91043318199556
+       },
+       "liquibook": 4106146.39820119,
+       "ours": 11930920.882411493,
+       "ratio": 2.9056248183547866
+      },
+      "phase_cancel": {
+       "groups": {
+        "liquibook_first": 27.931263958850867,
+        "ours_first": 27.332112795552483
+       },
+       "liquibook": 404729.50709881407,
+       "ours": 11178963.825360343,
+       "ratio": 27.620827316232756
+      },
+      "phase_match": {
+       "groups": {
+        "liquibook_first": 1.7306483967723032,
+        "ours_first": 1.708952578383909
+       },
+       "liquibook": 4021022.79821965,
+       "ours": 6958976.659123718,
+       "ratio": 1.7306483967723032
+      }
+     },
+     "ptlike": {
+      "alloc_per_op": {
+       "liquibook": 0.756967,
+       "ours": 1.2e-05
+      },
+      "blended": {
+       "groups": {
+        "liquibook_first": 1.5495181057391028,
+        "ours_first": 1.4937848519946983
+       },
+       "liquibook": 7549050.0,
+       "ours": 11259850.0,
+       "ratio": 1.4915585404786034
+      },
+      "class_rate": {
+       "add": {
+        "groups": {
+         "liquibook_first": 1.5267550728579986,
+         "ours_first": 1.743332476906527
+        },
+        "liquibook": 6796655.118028074,
+        "ours": 11540932.373187594,
+        "ratio": 1.6980311892794682
+       },
+       "cancel": {
+        "groups": {
+         "liquibook_first": null,
+         "ours_first": null
+        },
+        "liquibook": null,
+        "ours": null,
+        "ratio": null
+       },
+       "match": {
+        "groups": {
+         "liquibook_first": 0.804886873252206,
+         "ours_first": 0.8755640193452121
+        },
+        "liquibook": 11240263.603248432,
+        "ours": 9558456.353696857,
+        "ratio": 0.8503765295090113
+       },
+       "reject": {
+        "groups": {
+         "liquibook_first": null,
+         "ours_first": null
+        },
+        "liquibook": null,
+        "ours": null,
+        "ratio": null
+       },
+       "replace": {
+        "groups": {
+         "liquibook_first": null,
+         "ours_first": null
+        },
+        "liquibook": null,
+        "ours": null,
+        "ratio": null
+       }
+      },
+      "latency": {
+       "add": {
+        "p50_ns": {
+         "liquibook": 160.241,
+         "ours": 70.1056,
+         "theirs_over_ours": 2.2857089875844445
+        },
+        "p99_ns": {
+         "liquibook": 280.422,
+         "ours": 290.437,
+         "theirs_over_ours": 0.9655174788336197
+        }
+       },
+       "cancel": {
+        "p50_ns": {
+         "liquibook": null,
+         "ours": null,
+         "theirs_over_ours": null
+        },
+        "p99_ns": {
+         "liquibook": null,
+         "ours": null,
+         "theirs_over_ours": null
+        }
+       },
+       "match": {
+        "p50_ns": {
+         "liquibook": 100.151,
+         "ours": 100.151,
+         "theirs_over_ours": 1.0
+        },
+        "p99_ns": {
+         "liquibook": 295.4445,
+         "ours": 350.528,
+         "theirs_over_ours": 0.8428556349278802
+        }
+       },
+       "reject": {
+        "p50_ns": {
+         "liquibook": null,
+         "ours": null,
+         "theirs_over_ours": null
+        },
+        "p99_ns": {
+         "liquibook": null,
+         "ours": null,
+         "theirs_over_ours": null
+        }
+       },
+       "replace": {
+        "p50_ns": {
+         "liquibook": null,
+         "ours": null,
+         "theirs_over_ours": null
+        },
+        "p99_ns": {
+         "liquibook": null,
+         "ours": null,
+         "theirs_over_ours": null
+        }
+       }
+      },
+      "liquibook_cancel_walked": {
+       "max": 0,
+       "mean": 0,
+       "n": 0,
+       "p50": 0,
+       "p90": 0,
+       "p99": 0,
+       "p999": 0
+      }
+     }
+    },
+    "kept": {
+     "2_flow_blended": {
+      "band": [
+       30.0,
+       300.0
+      ],
+      "groups": {
+       "liquibook_first": 75.45941120409205,
+       "ours_first": 68.7712826220906
+      },
+      "held": true,
+      "hi": null,
+      "in_band": true,
+      "kind": "lo",
+      "lo": 10.0,
+      "ratio": 73.65689411858241
+     },
+     "3a_phase_cancel": {
+      "band": [
+       8.0,
+       60.0
+      ],
+      "groups": {
+       "liquibook_first": 27.931263958850867,
+       "ours_first": 27.332112795552483
+      },
+      "held": true,
+      "hi": null,
+      "in_band": true,
+      "kind": "lo",
+      "lo": 5.0,
+      "ratio": 27.620827316232756
+     },
+     "3b_phase_add": {
+      "band": null,
+      "groups": {
+       "liquibook_first": 2.911395163433732,
+       "ours_first": 2.91043318199556
+      },
+      "held": true,
+      "hi": null,
+      "in_band": null,
+      "kind": "lo",
+      "lo": 1.5,
+      "ratio": 2.9056248183547866
+     },
+     "3c_phase_match": {
+      "band": null,
+      "groups": {
+       "liquibook_first": 1.7306483967723032,
+       "ours_first": 1.708952578383909
+      },
+      "held": true,
+      "hi": null,
+      "in_band": null,
+      "kind": "lo",
+      "lo": 1.0,
+      "ratio": 1.7306483967723032
+     }
+    },
+    "status": "scored",
+    "targets": {
+     "add": true,
+     "blended": true,
+     "cancel": true,
+     "match": true
+    },
+    "void": []
+   }
+  ],
+  "combined": {
+   "claims": {
+    "1_bx_blended": true,
+    "2_flow_blended": true,
+    "2a_bx_add": true,
+    "2b_bx_match": true,
+    "2c_bx_cancel": true,
+    "3a_phase_cancel": true,
+    "3b_phase_add": true,
+    "3c_phase_match": true
+   },
+   "classes": {
+    "add": {
+     "case": "faster",
+     "text": "faster than Liquibook on add (ours/Liquibook 1.13 to 1.22)"
+    },
+    "blended": {
+     "case": "faster",
+     "text": "faster than Liquibook on all operations (ours/Liquibook 1.52 to 1.87)"
+    },
+    "cancel": {
+     "case": "faster",
+     "text": "faster than Liquibook on cancel (ours/Liquibook 1.49 to 1.72)"
+    },
+    "match": {
+     "case": "faster",
+     "text": "faster than Liquibook on match (ours/Liquibook 1.18 to 1.20)"
+    }
+   },
+   "headline": "Against Liquibook on a real day (BX, 2019-12-30), on AMD EPYC 9V74 80-Core Processor and Intel(R) Xeon(R) 6975P-C: faster than Liquibook on all operations (ours/Liquibook 1.52 to 1.87); faster than Liquibook on add (ours/Liquibook 1.13 to 1.22); faster than Liquibook on match (ours/Liquibook 1.18 to 1.20); faster than Liquibook on cancel (ours/Liquibook 1.49 to 1.72).",
+   "met": true,
+   "models": [
+    "AMD EPYC 9V74 80-Core Processor",
+    "Intel(R) Xeon(R) 6975P-C"
+   ],
+   "per_model": {
+    "AMD EPYC 9V74 80-Core Processor": {
+     "claims": {
+      "1_bx_blended": true,
+      "2a_bx_add": true,
+      "2b_bx_match": true,
+      "2c_bx_cancel": true
+     },
+     "dir": "offload-52997260247-o179873354576659",
+     "kept": {
+      "2_flow_blended": true,
+      "3a_phase_cancel": true,
+      "3b_phase_add": true,
+      "3c_phase_match": true
+     },
+     "targets": {
+      "add": true,
+      "blended": true,
+      "cancel": true,
+      "match": true
+     }
+    },
+    "Intel(R) Xeon(R) 6975P-C": {
+     "claims": {
+      "1_bx_blended": true,
+      "2a_bx_add": true,
+      "2b_bx_match": true,
+      "2c_bx_cancel": true
+     },
+     "dir": "offload-52993862475-o179873205241490",
+     "kept": {
+      "2_flow_blended": true,
+      "3a_phase_cancel": true,
+      "3b_phase_add": true,
+      "3c_phase_match": true
+     },
+     "targets": {
+      "add": true,
+      "blended": true,
+      "cancel": true,
+      "match": true
+     }
+    }
+   },
+   "primary_held": true,
+   "targets": {
+    "add": true,
+    "blended": true,
+    "cancel": true,
+    "match": true
+   }
+  }
+ },
+ "commit": "a089c8a676568ccde4d301c2b172adc3721c9d10",
+ "frozen": {
+  "bands": {
+   "add": [
+    0.8,
+    1.87
+   ],
+   "blended": [
+    1.29,
+    2.2
+   ],
+   "cancel": [
+    1.27,
+    2.2
+   ],
+   "match": [
+    0.96,
+    2.14
+   ]
+  },
+  "manifest_sha256": "8ab9bfcc3eda6637b208a63db26973f3cda877729c7d94afd5bff68cdf192567",
+  "max_bx": 6,
+  "max_nq": 2,
+  "models_needed": 2,
+  "p_bx": {
+   "add": 0.4,
+   "blended": 0.75,
+   "cancel": 0.9,
+   "match": 0.45
+  },
+  "p_nq": {
+   "add": 0.35,
+   "blended": 0.45,
+   "cancel": 0.85,
+   "match": 0.4
+  },
+  "targets": {
+   "add": 1.0,
+   "blended": 1.2,
+   "cancel": 1.0,
+   "match": 1.0
+  }
+ },
+ "nq": {
+  "attempts": [
+   {
+    "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+    "dir": "offload-52999449319-o17987344183747",
+    "figures": {
+     "nq": {
+      "blended": {
+       "groups": {
+        "liquibook_first": 2.4911810454177594,
+        "ours_first": 2.400473886066545
+       },
+       "liquibook": 8711350.0,
+       "ours": 21159100.0,
+       "ratio": 2.4289117071406845
+      },
+      "class_rate": {
+       "add": {
+        "groups": {
+         "liquibook_first": 1.3926333150767407,
+         "ours_first": 1.3349747610119385
+        },
+        "liquibook": 11112486.814998996,
+        "ours": 14890392.700004257,
+        "ratio": 1.3399694368956245
+       },
+       "cancel": {
+        "groups": {
+         "liquibook_first": 2.755696461902005,
+         "ours_first": 2.586860429131489
+        },
+        "liquibook": 6997653.973234806,
+        "ours": 18558574.734930597,
+        "ratio": 2.6521138092730703
+       },
+       "match": {
+        "groups": {
+         "liquibook_first": 0.9679983561361334,
+         "ours_first": 0.9058032116933734
+        },
+        "liquibook": 11991007.204007141,
+        "ours": 10988336.5454886,
+        "ratio": 0.9163814480752317
+       },
+       "reject": {
+        "groups": {
+         "liquibook_first": 0.7313434835766566,
+         "ours_first": 0.6756211314500826
+        },
+        "liquibook": 39573690.66448535,
+        "ours": 27723601.316720396,
+        "ratio": 0.700556375996551
+       },
+       "replace": {
+        "groups": {
+         "liquibook_first": 1.8727651170357686,
+         "ours_first": 1.7790889242594177
+        },
+        "liquibook": 6107089.049072314,
+        "ours": 11002558.856392525,
+        "ratio": 1.8016044580296153
+       }
+      },
+      "latency": {
+       "add": {
+        "p50_ns": {
+         "liquibook": 90.13605,
+         "ours": 50.075649999999996,
+         "theirs_over_ours": 1.7999976036257144
+        },
+        "p99_ns": {
+         "liquibook": 230.348,
+         "ours": 295.4465,
+         "theirs_over_ours": 0.7796606153736801
+        }
+       },
+       "cancel": {
+        "p50_ns": {
+         "liquibook": 130.19650000000001,
+         "ours": 50.075649999999996,
+         "theirs_over_ours": 2.5999962057407147
+        },
+        "p99_ns": {
+         "liquibook": 575.8695,
+         "ours": 250.37800000000001,
+         "theirs_over_ours": 2.300000399396113
+        }
+       },
+       "match": {
+        "p50_ns": {
+         "liquibook": 70.10585,
+         "ours": 75.1134,
+         "theirs_over_ours": 0.9333334664653711
+        },
+        "p99_ns": {
+         "liquibook": 415.6275,
+         "ours": 350.5295,
+         "theirs_over_ours": 1.1857133279795282
+        }
+       },
+       "reject": {
+        "p50_ns": {
+         "liquibook": 20.030250000000002,
+         "ours": 40.060500000000005,
+         "theirs_over_ours": 0.5
+        },
+        "p99_ns": {
+         "liquibook": 255.3855,
+         "ours": 175.2645,
+         "theirs_over_ours": 1.4571433461996013
+        }
+       },
+       "replace": {
+        "p50_ns": {
+         "liquibook": 155.2345,
+         "ours": 80.12095,
+         "theirs_over_ours": 1.9375019891801084
+        },
+        "p99_ns": {
+         "liquibook": 620.9369999999999,
+         "ours": 330.499,
+         "theirs_over_ours": 1.8787863200796366
+        }
+       }
+      },
+      "ops_per_pass": 25666475
+     }
+    },
+    "readings": {
+     "classes": {
+      "add": {
+       "case": "faster",
+       "text": "faster than Liquibook on add (ours/Liquibook 1.33)"
+      },
+      "blended": {
+       "case": "faster",
+       "text": "faster than Liquibook on all operations (ours/Liquibook 2.42)"
+      },
+      "cancel": {
+       "case": "faster",
+       "text": "faster than Liquibook on cancel (ours/Liquibook 2.65)"
+      },
+      "match": {
+       "case": "about",
+       "text": "about as fast as Liquibook on match (ours/Liquibook 0.91)"
+      }
+     },
+     "headline": "Against Liquibook on the 24 most active stocks of a Nasdaq day (2019-12-30), on AMD EPYC 9V45 96-Core Processor: faster than Liquibook on all operations (ours/Liquibook 2.42); faster than Liquibook on add (ours/Liquibook 1.33); about as fast as Liquibook on match (ours/Liquibook 0.91); faster than Liquibook on cancel (ours/Liquibook 2.65)."
+    },
+    "status": "scored",
+    "targets": {
+     "add": true,
+     "blended": true,
+     "cancel": true,
+     "match": false
+    },
+    "void": []
+   },
+   {
+    "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+    "dir": "offload-53001622668-o179873529024224",
+    "figures": {
+     "nq": {
+      "blended": {
+       "groups": {
+        "liquibook_first": 2.7766790897405516,
+        "ours_first": 2.730854947467909
+       },
+       "liquibook": 6982200.0,
+       "ours": 19288800.0,
+       "ratio": 2.7625676720804333
+      },
+      "class_rate": {
+       "add": {
+        "groups": {
+         "liquibook_first": 1.4560494502474945,
+         "ours_first": 1.4852849349784394
+        },
+        "liquibook": 8707621.663593676,
+        "ours": 12804262.776479548,
+        "ratio": 1.4704661354332624
+       },
+       "cancel": {
+        "groups": {
+         "liquibook_first": 2.6290392618728293,
+         "ours_first": 2.640907816271663
+        },
+        "liquibook": 5352907.382093618,
+        "ours": 14099848.959265161,
+        "ratio": 2.6340543470696964
+       },
+       "match": {
+        "groups": {
+         "liquibook_first": 1.0526897345847996,
+         "ours_first": 1.0584437881071334
+        },
+        "liquibook": 9193388.944417773,
+        "ours": 9699665.84311475,
+        "ratio": 1.0550696703639835
+       },
+       "reject": {
+        "groups": {
+         "liquibook_first": 0.7911980378800989,
+         "ours_first": 0.7314103056946759
+        },
+        "liquibook": 27046756.626770593,
+        "ours": 20754787.67372307,
+        "ratio": 0.7673669697304927
+       },
+       "replace": {
+        "groups": {
+         "liquibook_first": 1.9601680352013022,
+         "ours_first": 1.962209370006757
+        },
+        "liquibook": 4680105.512229562,
+        "ours": 9168333.893791981,
+        "ratio": 1.9590015374299257
+       }
+      },
+      "latency": {
+       "add": {
+        "p50_ns": {
+         "liquibook": 122.224,
+         "ours": 85.1865,
+         "theirs_over_ours": 1.4347813327229082
+        },
+        "p99_ns": {
+         "liquibook": 270.745,
+         "ours": 256.6705,
+         "theirs_over_ours": 1.054834895322992
+        }
+       },
+       "cancel": {
+        "p50_ns": {
+         "liquibook": 170.74349999999998,
+         "ours": 76.2974,
+         "theirs_over_ours": 2.23786786967839
+        },
+        "p99_ns": {
+         "liquibook": 690.0105000000001,
+         "ours": 249.6335,
+         "theirs_over_ours": 2.764094162041553
+        }
+       },
+       "match": {
+        "p50_ns": {
+         "liquibook": 95.557,
+         "ours": 95.557,
+         "theirs_over_ours": 1.0
+        },
+        "p99_ns": {
+         "liquibook": 491.859,
+         "ours": 348.8945,
+         "theirs_over_ours": 1.4097642697147705
+        }
+       },
+       "reject": {
+        "p50_ns": {
+         "liquibook": 34.8153,
+         "ours": 55.186,
+         "theirs_over_ours": 0.6308719602797811
+        },
+        "p99_ns": {
+         "liquibook": 288.15250000000003,
+         "ours": 200.373,
+         "theirs_over_ours": 1.4380804799049773
+        }
+       },
+       "replace": {
+        "p50_ns": {
+         "liquibook": 213.337,
+         "ours": 109.631,
+         "theirs_over_ours": 1.9459550674535486
+        },
+        "p99_ns": {
+         "liquibook": 725.937,
+         "ours": 305.9305,
+         "theirs_over_ours": 2.37288207615782
+        }
+       }
+      },
+      "ops_per_pass": 25666475
+     }
+    },
+    "readings": {
+     "classes": {
+      "add": {
+       "case": "faster",
+       "text": "faster than Liquibook on add (ours/Liquibook 1.47)"
+      },
+      "blended": {
+       "case": "faster",
+       "text": "faster than Liquibook on all operations (ours/Liquibook 2.76)"
+      },
+      "cancel": {
+       "case": "faster",
+       "text": "faster than Liquibook on cancel (ours/Liquibook 2.63)"
+      },
+      "match": {
+       "case": "faster",
+       "text": "faster than Liquibook on match (ours/Liquibook 1.05)"
+      }
+     },
+     "headline": "Against Liquibook on the 24 most active stocks of a Nasdaq day (2019-12-30), on Intel(R) Xeon(R) 6975P-C: faster than Liquibook on all operations (ours/Liquibook 2.76); faster than Liquibook on add (ours/Liquibook 1.47); faster than Liquibook on match (ours/Liquibook 1.05); faster than Liquibook on cancel (ours/Liquibook 2.63)."
+    },
+    "status": "scored",
+    "targets": {
+     "add": true,
+     "blended": true,
+     "cancel": true,
+     "match": true
+    },
+    "void": []
+   }
+  ],
+  "scored_models": [
+   "AMD EPYC 9V45 96-Core Processor",
+   "Intel(R) Xeon(R) 6975P-C"
+  ]
+ }
+}
