@@ -1,0 +1,798 @@
+{
+ "bx": [
+  {
+   "alive_after_group_kill": 0,
+   "block_order": [
+    "mm",
+    "mm_warm",
+    "mm_lto",
+    "mm_lto_warm",
+    "opt",
+    "agg",
+    "small"
+   ],
+   "blocks": {
+    "agg": {
+     "build": {
+      "base": "cpptrader_optimized_aggressive",
+      "binary": "agg",
+      "compiler": "GNU 15.2.0",
+      "cplusplus": 202302,
+      "cpptrader_commit": "d9625c83e4d592eff65281b00e3e79348d413eeb",
+      "cxx_flags": "",
+      "cxx_flags_config": "-O3 -DNDEBUG",
+      "ipo": false,
+      "one_binary_both_arms": true,
+      "standin": false,
+      "type": "Release",
+      "view": "l2"
+     },
+     "hit_passes": {
+      "base": 0,
+      "ours": 0
+     },
+     "process_ns": {
+      "base": [
+       63.30465864224886,
+       62.68468118728019,
+       63.98009710064806,
+       62.82759920796404
+      ],
+      "ours": [
+       31.345303491742925,
+       30.880107139487425,
+       31.235976449644244,
+       30.372731267746957
+      ]
+     },
+     "processes": 8,
+     "timed_passes": {
+      "base": 20,
+      "ours": 20
+     }
+    },
+    "mm": {
+     "build": {
+      "base": "cpptrader_market_manager",
+      "binary": "mm",
+      "compiler": "GNU 15.2.0",
+      "cplusplus": 202302,
+      "cpptrader_commit": "d9625c83e4d592eff65281b00e3e79348d413eeb",
+      "cxx_flags": "",
+      "cxx_flags_config": "-O3 -DNDEBUG",
+      "ipo": false,
+      "one_binary_both_arms": true,
+      "standin": false,
+      "type": "Release",
+      "view": "l3"
+     },
+     "hit_passes": {
+      "base": 0,
+      "ours": 0
+     },
+     "process_ns": {
+      "base": [
+       75.1701862110385,
+       75.9922823378471,
+       80.56157713287524,
+       79.43834830464856
+      ],
+      "ours": [
+       31.390324856773336,
+       32.177772651464636,
+       32.033596809137585,
+       32.400066063588625
+      ]
+     },
+     "processes": 8,
+     "timed_passes": {
+      "base": 20,
+      "ours": 20
+     }
+    },
+    "mm_lto": {
+     "build": {
+      "base": "cpptrader_market_manager",
+      "binary": "mm",
+      "compiler": "GNU 15.2.0",
+      "cplusplus": 202302,
+      "cpptrader_commit": "d9625c83e4d592eff65281b00e3e79348d413eeb",
+      "cxx_flags": "",
+      "cxx_flags_config": "-O3 -DNDEBUG",
+      "ipo": true,
+      "one_binary_both_arms": true,
+      "standin": false,
+      "type": "Release",
+      "view": "l3"
+     },
+     "hit_passes": {
+      "base": 0,
+      "ours": 0
+     },
+     "process_ns": {
+      "base": [
+       84.56939418879816,
+       85.98211402591859,
+       86.25192355926278,
+       83.7869256172763
+      ],
+      "ours": [
+       31.47491334512957,
+       31.51882920312434,
+       31.678894878466764,
+       31.442087369318884
+      ]
+     },
+     "processes": 8,
+     "timed_passes": {
+      "base": 20,
+      "ours": 20
+     }
+    },
+    "mm_lto_warm": {
+     "build": {
+      "base": "cpptrader_market_manager",
+      "binary": "mm",
+      "compiler": "GNU 15.2.0",
+      "cplusplus": 202302,
+      "cpptrader_commit": "d9625c83e4d592eff65281b00e3e79348d413eeb",
+      "cxx_flags": "",
+      "cxx_flags_config": "-O3 -DNDEBUG",
+      "ipo": true,
+      "one_binary_both_arms": true,
+      "standin": false,
+      "type": "Release",
+      "view": "l3"
+     },
+     "hit_passes": {
+      "base": 0,
+      "ours": 0
+     },
+     "process_ns": {
+      "base": [
+       83.19902467205115,
+       70.87239057485029,
+       72.37297275550912,
+       84.07440909837813
+      ],
+      "ours": [
+       30.842096396385923,
+       29.89407090095788,
+       30.11227819335326,
+       30.860986322998816
+      ]
+     },
+     "processes": 8,
+     "timed_passes": {
+      "base": 20,
+      "ours": 20
+     }
+    },
+    "mm_warm": {
+     "build": {
+      "base": "cpptrader_market_manager",
+      "binary": "mm",
+      "compiler": "GNU 15.2.0",
+      "cplusplus": 202302,
+      "cpptrader_commit": "d9625c83e4d592eff65281b00e3e79348d413eeb",
+      "cxx_flags": "",
+      "cxx_flags_config": "-O3 -DNDEBUG",
+      "ipo": false,
+      "one_binary_both_arms": true,
+      "standin": false,
+      "type": "Release",
+      "view": "l3"
+     },
+     "hit_passes": {
+      "base": 0,
+      "ours": 0
+     },
+     "process_ns": {
+      "base": [
+       73.15020092941063,
+       80.49714627041683,
+       72.01489733580453,
+       73.30925843364541
+      ],
+      "ours": [
+       32.51131248924563,
+       31.919947852911076,
+       31.563808828258917,
+       31.51130707026162
+      ]
+     },
+     "processes": 8,
+     "timed_passes": {
+      "base": 20,
+      "ours": 20
+     }
+    },
+    "opt": {
+     "build": {
+      "base": "cpptrader_optimized",
+      "binary": "opt",
+      "compiler": "GNU 15.2.0",
+      "cplusplus": 202302,
+      "cpptrader_commit": "d9625c83e4d592eff65281b00e3e79348d413eeb",
+      "cxx_flags": "",
+      "cxx_flags_config": "-O3 -DNDEBUG",
+      "ipo": false,
+      "one_binary_both_arms": true,
+      "standin": false,
+      "type": "Release",
+      "view": "l2_counted"
+     },
+     "hit_passes": {
+      "base": 0,
+      "ours": 0
+     },
+     "process_ns": {
+      "base": [
+       97.20635470536041,
+       97.05872299172367,
+       96.7270077052808,
+       98.12174402660763
+      ],
+      "ours": [
+       30.67433514639505,
+       31.045226703367593,
+       31.094561888347187,
+       33.39901827902191
+      ]
+     },
+     "processes": 8,
+     "timed_passes": {
+      "base": 20,
+      "ours": 20
+     }
+    },
+    "small": {
+     "build": {
+      "base": "cpptrader_market_manager",
+      "binary": "mm",
+      "compiler": "GNU 15.2.0",
+      "cplusplus": 202302,
+      "cpptrader_commit": "d9625c83e4d592eff65281b00e3e79348d413eeb",
+      "cxx_flags": "",
+      "cxx_flags_config": "-O3 -DNDEBUG",
+      "ipo": false,
+      "one_binary_both_arms": true,
+      "standin": false,
+      "type": "Release",
+      "view": "l3"
+     },
+     "hit_passes": {
+      "ours": 0,
+      "small": 0
+     },
+     "process_ns": {
+      "ours": [
+       31.85593493816888,
+       30.634749605383067
+      ],
+      "small": [
+       38.91684888000404,
+       38.942100488061826
+      ]
+     },
+     "processes": 4,
+     "timed_passes": {
+      "ours": 10,
+      "small": 10
+     }
+    }
+   },
+   "commit": "d5765b5bf65e7cae4500619f297e1e87ccd81dcb",
+   "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+   "hit_passes": 0,
+   "machine": {
+    "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+    "kernel": "Linux 7.0.0-1024-azure x86_64",
+    "nproc": 4,
+    "os": "Ubuntu 26.04.1 LTS"
+   },
+   "mem_available_kb_min": 4253392,
+   "messages": 29156757,
+   "offload_run": "53014565106",
+   "ours_process_ns": {
+    "max": 33.39901827902191,
+    "min": 29.89407090095788,
+    "processes": 26
+   },
+   "parity": {
+    "agg": {
+     "parity": true,
+     "rounds": [
+      {
+       "checkpoints": 30,
+       "mismatched": 0,
+       "nonempty": 29,
+       "order_mismatches": 0,
+       "recycled": false
+      }
+     ]
+    },
+    "mm": {
+     "parity": true,
+     "rounds": [
+      {
+       "checkpoints": 30,
+       "mismatched": 0,
+       "nonempty": 29,
+       "order_mismatches": 0,
+       "recycled": false
+      }
+     ]
+    },
+    "mm_lto": {
+     "parity": true,
+     "rounds": [
+      {
+       "checkpoints": 30,
+       "mismatched": 0,
+       "nonempty": 29,
+       "order_mismatches": 0,
+       "recycled": false
+      }
+     ]
+    },
+    "mm_lto_warm": {
+     "parity": true,
+     "rounds": [
+      {
+       "checkpoints": 30,
+       "mismatched": 0,
+       "nonempty": 29,
+       "order_mismatches": 0,
+       "recycled": false
+      },
+      {
+       "checkpoints": 30,
+       "mismatched": 0,
+       "nonempty": 29,
+       "order_mismatches": 0,
+       "recycled": true
+      }
+     ]
+    },
+    "mm_warm": {
+     "parity": true,
+     "rounds": [
+      {
+       "checkpoints": 30,
+       "mismatched": 0,
+       "nonempty": 29,
+       "order_mismatches": 0,
+       "recycled": false
+      },
+      {
+       "checkpoints": 30,
+       "mismatched": 0,
+       "nonempty": 29,
+       "order_mismatches": 0,
+       "recycled": true
+      }
+     ]
+    },
+    "opt": {
+     "parity": true,
+     "rounds": [
+      {
+       "checkpoints": 30,
+       "mismatched": 0,
+       "nonempty": 29,
+       "order_mismatches": 0,
+       "recycled": false
+      }
+     ]
+    }
+   },
+   "pinned_cpu": 2,
+   "processes": 52,
+   "rc": 0,
+   "reaped": 1,
+   "result_line": "RESULT itch_h2h_job stage=scored ok=1 bad=0 timed_arms=6 dropped_arms=0 pinned=1",
+   "seconds": 959,
+   "timed_passes": 260,
+   "timed_passes_per_process": 5,
+   "warmup_passes_per_process": 1
+  },
+  {
+   "alive_after_group_kill": 0,
+   "block_order": [
+    "mm",
+    "mm_warm",
+    "mm_lto",
+    "mm_lto_warm",
+    "opt",
+    "agg",
+    "small"
+   ],
+   "blocks": {
+    "agg": {
+     "build": {
+      "base": "cpptrader_optimized_aggressive",
+      "binary": "agg",
+      "compiler": "GNU 15.2.0",
+      "cplusplus": 202302,
+      "cpptrader_commit": "d9625c83e4d592eff65281b00e3e79348d413eeb",
+      "cxx_flags": "",
+      "cxx_flags_config": "-O3 -DNDEBUG",
+      "ipo": false,
+      "one_binary_both_arms": true,
+      "standin": false,
+      "type": "Release",
+      "view": "l2"
+     },
+     "hit_passes": {
+      "base": 0,
+      "ours": 0
+     },
+     "process_ns": {
+      "base": [
+       74.7273433736132,
+       74.55108330463501,
+       73.52827703026094,
+       75.15762270817704
+      ],
+      "ours": [
+       67.67508763063053,
+       63.171459295010074,
+       60.15697585983242,
+       65.70749788805388
+      ]
+     },
+     "processes": 8,
+     "timed_passes": {
+      "base": 20,
+      "ours": 20
+     }
+    },
+    "mm": {
+     "build": {
+      "base": "cpptrader_market_manager",
+      "binary": "mm",
+      "compiler": "GNU 15.2.0",
+      "cplusplus": 202302,
+      "cpptrader_commit": "d9625c83e4d592eff65281b00e3e79348d413eeb",
+      "cxx_flags": "",
+      "cxx_flags_config": "-O3 -DNDEBUG",
+      "ipo": false,
+      "one_binary_both_arms": true,
+      "standin": false,
+      "type": "Release",
+      "view": "l3"
+     },
+     "hit_passes": {
+      "base": 0,
+      "ours": 0
+     },
+     "process_ns": {
+      "base": [
+       135.55360652763954,
+       129.43201769661832,
+       127.12489989884678,
+       131.49974676538957
+      ],
+      "ours": [
+       52.519305559256814,
+       50.86617201631855,
+       50.78972098988924,
+       50.41078357925746
+      ]
+     },
+     "processes": 8,
+     "timed_passes": {
+      "base": 20,
+      "ours": 20
+     }
+    },
+    "mm_lto": {
+     "build": {
+      "base": "cpptrader_market_manager",
+      "binary": "mm",
+      "compiler": "GNU 15.2.0",
+      "cplusplus": 202302,
+      "cpptrader_commit": "d9625c83e4d592eff65281b00e3e79348d413eeb",
+      "cxx_flags": "",
+      "cxx_flags_config": "-O3 -DNDEBUG",
+      "ipo": true,
+      "one_binary_both_arms": true,
+      "standin": false,
+      "type": "Release",
+      "view": "l3"
+     },
+     "hit_passes": {
+      "base": 0,
+      "ours": 0
+     },
+     "process_ns": {
+      "base": [
+       164.53169630627988,
+       145.9473735710731,
+       135.19256301378098,
+       143.55532331665006
+      ],
+      "ours": [
+       51.024399181294406,
+       50.79807298184774,
+       60.150238930893444,
+       52.6331918189667
+      ]
+     },
+     "processes": 8,
+     "timed_passes": {
+      "base": 20,
+      "ours": 20
+     }
+    },
+    "mm_lto_warm": {
+     "build": {
+      "base": "cpptrader_market_manager",
+      "binary": "mm",
+      "compiler": "GNU 15.2.0",
+      "cplusplus": 202302,
+      "cpptrader_commit": "d9625c83e4d592eff65281b00e3e79348d413eeb",
+      "cxx_flags": "",
+      "cxx_flags_config": "-O3 -DNDEBUG",
+      "ipo": true,
+      "one_binary_both_arms": true,
+      "standin": false,
+      "type": "Release",
+      "view": "l3"
+     },
+     "hit_passes": {
+      "base": 0,
+      "ours": 0
+     },
+     "process_ns": {
+      "base": [
+       153.35849851202588,
+       154.07713570476992,
+       158.05523752178613,
+       160.1113236290305
+      ],
+      "ours": [
+       53.72665783783841,
+       58.97490427347596,
+       54.173510277566194,
+       59.11162548015885
+      ]
+     },
+     "processes": 8,
+     "timed_passes": {
+      "base": 20,
+      "ours": 20
+     }
+    },
+    "mm_warm": {
+     "build": {
+      "base": "cpptrader_market_manager",
+      "binary": "mm",
+      "compiler": "GNU 15.2.0",
+      "cplusplus": 202302,
+      "cpptrader_commit": "d9625c83e4d592eff65281b00e3e79348d413eeb",
+      "cxx_flags": "",
+      "cxx_flags_config": "-O3 -DNDEBUG",
+      "ipo": false,
+      "one_binary_both_arms": true,
+      "standin": false,
+      "type": "Release",
+      "view": "l3"
+     },
+     "hit_passes": {
+      "base": 0,
+      "ours": 0
+     },
+     "process_ns": {
+      "base": [
+       143.02415090265353,
+       133.26967796864378,
+       138.1858443653387,
+       145.28505533039905
+      ],
+      "ours": [
+       50.568349936860265,
+       49.09967017250924,
+       52.2599636852617,
+       52.639296475942096
+      ]
+     },
+     "processes": 8,
+     "timed_passes": {
+      "base": 20,
+      "ours": 20
+     }
+    },
+    "opt": {
+     "build": {
+      "base": "cpptrader_optimized",
+      "binary": "opt",
+      "compiler": "GNU 15.2.0",
+      "cplusplus": 202302,
+      "cpptrader_commit": "d9625c83e4d592eff65281b00e3e79348d413eeb",
+      "cxx_flags": "",
+      "cxx_flags_config": "-O3 -DNDEBUG",
+      "ipo": false,
+      "one_binary_both_arms": true,
+      "standin": false,
+      "type": "Release",
+      "view": "l2_counted"
+     },
+     "hit_passes": {
+      "base": 0,
+      "ours": 0
+     },
+     "process_ns": {
+      "base": [
+       113.59052843222585,
+       115.00234669445577,
+       110.54103698844148,
+       108.8360759394469
+      ],
+      "ours": [
+       54.33330853633688,
+       53.64616188281845,
+       54.787709209223785,
+       62.39292596909869
+      ]
+     },
+     "processes": 8,
+     "timed_passes": {
+      "base": 20,
+      "ours": 20
+     }
+    },
+    "small": {
+     "build": {
+      "base": "cpptrader_market_manager",
+      "binary": "mm",
+      "compiler": "GNU 15.2.0",
+      "cplusplus": 202302,
+      "cpptrader_commit": "d9625c83e4d592eff65281b00e3e79348d413eeb",
+      "cxx_flags": "",
+      "cxx_flags_config": "-O3 -DNDEBUG",
+      "ipo": false,
+      "one_binary_both_arms": true,
+      "standin": false,
+      "type": "Release",
+      "view": "l3"
+     },
+     "hit_passes": {
+      "ours": 0,
+      "small": 0
+     },
+     "process_ns": {
+      "ours": [
+       65.59737830239487,
+       65.04548969557896
+      ],
+      "small": [
+       60.07797115433654,
+       61.627807440999014
+      ]
+     },
+     "processes": 4,
+     "timed_passes": {
+      "ours": 10,
+      "small": 10
+     }
+    }
+   },
+   "commit": "d5765b5bf65e7cae4500619f297e1e87ccd81dcb",
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "hit_passes": 0,
+   "machine": {
+    "cpu_model": "AMD EPYC 7763 64-Core Processor",
+    "kernel": "Linux 7.0.0-1024-azure x86_64",
+    "nproc": 4,
+    "os": "Ubuntu 26.04.1 LTS"
+   },
+   "mem_available_kb_min": 4515344,
+   "messages": 29156757,
+   "offload_run": "53017641649",
+   "ours_process_ns": {
+    "max": 67.67508763063053,
+    "min": 49.09967017250924,
+    "processes": 26
+   },
+   "parity": {
+    "agg": {
+     "parity": true,
+     "rounds": [
+      {
+       "checkpoints": 30,
+       "mismatched": 0,
+       "nonempty": 29,
+       "order_mismatches": 0,
+       "recycled": false
+      }
+     ]
+    },
+    "mm": {
+     "parity": true,
+     "rounds": [
+      {
+       "checkpoints": 30,
+       "mismatched": 0,
+       "nonempty": 29,
+       "order_mismatches": 0,
+       "recycled": false
+      }
+     ]
+    },
+    "mm_lto": {
+     "parity": true,
+     "rounds": [
+      {
+       "checkpoints": 30,
+       "mismatched": 0,
+       "nonempty": 29,
+       "order_mismatches": 0,
+       "recycled": false
+      }
+     ]
+    },
+    "mm_lto_warm": {
+     "parity": true,
+     "rounds": [
+      {
+       "checkpoints": 30,
+       "mismatched": 0,
+       "nonempty": 29,
+       "order_mismatches": 0,
+       "recycled": false
+      },
+      {
+       "checkpoints": 30,
+       "mismatched": 0,
+       "nonempty": 29,
+       "order_mismatches": 0,
+       "recycled": true
+      }
+     ]
+    },
+    "mm_warm": {
+     "parity": true,
+     "rounds": [
+      {
+       "checkpoints": 30,
+       "mismatched": 0,
+       "nonempty": 29,
+       "order_mismatches": 0,
+       "recycled": false
+      },
+      {
+       "checkpoints": 30,
+       "mismatched": 0,
+       "nonempty": 29,
+       "order_mismatches": 0,
+       "recycled": true
+      }
+     ]
+    },
+    "opt": {
+     "parity": true,
+     "rounds": [
+      {
+       "checkpoints": 30,
+       "mismatched": 0,
+       "nonempty": 29,
+       "order_mismatches": 0,
+       "recycled": false
+      }
+     ]
+    }
+   },
+   "pinned_cpu": 2,
+   "processes": 52,
+   "rc": 0,
+   "reaped": 1,
+   "result_line": "RESULT itch_h2h_job stage=scored ok=1 bad=0 timed_arms=6 dropped_arms=0 pinned=1",
+   "seconds": 1507,
+   "timed_passes": 260,
+   "timed_passes_per_process": 5,
+   "warmup_passes_per_process": 1
+  }
+ ]
+}
