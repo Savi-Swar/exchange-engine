@@ -25,6 +25,13 @@
    "seconds": 1241,
    "streams": {
     "bx": {
+     "class_counts": {
+      "add": 2364306,
+      "cancel": 2260413,
+      "match": 111139,
+      "reject": 417,
+      "replace": 103020
+     },
      "latency_passes": 24,
      "nivcsw_hit_passes": {
       "liquibook": 0,
@@ -39,6 +46,13 @@
      "window_ns_min": 225769580
     },
     "flow": {
+     "class_counts": {
+      "add": 665623,
+      "cancel": 232327,
+      "match": 76975,
+      "reject": 9,
+      "replace": 37376
+     },
      "latency_passes": 24,
      "nivcsw_hit_passes": {
       "liquibook": 0,
@@ -53,6 +67,13 @@
      "window_ns_min": 96352153
     },
     "phases": {
+     "class_counts": {
+      "add": 200000,
+      "cancel": 200000,
+      "match": 50000,
+      "reject": 0,
+      "replace": 0
+     },
      "latency_passes": 24,
      "nivcsw_hit_passes": {
       "liquibook": 0,
@@ -67,6 +88,13 @@
      "window_ns_min": 50861955
     },
     "ptlike": {
+     "class_counts": {
+      "add": 725251,
+      "cancel": 0,
+      "match": 274749,
+      "reject": 0,
+      "replace": 0
+     },
      "latency_passes": 24,
      "nivcsw_hit_passes": {
       "liquibook": 0,
@@ -110,6 +138,13 @@
    "seconds": 822,
    "streams": {
     "bx": {
+     "class_counts": {
+      "add": 2364306,
+      "cancel": 2260413,
+      "match": 111139,
+      "reject": 417,
+      "replace": 103020
+     },
      "latency_passes": 24,
      "nivcsw_hit_passes": {
       "liquibook": 0,
@@ -124,6 +159,13 @@
      "window_ns_min": 247387678
     },
     "flow": {
+     "class_counts": {
+      "add": 665623,
+      "cancel": 232327,
+      "match": 76975,
+      "reject": 9,
+      "replace": 37376
+     },
      "latency_passes": 24,
      "nivcsw_hit_passes": {
       "liquibook": 0,
@@ -138,6 +180,13 @@
      "window_ns_min": 104223746
     },
     "phases": {
+     "class_counts": {
+      "add": 200000,
+      "cancel": 200000,
+      "match": 50000,
+      "reject": 0,
+      "replace": 0
+     },
      "latency_passes": 24,
      "nivcsw_hit_passes": {
       "liquibook": 0,
@@ -152,6 +201,13 @@
      "window_ns_min": 61589969
     },
     "ptlike": {
+     "class_counts": {
+      "add": 725251,
+      "cancel": 0,
+      "match": 274749,
+      "reject": 0,
+      "replace": 0
+     },
      "latency_passes": 24,
      "nivcsw_hit_passes": {
       "liquibook": 0,
@@ -197,6 +253,13 @@
    "seconds": 779,
    "streams": {
     "nq": {
+     "class_counts": {
+      "add": 11864520,
+      "cancel": 11524166,
+      "match": 442592,
+      "reject": 8359,
+      "replace": 1826838
+     },
      "latency_passes": 24,
      "nivcsw_hit_passes": {
       "liquibook": 0,
@@ -240,6 +303,13 @@
    "seconds": 914,
    "streams": {
     "nq": {
+     "class_counts": {
+      "add": 11864520,
+      "cancel": 11524166,
+      "match": 442592,
+      "reject": 8359,
+      "replace": 1826838
+     },
      "latency_passes": 24,
      "nivcsw_hit_passes": {
       "liquibook": 0,

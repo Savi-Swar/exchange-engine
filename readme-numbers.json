@@ -18830,7 +18830,63 @@
   "path": "replicas"
  },
   {
-   "context": "where the pre-registered reading missed (0.91; its row",
+   "context": "| BX day, replace | 0.71 | 0.71 / 0.71",
+   "number": "0.71",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.figures.bx.class_rate.replace.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "| BX day, replace | 0.71 | 0.71 / 0.71 | none",
+   "number": "0.71",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.figures.bx.class_rate.replace.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "| BX day, replace | 0.71 | 0.71 / 0.71 | none |",
+   "number": "0.71",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.figures.bx.class_rate.replace.groups.liquibook_first",
+   "favourable": "high"
+  },
+  {
+   "context": "no claim or band | | BX day, reject | 0.19 | 0.17 / 0.20",
+   "number": "0.19",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.figures.bx.class_rate.reject.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "claim or band | | BX day, reject | 0.19 | 0.17 / 0.20 | none",
+   "number": "0.17",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.figures.bx.class_rate.reject.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "or band | | BX day, reject | 0.19 | 0.17 / 0.20 | none |",
+   "number": "0.20",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.figures.bx.class_rate.reject.groups.liquibook_first",
+   "favourable": "high"
+  },
+  {
+   "context": "was faster on both, ours/Liquibook 0.71 on replace",
+   "number": "0.71",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.figures.bx.class_rate.replace.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "on both, ours/Liquibook 0.71 on replace and 0.19 on reject.",
+   "number": "0.19",
+   "file": "bench/results/book-h2h-bx-20261230.json",
+   "path": "attempts.0.figures.bx.class_rate.reject.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "9V45 the pre-registered reading missed (0.91; its row",
    "number": "0.91",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.0.figures.nq.class_rate.match.ratio",
@@ -18848,6 +18904,20 @@
    "number": "1.05",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.1.figures.nq.class_rate.match.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "type: Liquibook is faster on rejects (0.20 to 0.46 on",
+   "number": "0.20",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.1.figures.bx.class_rate.reject.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "Liquibook is faster on rejects (0.20 to 0.46 on the BX",
+   "number": "0.46",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.0.figures.bx.class_rate.reject.ratio",
    "favourable": "high"
   },
   {
@@ -18907,14 +18977,14 @@
    "favourable": "high"
   },
   {
-   "context": "on all operations (ours/Liquibook 1.52 to 1.87); faster than",
+   "context": "BX day, all operations | 1.87 (1.87 / 1.86)",
    "number": "1.87",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.0.claims.1_bx_blended.ratio",
    "favourable": "high"
   },
   {
-   "context": "BX day, all operations | 1.87 (1.87 / 1.86)",
+   "context": "BX day, all operations | 1.87 (1.87 / 1.86) |",
    "number": "1.87",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.0.claims.1_bx_blended.groups.ours_first",
@@ -19072,6 +19142,90 @@
    "number": "1.72",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.1.claims.2c_bx_cancel.groups.liquibook_first",
+   "favourable": "high"
+  },
+  {
+   "context": "2.20 | held on both | | BX day, replace | 1.56 (1.57 / 1.56)",
+   "number": "1.56",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.0.figures.bx.class_rate.replace.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "| held on both | | BX day, replace | 1.56 (1.57 / 1.56) |",
+   "number": "1.57",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.0.figures.bx.class_rate.replace.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "on both | | BX day, replace | 1.56 (1.57 / 1.56) | 1.40 (1.37",
+   "number": "1.56",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.0.figures.bx.class_rate.replace.groups.liquibook_first",
+   "favourable": "high"
+  },
+  {
+   "context": "| | BX day, replace | 1.56 (1.57 / 1.56) | 1.40 (1.37 / 1.40)",
+   "number": "1.40",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.1.figures.bx.class_rate.replace.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "day, replace | 1.56 (1.57 / 1.56) | 1.40 (1.37 / 1.40) |",
+   "number": "1.37",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.1.figures.bx.class_rate.replace.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "replace | 1.56 (1.57 / 1.56) | 1.40 (1.37 / 1.40) | none |",
+   "number": "1.40",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.1.figures.bx.class_rate.replace.groups.liquibook_first",
+   "favourable": "high"
+  },
+  {
+   "context": "no claim or band | | BX day, reject | 0.46 (0.50 / 0.45)",
+   "number": "0.46",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.0.figures.bx.class_rate.reject.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "no claim or band | | BX day, reject | 0.46 (0.50 / 0.45) |",
+   "number": "0.50",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.0.figures.bx.class_rate.reject.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "or band | | BX day, reject | 0.46 (0.50 / 0.45) | 0.20 (0.19",
+   "number": "0.45",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.0.figures.bx.class_rate.reject.groups.liquibook_first",
+   "favourable": "high"
+  },
+  {
+   "context": "| | BX day, reject | 0.46 (0.50 / 0.45) | 0.20 (0.19 / 0.20)",
+   "number": "0.20",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.1.figures.bx.class_rate.reject.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "BX day, reject | 0.46 (0.50 / 0.45) | 0.20 (0.19 / 0.20) |",
+   "number": "0.19",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.1.figures.bx.class_rate.reject.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "reject | 0.46 (0.50 / 0.45) | 0.20 (0.19 / 0.20) | none |",
+   "number": "0.20",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.1.figures.bx.class_rate.reject.groups.liquibook_first",
    "favourable": "high"
   },
   {
@@ -19411,6 +19565,90 @@
    "favourable": "high"
   },
   {
+   "context": "| at least 1 | yes on both | | Replace | 1.80 (1.77 / 1.87)",
+   "number": "1.80",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.0.figures.nq.class_rate.replace.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "least 1 | yes on both | | Replace | 1.80 (1.77 / 1.87) |",
+   "number": "1.77",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.0.figures.nq.class_rate.replace.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "1 | yes on both | | Replace | 1.80 (1.77 / 1.87) | 1.95 (1.96",
+   "number": "1.87",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.0.figures.nq.class_rate.replace.groups.liquibook_first",
+   "favourable": "high"
+  },
+  {
+   "context": "on both | | Replace | 1.80 (1.77 / 1.87) | 1.95 (1.96 / 1.96)",
+   "number": "1.95",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.1.figures.nq.class_rate.replace.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "| | Replace | 1.80 (1.77 / 1.87) | 1.95 (1.96 / 1.96) |",
+   "number": "1.96",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.1.figures.nq.class_rate.replace.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "Replace | 1.80 (1.77 / 1.87) | 1.95 (1.96 / 1.96) | none |",
+   "number": "1.96",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.1.figures.nq.class_rate.replace.groups.liquibook_first",
+   "favourable": "high"
+  },
+  {
+   "context": "| recorded, no claim or band | | Reject | 0.70 (0.67 / 0.73)",
+   "number": "0.70",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.0.figures.nq.class_rate.reject.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "no claim or band | | Reject | 0.70 (0.67 / 0.73) |",
+   "number": "0.67",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.0.figures.nq.class_rate.reject.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "no claim or band | | Reject | 0.70 (0.67 / 0.73) | 0.76 (0.73",
+   "number": "0.73",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.0.figures.nq.class_rate.reject.groups.liquibook_first",
+   "favourable": "high"
+  },
+  {
+   "context": "or band | | Reject | 0.70 (0.67 / 0.73) | 0.76 (0.73 / 0.79)",
+   "number": "0.76",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.1.figures.nq.class_rate.reject.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "| | Reject | 0.70 (0.67 / 0.73) | 0.76 (0.73 / 0.79) |",
+   "number": "0.73",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.1.figures.nq.class_rate.reject.groups.ours_first",
+   "favourable": "high"
+  },
+  {
+   "context": "Reject | 0.70 (0.67 / 0.73) | 0.76 (0.73 / 0.79) | none |",
+   "number": "0.79",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.1.figures.nq.class_rate.reject.groups.liquibook_first",
+   "favourable": "high"
+  },
+  {
    "context": "day** (each CPU model scored alone): ours 27.38 against",
    "number": "27.38",
    "file": "bench/results/book-h2h-rematch-20261231.json",
@@ -19443,6 +19681,58 @@
    "scale": 1e-06
   },
   {
+   "context": "CPU model scored alone): ours/Liquibook 0.46 and 0.20 on",
+   "number": "0.46",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.0.figures.bx.class_rate.reject.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "scored alone): ours/Liquibook 0.46 and 0.20 on the BX day",
+   "number": "0.20",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.1.figures.bx.class_rate.reject.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "the BX day (Xeon 6975P-C, EPYC 9V74), where 417 of the",
+   "number": "417",
+   "file": "bench/results/book-h2h-rematch-run-20261231.json",
+   "path": "bx.0.streams.bx.class_counts.reject"
+  },
+  {
+   "context": "(Xeon 6975P-C, EPYC 9V74), where 417 of the 4,839,295 timed",
+   "number": "4,839,295",
+   "file": "bench/results/book-h2h-rematch-run-20261231.json",
+   "path": "bx.0.streams.bx.ops_per_pass.0"
+  },
+  {
+   "context": "4,839,295 timed operations are rejects, and 0.70 and 0.76 on",
+   "number": "0.70",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.0.figures.nq.class_rate.reject.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "timed operations are rejects, and 0.70 and 0.76 on the Nasdaq",
+   "number": "0.76",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.1.figures.nq.class_rate.reject.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "stocks (EPYC 9V45, Xeon 6975P-C), where 8,359 of the",
+   "number": "8,359",
+   "file": "bench/results/book-h2h-rematch-run-20261231.json",
+   "path": "nq.0.streams.nq.class_counts.reject"
+  },
+  {
+   "context": "9V45, Xeon 6975P-C), where 8,359 of the 25,666,475 are. - **The",
+   "number": "25,666,475",
+   "file": "bench/results/book-h2h-rematch-run-20261231.json",
+   "path": "nq.0.streams.nq.ops_per_pass.0"
+  },
+  {
    "context": "the Xeon 6975P-C it is above every class (1.87 on BX, the",
    "number": "1.87",
    "file": "bench/results/book-h2h-rematch-20261231.json",
@@ -19450,24 +19740,38 @@
    "favourable": "high"
   },
   {
-   "context": "every class (1.87 on BX, the highest class 1.56; 2.76 on",
+   "context": "(1.87 on BX, the highest class replace at 1.56; 2.76 on",
    "number": "1.56",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "bx.attempts.0.figures.bx.class_rate.replace.ratio",
    "favourable": "high"
   },
   {
-   "context": "class (1.87 on BX, the highest class 1.56; 2.76 on Nasdaq,",
+   "context": "on BX, the highest class replace at 1.56; 2.76 on Nasdaq,",
    "number": "2.76",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.1.figures.nq.blended.ratio",
    "favourable": "high"
   },
   {
-   "context": "class 1.56; 2.76 on Nasdaq, the highest 2.63). The",
+   "context": "1.56; 2.76 on Nasdaq, the highest cancel at 2.63). Reject is",
    "number": "2.63",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "nq.attempts.1.figures.nq.class_rate.cancel.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "scored job, each CPU model scored alone (0.20 to 0.76). The",
+   "number": "0.20",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "bx.attempts.1.figures.bx.class_rate.reject.ratio",
+   "favourable": "high"
+  },
+  {
+   "context": "job, each CPU model scored alone (0.20 to 0.76). The",
+   "number": "0.76",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "path": "nq.attempts.1.figures.nq.class_rate.reject.ratio",
    "favourable": "high"
   },
   {
@@ -19567,7 +19871,7 @@
    "path": "frozen.bands.cancel.0"
   },
   {
-   "context": "(1.47 / 1.50) | 1.72 (1.72 / 1.72) | 1.27 to 2.20 | held on both | | Kept:",
+   "context": "(1.47 / 1.50) | 1.72 (1.72 / 1.72) | 1.27 to 2.20 | held on both | | BX day,",
    "number": "2.20",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "frozen.bands.blended.1"
@@ -19609,7 +19913,7 @@
    "path": "frozen.targets.match"
   },
   {
-   "context": "(2.58 / 2.75) | 2.63 (2.64 / 2.62) | at least 1 | yes on both | -",
+   "context": "(2.58 / 2.75) | 2.63 (2.64 / 2.62) | at least 1 | yes on both | | Replace |",
    "number": "1",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "path": "frozen.targets.match"
@@ -26355,6 +26659,18 @@
    "kind": "name"
   },
   {
+   "context": "ours/Liquibook 0.46 and 0.20 on the BX day (Xeon 6975P-C, EPYC 9V74), where 417 of",
+   "number": "6975",
+   "reason": "part of the CPU model name",
+   "kind": "name"
+  },
+  {
+   "context": "and 0.76 on the Nasdaq stocks (EPYC 9V45, Xeon 6975P-C), where 8,359 of the",
+   "number": "6975",
+   "reason": "part of the CPU model name",
+   "kind": "name"
+  },
+  {
    "context": "dispatches,** at the tag , none void: BX (Xeon 6975P-C) and (EPYC 9V74), where",
    "number": "6975",
    "reason": "part of the CPU model name",
@@ -26365,6 +26681,12 @@
    "number": "6975",
    "reason": "part of the CPU model name",
    "kind": "name"
+  },
+  {
+   "context": "Nasdaq job 1 was dispatched at 16:27:02Z on 2026-12-31 and the ruling was",
+   "number": "2026",
+   "reason": "date of the rematch's scored runs (its prediction and result names)",
+   "kind": "date"
   },
   {
    "context": "is not a mean of the class ratios:** on the Xeon 6975P-C it is above every class",
@@ -26395,6 +26717,36 @@
    "number": "8370",
    "reason": "part of the CPU model name",
    "kind": "name"
+  },
+  {
+   "context": "Nasdaq job 1 was dispatched at 16:27:02Z",
+   "number": "1",
+   "reason": "names the first Nasdaq job",
+   "kind": "label"
+  },
+  {
+   "context": "dispatched at 16:27:02Z on 2026-12-31",
+   "number": "16",
+   "reason": "time of day (UTC) on 2026-12-31: Nasdaq job 1's creation time on GitHub and the coordinator's recorded ruling",
+   "kind": "date"
+  },
+  {
+   "context": "the ruling was recorded at 16:27:25Z, before",
+   "number": "16",
+   "reason": "time of day (UTC) on 2026-12-31: Nasdaq job 1's creation time on GitHub and the coordinator's recorded ruling",
+   "kind": "date"
+  },
+  {
+   "context": "not before job 1. - **The all-operations",
+   "number": "1",
+   "reason": "names the first Nasdaq job",
+   "kind": "label"
+  },
+  {
+   "context": "below the all-operations ratio and below 1 on every scored job",
+   "number": "1",
+   "reason": "a ratio of 1 is parity between the two books",
+   "kind": "target"
   }
  ],
  "computed": [
@@ -35336,6 +35688,13 @@
    "reason": "the scorer's frozen wording, assembled from the record (figures rounded down)"
   },
   {
+   "context": "on all operations (ours/Liquibook 1.52 to 1.87); faster than Liquibook on",
+   "number": "1.87",
+   "file": "bench/results/book-h2h-rematch-20261231.json",
+   "quote": "(ours/Liquibook 1.52 to 1.87)",
+   "reason": "the scorer's frozen wording, assembled from the record (figures rounded down)"
+  },
+  {
    "context": "faster than Liquibook on add (ours/Liquibook 1.13 to 1.22); faster than",
    "number": "1.13",
    "file": "bench/results/book-h2h-rematch-20261231.json",
@@ -35364,14 +35723,14 @@
    "reason": "the scorer's frozen wording, assembled from the record (figures rounded down)"
   },
   {
-   "context": "faster than Liquibook on cancel (ours/Liquibook 1.49 to 1.72).\" On the Nasdaq",
+   "context": "faster than Liquibook on cancel (ours/Liquibook 1.49 to 1.72).\" All operations is",
    "number": "1.49",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "quote": "(ours/Liquibook 1.49 to 1.72)",
    "reason": "the scorer's frozen wording, assembled from the record (figures rounded down)"
   },
   {
-   "context": "than Liquibook on cancel (ours/Liquibook 1.49 to 1.72).\" On the Nasdaq stocks, all",
+   "context": "than Liquibook on cancel (ours/Liquibook 1.49 to 1.72).\" All operations is the",
    "number": "1.72",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "quote": "(ours/Liquibook 1.49 to 1.72)",
@@ -35382,20 +35741,6 @@
    "number": "0.91",
    "file": "bench/results/book-h2h-rematch-20261231.json",
    "quote": "(ours/Liquibook 0.91)",
-   "reason": "the scorer's frozen wording, assembled from the record (figures rounded down)"
-  },
-  {
-   "context": "faster than Liquibook on cancel (ours/Liquibook 1.49 to 1.72).\" This is the same",
-   "number": "1.49",
-   "file": "bench/results/book-h2h-rematch-20261231.json",
-   "quote": "(ours/Liquibook 1.49 to 1.72)",
-   "reason": "the scorer's frozen wording, assembled from the record (figures rounded down)"
-  },
-  {
-   "context": "than Liquibook on cancel (ours/Liquibook 1.49 to 1.72).\" This is the same harness,",
-   "number": "1.72",
-   "file": "bench/results/book-h2h-rematch-20261231.json",
-   "quote": "(ours/Liquibook 1.49 to 1.72)",
    "reason": "the scorer's frozen wording, assembled from the record (figures rounded down)"
   }
  ],

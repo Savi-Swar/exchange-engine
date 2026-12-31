@@ -297,3 +297,18 @@ Appended by script after `date -u`; every figure is read from the scorer's recor
 - **The one model in both runs, not a scored comparison:** the AMD EPYC 9V74 read 0.78 in the original (2026-12-30, pin `book-h2h-pin`) and 1.52 here. These are two runs on different days and different VMs of the same model, at two commits with #252's id-map default between them; no claim compared them.
 - **CPU models:** scored here, the Intel Xeon 6975P-C (BX and Nasdaq), the AMD EPYC 9V74 (BX) and the AMD EPYC 9V45 (Nasdaq). The earlier head-to-head records name the EPYC 9V74 (the original's scored run) and the EPYC 7763 and Xeon Platinum 8370C (the attribution), so **the Xeon 6975P-C and the EPYC 9V45 are new to this head-to-head**. The Xeon 6973P-C ran only the blind dry run, which no claim reads.
 - **Costs:** the rematch measures the id-map default of #252; that change's costs (order-entry RTT p99, shard bytes per resting order, phases-bench cancel p50) are in its own README row and section, unchanged here.
+
+## Addendum 2026-12-31 17:43 UTC: replace and reject, recorded with no claim; the timing of the Nasdaq ruling
+
+Appended by script after `date -u`; every ratio is read from the scorer's record `bench/results/book-h2h-rematch-20261231.json` and every count from the run facts, not typed. The text above is unchanged (a byte prefix). The prediction made no claim and set no band on these two classes; the record carries them, and the README tables now list them, marked recorded.
+
+- **Liquibook is faster on reject on every scored job:** ours/Liquibook 0.46 (Intel Xeon 6975P-C) and 0.20 (AMD EPYC 9V74) on the BX day, 0.70 (AMD EPYC 9V45) and 0.76 (Intel Xeon 6975P-C) on the Nasdaq stocks. Rejects are 417 of the 4,839,295 timed operations per pass on the BX day and 8,359 of the 25,666,475 on the Nasdaq stocks: the class counts in the run facts `bench/results/book-h2h-rematch-run-20261231.json`, the same in every process of every dispatch, which the harness counts in its untimed pass. The BX count also follows from the table of `bench/predictions/2026-12-30-book-h2h.md` (the stream's total less its add, match, cancel and replace counts).
+- **Both classes, each job scored alone:**
+
+  | Class, ours/Liquibook, pooled (ours first / Liquibook first) | BX, Intel Xeon 6975P-C | BX, AMD EPYC 9V74 | Nasdaq, AMD EPYC 9V45 | Nasdaq, Intel Xeon 6975P-C |
+  |---|---|---|---|---|
+  | Replace | 1.56 (1.57 / 1.56) | 1.40 (1.37 / 1.40) | 1.80 (1.77 / 1.87) | 1.95 (1.96 / 1.96) |
+  | Reject | 0.46 (0.50 / 0.45) | 0.20 (0.19 / 0.20) | 0.70 (0.67 / 0.73) | 0.76 (0.73 / 0.79) |
+
+- **The headline in the result addendum above,** "faster than Liquibook on all operations", stays as frozen. All operations is the whole stream's pooled throughput over wall-clock time, not every operation type: Liquibook is faster on rejects (0.20 to 0.46 on the BX day; no claim).
+- **The timing of the Nasdaq ruling:** Nasdaq job 1 (`52999449319`) was dispatched at 2026-12-31 16:27:02Z (the run's creation time on GitHub), and the ruling was recorded at 16:27:25Z, before that job had finished. The ruling is recorded in the coordinator's notes and the lane's dispatch ledger, which are not in the repo. So "before any reading" is exact; "before job 1" would not be.

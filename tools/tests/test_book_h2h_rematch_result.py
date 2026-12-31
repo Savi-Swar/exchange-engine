@@ -8,6 +8,7 @@ import importlib.util
 import json
 import re
 import sys
+from decimal import ROUND_FLOOR, Decimal
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -32,6 +33,20 @@ CLAIM_ROWS = {
     "Kept: Phases, match": "3c_phase_match",
 }
 NQ_ROWS = {"All operations": "blended", "Add": "add", "Match": "match", "Cancel": "cancel"}
+RECORDED = "recorded, no claim or band"
+POOLED = (
+    "All operations is the whole stream's pooled throughput over wall-clock time, not every "
+    "operation type: Liquibook is faster on rejects"
+)
+RULING = (
+    "the coordinator ruled after the pin and before any reading that both Nasdaq jobs are "
+    "dispatched and scored once"
+)
+TIMING = (
+    "Nasdaq job 1 was dispatched at 16:27:02Z on 2026-12-31 and the ruling was recorded at "
+    "16:27:25Z, before that job had finished, in the coordinator's notes and the dispatch ledger, "
+    "which are not in the repo: the ruling came before any reading, not before job 1."
+)
 
 
 def _load(name: str, path: Path):
@@ -68,6 +83,30 @@ def section() -> list[str]:
     i = lines.index(HEADING)
     j = next(k for k in range(i + 1, len(lines)) if lines[k].startswith("#"))
     return lines[i + 1 : j]
+
+
+def tables() -> list[list[list[str]]]:
+    """The section's tables, each a list of body rows (header and rule left out) as cells."""
+    out: list[list[list[str]]] = []
+    prev = False
+    for line in section():
+        is_row = line.startswith("|")
+        if is_row and not prev:
+            out.append([])
+        if is_row and not set(line) <= set("|- "):
+            out[-1].append([c.strip() for c in line.strip("|").split("|")])
+        prev = is_row
+    return [t[1:] for t in out]  # drop each header
+
+
+def floor2(v: float) -> str:
+    return f"{Decimal(repr(v)).quantize(Decimal('0.01'), rounding=ROUND_FLOOR):.2f}"
+
+
+def cell(rate: dict) -> str:
+    """A pooled cell as the tables print it: ratio (ours first / Liquibook first), rounded down."""
+    g = rate["groups"]
+    return f"{floor2(rate['ratio'])} ({floor2(g['ours_first'])} / {floor2(g['liquibook_first'])})"
 
 
 def addendum() -> str:
@@ -165,6 +204,89 @@ def test_the_section_tables_agree_with_the_record():
     assert seen_bx == set(CLAIM_ROWS.values()) and seen_nq == set(NQ_ROWS.values())
 
 
+def test_every_class_in_the_record_has_a_row_in_both_tables():
+    """A class the record carries cannot drop out of the README again: each has a row in the
+    BX table and the Nasdaq table, the classes with no claim or reading marked recorded, and
+    every row's figures are the record's, rounded down."""
+    d = record()
+    bx, nq = d["bx"]["attempts"], d["nq"]["attempts"]
+    classes = set(rs.sc.CLASSES)
+    assert all(set(a["figures"]["bx"]["class_rate"]) == classes for a in bx)
+    assert all(set(a["figures"]["nq"]["class_rate"]) == classes for a in nq)
+    t_bx, t_nq = tables()
+    rows_bx = {r[0]: r for r in t_bx}
+    rows_nq = {r[0]: r for r in t_nq}
+    claimed_bx = {"add", "match", "cancel"}
+    for c in sorted(classes):
+        r = rows_bx[f"BX day, {c}"]
+        assert r[1:3] == [cell(a["figures"]["bx"]["class_rate"][c]) for a in bx], c
+        if c not in claimed_bx:
+            assert r[3:] == ["none", RECORDED], c
+        r = rows_nq[c.capitalize()]
+        assert r[1:3] == [cell(a["figures"]["nq"]["class_rate"][c]) for a in nq], c
+        if c not in d["frozen"]["targets"]:
+            assert r[3:] == ["none", RECORDED], c
+    assert {r[0] for r in t_bx if r[-1] == RECORDED} == {
+        f"BX day, {c}" for c in classes - claimed_bx
+    }
+    assert {r[0] for r in t_nq if r[-1] == RECORDED} == {
+        c.capitalize() for c in classes - set(d["frozen"]["targets"])
+    }
+
+
+def test_the_reject_class_is_stated_wherever_the_tables_are():
+    d = record()
+    jobs = [
+        d[k]["attempts"][i]["figures"][k]["class_rate"]["reject"]
+        for k in ("bx", "nq")
+        for i in (0, 1)
+    ]
+    assert all(j["ratio"] < 1 for j in jobs)
+    r = [floor2(j["ratio"]) for j in jobs]
+    sec = flat(" ".join(section()))
+    assert "**Liquibook is faster on reject on every scored job**" in sec
+    assert f"ours/Liquibook {r[0]} and {r[1]} on the BX day" in sec
+    assert f"{r[2]} and {r[3]} on the Nasdaq stocks" in sec
+    lo, hi = sorted(r[:2])
+    assert f"Liquibook is faster on rejects ({lo} to {hi} on the BX day; no claim)." in row()
+    # the reject counts: from the run facts, the same in every dispatch of a stage, the
+    # classes summing to the stream's operations; the BX count also follows from the
+    # original prediction's table
+    facts = json.loads(FACTS.read_text())
+    n = {}
+    for k in ("bx", "nq"):
+        cc = [f["streams"][k]["class_counts"] for f in facts[k]]
+        ops = [f["streams"][k]["ops_per_pass"] for f in facts[k]]
+        assert cc[0] == cc[1] and ops[0] == ops[1] == [sum(cc[0].values())], k
+        assert set(cc[0]) == set(rs.sc.CLASSES), k
+        n[k] = (f"{cc[0]['reject']:,}", f"{ops[0][0]:,}")
+    orig = (REPO / "bench" / "predictions" / "2026-12-30-book-h2h.md").read_text()
+    total = int(re.search(r"\| ops per pass \| ([\d,]+) \|", orig).group(1).replace(",", ""))
+    four = re.search(
+        r"\| add / match / cancel / replace \| ([\d,]+) / ([\d,]+) / ([\d,]+) / ([\d,]+) \|", orig
+    )
+    assert (f"{total - sum(int(x.replace(',', '')) for x in four.groups()):,}", f"{total:,}") == n[
+        "bx"
+    ]
+    assert (
+        f"on the BX day (Xeon 6975P-C, EPYC 9V74), where {n['bx'][0]} of the {n['bx'][1]} timed "
+        f"operations are rejects, and {r[2]} and {r[3]} on the Nasdaq stocks (EPYC 9V45, Xeon "
+        f"6975P-C), where {n['nq'][0]} of the {n['nq'][1]} are."
+    ) in sec
+    last = PREDICTION.read_text().split("\n## Addendum ")[-1]
+    assert re.match(
+        r"\d{4}-\d\d-\d\d \d\d:\d\d UTC: replace and reject, recorded with no claim; "
+        r"the timing of the Nasdaq ruling\n",
+        last,
+    )
+    text = flat(last)
+    assert f"**Liquibook is faster on reject on every scored job:** ours/Liquibook {r[0]} " in text
+    assert (
+        f"Rejects are {n['bx'][0]} of the {n['bx'][1]} timed operations per pass on the BX day "
+        f"and {n['nq'][0]} of the {n['nq'][1]} on the Nasdaq stocks"
+    ) in text
+
+
 def test_the_section_leads_with_the_miss():
     head, match = frozen_strings()
     para = flat(next(line for line in section() if line.strip()))
@@ -180,3 +302,70 @@ def test_the_intro_keeps_the_dated_sentence_and_adds_the_rematch_after_it():
     assert after.startswith(" In the pre-registered rematch after that change (2026-12-31),")
     sentence = after[: after.index("its row below).") + len("its row below).")]
     assert "the pre-registered reading missed" in sentence and "AMD EPYC 9V45" in sentence
+    assert "was faster than Liquibook in pooled throughput on the BX day" in sentence
+
+
+def bullet(start: str) -> str:
+    hits = [flat(line) for line in section() if line.startswith(f"- **{start}")]
+    assert len(hits) == 1, start
+    return hits[0]
+
+
+def test_the_frozen_headline_never_stands_without_the_pooled_sentence():
+    """ "faster than Liquibook on all operations" is pooled throughput, not every operation
+    type: wherever the README prints the frozen headline, the plain sentence follows it."""
+    head, _ = frozen_strings()
+    d = record()
+    lo, hi = sorted(
+        floor2(a["figures"]["bx"]["class_rate"]["reject"]["ratio"]) for a in d["bx"]["attempts"]
+    )
+    text = flat(readme())
+    at = [m.end() for m in re.finditer(re.escape(f'"{head}"'), text)]
+    assert len(at) == 2  # the row and the section's lead paragraph
+    for i in at:
+        assert text[i:].startswith(f" {POOLED} ({lo} to {hi} on the BX day; no claim)."), i
+    last = flat(PREDICTION.read_text().split("\n## Addendum ")[-1])
+    assert (
+        f'"faster than Liquibook on all operations", stays as frozen. {POOLED} ({lo} to {hi}'
+        in last
+    )
+
+
+def test_the_section_says_which_classes_carry_a_claim_and_names_replace():
+    d = record()
+    a = d["bx"]["attempts"][0]["figures"]["bx"]
+    q = d["nq"]["attempts"][1]["figures"]["nq"]
+    assert bullet("Which classes carry a claim:") == (
+        "- **Which classes carry a claim:** on the BX day all operations, add, match and cancel "
+        "carry a claim with a band, and on the Nasdaq stocks the same four carry a reading; "
+        "replace and reject carry neither and are only recorded."
+    )
+    gap = bullet("The all-operations ratio is not a mean of the class ratios:")
+    assert (
+        f"({floor2(a['blended']['ratio'])} on BX, the highest class replace at "
+        f"{floor2(a['class_rate']['replace']['ratio'])}; {floor2(q['blended']['ratio'])} on "
+        f"Nasdaq, the highest cancel at {floor2(q['class_rate']['cancel']['ratio'])})."
+    ) in gap
+    rej = sorted(
+        (x["figures"][k]["class_rate"]["reject"]["ratio"], x["figures"][k]["blended"]["ratio"])
+        for k in ("bx", "nq")
+        for x in d[k]["attempts"]
+    )
+    assert all(r < min(b, 1) for r, b in rej)
+    assert (
+        "Reject is below the all-operations ratio and below 1 on every scored job, each CPU "
+        f"model scored alone ({floor2(rej[0][0])} to {floor2(rej[-1][0])})."
+    ) in gap
+    assert "Why the gap runs this way is not tested." in gap
+
+
+def test_the_section_keeps_its_caveats():
+    disp = bullet("The four dispatches,")
+    assert RULING in disp and TIMING in disp
+    assert "not a scored comparison" in bullet("The EPYC 9V74 ran in both runs:")
+    last = flat(PREDICTION.read_text().split("\n## Addendum ")[-1])
+    assert (
+        "Nasdaq job 1 (`52999449319`) was dispatched at 2026-12-31 16:27:02Z (the run's creation "
+        "time on GitHub), and the ruling was recorded at 16:27:25Z, before that job had finished."
+    ) in last
+    assert 'So "before any reading" is exact; "before job 1" would not be.' in last

@@ -6,11 +6,11 @@
 
 DIR is the offload directory the scorer read (offload.log plus the job's OUT files). The
 record says which machine and build the dispatch ran on, how many passes each stream
-timed, the switch-rate hits per arm and the smallest whole-pass window: the facts the
-README states beside the scorer's figures. The rematch form writes one record per dispatch,
-BX directories over the four BX streams and Nasdaq directories over the one stream nq. It
-reads no per-order or per-stock data, and the scorer (scripts/book_h2h_score.py) stays the
-only source of a claim's figure.
+timed, the timed operations per pass by class, the switch-rate hits per arm and the
+smallest whole-pass window: the facts the README states beside the scorer's figures. The
+rematch form writes one record per dispatch, BX directories over the four BX streams and
+Nasdaq directories over the one stream nq. It reads no per-order or per-stock data, and
+the scorer (scripts/book_h2h_score.py) stays the only source of a claim's figure.
 """
 
 from __future__ import annotations
@@ -53,7 +53,7 @@ def facts(d: Path, streams: tuple[str, ...] = sc.STREAMS) -> dict:
             "ops_per_pass": set(),
         }
         hits = {a: 0 for a in sc.ARMS}
-        win, res = [], []
+        win, res, counts = [], [], set()
         for i, arm in enumerate(sc.ORDER):
             t = sc.time_file(D, s, i)
             if t is None:
@@ -68,6 +68,7 @@ def facts(d: Path, streams: tuple[str, ...] = sc.STREAMS) -> dict:
             )
             builds.add(json.dumps(t.get("build", {}), sort_keys=True))
             res.append(t.get("tsc", {}).get("residual"))
+            counts.add(json.dumps(t.get("classes"), sort_keys=True))
             for w in t.get("wall", []):
                 st["wall_passes"] += 1
                 st["ops_per_pass"].add(w.get("ops"))
@@ -80,6 +81,9 @@ def facts(d: Path, streams: tuple[str, ...] = sc.STREAMS) -> dict:
                 st["latency_passes"] += 1
                 st["ops_per_pass"].add(p.get("ops"))
         st["ops_per_pass"] = sorted(x for x in st["ops_per_pass"] if x is not None)
+        # timed ops per pass by class, from the harness's untimed hash pass; recorded only
+        # when every process of the stream reports the same counts
+        st["class_counts"] = json.loads(counts.pop()) if len(counts) == 1 else None
         st["nivcsw_hit_passes"] = hits
         st["window_ns_min"] = min(win) if win else None
         st["tsc_residual_max"] = max((r for r in res if r is not None), default=None)

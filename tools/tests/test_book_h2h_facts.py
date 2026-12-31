@@ -32,6 +32,7 @@ def test_facts_of_a_clean_dispatch(tmp_path):
         assert st["latency_passes"] == len(sc.ORDER) * sc.LAT_PASSES
         assert st["ops_per_pass"] == [OPS[s]]
         assert st["nivcsw_hit_passes"] == {"ours": 0, "liquibook": 0}
+        assert st["class_counts"] == {"add": 1}  # every process's counts, as the fixture writes
     # each stream's smallest window is its ours passes (10M/s against Liquibook's 2M/s)
     for s in sc.STREAMS:
         assert f["streams"][s]["window_ns_min"] == int(OPS[s] * 1e9 / 10e6), s
@@ -53,6 +54,40 @@ def test_facts_count_hits_zero_windows_and_mixed_machines(tmp_path):
     assert f["machine"] is None  # two CPU models: no single machine recorded
 
 
+def sub(tmp: Path, name: str) -> Path:
+    d = tmp / name
+    d.mkdir()
+    return d
+
+
+COUNTS = {"add": 40, "match": 3, "cancel": 50, "replace": 6, "reject": 1}
+
+
+def test_class_counts_are_recorded_only_when_every_process_agrees(tmp_path):
+    def same(f):
+        for k, t in f.items():
+            if k.startswith("time-"):
+                t["classes"] = dict(COUNTS)
+
+    f = fa.facts(make_dispatch(sub(tmp_path, "a"), mutate=same))
+    assert all(f["streams"][s]["class_counts"] == COUNTS for s in sc.STREAMS)
+
+    def differ(f):
+        same(f)
+        f["time-bx-7-ours"]["classes"]["reject"] = 2
+
+    f = fa.facts(make_dispatch(sub(tmp_path, "b"), mutate=differ))
+    assert f["streams"]["bx"]["class_counts"] is None
+    assert f["streams"]["flow"]["class_counts"] == COUNTS
+
+    def missing(f):
+        same(f)
+        del f["time-flow-2-liquibook"]["classes"]
+
+    f = fa.facts(make_dispatch(sub(tmp_path, "c"), mutate=missing))
+    assert f["streams"]["flow"]["class_counts"] is None
+
+
 def test_main_writes_the_record(tmp_path):
     d = make_dispatch(tmp_path)
     out = tmp_path / "facts.json"
@@ -66,6 +101,7 @@ def nq_dispatch(tmp: Path) -> Path:
     d.mkdir()
     for i, arm in enumerate(sc.ORDER):
         f = time_json("ptlike", arm, 10e6 if arm == "ours" else 2e6)
+        f["classes"] = dict(COUNTS)
         (d / f"time-nq-{i}-{arm}.json").write_text(json.dumps(f))
     (d / "offload.log").write_text(
         f"repo Savi-Swar/exchange-engine commit {COMMIT}\n"
@@ -81,6 +117,7 @@ def test_facts_of_a_nasdaq_dispatch_read_the_one_stream(tmp_path):
     assert f["window_ns_passes"] == len(sc.ORDER) * sc.PASSES
     assert f["window_ns_zero_or_missing"] == 0 and f["machine"]["cpu_model"] == "Test CPU"
     assert f["result_line"].startswith("RESULT book_h2h_job stage=nq ok=1")
+    assert f["streams"]["nq"]["class_counts"] == COUNTS
 
 
 def test_rematch_mode_writes_one_record_per_dispatch(tmp_path):
