@@ -397,13 +397,29 @@ JSON
 # output is aggregates only; its two duration fields are left on the runner.
 attribute() {
   attribution=failed
-  cmake --build build --target itch_handler >"$work/build-handler.log" 2>&1 || return
-  (cd tools && timeout 3600 uv run --frozen itch-crosscheck "$day" \
-    --handler ../build/src/itch/itch_handler --top 24 --every "$every" \
-    --out "$work/xcheck.json") >"$work/xcheck.log" 2>&1
-  echo "attribution: the cross-check exited $?" >>"$held"
-  # Its own messages are shown for the made-up day only: on a real day they stay here.
-  ((rehearsal)) && tail -6 "$work/xcheck.log" | cut -c1-300 >>"$held"
+  local brc xrc=-1 summary=""
+  cmake --build build --target itch_handler >"$work/build-handler.log" 2>&1
+  brc=$?
+  if ((brc == 0)); then
+    (cd tools && timeout 3600 uv run --frozen itch-crosscheck "$day" \
+      --handler ../build/src/itch/itch_handler --top 24 --every "$every" \
+      --out "$work/xcheck.json") >"$work/xcheck.log" 2>&1
+    xrc=$?
+    # The tool's own closing line (counts and EQUAL or DIFFERENT), when it got that far.
+    summary=$(grep -E '^itch-crosscheck: [0-9]+ checkpoints x [0-9]+ stocks, [0-9]+ values compared: (EQUAL|DIFFERENT)$' \
+      "$work/xcheck.log" | tail -1)
+  fi
+  # How the step itself went, kept whatever happens next: exit codes and the closing line.
+  # The tool's full log is kept for the made-up day only; on a real day it stays here.
+  cat >"$OUT/attribution-run.json" <<JSON
+{"handler_build_rc":$brc,"crosscheck_rc":$xrc,"summary":"$summary",
+ "log_lines":$(wc -l <"$work/xcheck.log" 2>/dev/null || echo 0)}
+JSON
+  if ((rehearsal)); then
+    tail -c 20000 "$work/build-handler.log" >"$OUT/attribution-build.log" 2>/dev/null
+    tail -c 20000 "$work/xcheck.log" >"$OUT/attribution-crosscheck.log" 2>/dev/null
+  fi
+  echo "attribution: handler build rc=$brc, cross-check rc=$xrc ${summary}" >>"$held"
   [[ -s $work/xcheck.json ]] || return
   python3 - "$work/xcheck.json" "$OUT/attribution-crosscheck.json" <<'PY' || return
 import json, sys

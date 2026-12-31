@@ -464,6 +464,31 @@ bool time_mode(const Args& a, const Input& in, const Scan& sc, Json& j) {
   return ok;
 }
 
+// The made-up day gives every stock one ticker. The repo's reference book (the Python
+// converter, which the job's attribution step runs) wants one ticker per stock number, so
+// each stock field is rewritten from its message's stock number: S, four letters, spaces.
+// No handler here reads the field.
+inline void name_stocks(std::vector<uint8_t>& day) {
+  size_t pos = 0;
+  while (pos + 2 <= day.size()) {
+    const size_t len = itch::be16(day.data() + pos);
+    if (pos + 2 + len > day.size()) break;
+    uint8_t* m = day.data() + pos + 2;
+    const uint8_t t = len ? m[0] : uint8_t{0};
+    const size_t at = (t == 'R' || t == 'H') ? 11 : (t == 'A' || t == 'F' || t == 'P') ? 24 : 0;
+    if (at != 0 && itch::kLength[t] == len) {
+      uint32_t loc = itch::be16(m + 1);
+      char name[8] = {'S', 'A', 'A', 'A', 'A', ' ', ' ', ' '};
+      for (int i = 4; i >= 1; --i) {
+        name[i] = static_cast<char>('A' + loc % 26);
+        loc /= 26;
+      }
+      std::memcpy(m + at, name, 8);
+    }
+    pos += 2 + len;
+  }
+}
+
 inline Args parse_args(int argc, char** argv) {
   Args a;
   for (int i = 1; i < argc; ++i) {
@@ -559,7 +584,8 @@ int run(int argc, char** argv, const char* binary) {
     c.seed = 7;
     c.stocks = 40;
     c.events = a.events;
-    const std::vector<uint8_t> day = itch::fg::synthetic_day(c);
+    std::vector<uint8_t> day = itch::fg::synthetic_day(c);
+    name_stocks(day);
     std::ofstream o(a.out, std::ios::binary);
     o.write(reinterpret_cast<const char*>(day.data()), static_cast<std::streamsize>(day.size()));
     o.close();

@@ -595,6 +595,10 @@ TEST(ItchH2HDriver, SynthWritesAMadeUpDayTheOtherModesRead) {
   ASSERT_EQ(run_driver({"--mode", "synth", "--events", "4000", "--out", again, "--json", out}), 0);
   EXPECT_EQ(slurp(day), slurp(again));
   EXPECT_GT(slurp(day).size(), 4000u * 10);
+  // One ticker per stock number (the reference book the attribution step runs wants that).
+  EXPECT_FALSE(has(slurp(day), "SYNTHETC"));
+  EXPECT_TRUE(has(slurp(day), "SAAAB   "));
+  EXPECT_TRUE(has(slurp(day), "SAAAC   "));
   const std::string par = temp_path("synth-parity.json");
   ASSERT_EQ(run_driver({"--mode", "parity", "--input", day, "--every", "500", "--json", par}), 0);
   EXPECT_TRUE(has(slurp(par), "\"parity\":true"));
