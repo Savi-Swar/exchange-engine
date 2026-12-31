@@ -364,6 +364,9 @@ def check_block(D: dict, arm: str, day: dict, r: list[str], builds: set, models:
         if is_base:
             if t.get("reuse") is not spec["reuse"] or t.get("recycle_ok") is not True:
                 r.append(f"reuse flag: {tag}")
+            # A reused build's timed passes each ran on a recycled manager, and no other's.
+            if any(p.get("recycled") is not spec["reuse"] for p in timed_passes(t)):
+                r.append(f"reuse flag: {tag}")
         elif t.get("config") != (SMALL_CONFIG if w == SMALL else OURS_CONFIG) or t.get("reuse"):
             r.append(f"handler sizes: {tag}")
         ps = timed_passes(t)

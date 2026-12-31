@@ -419,9 +419,11 @@ bool time_mode(const Args& a, const Input& in, const Scan& sc, Json& j) {
   j.arr("passes");
   for (int p = 0; p < a.warmup + a.passes; ++p) {
     // State first, outside the clock.
+    bool recycled = false;
     if (is_ours) {
       ours.fresh();
     } else if (a.reuse && p > 0) {
+      recycled = true;
       recycle_ok = base.recycle() && recycle_ok;
     } else {
       base.fresh();
@@ -437,7 +439,7 @@ bool time_mode(const Args& a, const Input& in, const Scan& sc, Json& j) {
     const uint64_t messages = is_ours ? ours.messages() : base.messages() + base.errors();
     const Digest end = is_ours ? digest_of(ours.handler(), Base::kView) : base.digest();
     ok = ok && messages == sc.frames.messages && (is_ours || base.errors() == want_errors);
-    j.obj().boolean("timed", p >= a.warmup).num("messages", messages);
+    j.obj().boolean("timed", p >= a.warmup).boolean("recycled", recycled).num("messages", messages);
     if (!a.blind) j.num("ns", t1 - t0);
     // Context switches grow with a pass's length, so a blind run leaves them out too.
     j.obj("rusage").num("minflt", u1.minflt - u0.minflt).num("majflt", u1.majflt - u0.majflt);

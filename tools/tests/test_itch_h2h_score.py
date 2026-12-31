@@ -59,6 +59,7 @@ def time_json(arm: str, who: str, ns: float, day: dict, model: str) -> dict:
     passes = [
         {
             "timed": k >= sc.WARMUP,
+            "recycled": who == "base" and sc.ARM[arm]["reuse"] and k >= 1,
             "messages": m,
             "ns": int(ns * m),
             "rusage": {"minflt": 10, "majflt": 0, "nvcsw": 0, "nivcsw": 1},
@@ -353,6 +354,18 @@ VOIDS = [
     (edit("time-mm_warm-1-base", lambda t: t.update(reuse=False)), "reuse flag: mm_warm 1"),
     (edit("time-mm-1-base", lambda t: t.update(reuse=True)), "reuse flag: mm 1"),
     (edit("time-mm_warm-1-base", lambda t: t.update(recycle_ok=False)), "reuse flag: mm_warm 1"),
+    (  # a reused build with a timed pass on a fresh manager
+        edit("time-mm_warm-1-base", lambda t: t["passes"][-1].update(recycled=False)),
+        "reuse flag: mm_warm 1",
+    ),
+    (  # the documented build with a timed pass on a recycled one
+        edit("time-mm-1-base", lambda t: t["passes"][-1].update(recycled=True)),
+        "reuse flag: mm 1",
+    ),
+    (
+        edit("time-mm_warm-2-base", lambda t: t["passes"][2].pop("recycled")),
+        "reuse flag: mm_warm 2",
+    ),
     (
         edit("time-mm-0-ours", lambda t: t["config"].update(order_cap=1 << 20)),
         "handler sizes: mm 0",

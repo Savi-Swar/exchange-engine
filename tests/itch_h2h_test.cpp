@@ -161,16 +161,60 @@ std::string write_day(const std::vector<uint8_t>& bytes, const std::string& name
   f.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
   return path;
 }
-int run_driver(std::vector<std::string> args) {
+template <class Arm>
+int run_driver_as(std::vector<std::string> args) {
   std::vector<char*> argv;
   args.insert(args.begin(), "itch_h2h");
   for (std::string& a : args) argv.push_back(a.data());
   testing::internal::CaptureStdout();
-  const int rc =
-      itch_h2h::run<BaseArm>(static_cast<int>(argv.size()), argv.data(), itch_h2h::kBinary);
+  const int rc = itch_h2h::run<Arm>(static_cast<int>(argv.size()), argv.data(), itch_h2h::kBinary);
   testing::internal::GetCapturedStdout();
   return rc;
 }
+int run_driver(std::vector<std::string> args) {
+  return run_driver_as<BaseArm>(std::move(args));
+}
+
+// Baselines that are wrong in one way each, for the gate's own checks.
+struct ErrorForAMessage : BaseArm {  // the two counts still add up to the frames
+  uint64_t messages() const { return BaseArm::messages() - 1; }
+  uint64_t errors() const { return BaseArm::errors() + 1; }
+};
+struct OneRecordOff : BaseArm {
+  template <class H>
+  uint64_t order_mismatches(const H&) const {
+    return 1;
+  }
+};
+struct Scribbler : BaseArm {  // writes to its input once, after both arms have read the slice
+  bool done = false;
+  void feed(const uint8_t* p, size_t n) {
+    BaseArm::feed(p, n);
+    if (!done && n > 0) const_cast<uint8_t*>(p)[n - 1] ^= 1;
+    done = true;
+  }
+};
+struct Leaky : BaseArm {  // says its recycle left something behind
+  bool recycle() {
+    BaseArm::recycle();
+    return false;
+  }
+};
+struct ShortCount : BaseArm {
+  uint64_t messages() const { return BaseArm::messages() - 1; }
+};
+struct Counting : BaseArm {
+  static inline int fresh_calls = 0;
+  static inline int recycle_calls = 0;
+  void fresh() {
+    ++fresh_calls;
+    BaseArm::fresh();
+  }
+  bool recycle() {
+    ++recycle_calls;
+    return BaseArm::recycle();
+  }
+};
 bool has(const std::string& text, const std::string& part) {
   return text.find(part) != std::string::npos;
 }
@@ -342,6 +386,50 @@ TEST(ItchH2H, CountsAloneFailTheGate) {
   const ParityReport rep = itch_h2h::parity_run<Dropping>(d.b.data(), sc, itch::Config{}, false);
   EXPECT_EQ(rep.rounds[0].mismatched, 0u);
   EXPECT_FALSE(rep.ok);
+}
+
+TEST(ItchH2H, EachCheckOfTheGateFailsItAlone) {
+  Day d = busy_day();
+  const Scan sc = itch_h2h::scan(d.b.data(), d.b.size(), 1);
+  const itch::Config cfg{};
+  ASSERT_TRUE(itch_h2h::parity_run<BaseArm>(d.b.data(), sc, cfg, false).ok);
+  // An error counted for a message that was applied: books equal, the sum still right.
+  const ParityReport a = itch_h2h::parity_run<ErrorForAMessage>(d.b.data(), sc, cfg, false);
+  EXPECT_EQ(a.rounds[0].mismatched, 0u);
+  EXPECT_EQ(a.rounds[0].base_messages + a.rounds[0].base_errors, sc.frames.messages);
+  EXPECT_FALSE(a.ok);
+  // One live order's record differs while every digest agrees.
+  const ParityReport b = itch_h2h::parity_run<OneRecordOff>(d.b.data(), sc, cfg, false);
+  EXPECT_EQ(b.rounds[0].mismatched, 0u);
+  EXPECT_FALSE(b.ok);
+  // A recycle that reports something left behind.
+  if (BaseArm::kCanReuse) {
+    ASSERT_TRUE(itch_h2h::parity_run<BaseArm>(d.b.data(), sc, cfg, true).ok);
+    const ParityReport c = itch_h2h::parity_run<Leaky>(d.b.data(), sc, cfg, true);
+    ASSERT_EQ(c.rounds.size(), 2u);
+    EXPECT_EQ(c.rounds[1].mismatched, 0u);
+    EXPECT_FALSE(c.rounds[1].recycle_ok);
+    EXPECT_FALSE(c.ok);
+  }
+  // A baseline that writes to its input (last: the day's bytes are not the same after it).
+  const ParityReport s = itch_h2h::parity_run<Scribbler>(d.b.data(), sc, cfg, false);
+  EXPECT_EQ(s.rounds[0].mismatched, 0u);
+  EXPECT_FALSE(s.input_unchanged);
+  EXPECT_FALSE(s.ok);
+}
+
+TEST(ItchH2H, TheFirstIndexPastAFixedArrayIsRefused) {
+  Scan sc;
+  EXPECT_TRUE(itch_h2h::within_limits<BaseArm>(sc));
+  if (BaseArm::kLocateLimit == 0) return;
+  sc.max_locate = BaseArm::kLocateLimit - 1;
+  sc.max_ref = BaseArm::kRefLimit - 1;
+  EXPECT_TRUE(itch_h2h::within_limits<BaseArm>(sc));
+  sc.max_locate = BaseArm::kLocateLimit;
+  EXPECT_FALSE(itch_h2h::within_limits<BaseArm>(sc));
+  sc.max_locate = BaseArm::kLocateLimit - 1;
+  sc.max_ref = BaseArm::kRefLimit;
+  EXPECT_FALSE(itch_h2h::within_limits<BaseArm>(sc));
 }
 
 TEST(ItchH2H, ADayWithNoLiveOrderAtAnyCheckpointIsNotParity) {
@@ -534,6 +622,23 @@ TEST(ItchH2HDriver, ReuseIsTimedOnARecycledBaselineOnly) {
     EXPECT_TRUE(has(j, "\"reuse\":true"));
     EXPECT_TRUE(has(j, "\"recycle_ok\":true"));
     EXPECT_TRUE(has(j, "\"ok\":true"));
+    // One fresh manager for the warm-up pass, then a recycle before each of the 5 timed
+    // passes: the baseline is built once and recycled every time after.
+    EXPECT_TRUE(has(j, "\"timed\":false,\"recycled\":false"));
+    EXPECT_TRUE(has(j, "\"timed\":true,\"recycled\":true"));
+    EXPECT_FALSE(has(j, "\"timed\":true,\"recycled\":false"));
+    Counting::fresh_calls = Counting::recycle_calls = 0;
+    ASSERT_EQ(run_driver_as<Counting>(base), 0);
+    EXPECT_EQ(Counting::fresh_calls, 1);
+    EXPECT_EQ(Counting::recycle_calls, 5);
+    // Without --reuse: a fresh one per pass and no recycle.
+    Counting::fresh_calls = Counting::recycle_calls = 0;
+    ASSERT_EQ(
+        run_driver_as<Counting>({"--mode", "time", "--arm", "base", "--input", day, "--json", out}),
+        0);
+    EXPECT_EQ(Counting::fresh_calls, 6);
+    EXPECT_EQ(Counting::recycle_calls, 0);
+    EXPECT_FALSE(has(slurp(out), "\"recycled\":true"));
     std::vector<std::string> parity_args = {"--mode", "parity",  "--input", day,  "--json",
                                             out,      "--reuse", "--every", "500"};
     ASSERT_EQ(run_driver(parity_args), 0);
@@ -548,6 +653,16 @@ TEST(ItchH2HDriver, ReuseIsTimedOnARecycledBaselineOnly) {
   std::vector<std::string> cold = base;
   cold.insert(cold.end(), {"--warmup", "0"});
   EXPECT_EXIT(run_driver(cold), testing::ExitedWithCode(1), "");
+}
+
+TEST(ItchH2HDriver, ATimedPassThatDidNotCountEveryMessageIsExitCode2) {
+  const std::string day = write_day(synthetic(4000), "short.itch");
+  const std::string out = temp_path("short.json");
+  const std::vector<std::string> args = {"--mode",  "time", "--arm",  "base",
+                                         "--input", day,    "--json", out};
+  EXPECT_EQ(run_driver(args), 0);
+  EXPECT_EQ(run_driver_as<ShortCount>(args), 2);
+  EXPECT_TRUE(has(slurp(out), "\"ok\":false"));
 }
 
 TEST(ItchH2HDriver, ADayPastAFixedArrayIsRefusedBeforeAnythingRuns) {
