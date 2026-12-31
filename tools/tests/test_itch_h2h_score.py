@@ -119,11 +119,11 @@ def parity_json(arm: str, day: dict) -> dict:
 
 
 def make_dispatch(
-    tmp: Path, name="d", which="bx", base_ns=None, model="Test CPU", ours=None, mutate=None
+    tmp: Path, name="d", base_ns=None, model="Test CPU", ours=None, mutate=None
 ) -> Path:
     """One dispatch's directory. base_ns: arm -> ns per message, or a function (arm, i);
     ours: a function (arm, i) for this repo's processes."""
-    day = sc.DAYS[which]
+    day = sc.DAYS["bx"]
     base_ns = base_ns or BASE_NS
     d = tmp / name
     d.mkdir()
@@ -147,6 +147,7 @@ def make_dispatch(
         "failed": [],
         "parity_failed": "",
         "attribution": "",
+        "done": 1,
     }
     if mutate:
         mutate(files)
@@ -161,8 +162,7 @@ def make_dispatch(
 
 
 def one(tmp: Path, **kw) -> dict:
-    which = kw.get("which", "bx")
-    return sc.score(sc.load(make_dispatch(tmp, **kw)), COMMIT, which)
+    return sc.score(sc.load(make_dispatch(tmp, **kw)), COMMIT)
 
 
 # ---------------------------------------------------------------- rounding
@@ -448,6 +448,8 @@ VOIDS = [
     (edit("job", lambda j: j.update(day="other.gz")), "job file is not this stage"),
     (edit("job", lambda j: j.update(pinned=0)), "job file is not this stage"),
     (edit("job", lambda j: j.update(stage="dry")), "job file is not this stage"),
+    (edit("job", lambda j: j.update(done=0)), "the job did not reach its own end"),
+    (edit("job", lambda j: j.pop("done")), "the job did not reach its own end"),
 ]
 
 
@@ -462,23 +464,23 @@ def test_void_on_the_log_and_the_manifest(tmp_path):
     d = make_dispatch(tmp_path)
     log = (d / "offload.log").read_text()
     (d / "offload.log").write_text(log.replace("--- rc=0", "--- rc=1"))
-    assert "rc not 0" in sc.score(sc.load(d), COMMIT, "bx")["void"]
+    assert "rc not 0" in sc.score(sc.load(d), COMMIT)["void"]
     (d / "offload.log").write_text(log.replace("ok=1", "ok=0"))
-    assert any("no ok RESULT" in v for v in sc.score(sc.load(d), COMMIT, "bx")["void"])
+    assert any("no ok RESULT" in v for v in sc.score(sc.load(d), COMMIT)["void"])
     (d / "offload.log").write_text(log.replace("stage=scored", "stage=dry"))
-    assert any("no ok RESULT" in v for v in sc.score(sc.load(d), COMMIT, "bx")["void"])
+    assert any("no ok RESULT" in v for v in sc.score(sc.load(d), COMMIT)["void"])
     (d / "offload.log").write_text(log)
-    assert "log does not name the commit" in sc.score(sc.load(d), "a" * 40, "bx")["void"]
+    assert "log does not name the commit" in sc.score(sc.load(d), "a" * 40)["void"]
     (d / "cpptrader.sha256").write_bytes(b"other\n")
-    assert "cpptrader sha256 manifest differs" in sc.score(sc.load(d), COMMIT, "bx")["void"]
+    assert "cpptrader sha256 manifest differs" in sc.score(sc.load(d), COMMIT)["void"]
     (d / "cpptrader.sha256").unlink()
-    assert "cpptrader sha256 manifest differs" in sc.score(sc.load(d), COMMIT, "bx")["void"]
+    assert "cpptrader sha256 manifest differs" in sc.score(sc.load(d), COMMIT)["void"]
 
 
 def test_no_committed_manifest_voids_everything(tmp_path, monkeypatch):
     d = make_dispatch(tmp_path)
     monkeypatch.setattr(sc, "MANIFEST", tmp_path / "absent")
-    assert "cpptrader sha256 manifest differs" in sc.score(sc.load(d), COMMIT, "bx")["void"]
+    assert "cpptrader sha256 manifest differs" in sc.score(sc.load(d), COMMIT)["void"]
 
 
 def test_preempted_or_faulting_passes_void_past_a_fifth(tmp_path):
@@ -520,7 +522,7 @@ def test_an_l2_variant_that_failed_parity_loses_its_row_only(tmp_path):
         "held": False,
     }
     assert r["l3"]["held"] is True
-    c = sc.claims([r], None)
+    c = sc.claims([r])
     assert c["c2_opt"]["case"] == "unmeasured" and c["c2_opt"]["held"] is False
     assert "not measured" in c["c2_opt"]["wording"]
 
@@ -544,9 +546,9 @@ def test_an_l3_arm_is_never_dropped(tmp_path):
 # ---------------------------------------------------------------- a defect is a result
 
 
-def parity_failure(arm="mm", attribution=None, which="bx"):
+def parity_failure(arm="mm", attribution=None):
     """The job's files after an L3 gate failed: no time files, the attribution beside it."""
-    day = sc.DAYS[which]
+    day = sc.DAYS["bx"]
 
     def go(f):
         for k in [k for k in f if k.startswith("time-")]:
@@ -589,7 +591,7 @@ def failed_log(d: Path, stage="scored"):
 
 def test_a_parity_difference_the_reference_lays_at_our_handler_is_a_result(tmp_path):
     d = failed_log(make_dispatch(tmp_path, "a", mutate=parity_failure(attribution=False)))
-    r = sc.score(sc.load(d), COMMIT, "bx")
+    r = sc.score(sc.load(d), COMMIT)
     assert r["void"] == []
     assert r["defect"]["kind"] == "book" and r["defect"]["arm"] == "mm"
     assert r["defect"]["checkpoints_differing"] == 4
@@ -627,7 +629,7 @@ def test_a_parity_difference_the_reference_does_not_lay_at_us_is_a_void_with_cou
         d = failed_log(
             make_dispatch(tmp_path, name, mutate=parity_failure(attribution=attribution))
         )
-        r = sc.score(sc.load(d), COMMIT, "bx")
+        r = sc.score(sc.load(d), COMMIT)
         assert "defect" not in r
         assert "parity not true: mm" in r["void"] and "rc not 0" in r["void"]
         counts = r["parity_counts"]
@@ -651,6 +653,7 @@ def test_a_parity_difference_the_reference_does_not_lay_at_us_is_a_void_with_cou
         lambda f: f["parity-mm"].update(parity=True),
         lambda f: f["job"].update(pinned=0),
         lambda f: f["job"].update(stage="dry"),
+        lambda f: f["job"].update(done=0),
     ],
 )
 def test_a_defect_needs_the_whole_reference_check_at_the_pin(tmp_path, spoil):
@@ -659,15 +662,15 @@ def test_a_defect_needs_the_whole_reference_check_at_the_pin(tmp_path, spoil):
         spoil(f)
 
     d = failed_log(make_dispatch(tmp_path, mutate=mutate))
-    r = sc.score(sc.load(d), COMMIT, "bx")
+    r = sc.score(sc.load(d), COMMIT)
     assert "defect" not in r and r["void"]
 
 
 def test_a_defect_needs_the_pinned_commit_and_sources(tmp_path):
     d = failed_log(make_dispatch(tmp_path, mutate=parity_failure(attribution=False)))
-    assert "defect" not in sc.score(sc.load(d), "a" * 40, "bx")
+    assert "defect" not in sc.score(sc.load(d), "a" * 40)
     (d / "cpptrader.sha256").write_bytes(b"other\n")
-    assert "defect" not in sc.score(sc.load(d), COMMIT, "bx")
+    assert "defect" not in sc.score(sc.load(d), COMMIT)
 
 
 @pytest.mark.parametrize(
@@ -688,10 +691,10 @@ def test_our_own_process_failing_is_a_result_and_theirs_is_a_void(tmp_path, name
         f["job"]["failed"] = [{"name": name, "rc": rc}]
 
     d = failed_log(make_dispatch(tmp_path, mutate=mutate))
-    r = sc.score(sc.load(d), COMMIT, "bx")
+    r = sc.score(sc.load(d), COMMIT)
     if defect:
         assert r["void"] == [] and r["defect"] == {"kind": "process", "name": name, "rc": rc}
-        c1 = sc.claims([r], None)["c1"]
+        c1 = sc.claims([r])["c1"]
         assert c1["case"] == "defect"
         assert c1["wording"] == (
             "no speed is claimed: on the Nasdaq BX day (2019-12-30) this repo's ITCH handler "
@@ -701,25 +704,30 @@ def test_our_own_process_failing_is_a_result_and_theirs_is_a_void(tmp_path, name
         assert "defect" not in r and r["void"]
 
 
-def test_a_defect_on_the_nasdaq_day_is_its_own_result(tmp_path):
-    a = make_dispatch(tmp_path, "a", model="CPU A")
-    b = make_dispatch(tmp_path, "b", model="CPU B")
-    n = failed_log(
-        make_dispatch(
-            tmp_path, "n", which="nasdaq", mutate=parity_failure(attribution=False, which="nasdaq")
-        )
+def test_a_job_cut_short_is_void_whatever_its_record_holds(tmp_path, capsys):
+    """The job writes its record after every process. A runner killed at its time cap can
+    leave one of this repo's processes recorded as killed: that is the rig, not a defect."""
+
+    def mutate(f):
+        f.pop("time-mm-3-ours")
+        f["job"].update(done=0, failed=[{"name": "time-mm-3-ours", "rc": 143}])
+
+    d = make_dispatch(tmp_path, "cut", mutate=mutate)
+    log = (d / "offload.log").read_text()
+    (d / "offload.log").write_text(
+        log.replace("RESULT itch_h2h_job stage=scored ok=1 bad=0\n", "").replace("rc=0", "rc=124")
     )
-    n2 = make_dispatch(tmp_path, "n2", which="nasdaq")
-    doc = all_of(tmp_path, [a, b], [n, n2])
-    assert doc["nasdaq"]["scored"] == "n"
-    assert doc["nasdaq"]["attempts"][1]["void"] == [sc.AFTER_STOP]
-    c = doc["claims"]
-    assert c["c4"]["case"] == "defect" and c["c4"]["held"] is False
-    assert c["c4"]["wording"].startswith(
-        "no speed is claimed: on the full Nasdaq day (2019-12-30) this repo's ITCH handler built"
-    )
-    assert c["c1"]["held"] is True  # the BX day's own jobs passed their own gates
-    assert c["defect"] is True
+    r = sc.score(sc.load(d), COMMIT)
+    assert "defect" not in r and "the job did not reach its own end" in r["void"]
+    assert r["failed_processes"] == [{"name": "time-mm-3-ours", "rc": 143}]
+    out = tmp_path / "out.json"
+    assert sc.main(["x", "build", str(out), COMMIT, "--bx", str(d)]) == 0
+    printed = capsys.readouterr().out
+    assert "bx cut: void:" in printed
+    assert 'processes that did not exit 0: [{"name": "time-mm-3-ours", "rc": 143}]' in printed
+    # The same record from a job that reached its end is the handler's own failure.
+    (d / "job.json").write_text(json.dumps({**json.loads((d / "job.json").read_text()), "done": 1}))
+    assert sc.score(sc.load(d), COMMIT)["defect"]["kind"] == "process"
 
 
 def test_build_prints_a_defect_and_a_voids_counts(tmp_path, capsys):
@@ -737,8 +745,8 @@ def test_build_prints_a_defect_and_a_voids_counts(tmp_path, capsys):
 # ---------------------------------------------------------------- dispatches and the stop
 
 
-def all_of(tmp, bx, nq=()):
-    return sc.score_all(COMMIT, list(bx), list(nq))
+def all_of(tmp, bx):
+    return sc.score_all(COMMIT, list(bx))
 
 
 def test_two_models_hold_the_primary_claim(tmp_path):
@@ -829,46 +837,8 @@ def test_l2_wording_is_printed_whichever_way(tmp_path):
 def test_no_bx_job_is_not_measured(tmp_path):
     c = all_of(tmp_path, [])["claims"]
     assert c["c1"]["case"] == "none" and c["c1"]["held"] is False
-    assert c["c3"]["held"] is False and c["c4"]["case"] == "none"
-    assert c["c4"]["wording"] == "the Nasdaq day was not measured"
-
-
-def test_the_nasdaq_day_is_its_own_claim(tmp_path):
-    a = make_dispatch(tmp_path, "a")
-    n1 = make_dispatch(tmp_path, "n1", which="nasdaq", mutate=drop("time-mm-0-ours"))
-    n2 = make_dispatch(tmp_path, "n2", which="nasdaq", base_ns={**BASE_NS, "mm_lto_warm": 95.0})
-    doc = all_of(tmp_path, [a], [n1, n2])
-    assert doc["nasdaq"]["scored"] == "n2"
-    c4 = doc["claims"]["c4"]
-    assert c4["ratio"] == pytest.approx(1.9) and c4["held"] is False and c4["case"] == "faster"
-    assert c4["wording"] == (
-        "1.90x faster than CppTrader's L3 order book (MarketManager) on a full Nasdaq day "
-        "(2019-12-30, 268.7M messages), against its fastest build (the 2x target was not met)"
-    )
-    assert doc["claims"]["c1"]["case"] == "one_model"  # the Nasdaq job adds no BX model
-
-
-def test_only_the_first_good_nasdaq_dispatch_is_scored(tmp_path):
-    n1 = make_dispatch(tmp_path, "n1", which="nasdaq")
-    n2 = make_dispatch(tmp_path, "n2", which="nasdaq", base_ns={k: 10.0 for k in BASE_NS})
-    doc = all_of(tmp_path, [], [n1, n2])
-    assert doc["nasdaq"]["scored"] == "n1"
-    assert doc["nasdaq"]["attempts"][1]["void"] == [sc.AFTER_STOP]
-    assert doc["claims"]["c4"]["held"] is True and doc["claims"]["c4"]["case"] == "held"
-    assert doc["claims"]["c4"]["wording"] == (
-        "2.80x faster than CppTrader's L3 order book (MarketManager) on a full Nasdaq day "
-        "(2019-12-30, 268.7M messages), against its fastest build"
-    )
-
-
-def test_the_nasdaq_day_slower_is_printed_as_slower(tmp_path):
-    n = make_dispatch(tmp_path, "n", which="nasdaq", base_ns={**BASE_NS, "mm_warm": 25.0})
-    c4 = all_of(tmp_path, [], [n])["claims"]["c4"]
-    assert c4["case"] == "slower" and c4["held"] is False
-    assert c4["wording"] == (
-        "CppTrader's L3 order book (MarketManager) is faster on a full Nasdaq day "
-        "(2019-12-30, 268.7M messages): ours takes 2.00x its time"
-    )
+    assert c["c1"]["wording"] == "not measured: no scored BX job"
+    assert c["c3"]["held"] is False and "c4" not in c
 
 
 def test_every_scored_job_must_be_in_the_bands(tmp_path):
@@ -895,32 +865,21 @@ def test_an_l2_variant_at_exactly_one_is_not_called_faster(tmp_path):
     assert c["case"] == "slower" and "ours takes 1.00x its time" in c["wording"]
 
 
-def test_a_nasdaq_directory_is_not_a_bx_dispatch(tmp_path):
-    n = make_dispatch(tmp_path, "n", which="nasdaq")
-    doc = all_of(tmp_path, [n])
-    assert doc["bx"]["scored"] == [] and doc["bx"]["attempts"][0]["void"]
-    b = make_dispatch(tmp_path, "b")
-    assert all_of(tmp_path, [], [b])["nasdaq"]["scored"] is None
-
-
-def test_nasdaq_groups_are_one_pair_each(tmp_path):
-    def base(arm, i):
-        return BASE_NS[arm] * (1.5 if i == 1 else 1.0)
-
-    r = one(tmp_path, which="nasdaq", base_ns=base)
-    g = r["figures"]["blocks"]["mm"]["groups"]
-    assert g == {"ours_first": pytest.approx(6.0), "base_first": pytest.approx(4.0)}
-    assert "l2" not in r and "small" not in r["figures"]
-
-
 def test_the_dispatch_caps(tmp_path):
-    d = [tmp_path / f"x{i}" for i in range(6)]
-    with pytest.raises(SystemExit):
-        sc.score_all(COMMIT, d[:5], [])
-    with pytest.raises(SystemExit):
-        sc.score_all(COMMIT, [], d[:3])
-    with pytest.raises(SystemExit):
-        sc.score_all(COMMIT, d[:4], d[4:6])
+    d = [make_dispatch(tmp_path, f"x{i}") for i in range(5)]
+    assert sc.MAX_BX == 4
+    assert sc.score_all(COMMIT, d[:4])["bx"]["scored"] == ["x0", "x1", "x2", "x3"]
+    with pytest.raises(SystemExit, match="at most 4 dispatches"):
+        sc.score_all(COMMIT, d)
+
+
+def test_the_directories_are_named_after_bx(tmp_path):
+    d = make_dispatch(tmp_path)
+    out = tmp_path / "out.json"
+    for args in ([str(d)], ["--nasdaq", str(d)], [str(d), "--bx"]):
+        with pytest.raises(SystemExit, match="after --bx"):
+            sc.main(["x", "build", str(out), COMMIT, *args])
+    assert not out.exists()
 
 
 def test_build_then_check_and_a_changed_file_is_different(tmp_path, capsys):
@@ -967,17 +926,78 @@ def test_the_committed_manifest_names_the_jobs_pins():
     assert lines[0][1:3] == ["CppTrader", sc.CT_COMMIT]
 
 
+def _doc() -> str:
+    text = (REPO / "bench" / "predictions" / "2026-12-31-itch-h2h.md").read_text()
+    return " ".join(text.split("\n## Results\n")[0].replace("**", "").split())
+
+
+def test_the_prediction_holds_the_scorers_wording():
+    doc = _doc()
+    x = {"r": "X", "t": "T", "n": "N"}
+    for case, template in sc.C1_WORDING.items():
+        s = template.format(**x)
+        if case in ("one_model", "faster"):  # written as "the same up to ..., then ..."
+            s = s.split("against its fastest build", 1)[1].lstrip(", ")
+        assert s in doc, case
+    for arm in sc.L2_ARMS:
+        for case, template in sc.C2_WORDING.items():
+            s = template.format(name=sc.NAMES[arm], **x)
+            if arm != sc.L2_ARMS[0]:  # 'the same three with "aggressive" for "optimized"'
+                s = s.replace("aggressive", "optimized")
+            assert s in doc, (arm, case)
+    assert 'the same three with "aggressive" for "optimized"' in doc
+    book = sc.DEFECT_WORDING["book"].format(day=sc.DAY_NAME, n="N", m="M", stocks=24)
+    process = sc.DEFECT_WORDING["process"].format(day=sc.DAY_NAME, rc="N")
+    assert book in doc and process in doc
+
+
+def test_the_prediction_holds_the_scorers_numbers():
+    doc = _doc()
+    lo2, hi2 = sc.C2["opt"]
+    lo3, hi3 = sc.C2["agg"]
+    for s in (
+        f"at least {sc.C1_MIN} times as fast",
+        f"at or above {sc.C1_MIN} for each of the four builds",
+        f"[{lo2}, {hi2}]",
+        f"[{lo3}, {hi3}]",
+        f"between {sc.C3_NS[0]:.0f} and {sc.C3_NS[1]:.0f} ns per message",
+        f"At most {sc.MAX_BX} scored dispatches, every one at the pin tag",
+        f"if {sc.MAX_BX} dispatches all land on one model",
+        f"cover {sc.MODELS_WANTED} CPU models",
+        f"more than {sc.NIVCSW_RATE_CAP:.0f} involuntary context switches per second",
+        "More than a fifth of an arm's timed passes",
+        f"A ratio above {sc.REREAD_ABOVE:.0f}, or below {sc.REREAD_BELOW:.0f},",
+        f"pinned to CPU {sc.CPU}",
+        f"{sc.WARMUP} warm-up pass and {sc.DAYS['bx']['passes']} timed passes",
+        f"{sc.DAYS['bx']['checkpoints']} checkpoints on the BX day",
+        f"{sc.DAYS['bx']['checkpoints'] - 1} of the {sc.DAYS['bx']['checkpoints']} checkpoints",
+        f"{sc.SMALL_CONFIG['order_cap']:,} orders, {sc.SMALL_CONFIG['level_cap']:,} levels",
+        f"{sc.OURS_CONFIG['order_cap']:,} orders, {sc.OURS_CONFIG['level_cap']:,} levels",
+        sc.CT_COMMIT,
+        "does not say the job reached its own end",
+        "No speed on a full Nasdaq day is claimed or measured here",
+        "--stage scored'",
+    ):
+        assert s in doc, s
+    assert sc.HIT_FRACTION == 0.2
+    # The dropped claim left nothing behind in the scorer or the job.
+    assert not hasattr(sc, "C4_WORDING") and "nasdaq-" not in doc.split("## The commands")[1]
+    job = (REPO / "scripts" / "itch_h2h_job.sh").read_text()
+    assert "NASDAQ_ITCH50" not in job and "nasdaq-" not in job
+
+
 def test_the_scorer_restates_the_job(tmp_path):
     """The constants the scorer holds are the ones the job script runs with."""
     job = (REPO / "scripts" / "itch_h2h_job.sh").read_text()
     assert f"CT_COMMIT={sc.CT_COMMIT}" in job
     assert sc.MANIFEST.name != "" and "bench/h2h/cpptrader-d9625c8.sha256" in job
-    bx, nq = sc.DAYS["bx"], sc.DAYS["nasdaq"]
+    bx = sc.DAYS["bx"]
+    assert list(sc.DAYS) == ["bx"] and "unit | dry | scored) ;;" in job
     assert f'BX_NAME="{bx["day"]}"' in job and f"BX_MESSAGES={bx['messages']}" in job
-    assert f'NQ_NAME="{nq["day"]}"' in job and f"NQ_MESSAGES={nq['messages']}" in job
-    assert f"every={nq['every']}" in job and f"every={bx['every']}" in job
+    assert f"every={bx['every']}" in job
     assert "order=(" + " ".join(bx["order"]) + ")" in job
-    assert f': "${{passes:={nq["passes"]}}}"' in job and f': "${{passes:={bx["passes"]}}}"' in job
+    assert f': "${{passes:={bx["passes"]}}}"' in job
+    assert '"done":$job_done}' in job and job.count("job_done=1") == 2
     assert f"warmup={sc.WARMUP} cpu={sc.CPU}" in job
     assert "for who in " + " ".join(sc.SMALL_ORDER) + "; do" in job
     s = sc.SMALL_CONFIG
@@ -988,4 +1008,3 @@ def test_the_scorer_restates_the_job(tmp_path):
     for arm in (*sc.L3_ARMS, *sc.L2_ARMS):
         assert f"[{arm}]=" in job
     assert bx["checkpoints"] == bx["messages"] // bx["every"] + 1
-    assert nq["checkpoints"] == nq["messages"] // nq["every"] + 1

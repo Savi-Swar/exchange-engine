@@ -1,4 +1,4 @@
-# The ITCH head-to-head (bench/predictions/2026-12-30-itch-h2h.md): this repo's ITCH handler
+# The ITCH head-to-head (bench/predictions/2026-12-31-itch-h2h.md): this repo's ITCH handler
 # against CppTrader's order books on the same day file. One program per baseline (mm: the L3
 # MarketManager; opt, agg: its two optimized L2 benchmarks), each with this repo's arm
 # compiled in. The real programs build only when EXCHANGE_ITCH_H2H_CPPTRADER_DIR names a

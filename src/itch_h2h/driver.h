@@ -1,4 +1,4 @@
-// The ITCH head-to-head's driver (bench/predictions/2026-12-30-itch-h2h.md): this repo's
+// The ITCH head-to-head's driver (bench/predictions/2026-12-31-itch-h2h.md): this repo's
 // ITCH handler against one CppTrader arm on the same day file. One binary per baseline
 // (the baseline's sources define global names, so two cannot share a program); this repo's
 // arm is compiled into each, so a pair of processes compared with each other comes from

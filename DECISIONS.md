@@ -1149,3 +1149,51 @@ printed as one. Nothing is built or fetched yet.
   2020, near month ends, one of them an announcement day; an order with no size and no
   market impact; hidden liquidity seen only as trades; a 60 s markout; stocks never named.
 - Savi:
+
+## D33. The ITCH head-to-head: CppTrader as the named baseline, on the BX day the repo already uses
+
+- **Default:** `bench/predictions/2026-12-31-itch-h2h.md`, scored by
+  `scripts/itch_h2h_score.py`. The ITCH handler (`src/itch`, unchanged) against CppTrader
+  at commit d9625c8 (MIT), on hosted Linux x86 runners. The primary claim is L3 against
+  L3: CppTrader's `MarketManager`, judged against the fastest of four builds of it (its
+  documented Release build and link-time optimization, each on a fresh and on a reused
+  manager). Its two optimized L2 benchmark programs are secondary and are reported in
+  the same README row whichever way they land. Every sentence names the arm.
+- **Third-party code:** fetched, built and run on offload runners only, nine
+  repositories at pinned commits with one sha256 per repository
+  (`bench/h2h/cpptrader-d9625c8.sha256`). Local tests use stand-ins written here
+  (`tests/itch_h2h_fake`).
+- **Data:** no new day. Every claim is on the BX day of D17, under its conditions: on the
+  runner only, never committed, never in a log or an artifact, deleted with the job.
+  Control also allowed the Nasdaq day of D30 for one secondary claim, on the same
+  conditions, after a blind memory preflight (relayed by the coordinator, 2026-12-30).
+  The preflight ran once, on a runner, and did not meet its own rule (major page faults
+  in two warm-up passes, and it did not finish inside its time cap), so that claim was
+  dropped before the prediction was frozen and no speed on that day is claimed. What the
+  preflight recorded (parity on the whole day for all four L3 builds, counts only) is in
+  the prediction. The job and the scorer have no Nasdaq stage.
+- **A void against a result:** a parity difference is laid at this repo's handler only
+  when the repo's own reference book (the Python converter's, `itch-crosscheck`) differs
+  from the handler on that day; then it is the result and is printed. Otherwise the
+  dispatch is void with its counts printed. One of the handler's own timed processes
+  failing is a result too. A job cut short (its time cap, a lost runner) is a void
+  whatever its record holds.
+- **Alternatives:** charles-cooper/itch-order-book, whose README claims about 61 ns per
+  message: its LICENSE refuses use by machine-learning programs, so it is cited from its
+  README only, its source unread, never built or run. A comparison against CppTrader's
+  documented build alone: its library boundary and its unsized containers would then be
+  part of the margin, so the claim is against the fastest fair build instead. An L2
+  variant as the primary: they keep price levels only, which is less work than either
+  L3 book does.
+- **Why:** the README's handler figures are this repo's own (an Apple M4, and its own
+  `std::map` arm). A named book that other people use, on the same file and the same
+  runner, in both run orders, is the comparison a reader can check.
+- Savi:
+- *2026-12-30:* rulings by the coordinator and Control: MarketManager as the primary with
+  the L2 variants in the same row; the default no-op market handler; the reused manager
+  as the pre-sized arm, since the API has no sizing; a 2.0 threshold with the probability
+  stated; the Nasdaq day allowed for the secondary claim after a blind memory preflight;
+  at most 2 blind runs and 5 scored dispatches, 4 of them at most on the BX day.
+- *2026-12-31:* the Nasdaq preflight failed its rule; the coordinator agreed to drop that
+  claim as designed, with no third blind run and no change to the rule after the fact.
+  The scored cap is the BX day's own 4.

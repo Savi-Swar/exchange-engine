@@ -1,4 +1,4 @@
-// The ITCH head-to-head (bench/predictions/2026-12-30-itch-h2h.md): what "the same books"
+// The ITCH head-to-head (bench/predictions/2026-12-31-itch-h2h.md): what "the same books"
 // means, and the one untimed walk of the input every process does first.
 //
 // A Digest is an order-sensitive hash of every book plus plain totals. Every arm emits its

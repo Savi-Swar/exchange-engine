@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The ITCH head-to-head's offload job (bench/predictions/2026-12-30-itch-h2h.md): this repo's
+# The ITCH head-to-head's offload job (bench/predictions/2026-12-31-itch-h2h.md): this repo's
 # ITCH handler against CppTrader's order books on one runner, on the same day file.
 #
 #   offload -L -t 40 Savi-Swar/exchange-engine <SHA> bash scripts/itch_h2h_job.sh --stage unit
@@ -10,14 +10,13 @@
 #   offload -L -t 90 Savi-Swar/exchange-engine <SHA> bash scripts/itch_h2h_job.sh --stage dry
 #       the BX day: parity for every arm, then every block with --blind (counts, digests and
 #       page faults only; no time, and every line and file time is held to the end)
-#   offload -L -t 120 Savi-Swar/exchange-engine <SHA> bash scripts/itch_h2h_job.sh --stage scored
+#   offload -L -t 300 Savi-Swar/exchange-engine <SHA> bash scripts/itch_h2h_job.sh --stage scored
 #       the same, timed: only at the prediction's pin tag
-#   ... --stage nasdaq-dry | nasdaq-scored    the Nasdaq day, L3 arms only (own dispatches)
 #
 # Third-party code is fetched here, on the runner, never on a developer machine: nine
 # repositories, each at one commit (git checks the commit id; one sha256 over every tracked
 # file of each is then compared with bench/h2h/cpptrader-d9625c8.sha256, or printed when that
-# file does not exist yet, which only the unit stage allows). The day file (D17, D30) goes
+# file does not exist yet, which only the unit stage allows). The day file (D17) goes
 # into its own directory outside OUT, is checked against its size and sha256, is read only
 # by the head-to-head programs and is deleted at the end, however the job ends. OUT is
 # public: aggregates only go there, nothing per stock or per order.
@@ -46,12 +45,6 @@ BX_URL="https://emi.nasdaq.com/ITCH/Nasdaq%20BX%20ITCH/$BX_NAME"
 BX_BYTES=390561039
 BX_SHA256=b7a56dafeaa8300308e24828b21f5595909b0fff3b5182b5c2f160917f76302f
 BX_MESSAGES=29156757
-NQ_NAME="12302019.NASDAQ_ITCH50.gz"
-NQ_URL="https://emi.nasdaq.com/ITCH/Nasdaq%20ITCH/$NQ_NAME"
-NQ_BYTES=3524013057
-NQ_SHA256=ef03df46a27e6bda4dead017f84c2e3979df7211f02c7868b51d53fceb99c689
-NQ_RAW_BYTES=8251407909
-NQ_MESSAGES=268744780
 
 stage="" passes="" warmup=1 cpu=2
 while (($#)); do
@@ -62,11 +55,11 @@ while (($#)); do
   esac
 done
 case $stage in
-  unit | dry | scored | nasdaq-dry | nasdaq-scored) ;;
-  *) echo "itch_h2h_job: --stage unit|dry|scored|nasdaq-dry|nasdaq-scored"; exit 2 ;;
+  unit | dry | scored) ;;
+  *) echo "itch_h2h_job: --stage unit|dry|scored"; exit 2 ;;
 esac
 blind=0
-[[ $stage == dry || $stage == nasdaq-dry ]] && blind=1
+[[ $stage == dry ]] && blind=1
 
 work=$(mktemp -d "${RUNNER_TEMP:-/tmp}/itch_h2h.XXXXXX") || exit 1
 case $work/ in "$(cd "$OUT" && pwd)"/*) echo "work dir inside OUT"; exit 1 ;; esac
@@ -84,7 +77,10 @@ held="$work/held.log"  # a blind run's per-process lines: printed together at th
 : >"$held"
 result() { echo "RESULT itch_h2h_job stage=$stage $*"; }
 # A blind stage must not show how long any one process took: its lines are held and its
-# files are given one time before the job ends.
+# files are given one time before the job ends. (offload's public log stamps every line
+# with its arrival time, so a line printed as a process ends would show its duration even
+# with no time in its text. What the stamps of a blind job do show: its set-up steps, and
+# one interval for all gates and all blind processes together.)
 finish() {
   if ((blind)); then
     cat "$held"
@@ -264,20 +260,26 @@ if [[ $stage == unit ]]; then
   same_flags=0
   [[ $own_flags == "$lib_flags" ]] && same_flags=1
   bad=0
-  for t in standin_mm standin_opt standin_agg cpptrader_mm cpptrader_opt cpptrader_agg; do
-    build/tests/itch_h2h_${t}_tests >"$work/$t.log" 2>&1
-    rc=$?
-    # Test names, results and failure lines (counts and field names only).
-    echo "$t: rc=$rc $(grep -E '^\[ +PASSED +\]|^\[ +FAILED +\] [0-9]' "$work/$t.log" | tr '\n' ' ')"
-    if ((rc != 0)); then
-      bad=$((bad + 1))
-      grep -E '^\[ +FAILED +\]|Failure|Expected|Which is|Actual|Value of' "$work/$t.log" | head -60
-    fi
-  done
-  build-lto/tests/itch_h2h_cpptrader_mm_tests >"$work/lto.log" 2>&1
-  lrc=$?
-  echo "cpptrader_mm (lto): rc=$lrc $(grep -E '^\[ +PASSED +\]|^\[ +FAILED +\] [0-9]' "$work/lto.log" | tr '\n' ' ')"
-  ((lrc == 0)) || grep -E '^\[ +FAILED +\]|Failure|Expected|Which is|Actual|Value of' "$work/lto.log" | head -60
+  # The seven programs' lines are printed together after the last one: offload's public
+  # log stamps each line with its arrival time, and a line per program as it ended would
+  # show how long each took.
+  {
+    for t in standin_mm standin_opt standin_agg cpptrader_mm cpptrader_opt cpptrader_agg; do
+      build/tests/itch_h2h_${t}_tests >"$work/$t.log" 2>&1
+      rc=$?
+      # Test names, results and failure lines (counts and field names only).
+      echo "$t: rc=$rc $(grep -E '^\[ +PASSED +\]|^\[ +FAILED +\] [0-9]' "$work/$t.log" | tr '\n' ' ')"
+      if ((rc != 0)); then
+        bad=$((bad + 1))
+        grep -E '^\[ +FAILED +\]|Failure|Expected|Which is|Actual|Value of' "$work/$t.log" | head -60
+      fi
+    done
+    build-lto/tests/itch_h2h_cpptrader_mm_tests >"$work/lto.log" 2>&1
+    lrc=$?
+    echo "cpptrader_mm (lto): rc=$lrc $(grep -E '^\[ +PASSED +\]|^\[ +FAILED +\] [0-9]' "$work/lto.log" | tr '\n' ' ')"
+    ((lrc == 0)) || grep -E '^\[ +FAILED +\]|Failure|Expected|Which is|Actual|Value of' "$work/lto.log" | head -60
+  } >"$work/tests.out"
+  cat "$work/tests.out"
   unit_note="failed_test_programs=$bad lto_tests_rc=$lrc same_flags=$same_flags"
   if ((bad != 0 || lrc != 0 || same_flags != 1)); then
     result "ok=0 $unit_note pinned=$pinned"
@@ -286,13 +288,7 @@ if [[ $stage == unit ]]; then
 fi
 
 # ---------------------------------------------------------------- the day file
-nasdaq=0
-[[ $stage == nasdaq-* ]] && nasdaq=1
-if ((nasdaq)); then
-  name=$NQ_NAME url=$NQ_URL bytes=$NQ_BYTES sha=$NQ_SHA256 messages=$NQ_MESSAGES every=10000000
-else
-  name=$BX_NAME url=$BX_URL bytes=$BX_BYTES sha=$BX_SHA256 messages=$BX_MESSAGES every=1000000
-fi
+name=$BX_NAME url=$BX_URL bytes=$BX_BYTES sha=$BX_SHA256 messages=$BX_MESSAGES every=1000000
 mkdir "$work/in" || exit 1
 rehearsal=0
 if [[ $stage == unit ]]; then
@@ -312,57 +308,12 @@ else
   len=$(awk '/^HTTP\//{v=""} tolower($1)=="content-length:"{v=$2} END{print v}' <<<"$hdr")
   [[ $len == "$bytes" ]] || { result "ok=0 why=head_size len=$len"; exit 1; }
   room=$(df --output=avail -B1 "$work/in" | tail -1)
-  if ((nasdaq)); then
-    # D30: the server publishes no checksum for this file, so its HEAD facts are logged too.
-    echo "input HEAD: $(grep -iE '^(etag|last-modified):' <<<"$hdr" | tr '\n' ' ')"
-    # Too large to hold twice in memory, and with its .gz too large for some runners' disks:
-    # the download is inflated as it arrives (every gzip member's CRC-32 and length checked
-    # by zlib), its own bytes hashed on the way, and each process maps the inflated file.
-    ((room >= NQ_RAW_BYTES + (2 << 30))) || { result "ok=0 why=disk room=$room"; exit 1; }
-    day="$work/in/day.itch"
-    got=""
-    for attempt in 1 2 3; do
-      got=$(curl -sSfL "$url" | python3 -c '
-import hashlib, sys, zlib
-h, n, raw, members = hashlib.sha256(), 0, 0, 0
-d = zlib.decompressobj(31)
-with open(sys.argv[1], "wb") as out:
-    while True:
-        data = sys.stdin.buffer.read(1 << 22)
-        if not data:
-            break
-        h.update(data)
-        n += len(data)
-        while data:
-            if d.eof:
-                d = zlib.decompressobj(31)
-            o = d.decompress(data)
-            raw += len(o)
-            out.write(o)
-            data = d.unused_data if d.eof else b""
-            members += d.eof
-if not d.eof:
-    sys.exit("gzip stream cut short")
-print(n, h.hexdigest(), raw, members)
-' "$day") && break
-      got=""
-      echo "download attempt $attempt failed"
-      sleep 20
-    done
-    read -r got_bytes got_sha got_raw got_members <<<"$got"
-    [[ $got_bytes == "$bytes" ]] || { result "ok=0 why=size got=${got_bytes:-none}"; exit 1; }
-    [[ $got_sha == "$sha" ]] || { result "ok=0 why=day_sha256"; exit 1; }
-    [[ $got_raw == "$NQ_RAW_BYTES" && $(stat -c %s "$day") == "$NQ_RAW_BYTES" ]] ||
-      { result "ok=0 why=raw_size got=$got_raw"; exit 1; }
-    echo "input: size, sha256 and inflated size match DECISIONS.md (gzip members: $got_members)"
-  else
-    ((room >= BX_BYTES + (1 << 30))) || { result "ok=0 why=disk room=$room"; exit 1; }
-    day="$work/in/$name"
-    curl -sSfL --retry 3 -o "$day" "$url" || { result "ok=0 why=download"; exit 1; }
-    [[ $(stat -c %s "$day") == "$bytes" ]] || { result "ok=0 why=size"; exit 1; }
-    echo "$sha  $day" | sha256sum -c --status || { result "ok=0 why=day_sha256"; exit 1; }
-    echo "input: size and sha256 match DECISIONS.md"
-  fi
+  ((room >= BX_BYTES + (1 << 30))) || { result "ok=0 why=disk room=$room"; exit 1; }
+  day="$work/in/$name"
+  curl -sSfL --retry 3 -o "$day" "$url" || { result "ok=0 why=download"; exit 1; }
+  [[ $(stat -c %s "$day") == "$bytes" ]] || { result "ok=0 why=size"; exit 1; }
+  echo "$sha  $day" | sha256sum -c --status || { result "ok=0 why=day_sha256"; exit 1; }
+  echo "input: size and sha256 match DECISIONS.md"
 fi
 
 # MemAvailable every 5 s for the whole run; only its minimum leaves the runner.
@@ -377,7 +328,10 @@ timed=()
 dropped=()
 attribution=""  # set only when an L3 parity gate fails
 cpu_model=$(lscpu | awk -F: '/Model name/{gsub(/^ +/, "", $2); print $2; exit}')
-# The job's own record: written at the end, and also when a parity gate stops the job.
+# The job's own record: written again after every process, so a killed runner leaves the
+# record as of its last finished process ("done":0); "done":1 only when the job reached its
+# own end, which a parity gate that stops it also is.
+job_done=0
 write_job_json() {
   local mem_min
   mem_min=$(sort -n "$work/mem.log" 2>/dev/null | head -1)
@@ -387,7 +341,7 @@ write_job_json() {
  "every":$every,"passes":${passes:-0},"warmup":$warmup,"cpu":$cpu,"cpu_model":"$cpu_model",
  "nproc":$(nproc),"mem_available_kb_min":${mem_min:-0},"timed_arms":"${timed[*]}",
  "dropped_arms":"${dropped[*]}","bad":$bad,"pinned":$pinned,"failed":[${failed[*]}],
- "parity_failed":"${1:-}","attribution":"$attribution"}
+ "parity_failed":"${1:-}","attribution":"$attribution","done":$job_done}
 JSON
   ((blind)) && touch -d @0 "$OUT/job.json"
 }
@@ -449,14 +403,14 @@ run() {  # run NAME COMMAND...: aggregates to OUT/NAME.json; the RESULT line hel
     bad=$((bad + 1))
     head -5 "$work/$name.err" >>"$held"
   fi
+  write_job_json
   return "$rc"
 }
 
 # Parity first, for every arm that will be timed. An L3 arm that fails stops the job: the
 # primary claim has nothing to stand on. An L2 variant that fails, or whose arrays the day
 # does not fit (exit 3), loses its own block only.
-arms=(mm mm_warm mm_lto mm_lto_warm)
-((nasdaq)) || arms+=(opt agg)
+arms=(mm mm_warm mm_lto mm_lto_warm opt agg)
 declare -A bin=([mm]=$PLAIN/itch_h2h_mm [mm_warm]=$PLAIN/itch_h2h_mm [mm_lto]=$LTO/itch_h2h_mm
   [mm_lto_warm]=$LTO/itch_h2h_mm [opt]=$PLAIN/itch_h2h_opt [agg]=$PLAIN/itch_h2h_agg)
 declare -A extra=([mm]="" [mm_warm]="--reuse" [mm_lto]="" [mm_lto_warm]="--reuse" [opt]="" [agg]="")
@@ -470,6 +424,7 @@ for arm in "${arms[@]}"; do
     attribute
     kill "$sampler" 2>/dev/null
     sampler=""
+    job_done=1
     write_job_json "$arm"
     finish
     result "ok=0 why=parity arm=$arm attribution=$attribution"
@@ -483,14 +438,9 @@ done
 # One arm per process. A block is one baseline arm against this repo's arm from the same
 # binary: ours, base, base, ours (and again when scored on BX), so each arm runs first in
 # as many pairs as it runs second.
-if ((nasdaq)); then
-  order=(ours base base ours)
-  : "${passes:=3}"
-else
-  order=(ours base base ours ours base base ours)
-  ((blind)) && order=(ours base base ours)
-  : "${passes:=5}"
-fi
+order=(ours base base ours ours base base ours)
+((blind)) && order=(ours base base ours)
+: "${passes:=5}"
 bflag=()
 ((blind)) && bflag=(--blind)
 for arm in "${timed[@]}"; do
@@ -506,17 +456,15 @@ for arm in "${timed[@]}"; do
 done
 # How much of this repo's figure is its up-front sizing: the same handler starting small
 # (a 16,384-slot reference table, as CppTrader's hash map starts, and pools of 2,048).
-if ((!nasdaq)); then
-  i=0
-  for who in ours small small ours; do
-    more=""
-    [[ $who == small ]] && more="--order-cap 2048 --level-cap 2048 --ref-log2 14"
-    # shellcheck disable=SC2086
-    run "time-small-$i-$who" "$PLAIN/itch_h2h_mm" --mode time --arm ours --input "$day" \
-      --passes "$passes" --warmup "$warmup" --cpu "$cpu" "${bflag[@]}" $more
-    i=$((i + 1))
-  done
-fi
+i=0
+for who in ours small small ours; do
+  more=""
+  [[ $who == small ]] && more="--order-cap 2048 --level-cap 2048 --ref-log2 14"
+  # shellcheck disable=SC2086
+  run "time-small-$i-$who" "$PLAIN/itch_h2h_mm" --mode time --arm ours --input "$day" \
+    --passes "$passes" --warmup "$warmup" --cpu "$cpu" "${bflag[@]}" $more
+  i=$((i + 1))
+done
 
 # The rehearsal's drill: the attribution step, which a real run reaches only when an L3
 # parity gate fails. On the made-up day the reference book must agree with the handler.
@@ -524,6 +472,7 @@ fi
 rm -f "$day"
 kill "$sampler" 2>/dev/null
 sampler=""
+job_done=1
 write_job_json
 finish
 echo "cpu: $cpu_model, nproc $(nproc)"

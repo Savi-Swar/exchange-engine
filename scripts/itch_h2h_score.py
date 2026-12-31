@@ -1,19 +1,18 @@
 #!/usr/bin/env python3
-"""Score the ITCH head-to-head (bench/predictions/2026-12-30-itch-h2h.md).
+"""Score the ITCH head-to-head (bench/predictions/2026-12-31-itch-h2h.md).
 
-  itch_h2h_score.py build OUT.json COMMIT --bx DIR [DIR ...] [--nasdaq DIR [DIR]]
-  itch_h2h_score.py check OUT.json --bx DIR [DIR ...] [--nasdaq DIR [DIR]]
+  itch_h2h_score.py build OUT.json COMMIT --bx DIR [DIR ...]
+  itch_h2h_score.py check OUT.json --bx DIR [DIR ...]
 
 Each DIR is one scored dispatch's offload directory (offload.log plus the job's OUT files),
 in dispatch order. Offload exit 75 (not dispatched) is not a dispatch.
 
-BX day: every dispatch that is not void is scored, until the scored ones cover two CPU
-models; a directory after that is void ("after the stop"). At most 4 BX dispatches.
-Nasdaq day: the first dispatch that is not void is scored; at most 2. At most 5 in all.
+Every dispatch that is not void is scored, until the scored ones cover two CPU models; a
+directory after that is void ("after the stop"). At most 4 dispatches.
 
 Every figure is ns per ITCH message for one whole pass of the day, and every ratio is
-baseline over ours from one block: 8 processes (4 on the Nasdaq day) of one binary on one
-runner, ours, base, base, ours. A ratio above 1 means this repo's handler is faster.
+baseline over ours from one block: 8 processes of one binary on one runner, ours, base,
+base, ours, twice. A ratio above 1 means this repo's handler is faster.
 
 Printed figures round against this repo: a ratio rounds down, our ns per message rounds
 up, a baseline's rounds down. Claims are judged on the unrounded values.
@@ -21,7 +20,7 @@ up, a baseline's rounds down. Claims are judged on the unrounded values.
 A void is for the rig (the runner, the download, a mixed CPU model, a harness fault, a
 parity difference that cannot be laid at this repo's handler). A defect of this repo's
 handler that a run exposes is a result: it is scored as a defect, printed, ends the
-dispatching for that day, and no claim on that day is held.
+dispatching, and no claim is held.
 """
 
 from __future__ import annotations
@@ -39,8 +38,6 @@ REPO = Path(__file__).resolve().parents[1]
 # ---------------------------------------------------------------- pre-registered constants
 
 MAX_BX = 4
-MAX_NASDAQ = 2
-MAX_ALL = 5
 MODELS_WANTED = 2
 CT_COMMIT = "d9625c83e4d592eff65281b00e3e79348d413eeb"
 MANIFEST = REPO / "bench" / "h2h" / "cpptrader-d9625c8.sha256"
@@ -82,19 +79,6 @@ DAYS = {
         "l2": L2_ARMS,
         "small": True,
     },
-    "nasdaq": {
-        "stage": "nasdaq-scored",
-        "day": "12302019.NASDAQ_ITCH50.gz",
-        "messages": 268_744_780,
-        "every": 10_000_000,
-        "checkpoints": 27,
-        "passes": 3,
-        "order": ("ours", "base", "base", "ours"),
-        "groups": {"ours_first": ((0, 1),), "base_first": ((3, 2),)},
-        "l3": L3_ARMS,
-        "l2": (),
-        "small": False,
-    },
 }
 WARMUP = 1
 CPU = 2
@@ -108,7 +92,6 @@ HIT_FRACTION = 0.2
 C1_MIN = 2.0  # BX, against every build of CppTrader's L3 order book, each order group
 C2 = {"opt": (0.5, 2.0), "agg": (0.4, 1.8)}  # BX, two-sided, printed whichever way
 C3_NS = (30.0, 90.0)  # this repo's ns per message on BX, each scored job
-C4_MIN = 2.0  # the Nasdaq day, against every build of the L3 order book
 REREAD_ABOVE = 8.0  # a ratio above this, or below 1, gets the adapter re-read by the verifier
 REREAD_BELOW = 1.0
 
@@ -254,6 +237,7 @@ def trusted(D: dict, commit: str, day: dict) -> bool:
         and job.get("stage") == day["stage"]
         and job.get("day") == day["day"]
         and job.get("pinned") == 1
+        and job.get("done") == 1
     )
 
 
@@ -402,6 +386,8 @@ def void_reasons(D: dict, commit: str, day: dict) -> list[str]:
     job = D["files"].get("job") or {}
     if job.get("stage") != day["stage"] or job.get("day") != day["day"] or job.get("pinned") != 1:
         r.append("job file is not this stage on this day at the pinned sources")
+    if job.get("done") != 1:
+        r.append("the job did not reach its own end")
     builds, models = set(), set()
     dropped = dropped_arms(D, day)
     for arm in (*day["l3"], *day["l2"]):
@@ -501,8 +487,8 @@ def needs_reread(F: dict) -> list[str]:
     )
 
 
-def score(D: dict, commit: str, which: str) -> dict:
-    day = DAYS[which]
+def score(D: dict, commit: str) -> dict:
+    day = DAYS["bx"]
     defect = defect_of(D, commit, day)
     if defect is not None:
         return {"dir": Path(D["dir"]).name, "void": [], "defect": defect}
@@ -512,13 +498,16 @@ def score(D: dict, commit: str, which: str) -> dict:
         counts = parity_counts(D, day)
         if counts:
             res["parity_counts"] = counts
+        # What a job that was cut short had recorded: printed, never scored.
+        failed = (D["files"].get("job") or {}).get("failed")
+        if failed:
+            res["failed_processes"] = failed
         return res
     F = figures(D, day)
     res["figures"] = F
-    res["l3"] = l3_claim(F, C1_MIN if which == "bx" else C4_MIN)
-    if which == "bx":
-        res["l2"] = {a: l2_claim(F, a) for a in L2_ARMS}
-        res["ours_ns_in_band"] = C3_NS[0] <= F["ours_ns"] <= C3_NS[1]
+    res["l3"] = l3_claim(F, C1_MIN)
+    res["l2"] = {a: l2_claim(F, a) for a in L2_ARMS}
+    res["ours_ns_in_band"] = C3_NS[0] <= F["ours_ns"] <= C3_NS[1]
     res["reread"] = needs_reread(F)
     return res
 
@@ -534,7 +523,7 @@ def score_bx(commit: str, dirs: list[Path]) -> tuple[list[dict], list[dict]]:
     directory after that is void, whatever its figures say."""
     attempts, scored, models, stopped = [], [], set(), False
     for d in dirs:
-        a = score(load(d), commit, "bx")
+        a = score(load(d), commit)
         if stopped:
             a = {"dir": a["dir"], "void": sorted(set(a["void"]) | {AFTER_STOP})}
         elif not a["void"]:
@@ -544,18 +533,6 @@ def score_bx(commit: str, dirs: list[Path]) -> tuple[list[dict], list[dict]]:
             else:
                 models.add(a["figures"]["cpu_model"])
                 stopped = len(models) >= MODELS_WANTED
-        attempts.append(a)
-    return attempts, scored
-
-
-def score_nasdaq(commit: str, dirs: list[Path]) -> tuple[list[dict], dict | None]:
-    attempts, scored = [], None
-    for d in dirs:
-        a = score(load(d), commit, "nasdaq")
-        if scored is not None:
-            a = {"dir": a["dir"], "void": sorted(set(a["void"]) | {AFTER_STOP})}
-        elif not a["void"]:
-            scored = a
         attempts.append(a)
     return attempts, scored
 
@@ -589,16 +566,6 @@ C2_WORDING = {
     "slower": "{name}, which keeps price levels only, is faster: ours takes {t}x its time",
     "unmeasured": "{name}: not measured (its books differed, or the day did not fit its arrays)",
 }
-C4_WORDING = {
-    "held": "{r}x faster than " + NAMES["l3"] + " on a full Nasdaq day (2019-12-30, 268.7M "
-    "messages), against its fastest build",
-    "faster": "{r}x faster than " + NAMES["l3"] + " on a full Nasdaq day (2019-12-30, 268.7M "
-    "messages), against its fastest build (the 2x target was not met)",
-    "slower": NAMES["l3"] + " is faster on a full Nasdaq day (2019-12-30, 268.7M messages): "
-    "ours takes {t}x its time",
-    "none": "the Nasdaq day was not measured",
-}
-
 
 # A defect of this repo's handler: printed in place of the claim's sentence.
 DEFECT_WORDING = {
@@ -608,18 +575,18 @@ DEFECT_WORDING = {
     "process": "no speed is claimed: on {day} this repo's ITCH handler failed under the "
     "head-to-head's load (a process of its own exited {rc})",
 }
-DAY_NAMES = {"bx": "the Nasdaq BX day (2019-12-30)", "nasdaq": "the full Nasdaq day (2019-12-30)"}
+DAY_NAME = "the Nasdaq BX day (2019-12-30)"
 
 
-def defect_wording(d: dict, which: str) -> str:
+def defect_wording(d: dict) -> str:
     if d["kind"] == "book":
         return DEFECT_WORDING["book"].format(
-            day=DAY_NAMES[which],
+            day=DAY_NAME,
             n=d["checkpoints_differing"],
             m=d["checkpoints"],
             stocks=d["stocks"],
         )
-    return DEFECT_WORDING["process"].format(day=DAY_NAMES[which], rc=d["rc"])
+    return DEFECT_WORDING["process"].format(day=DAY_NAME, rc=d["rc"])
 
 
 def fmt(template: str, r: float | None, **kw) -> str:
@@ -630,7 +597,7 @@ def fmt(template: str, r: float | None, **kw) -> str:
     )
 
 
-def claims(scored_bx: list[dict], nq: dict | None) -> dict:
+def claims(scored_bx: list[dict]) -> dict:
     out = {}
     bx = [a for a in scored_bx if "defect" not in a]
     defect = next((a["defect"] for a in scored_bx if "defect" in a), None)
@@ -639,7 +606,7 @@ def claims(scored_bx: list[dict], nq: dict | None) -> dict:
     r = min((a["l3"]["ratio"] for a in bx), default=None)
     every_job = bool(bx) and all(a["l3"]["held"] for a in bx)
     if defect is not None:
-        case, sentence = "defect", defect_wording(defect, "bx")
+        case, sentence = "defect", defect_wording(defect)
     else:
         if not bx:
             case = "none"
@@ -688,80 +655,60 @@ def claims(scored_bx: list[dict], nq: dict | None) -> dict:
         ],
         "held": defect is None and bool(bx) and all(a["ours_ns_in_band"] for a in bx),
     }
-    # C4: the Nasdaq day, one job.
-    r4 = None
-    if nq is None:
-        case4, sentence4 = "none", C4_WORDING["none"]
-    elif "defect" in nq:
-        case4, sentence4 = "defect", defect_wording(nq["defect"], "nasdaq")
-    else:
-        r4 = nq["l3"]["ratio"]
-        case4 = "held" if nq["l3"]["held"] else "faster" if r4 > 1 else "slower"
-        sentence4 = fmt(C4_WORDING[case4], r4)
-    out["c4"] = {
-        "need": C4_MIN,
-        "ratio": r4,
-        "held": case4 == "held",
-        "case": case4,
-        "wording": sentence4,
-    }
-    measured = [*bx, *([nq] if nq and "defect" not in nq else [])]
-    out["reread"] = sorted({x for a in measured for x in a["reread"]})
-    out["defect"] = defect is not None or bool(nq and "defect" in nq)
+    out["reread"] = sorted({x for a in bx for x in a["reread"]})
+    out["defect"] = defect is not None
     return out
 
 
-def score_all(commit: str, bx_dirs: list[Path], nq_dirs: list[Path]) -> dict:
-    if len(bx_dirs) > MAX_BX or len(nq_dirs) > MAX_NASDAQ or len(bx_dirs) + len(nq_dirs) > MAX_ALL:
-        raise SystemExit(
-            f"at most {MAX_BX} BX and {MAX_NASDAQ} Nasdaq dispatches, {MAX_ALL} in all"
-        )
+def score_all(commit: str, bx_dirs: list[Path]) -> dict:
+    if len(bx_dirs) > MAX_BX:
+        raise SystemExit(f"at most {MAX_BX} dispatches")
     bx_attempts, bx = score_bx(commit, bx_dirs)
-    nq_attempts, nq = score_nasdaq(commit, nq_dirs)
     return {
         "bx": {"attempts": bx_attempts, "scored": [a["dir"] for a in bx]},
-        "nasdaq": {"attempts": nq_attempts, "scored": nq["dir"] if nq else None},
-        "claims": claims(bx, nq),
+        "claims": claims(bx),
     }
 
 
 def text(doc: dict) -> list[str]:
     lines = []
-    for which in ("bx", "nasdaq"):
-        for a in doc[which]["attempts"]:
-            if a.get("void"):
-                lines.append(f"{which} {a['dir']}: void: {'; '.join(a['void'])}")
-                if "parity_counts" in a:
-                    lines.append(
-                        f"  parity counts: {json.dumps(a['parity_counts'], sort_keys=True)}"
-                    )
-                continue
-            if "defect" in a:
+    for a in doc["bx"]["attempts"]:
+        if a.get("void"):
+            lines.append(f"bx {a['dir']}: void: {'; '.join(a['void'])}")
+            if "parity_counts" in a:
+                lines.append(f"  parity counts: {json.dumps(a['parity_counts'], sort_keys=True)}")
+            if "failed_processes" in a:
                 lines.append(
-                    f"{which} {a['dir']}: DEFECT of this repo's handler (a result, not a void): "
-                    f"{json.dumps(a['defect'], sort_keys=True)}"
+                    "  processes that did not exit 0: "
+                    f"{json.dumps(a['failed_processes'], sort_keys=True)}"
                 )
-                continue
-            F = a["figures"]
+            continue
+        if "defect" in a:
             lines.append(
-                f"{which} {a['dir']}: {F['cpu_model']}, ours "
-                f"{against_us(F['ours_ns'], 'ours_cost', 1)} ns/message"
+                f"bx {a['dir']}: DEFECT of this repo's handler (a result, not a void): "
+                f"{json.dumps(a['defect'], sort_keys=True)}"
             )
-            for arm, b in F["blocks"].items():
-                g = ", ".join(f"{k} {against_us(x, 'ratio')}" for k, x in b["groups"].items())
-                lines.append(
-                    f"  {arm}: base {against_us(b['base_ns'], 'their_cost', 1)} ns, ours "
-                    f"{against_us(b['ours_ns'], 'ours_cost', 1)} ns, base/ours "
-                    f"{against_us(b['ratio'], 'ratio')} ({g})"
-                )
-            if "small" in F:
-                s = F["small"]
-                lines.append(
-                    f"  ours with small initial sizes: {against_us(s['base_ns'], 'ours_cost', 1)}"
-                    f" ns against {against_us(s['ours_ns'], 'ours_cost', 1)} ns as built"
-                )
+            continue
+        F = a["figures"]
+        lines.append(
+            f"bx {a['dir']}: {F['cpu_model']}, ours "
+            f"{against_us(F['ours_ns'], 'ours_cost', 1)} ns/message"
+        )
+        for arm, b in F["blocks"].items():
+            g = ", ".join(f"{k} {against_us(x, 'ratio')}" for k, x in b["groups"].items())
+            lines.append(
+                f"  {arm}: base {against_us(b['base_ns'], 'their_cost', 1)} ns, ours "
+                f"{against_us(b['ours_ns'], 'ours_cost', 1)} ns, base/ours "
+                f"{against_us(b['ratio'], 'ratio')} ({g})"
+            )
+        if "small" in F:
+            s = F["small"]
+            lines.append(
+                f"  ours with small initial sizes: {against_us(s['base_ns'], 'ours_cost', 1)}"
+                f" ns against {against_us(s['ours_ns'], 'ours_cost', 1)} ns as built"
+            )
     c = doc["claims"]
-    for k in ("c1", "c2_opt", "c2_agg", "c4"):
+    for k in ("c1", "c2_opt", "c2_agg"):
         lines.append(f"{k}: {'held' if c[k]['held'] else 'NOT held'}: {c[k]['wording']}")
     lines.append(f"c3: {'held' if c['c3']['held'] else 'NOT held'}")
     if c["reread"]:
@@ -773,36 +720,28 @@ def manifest_sha256() -> str:
     return hashlib.sha256(MANIFEST.read_bytes()).hexdigest() if MANIFEST.exists() else ""
 
 
-def split_dirs(args: list[str]) -> tuple[list[Path], list[Path]]:
-    bx, nq, cur = [], [], None
-    for a in args:
-        if a == "--bx":
-            cur = bx
-        elif a == "--nasdaq":
-            cur = nq
-        elif cur is None:
-            raise SystemExit("name the directories with --bx and --nasdaq")
-        else:
-            cur.append(Path(a))
-    return bx, nq
+def split_dirs(args: list[str]) -> list[Path]:
+    if not args or args[0] != "--bx":
+        raise SystemExit("name the directories after --bx")
+    return [Path(a) for a in args[1:]]
 
 
-def build(out: Path, commit: str, bx: list[Path], nq: list[Path]) -> dict:
-    doc = {"commit": commit, "manifest_sha256": manifest_sha256(), **score_all(commit, bx, nq)}
+def build(out: Path, commit: str, bx: list[Path]) -> dict:
+    doc = {"commit": commit, "manifest_sha256": manifest_sha256(), **score_all(commit, bx)}
     out.write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n")
     return json.loads(json.dumps(doc, sort_keys=True))
 
 
 def main(argv: list[str]) -> int:
     if len(argv) >= 5 and argv[1] == "build":
-        bx, nq = split_dirs(argv[4:])
-        for line in text(build(Path(argv[2]), argv[3], bx, nq)):
+        bx = split_dirs(argv[4:])
+        for line in text(build(Path(argv[2]), argv[3], bx)):
             print(line)
         return 0
     if len(argv) >= 4 and argv[1] == "check":
         doc = json.loads(Path(argv[2]).read_text())
-        bx, nq = split_dirs(argv[3:])
-        again = json.loads(json.dumps(score_all(doc["commit"], bx, nq), sort_keys=True))
+        bx = split_dirs(argv[3:])
+        again = json.loads(json.dumps(score_all(doc["commit"], bx), sort_keys=True))
         same = all(again[k] == doc.get(k) for k in again)
         if not same or doc.get("manifest_sha256") != manifest_sha256():
             print("check: DIFFERENT")
