@@ -108,6 +108,12 @@ def test_the_frozen_constants():
     assert R.SERIAL_SYNCS_MIN == 4000
     assert R.ETCD_QUOTA_BYTES == 8589934592
     assert R.KEY_BYTES + R.VALUE_BYTES == 48
+    # etcd's own tool: the etcd documentation's 100 connections and 1,000 clients, 200,000 puts.
+    assert (R.TOOL_TOTAL, R.TOOL_CONNS, R.TOOL_CLIENTS) == (200_000, 100, 1000)
+    # The memory check: the top rate for the longest rung (3 s warm-up + 60 s), 1,000 in
+    # flight, in a 1,200 s phase, with a fifth of the runner's memory left available.
+    assert R.FILL_WRITES == 8_064_000 == 128_000 * 63
+    assert (R.FILL_INFLIGHT, R.FILL_BUDGET_S, R.MEM_MIN_PCT) == (1000, 1200, 20)
 
 
 def test_p99_is_nearest_rank_over_offered_requests():
@@ -344,6 +350,19 @@ def test_ratio_takes_the_larger_figure_for_etcd():
         8000,
     )
     assert R.ratio(ours, etcd, 3000.0)["unbounded"] is None
+    # Ours is credited what it ACKNOWLEDGED at its floor, not what it was offered there, and
+    # the lower of two passing attempts: 59,500 of 60,000 in 15 s is 3,966.67/s, not 4,000.
+    a0 = attempt(4000, 50)  # fails at 20 ms only, so a second attempt ran; both pass at 300
+    a1 = attempt(4000, 5, acked=59_500)
+    short = R.bracket(
+        "ours_grpc",
+        [(2000, [attempt(2000, 5)]), (4000, [a0, a1]), (8000, [attempt(8000, 400)] * 2)],
+        300,
+    )
+    assert (short["floor"], short["floor_acked_per_s"]) == (4000, 59_500 / 15)
+    r = R.ratio(short, etcd, 3000.0)
+    assert r["ours_per_s"] == 59_500 / 15 < 4000 == short["floor"]
+    assert r["ratio"] == (59_500 / 15) / 4000 < 1.0
     # We passed nothing: 0.
     none = R.bracket("ours_grpc", rates({2000: [400, 400]}), 300)
     assert R.ratio(none, etcd, 3000.0)["ratio"] == 0.0
@@ -373,6 +392,13 @@ def test_per_rung_checks():
     assert R.check_ours(c, [35_960] * 3, 0, True) is None  # the unanswered too
     assert R.check_ours(c, [35_961] * 3, 0, True) is not None  # more than was ever sent
     assert R.check_ours(c, [35_899] * 3, 0, True) is not None  # an acknowledged write is missing
+    # A request shed in the warm-up was never sent either: 10 of the 6,000 shed there, the
+    # rest of the 36,000 acknowledged, is 35,990 sent and 35,990 the most a server can hold.
+    c = client(2000, 5, warm_shed=10, warm_acked=5_990)
+    assert R.check_ours(c, [35_990] * 3, 0, True) is None
+    assert R.check_ours(c, [35_991] * 3, 0, True) == "applied count outside [acknowledged, sent]"
+    assert R.check_etcd(c, [35_990] * 3, [7, 7, 7]) is None
+    assert R.check_etcd(c, [35_991] * 3, [7, 7, 7]) == "key count outside [acknowledged, sent]"
 
 
 # ---------------------------------------------------------------- our correctness check

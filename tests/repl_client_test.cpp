@@ -89,6 +89,19 @@ TEST(ReplClientFlow, OrdersAreNewLimitsWithIdsRisingPerConnection) {
   EXPECT_GT(differ, 90u);
 }
 
+TEST(ReplClientFlow, OrderIdsCountFromOnePerConnection) {
+  // The SDK's convention, (account << 48) | n with n = 1, 2, ...: connection c sends requests
+  // c, c + conns, c + 2 conns, ..., and the k-th of them (from 0) carries n = k + 1. Never 0.
+  const uint64_t low48 = (1ull << 48) - 1;
+  for (uint64_t i = 0; i < 1'000; ++i) {
+    const exchange::Message m = order_at(i, kConns, kSeed);
+    ASSERT_EQ(m.order_id & low48, i / kConns + 1) << i;
+  }
+  EXPECT_EQ(order_at(0, kConns, kSeed).order_id & low48, 1u);
+  EXPECT_EQ(order_at(kConns - 1, kConns, kSeed).order_id & low48, 1u);
+  EXPECT_EQ(order_at(kConns, kConns, kSeed).order_id & low48, 2u);
+}
+
 // What the flow does to the matching engine, frozen: the prediction quotes these shares.
 struct FlowFacts {
   uint64_t orders = 0, rejected = 0, self_trade_cancels = 0, takers = 0, trades = 0, resting = 0;
@@ -304,6 +317,60 @@ TEST(ReplClientOpenLoop, ResponseTimeRunsFromTheDueTimeNotTheSend) {
   EXPECT_EQ(run.counts().acked, 100u);
   EXPECT_EQ(at_or_above(run.response(), 190'000'000), 100u);  // due 0..99 ms, sent at 300 ms
   EXPECT_EQ(at_or_above(run.send_lag(), 190'000'000), 100u);
+}
+
+TEST(ReplClientOpenLoop, ResponseTimeIsExactAtTheTwentyMillisecondScale) {
+  // The tight bound is 20 ms and a bucket there is about 1 ms wide, so a response time that
+  // is off by a few ms must show. Answers at instants this test names: `late` after each
+  // request's own due time, whatever the clock did. Every measured response is then in the
+  // one bucket that holds `late`.
+  using LH = exchange::LatencyHistogram;
+  struct Case {
+    int64_t late_ns;
+    uint64_t lower, upper;  // the edges of the bucket that holds it
+  };
+  for (const Case& c :
+       {Case{25'000'000, 24'117'248, 25'165'824}, Case{20'000'000, 19'922'944, 20'971'520},
+        Case{19'000'000, 18'874'368, 19'922'944}}) {
+    // A start far in the past: every request is due at once, the pacer never sleeps.
+    OpenLoop run(small_plan(1000, 100, 400, 2000), Clock::now() - 10s);
+    run.pace([&](uint64_t i) {
+      run.done(i, true, run.start() + std::chrono::nanoseconds(run.plan().due_ns(i) + c.late_ns));
+      return true;
+    });
+    const Counts n = run.counts();
+    EXPECT_EQ(n.acked, 400u);
+    EXPECT_EQ(n.warm_acked, 100u);
+    const auto got = run.response().nonzero();
+    ASSERT_EQ(got.size(), 1u) << c.late_ns;
+    EXPECT_EQ(got[0].first, LH::bucket(static_cast<uint64_t>(c.late_ns)));
+    EXPECT_EQ(got[0].second, 400u);
+    EXPECT_EQ(LH::lower_bound(got[0].first), c.lower) << c.late_ns;
+    EXPECT_EQ(LH::lower_bound(got[0].first + 1), c.upper) << c.late_ns;
+  }
+}
+
+TEST(ReplClientOpenLoop, APacerTwentyFiveMillisecondsLateIsChargedThemAtAnInstantServer) {
+  // 20 requests all due in the first 19 us, a pacer that starts 25 ms after the start, and a
+  // server that answers inside the send. The clock only runs forward, so every response time
+  // and every send lag is at least 25 ms less 19 us: none is in a bucket below the one that
+  // holds 24.981 ms (lower edge 24,117,248 ns). A later pacer only moves them up.
+  using LH = exchange::LatencyHistogram;
+  Plan p;
+  p.rate = 1'000'000;
+  p.window_n = 20;
+  p.cap = 20;
+  p.drain_ns = 3'000'000'000;
+  OpenLoop run(p, Clock::now() - 25ms);
+  run.pace([&](uint64_t i) {
+    run.done(i, true, Clock::now());
+    return true;
+  });
+  EXPECT_EQ(run.counts().acked, 20u);
+  const uint64_t edge = LH::lower_bound(LH::bucket(25'000'000 - 19'000));
+  EXPECT_EQ(edge, 24'117'248u);
+  EXPECT_EQ(at_or_above(run.response(), edge), 20u);
+  EXPECT_EQ(at_or_above(run.send_lag(), edge), 20u);
 }
 
 TEST(ReplClientOpenLoop, RequestsDueAtTheCapAreShedAndCountAsNotAcknowledged) {

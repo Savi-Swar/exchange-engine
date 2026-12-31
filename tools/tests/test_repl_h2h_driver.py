@@ -302,7 +302,9 @@ class Sim:
     window_s) (block None for a sustain rung). `flaky` (system, rate) pairs fail their first
     attempt at every bound. `tool_per_s`: what etcd's own tool reports (or {pair: figure}).
     `lag_ms(system, rate)`: how late the client hands requests over (default 0.05 ms).
-    `check(system, rate, attempt, kind)`: the per-rung check's finding (default None)."""
+    `check(system, rate, attempt, kind)`: the per-rung check's finding (default None).
+    `fault(system, rate, attempt, kind)`: fields that replace the attempt's own, for a member
+    that died or a leader that changed (default None: every member alive, the leader stable)."""
 
     def __init__(
         self,
@@ -312,10 +314,12 @@ class Sim:
         tool_per_s: float = 4321.5,
         lag_ms=None,
         check=None,
+        fault=None,
     ):
         self.d, self.capacity, self.flaky, self.tool_per_s = d, capacity, flaky, tool_per_s
         self.lag_ms = lag_ms or (lambda system, rate: 0.05)
         self.check = check or (lambda system, rate, attempt, kind: None)
+        self.fault = fault or (lambda system, rate, attempt, kind: None)
         self.calls: list[tuple] = []
 
     def rung(self, system, named_rate, attempt, window_s, **tags):
@@ -334,6 +338,7 @@ class Sim:
         rec |= {"leader_stable": True}
         rec |= {"check": self.check(system, named_rate, attempt, tags["kind"])}
         rec |= {"syncs": [9, 9, 9], "members_alive": True, "probe": {"n": 32, "median_us": 900}}
+        rec |= self.fault(system, named_rate, attempt, tags["kind"]) or {}
         return self.d.emit(rec)
 
     def tool(self, pair):

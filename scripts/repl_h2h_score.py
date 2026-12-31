@@ -8,14 +8,14 @@
                                                           (and compare them with the DIRs' files)
 
 Every dispatch at the pin is listed. A dispatch is void for a stated reason about the rig (it
-did not finish, its durability check failed, a per-rung check failed on etcd's side, it did
-not follow the procedure, it was not the pinned etcd or the frozen flags) and counts against
-the 8 allowed; every other dispatch is scored, whichever way it falls. A per-rung correctness
-check that fails on OUR side, on an attempt that met the timing rule at any bound, is not a
-void: the job is scored, and every claim on that arm reads "not held: ours failed a
-correctness check". There is no replacement job for it. The series ends at the first
-dispatch after which the scored jobs cover 3 CPU models, or at 8 dispatches; a folder after
-that is refused.
+did not finish, its durability check failed, a per-rung check failed on etcd's side, an etcd
+member died during a rung, it did not follow the procedure, it was not the pinned etcd or the
+frozen flags) and counts against the 8 allowed; every other dispatch is scored, whichever way
+it falls. A per-rung correctness check that fails on OUR side, on an attempt that met the
+timing rule at any bound, is not a void: the job is scored, and every claim on that arm reads
+"not held: ours failed a correctness check". There is no replacement job for it. The series
+ends at the first dispatch after which the scored jobs cover 3 CPU models, or at 8
+dispatches; a folder after that is refused.
 
 One job gives two ratios per claim, one per run order (the job is a mirror: X Y B | B Y X).
 A claim holds when the scored jobs cover 3 CPU models and every run order of every scored job
@@ -168,7 +168,7 @@ def attempt_fault(r: dict, system: str, window_s: int) -> str | None:
         return "counts that do not add up"
     if sum(n for _, n in c["send_lag_hist"]) != c["offered"] - c["shed"]:
         return "a send-lag histogram that does not hold its sent requests"
-    if "check" not in r or "leader_stable" not in r:
+    if "check" not in r or "leader_stable" not in r or "members_alive" not in r:
         return "an attempt without its check"
     return None
 
@@ -285,6 +285,14 @@ def void_reason(job: dict, dispatch: int, commit: str) -> str | None:
         timed += [(system, a) for a in mine]
     if len(sustain) != sum(len([r for r in sustain if r.get("system") == s]) for s in order[:2]):
         return "procedure: sustain"
+    # An etcd member that died during a rung (ladder or sustain): a failure on the baseline's
+    # side, which this job cannot tell from a fault of its own. Counted as etcd failing that
+    # rate it would lower etcd's upper bound, in this repo's favour, so the job is void
+    # instead, whatever the attempt's timing was. A leader change with every member alive
+    # stays a failed attempt, on etcd's side as on ours; so does a member of OURS that dies.
+    for system, a in timed:
+        if system == R.ETCD and a["members_alive"] is not True:
+            return "an etcd member died during a rung"
     # The per-rung check on etcd's side: a failure there more likely means this harness is
     # wrong than etcd, and no credit is taken from either, so the job is void. (On our side
     # it is a finding and the job is scored: findings().)
@@ -573,7 +581,7 @@ def misses(series: dict, claim: str) -> list[str]:
 def notes(series: dict, claim: str) -> list[str]:
     """What has to stand beside a claim's ratio: retries on one side only at a scored rate,
     a ratio whose etcd figure is its own tool's, client-limited rates, a sustain rung that
-    failed, a correctness finding on our other arm."""
+    failed (either gRPC system's, beside every claim), a correctness finding on our other arm."""
     arm, bound = CLAIMS[claim]
     out = []
     scored = [e for e in series["jobs"] if e["void"] is None]
@@ -602,15 +610,18 @@ def notes(series: dict, claim: str) -> list[str]:
         out.append(
             f"etcd's upper bound was moved past client-limited rates in {moved} of {n} run orders"
         )
-    if arm == R.OURS_GRPC:
-        for system, who in ((R.OURS_GRPC, "ours"), (R.ETCD, "etcd")):
-            runs = [e["scored"]["sustain"][system] for e in scored]
-            fails = sum(1 for s in runs if s["passes"] is not None and not s["passes"][str(bound)])
-            if fails:
-                out.append(
-                    f"{who} did not hold its highest passing rate for 60 s in {fails} of "
-                    f"{len(runs)} jobs"
-                )
+    # The sustain rungs are the two gRPC systems'. Beside the binary arm's claim they are
+    # printed too, at that claim's bound, and ours is named as the other client path's: the
+    # binary arm has no sustain rung of its own.
+    ours_who = "ours" if arm == R.OURS_GRPC else "ours through the gRPC client"
+    for system, who in ((R.OURS_GRPC, ours_who), (R.ETCD, "etcd")):
+        runs = [e["scored"]["sustain"][system] for e in scored]
+        fails = sum(1 for s in runs if s["passes"] is not None and not s["passes"][str(bound)])
+        if fails:
+            out.append(
+                f"{who} did not hold its highest passing rate for 60 s in {fails} of "
+                f"{len(runs)} jobs"
+            )
     other = [
         f
         for e in scored

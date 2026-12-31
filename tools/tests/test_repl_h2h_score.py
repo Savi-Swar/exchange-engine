@@ -64,6 +64,21 @@ def ladder(raw: dict, block: int) -> list[dict]:
     return [r for r in raw["records"] if r.get("kind") == "ladder" and r["block"] == block]
 
 
+def blocks_of(raw: dict, system: str) -> list[int]:
+    """The two blocks of one arm, first half's first."""
+    return [b for b, s in enumerate(R.block_order(raw["dispatch"])) if s == system]
+
+
+def shave(raw: dict, block: int, rate: int, n: int) -> None:
+    """Leave n of the window's requests unanswered in every attempt of one rate of a block."""
+    for r in ladder(raw, block):
+        if r["named_rate"] == rate:
+            c = r["client"]
+            c["acked"] -= n
+            c["unanswered"] += n
+            c["response_hist"] = [[c["response_hist"][0][0], c["acked"]]]
+
+
 # ---------------------------------------------------------------- figures
 
 
@@ -158,6 +173,52 @@ def test_the_text_and_sentences(good):
         for line in lines
     )
     assert "C1: held" in lines and "S20: not held" in lines
+    # etcd's figures round up: its own tool's 4,321.5/s is printed as 4,322, twice.
+    p = s["jobs"][0]["scored"]["pairs"][0]
+    edge = S.ms_up(p["sides"]["ours_grpc@20"]["p99_edge_ns"])
+    assert (
+        f"    S20 pair 0 (ours_grpc first), p99 under 20 ms: ours 4000/s at p99 <= {edge} ms; "
+        "etcd 4322/s (own tool; passed None, tool 4322); ratio 0.92"
+    ) in lines
+    etcd = p["sides"]["etcd@300"]
+    assert any(
+        line.endswith(
+            f"; etcd {etcd['ceiling']}/s (ceiling; passed {etcd['top_pass']}, tool 4322); "
+            f"ratio {S.ratio_text(p['ratios']['C1']['ratio'])}"
+        )
+        for line in lines
+        if line.startswith("    C1 pair 0 ")
+    )
+
+
+def test_printed_rates_of_ours_round_down_on_fractional_values(tmp_path, monkeypatch):
+    """Ours acknowledged 7 requests fewer than it was offered at its floor: floor - 7/15 per
+    second. Every printed figure of ours is the whole number below it."""
+    assert S.ours_span([{"ours_per_s": 4000.9}, {"ours_per_s": 4000.2}]) == "4,000/s"
+    assert S.ours_span([{"ours_per_s": 20480.7}, {"ours_per_s": 20999.2}]) == "20,480 to 20,999/s"
+    fast = {"ours_grpc": 21_000.0, "etcd": 1e9, "ours_binary": 70_000.0}
+    raws = three(tmp_path, monkeypatch, fast)
+    floor = S.score_job(raws[0])["pairs"][0]["sides"]["ours_grpc@300"]["floor"]
+    # In one run order of six.
+    one = edited(raws[0], lambda x: shave(x, blocks_of(x, "ours_grpc")[0], floor, 7))
+    assert void_of(one) is None
+    s = series_of([one, *raws[1:]])
+    r = s["jobs"][0]["scored"]["pairs"][0]["ratios"]["C1"]
+    assert r["ours_per_s"] == (floor * 15 - 7) / 15 and floor - 1 < r["ours_per_s"] < floor
+    assert f"ours acknowledged {floor - 1:,} to {floor:,}/s (no run order" in S.sentence(s, "C1")
+    assert any(
+        line.startswith(
+            f"    C1 pair 0 (ours_grpc first), p99 under 300 ms: ours {floor - 1}/s at p99 <= "
+        )
+        for line in S.text(s)
+    )
+    # In every run order: one figure, the lower.
+    every = [
+        edited(x, lambda y: [shave(y, b, floor, 7) for b in blocks_of(y, "ours_grpc")])
+        for x in raws
+    ]
+    s = series_of(every)
+    assert f"ours acknowledged {floor - 1:,}/s (no run order has a ratio" in S.sentence(s, "C1")
 
 
 # ---------------------------------------------------------------- the series rule
@@ -190,6 +251,30 @@ def test_one_run_order_under_the_threshold_is_not_held(good, tmp_path, monkeypat
     two += [redispatch(good[1], i, "Model B") for i in (2, 4, 6, 8)]
     s = series_of(sorted(two, key=lambda r: r["dispatch"]))
     assert (s["ended"], len(s["cpu_models"]), s["claims"]["C1"]["outcome"]) == (True, 2, "not held")
+
+
+def test_a_ratio_of_exactly_the_threshold_holds(tmp_path, monkeypatch):
+    """ "At least 1.5": ours 3,363/s against an etcd credited 2,242/s is 1.5 exactly, and held;
+    one acknowledged request fewer in one run order is under it."""
+    f = R.midpoint(R.midpoint(2000, 4000), 4000)
+    assert f == 3363 and f % 3 == 0
+    cap = {"ours_grpc": f + 1.0, "etcd": 2_100.0, "ours_binary": 70_000.0}
+    raws = three(tmp_path, monkeypatch, cap, tool_per_s=2 * f / 3)
+    s = series_of(raws)
+    p = s["jobs"][0]["scored"]["pairs"][0]
+    assert p["sides"]["ours_grpc@300"]["floor"] == f
+    assert p["sides"]["etcd@300"]["ceiling"] < 2242
+    r = p["ratios"]["C1"]
+    assert (r["etcd_per_s"], r["etcd_from"], r["ratio"]) == (2242.0, "own tool", 1.5)
+    c1 = s["claims"]["C1"]
+    assert c1["ratios"] == [1.5] * 6
+    assert (c1["under_threshold"], c1["missed"], c1["outcome"]) == (0, False, "held")
+    assert "at least 1.50x etcd's in every run order (1.50x to 1.50x etcd's" in S.sentence(s, "C1")
+    under = edited(raws[0], lambda x: shave(x, blocks_of(x, "ours_grpc")[0], f, 1))
+    assert void_of(under) is None
+    c1 = series_of([under, *raws[1:]])["claims"]["C1"]
+    assert c1["min"] == (f * 15 - 1) / 15 / 2242 < 1.5
+    assert (c1["under_threshold"], c1["outcome"]) == (1, "not held")
 
 
 def test_not_decided_on_3_models_at_the_cap(good):
@@ -372,6 +457,17 @@ def test_procedure_void_rules(good):
     assert reason(lambda x: attempt(x)["client"].update(acked=29_999)) == (
         "procedure: a histogram that does not hold its acknowledged requests"
     )
+
+    # A window that offered fewer requests than rate x window, every count consistent with it.
+    def fewer(x):
+        c = attempt(x)["client"]
+        n = c["offered"] - 100
+        assert n == c["rate"] * c["window_s"] - 100
+        c.update(offered=n, acked=n)
+        c["response_hist"] = [[c["response_hist"][0][0], n]]
+        c["send_lag_hist"] = [[c["send_lag_hist"][0][0], n]]
+
+    assert reason(fewer) == "procedure: an attempt not run as the plan says"
     assert (
         reason(lambda x: attempt(x)["client"].update(shed=1))
         == "procedure: counts that do not add up"
@@ -381,6 +477,10 @@ def test_procedure_void_rules(good):
         == "procedure: an attempt without its client record"
     )
     assert reason(lambda x: attempt(x).pop("check")) == "procedure: an attempt without its check"
+    for field in ("leader_stable", "members_alive"):
+        assert reason(lambda x, f=field: attempt(x).pop(f)) == (
+            "procedure: an attempt without its check"
+        ), field
     assert reason(lambda x: attempt(x)["client"].update(send_lag_hist=[])) == (
         "procedure: a send-lag histogram that does not hold its sent requests"
     )
@@ -484,6 +584,26 @@ def test_sustain_void_rules(good):
     assert void_of(edited(g, stray)) == "procedure: sustain"
 
 
+def test_a_system_that_passed_nothing_has_one_sustain_record_with_no_rate(tmp_path, monkeypatch):
+    dead = {"ours_grpc": 1000.0, "etcd": 6_500.0, "ours_binary": 70_000.0}
+    raw = make_job(tmp_path, monkeypatch, 1, "M1", dead)
+    mine = lambda r: r.get("kind") == "sustain" and r["system"] == "ours_grpc"  # noqa: E731
+    recs = [r for r in raw["records"] if mine(r)]
+    assert len(recs) == 1 and recs[0]["named_rate"] is None
+    assert void_of(raw) is None
+    assert void_of(edited(raw, lambda x: drop(x, mine))) == "procedure: sustain"
+
+    def twice(x):
+        x["records"].append(copy.deepcopy(next(r for r in x["records"] if mine(r))))
+
+    assert void_of(edited(raw, twice)) == "procedure: sustain"
+
+    def named(x):
+        next(r for r in x["records"] if mine(r))["named_rate"] = 2000
+
+    assert void_of(edited(raw, named)) == "procedure: sustain"
+
+
 def test_a_void_job_is_listed_and_not_scored(good):
     bad = good[1] | {"complete": False}
     s = series_of([good[0], bad, good[2]])
@@ -543,6 +663,31 @@ def test_notes_beside_the_ratio(tmp_path, monkeypatch):
         s, "C1"
     )
     assert "sustain etcd at" in "\n".join(S.text(s)) and "300 ms FAILED" in "\n".join(S.text(s))
+    # The sustain rungs are the two gRPC systems'. The note stands beside the binary arm's
+    # claim as well, at that claim's bound.
+    assert "etcd did not hold its highest passing rate for 60 s in 3 of 3 jobs" in S.sentence(
+        s, "C2"
+    )
+    assert "ours" not in S.sentence(s, "C2").split("Beside it:")[1].split("Limits:")[0]
+
+    # Ours does not hold it: said beside C1 as ours, and beside C2 as the other client path's
+    # (the binary arm has no sustain rung of its own).
+    def ours_tired(system, block, window_s):
+        return CAP[system] / 2 if system == "ours_grpc" and window_s == 60 else CAP[system]
+
+    s = series_of(three(tmp_path, monkeypatch, ours_tired))
+    assert s["jobs"][0]["scored"]["sustain"]["ours_grpc"]["passes"]["300"] is False
+    assert s["claims"]["C1"]["outcome"] == "held" and s["claims"]["C2"]["outcome"] == "held"
+    c1, c2 = S.sentence(s, "C1"), S.sentence(s, "C2")
+    assert "Beside it: ours did not hold its highest passing rate for 60 s in 3 of 3 jobs." in c1
+    assert (
+        "Beside it: ours through the gRPC client did not hold its highest passing rate for 60 s "
+        "in 3 of 3 jobs." in c2
+    )
+    assert "through the gRPC client did not" not in c1 and "etcd did not hold" not in c1 + c2
+    # Both held: nothing beside either claim about it.
+    s = series_of(three(tmp_path, monkeypatch))
+    assert "did not hold" not in S.sentence(s, "C1") + S.sentence(s, "C2")
 
 
 def three(tmp, monkeypatch, capacity=CAP, **kw) -> list[dict]:
@@ -727,6 +872,84 @@ def test_a_failed_check_on_etcd_is_a_void_and_no_credit(tmp_path, monkeypatch):
     assert {(f["arm"], f["met_timing"]) for f in found} == {("etcd", False)}
 
 
+# ---------------------------------------------------------------- a member dies, a leader changes
+
+DIED = {"members_alive": False, "leader_stable": False, "check": "a member died"}
+MOVED = {"leader_stable": False}
+
+
+def test_an_etcd_member_that_dies_during_a_rung_voids_the_dispatch(tmp_path, monkeypatch):
+    """A failure on the baseline's side is a void, never etcd failing a rate."""
+    died = "an etcd member died during a rung"
+
+    def at(*where):
+        return lambda system, rate, attempt, kind: (
+            DIED if (system, rate, attempt, kind)[: len(where)] == where else None
+        )
+
+    # On the first attempt at a rate whose second attempt passes: every rate and ratio is what
+    # it would have been, and the dispatch is void all the same.
+    raw = make_job(tmp_path, monkeypatch, 1, "M1", fault=at("etcd", 4000, 1))
+    block = blocks_of(raw, "etcd")[0]
+    at_4000 = [r for r in ladder(raw, block) if r["named_rate"] == 4000]
+    assert [(r["attempt"], r["members_alive"]) for r in at_4000] == [(1, False), (2, True)]
+    assert void_of(raw) == died
+    s = series_of([raw])
+    assert s["void_jobs"] == [{"id": "run1", "dispatch": 1, "why": died}]
+    assert s["scored_jobs"] == 0 and "scored" not in s["jobs"][0] and s["cpu_models"] == []
+    assert f"  dispatch 1 (run1): VOID, {died}" in S.text(s)
+    # On both attempts: scored, this would have been etcd "failing" 4,000/s and being credited
+    # 4,000/s as its upper bound, under the 6,500/s it passes here. Not scored: void.
+    raw = make_job(tmp_path, monkeypatch, 1, "M1", fault=at("etcd", 4000))
+    assert void_of(raw) == died
+    side = S.score_job(raw)["pairs"][0]["sides"]["etcd@300"]
+    assert side["ceiling"] == 4000 < 6_500 and 3_800 < side["top_pass"] < 4000
+    # On an attempt that was over every bound as well, and on the sustain rung.
+    raw = make_job(tmp_path, monkeypatch, 1, "M1", fault=at("etcd", 8000, 2))
+    assert [r["members_alive"] for r in ladder(raw, block) if r["named_rate"] == 8000] == [
+        True,
+        False,
+    ]
+    assert void_of(raw) == died
+
+    def in_sustain(system, rate, attempt, kind):
+        return DIED if (system, kind, attempt) == ("etcd", "sustain", 1) else None
+
+    raw = make_job(tmp_path, monkeypatch, 1, "M1", fault=in_sustain)
+    assert all(r["members_alive"] for r in raw["records"] if r.get("kind") == "ladder")
+    assert void_of(raw) == died
+
+    # A member of OURS that dies is not a void: the attempt fails for ours, the job is scored.
+    raw = make_job(tmp_path, monkeypatch, 1, "M1", fault=at("ours_grpc", 4000, 1))
+    assert void_of(raw) is None
+    found = S.score_job(raw)["findings"]
+    assert {(f["arm"], f["rate"], f["attempt"], f["check"], f["met_timing"]) for f in found} == {
+        ("ours_grpc", 4000, 1, "a member died", False)
+    }
+    raw = make_job(tmp_path, monkeypatch, 1, "M1", fault=at("ours_grpc", 4000))
+    assert void_of(raw) is None
+    side = S.score_job(raw)["pairs"][0]["sides"]["ours_grpc@300"]
+    assert 3_800 < side["floor"] < 4000 and side["ceiling"] == 4000
+
+
+def test_a_leader_change_is_a_failed_attempt_on_either_side(tmp_path, monkeypatch):
+    """Every member alive and the leader moved: the attempt fails the timing rule, the job is
+    scored, and a rate where it happens twice is a failed rate, for etcd as for ours."""
+    for system in ("etcd", "ours_grpc"):
+
+        def moved(s, rate, attempt, kind, system=system):
+            return MOVED if (s, rate, kind) == (system, 4000, "ladder") else None
+
+        raw = make_job(tmp_path, monkeypatch, 1, "M1", fault=moved)
+        hit = [r for r in ladder(raw, blocks_of(raw, system)[0]) if r["named_rate"] == 4000]
+        assert [(r["leader_stable"], r["members_alive"]) for r in hit] == [(False, True)] * 2
+        assert void_of(raw) is None, system
+        job = S.score_job(raw)
+        side = job["pairs"][0]["sides"][f"{system}@300"]
+        assert side["ceiling"] == 4000 and 3_800 < side["top_pass"] < 4000, system
+        assert job["findings"] == []
+
+
 # ---------------------------------------------------------------- client-limited rates
 
 
@@ -811,6 +1034,53 @@ def test_a_client_limited_failure_does_not_bound_etcd(tmp_path, monkeypatch):
     assert (r["etcd_per_s"], r["etcd_from"], r["ratio"]) == (4757.0, "ceiling", 4000 / 4757)
     x = S.sentence(s, "C1")
     assert "etcd's upper bound was moved past client-limited rates in 6 of 6 run orders" in x
+
+
+def test_the_client_is_proven_by_the_higher_of_our_two_blocks(tmp_path, monkeypatch):
+    """Ours tops out near 20,500/s in one half and under 5,000/s in the other. The client was
+    shown to drive the higher: etcd's client-limited failures between the two count as etcd's,
+    in both halves."""
+
+    def late(system, rate):
+        return 40.0 if system == "etcd" and rate >= 6_600 else 0.05
+
+    s = series_of(three(tmp_path, monkeypatch, per_pair(5_000.0), lag_ms=late))
+    job = s["jobs"][0]["scored"]
+    tops = [p["sides"]["ours_grpc@300"]["top_pass"] for p in job["pairs"]]
+    assert tops[1] < 5_000 < 20_000 < tops[0]
+    assert job["client_proven"]["300"] == tops[0]
+    for p in job["pairs"]:
+        side = p["sides"]["etcd@300"]
+        assert side["limited"] and tops[1] < min(side["limited"]) <= max(side["limited"]) < tops[0]
+        assert (side["ceiling"], side["skipped"], side["unbounded"]) == (
+            side["ceiling_raw"],
+            [],
+            None,
+        )
+        assert side["ceiling"] in side["limited"]
+        assert p["ratios"]["C1"]["ratio"] is not None
+
+
+def test_a_rate_limited_in_one_run_order_only_is_still_listed(good):
+    """The client was late at etcd's 2,000/s in the first half only (etcd still passes it: a
+    client-limited attempt that meets the timing rule passes for etcd)."""
+
+    def late(x):
+        for r in ladder(x, blocks_of(x, "etcd")[0]):
+            if r["named_rate"] == 2000:
+                c = r["client"]
+                c["send_lag_hist"] = [[he.bucket(40 * MS), c["offered"]]]
+
+    one = edited(good[0], late)
+    assert void_of(one) is None
+    job = S.score_job(one)
+    assert [p["sides"]["etcd@300"]["limited"] for p in job["pairs"]] == [[2000], []]
+    assert job["client_limited"]["etcd@300"] == [2000]
+    assert job["client_limited"]["ours_grpc@300"] == []
+    assert (
+        "    client-limited rates at 300 ms: ours_grpc none; etcd [2000]; ours_binary none"
+        in S.text(series_of([one, *good[1:]]))
+    )
 
 
 def test_a_client_limited_rate_never_passes_for_ours(tmp_path, monkeypatch):
@@ -899,6 +1169,17 @@ def test_build_and_check(good, tmp_path, capsys):
     assert S.main(["x", "build", str(out2), "d" * 40, *map(str, dirs)]) == 2
     assert not out2.exists() and "REFUSED" in capsys.readouterr().out
     assert S.main(["x"]) == 2
+
+
+def test_two_result_files_in_one_folder_are_no_result_file(good, tmp_path):
+    d = write_dir(tmp_path, "52001", good[0])
+    one = S.load(d)
+    assert (one["files"], one["rc"]) == (1, 0) and one["raw"] is not None
+    (d / "again").mkdir()
+    (d / "again" / S.RESULT_NAME).write_text(json.dumps(good[0]))
+    two = S.load(d)
+    assert (two["raw"], two["files"], two["rc"]) == (None, 2, 0)
+    assert S.void_reason(two, 1, COMMIT) == "no result file"
 
 
 def test_the_scorer_restates_the_plan():

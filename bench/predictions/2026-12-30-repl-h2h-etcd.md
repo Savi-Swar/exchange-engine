@@ -699,3 +699,84 @@ most the rung it was in. A scored job takes about 60 minutes (my estimate, pessi
 ## Results
 
 (none yet)
+
+## Addendum 1, 2026-12-31 16:19 UTC: before the pin, before any scored dispatch
+
+Written after the verifier's first read of this file, the rules and the scorer at
+`3810321d31359c4aa8031a01b53be1dc4b0e1c71`. Nothing above this line is changed. No scored
+dispatch has been made, no rate or latency of either system has been seen, and the four
+probabilities stand as written. The rules file (`scripts/repl_h2h_rules.py`), the driver,
+the job script and the nine held engine paths are unchanged. The scorer changes in two
+places, items 1 and 2, each against this repo; the rest are corrections to this text and
+tests.
+
+1. **A new void rule: an etcd member that dies during a rung.** As pushed, an attempt on
+   etcd's side during which one of its three members died failed the timing rule (the
+   driver records the leader as not stable when a member is gone), so it counted as etcd
+   failing that attempt, and twice at one rate as etcd failing that rate. That would lower
+   etcd's upper bound, in this repo's favour, on a failure this job cannot tell from a
+   fault of its own. Now: a timed attempt on etcd's side, in a ladder or the sustain rung,
+   whose record says a member was not alive when the client finished, voids the dispatch,
+   whatever its timing was and whether or not the rate's other attempt passed. The reason
+   printed is "an etcd member died during a rung". It counts against the 8 like every
+   void. If that happens in every dispatch the series ends with nothing scored and says
+   so; it does not end with a ratio.
+
+   What does not change: **a leader change with every member alive is a failed attempt, on
+   etcd's side as on ours** (the timing rule above), and the job is scored. **A member of
+   ours that dies is not a void**: the attempt fails for ours, its check reads "a member
+   died", the scorer lists it, and the job is scored with no replacement.
+
+   The driver already recorded `members_alive` on every rung before the first run of the
+   job; it is not changed. An attempt whose record lacks that field is now "an attempt
+   without its check" (a procedure void), as one without its check or its leader field
+   already was.
+
+2. **The sustain note stands beside C2 as well.** The text says of the sustain rungs "if
+   either side fails it at a claim's bound, the README says so beside that ratio". As
+   pushed, the scorer wrote that note beside the three claims on arm O only. It now writes
+   it beside C2 too, at C2's bound (300 ms): etcd's in the same words, and ours as "ours
+   through the gRPC client did not hold its highest passing rate for 60 s in K of J
+   jobs", because the sustain rungs are the two gRPC systems' and arm B has none of its
+   own. The sustain rung is still not part of any claim; no outcome moves.
+
+3. **Correction: when the first unit run started.** "Runs before this file" says the unit
+   stage's first run "was dispatched on 2026-12-31 at 08:13Z". The run (52929621695) was
+   created at 2026-12-31T08:14:45Z; 08:13Z was from my notes. Both are after the draft's
+   committer date, 2026-12-30T17:01:23Z.
+
+4. **Correction: where a request's bytes are made.** "The client and the writes" says the
+   gRPC arms make "one unary call per request with bytes serialized beforehand". Before
+   the call, yes; not before the pacing. Each request's bytes are built inside the
+   transport's `send()`: `request_bytes()` at `src/h2h/repl_client_main.cpp` line 225 for
+   both gRPC arms (etcd's hand-written 52 bytes, ours a protobuf serialization), and the
+   binary arm's frame at line 331. That is after the pacer has stamped the send lag
+   (`src/h2h/repl_client.h` lines 212 and 213) and before the call starts (line 230). So
+   on every arm the cost of building the request is outside the send lag, which the
+   client-limited rule reads, and inside the response time, which runs from the due time
+   to the answer. The two gRPC arms build different bytes, and which costs more was not
+   measured. No code changes for this.
+
+5. **What "not converged" counts as.** After a rung the driver waits up to 30 s for the
+   three members to agree on what is committed; if they do not, the per-rung check's
+   result is "not converged". The text above mentions it only for an overloaded cluster.
+   It is a failed check like any other. On our side: the attempt fails; if it met the
+   timing rule at any bound it is a finding, the job is scored, and every claim on that
+   arm reads "not held: ours failed a correctness check at R/s offered (not converged;
+   dispatch D)"; if it also failed every bound on timing it is listed and is not a
+   finding. On etcd's side: on an attempt that met the timing rule at any bound it voids
+   the dispatch ("check failed on etcd: not converged"); on one that failed every bound
+   it is recorded and the job is scored.
+
+6. **Tests added, changing no rule.** The verifier's mutants of the rules and the scorer
+   left some alive. Tests now pin: ours credited what it acknowledged at its floor, the
+   lower of two attempts, where that is under the offered rate; our printed rates rounding
+   down and etcd's up on fractional values, in the sentence and the text; a ratio of
+   exactly 1.5 held and one request under it not; the client proven by the higher of our
+   two blocks; a request shed in the warm-up counted as never sent; a rate that was
+   client-limited in one run order only still listed; one sustain record with no rate for
+   a system that passed nothing; a window's offered count equal to rate times window; two
+   result files in one folder read as no result file; and the literals 1,000 (the tool's
+   clients), 8,064,000 (the memory check's writes) and 20% (the memory floor). In the
+   client's tests: a response time exact to its bucket at 19, 20 and 25 ms, a pacer 25 ms
+   late charged in both histograms, and order ids counting from 1 on each connection.
