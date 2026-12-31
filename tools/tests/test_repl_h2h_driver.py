@@ -665,6 +665,10 @@ def test_the_job_runs_only_on_the_engine_the_prediction_names(tmp_path):
     manifest = "# a comment\n\n" + "".join(f"{i} {p}\n" for p, i in ids.items())
     r = check(manifest)
     assert r.returncode == 0 and "2 paths are the prediction's" in r.stdout, r.stdout + r.stderr
+    # One path that is not in the commit is enough to refuse, whatever else matches.
+    r = check(manifest + "0" * 40 + " nowhere\n")
+    assert r.returncode == 1 and "nowhere is not in this commit" in r.stdout, r.stdout
+    assert "paths are the prediction's" not in r.stdout
     # A change outside the named paths leaves the engine what it was.
     (repo / "README.md").write_text("other words\n")
     git("commit", "-q", "-am", "docs")
