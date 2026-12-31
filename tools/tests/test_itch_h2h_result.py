@@ -289,3 +289,146 @@ def test_the_addendum_gives_the_scope_and_keeps_the_m4_figure_apart():
         assert x in b, x
     assert f"{RUN[0]['messages']:,} messages" in b
     assert "are not set against the Apple M4 figure" in b and "23.2" not in addendum()
+
+
+# ---------------------------------------------------------------- the README
+
+README = REPO / "README.md"
+HEADING = "### The ITCH handler against CppTrader's order books on the BX day (2026-12-31)"
+ROW = "| **The ITCH handler against CppTrader's order books**"
+
+
+def readme_row() -> tuple[str, str]:
+    rows = [x for x in README.read_text().splitlines() if x.startswith(ROW)]
+    assert len(rows) == 1
+    label, result = rows[0].strip("|").split(" | ", 1)
+    return label, result
+
+
+def section() -> str:
+    text = README.read_text()
+    assert text.count(HEADING) == 1
+    return text.split(HEADING, 1)[1].split("\n### ", 1)[0]
+
+
+def wordings(text: str) -> list[int]:
+    """Where each frozen sentence stands, quoted whole: the two misses, then the primary."""
+    return [text.index(f'"{CLAIMS[k]["wording"]}"') for k in ("c2_opt", "c2_agg", "c1")]
+
+
+def test_the_row_leads_with_the_misses_and_quotes_the_frozen_sentences():
+    label, result = readme_row()
+    assert result.startswith("**Both L2 claims missed, each above its band.** A miss in this")
+    assert "a miss: the bands were wrong" in result
+    at = wordings(result)
+    assert at == sorted(at)
+    assert at[1] < result.index("**Primary held**") < at[2]
+    for x in (
+        "every stock's book",
+        "one thread",
+        "in process",
+        "`d9625c8`",
+        "each job scored alone",
+    ):
+        assert x in label, x
+    assert "two GitHub-hosted VMs (4 vCPUs), an AMD EPYC 9V45 and an AMD EPYC 7763" in label
+    assert f"{RUN[0]['messages']:,} messages" in label
+
+
+def test_the_row_gives_each_l2_ratio_with_its_band_and_what_the_variants_keep():
+    _, result = readme_row()
+    opt, agg = ([r(j["blocks"][a]["ratio"]) for j in JOBS] for a in ("opt", "agg"))
+    lo, hi = sc.C2["opt"]
+    assert (
+        f"optimized L2 variant (price levels only) {opt[0]} on the {MODELS[0]} and {opt[1]} "
+        f"on the {MODELS[1]}, band {lo} to {hi}"
+    ) in result
+    lo, hi = sc.C2["agg"]
+    assert (
+        f"aggressive L2 variant (price levels only) {agg[0]} on the {MODELS[0]}, over its band "
+        f"of {lo} to {hi}, and {agg[1]} on the {MODELS[1]}, inside it"
+    ) in result
+    assert L2_NOTE in result
+    assert f"The {agg[1]} comes from a block in which ours ran slow, cause not known." in result
+    a, b = (ours(j["ours_ns"]) for j in JOBS)
+    assert f"Ours on these runners: {a} and {b} ns per message." in result
+
+
+def test_the_rows_link_reaches_the_section():
+    slug = re.sub(r"[^\w\- ]", "", HEADING.removeprefix("### ").lower()).replace(" ", "-")
+    assert f"(#{slug})" in readme_row()[1]
+
+
+def test_the_section_leads_with_the_misses():
+    text = section().strip()
+    first, second = text.split("\n\n")[:2]
+    assert first.startswith("**Both L2 claims missed, each above its band.** A miss in this")
+    assert L2_NOTE in first and first.count("(price levels only)") == 2
+    for arm in sc.L2_ARMS:
+        lo, hi = sc.C2[arm]
+        assert f"band of {lo} to {hi}" in first
+        assert all(r(j["blocks"][arm]["ratio"]) in first for j in JOBS)
+    assert second.startswith("**The primary claim held**: at least 2.0 against each of four builds")
+    at = wordings(text)
+    assert at == sorted(at)
+
+
+def test_the_section_table_has_every_block_of_the_record():
+    assert table(section(), "Block, CppTrader's time over ours") == expected_rows()
+
+
+def test_the_section_states_the_scope():
+    b = bullet(section(), "- **Scope:**")
+    for x in (
+        "every stock",
+        "one thread",
+        "in process",
+        "pinned commit `d9625c8`",
+        "GitHub-hosted",
+    ):
+        assert x in b, x
+    assert "the L2 variants on the price levels they keep" in b
+
+
+def test_the_section_states_the_spread_as_not_scorer_output():
+    b = bullet(section(), f"- **Our own figure moved on the {MODELS[1]}.**")
+    lo_hi = [
+        f"{ours(f['ours_process_ns']['min'])} to {ours(f['ours_process_ns']['max'])}" for f in RUN
+    ]
+    assert f"run from {lo_hi[1]} ns per message there, against {lo_hi[0]} on the {MODELS[0]}" in b
+    assert "This is not scorer output; it was read after the scoring" in b
+
+    def rng(block: str) -> str:
+        return f"{ours(min(ours_ns(1, block)))} to {ours(max(ours_ns(1, block)))}"
+
+    first, agg, small = (rng(x) for x in ("mm", "agg", sc.SMALL))
+    assert (
+        f"{first} in the first block and highest in the last two: {agg} beside the "
+        f"aggressive L2 variant and {small} beside small-start"
+    ) in b
+    ratio = r(JOBS[1]["blocks"]["agg"]["ratio"])
+    assert f"So the {ratio} against the aggressive variant comes from a block" in b
+    assert "no adjusted figure is given. The cause is not known." in b
+    assert not [w for w in ("cache", "neighbour", "neighbor", "throttl", "steal") if w in b.lower()]
+
+
+def test_the_section_says_the_reread_rule_was_applied():
+    b = bullet(section(), "- **The re-read rule, applied to the small-start block.**")
+    assert (
+        "The scorer's own re-read list, which covers the blocks against CppTrader, was empty" in b
+    )
+    assert f"Small-start on the {MODELS[1]} is {r(JOBS[1]['small']['ratio'])}" in b
+    assert "more work, not less" in b and "no claim reads it" in b
+
+
+def test_the_section_keeps_our_figure_apart_from_the_m4s():
+    b = bullet(section(), "- **This repo's own figure on these runners:**")
+    a, c = (ours(j["ours_ns"]) for j in JOBS)
+    assert f"{a} ns per message on the {MODELS[0]} and {c} on the {MODELS[1]}" in b
+    assert "is not set against the Apple M4 figure" in b
+    assert "23.2" not in section() and "23.2" not in " ".join(readme_row())
+
+
+def test_the_section_names_both_dispatches():
+    b = bullet(section(), "- **The dispatches,**")
+    assert all(f"`{x}`" in b for x in RUNS) and "none void" in b

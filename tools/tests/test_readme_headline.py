@@ -1182,6 +1182,36 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
         "and 1.47, cancel 2.65 and 2.63 (EPYC 9V45, Xeon 6975P-C). The change's costs",
         [("MODEL", "part of the CPU model name")],
     ),
+    (
+        "2019",
+        "Nasdaq BX day of 2019-12-30, 29,156,757 messages, every stock's",
+        [("DATE", "date of the BX day (2019-12-30)")],
+    ),
+    (
+        "4",
+        "on two GitHub-hosted VMs (4 vCPUs), an AMD EPYC",
+        [("CONFIG", "vCPUs of the GitHub-hosted runner (ubuntu-latest, 4 vCPUs)")],
+    ),
+    (
+        "7763,",
+        "and an AMD EPYC 7763, each job scored alone,",
+        [("MODEL", "part of the CPU model name (AMD EPYC 7763)")],
+    ),
+    (
+        "2026",
+        "job scored alone, dated 2026-12-31 | **Both L2 claims",
+        [("DATE", "date of the scored dispatches (their result names)")],
+    ),
+    (
+        "7763,",
+        "2.05 on the EPYC 7763, band 0.5 to 2.0;",
+        [("MODEL", "part of the CPU model name (AMD EPYC 7763)")],
+    ),
+    (
+        "7763,",
+        "1.15 on the EPYC 7763, inside it. In the",
+        [("MODEL", "part of the CPU model name (AMD EPYC 7763)")],
+    ),
 ]
 
 
@@ -1387,6 +1417,8 @@ NOT_A_CLAIM_MISS = {
 # The intro's names for the claim-missed rows, and the phrase that finds each row's label.
 CLAIM_MISSED_NAMES = {
     "tick to trade twice": ("**Tick to trade", 2),
+    # one row, two missed claims (both L2 variants): counted once, as a row
+    "both L2 bands against CppTrader": ("**The ITCH handler against CppTrader's", 1),
     "Raft log files": ("Raft log files, v2 against v1", 1),
     "websocket fan-out": ("over the **websocket gateway", 1),
     "ten shards": ("**Ten shards, one per machine**", 1),
@@ -1418,7 +1450,7 @@ def _intro() -> str:
 
 
 def test_the_intro_counts_match_the_table_rows():
-    """The intro's 'N rows say not met, ... seven report a pre-registered claim or reading
+    """The intro's 'N rows say not met, ... eight report a pre-registered claim or reading
     missed, ...' must count the table's own verdicts (Verifier 4's surviving mutant set 'five'
     to 'four')."""
     m = re.search(
