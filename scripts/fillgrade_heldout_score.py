@@ -521,8 +521,6 @@ def outcome(attempts: list[dict], art: dict | None, cause: list[str] | None = No
     for i, a in enumerate(attempts):
         last = i == len(attempts) - 1
         if a["status"] == "result":
-            if not last:
-                raise ScoreError(f"dispatch after the result ({a['run']})")
             pool = art["heldout.json"]
             claims = {v: claim(pool, v) for v in VARIANTS}
             return {

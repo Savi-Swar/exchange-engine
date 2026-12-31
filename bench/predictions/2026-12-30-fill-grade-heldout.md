@@ -283,7 +283,8 @@ when the stocks largely repeat. Fixed before the calibration run.
   the claim is **UNDEFINED**.
 - **Departures from the two earlier predictions, each named.** A placement after the
   input's end, a markout with no mid, and a tool setting or summary that differs from
-  this file were void reasons there; here they are findings, because a void is for the
+  this file were void reasons in both; any handler anomaly and no messages read were
+  void reasons in the Nasdaq one. Here all five are findings, because a void is for the
   rig and each of these is our tool's doing on sound data. Fewer than 50 stocks chosen
   was a void reason there; here it makes the claim undefined, because how many large-tick
   stocks a day has is the same in every dispatch. D29 set jobs of about 10 minutes or a

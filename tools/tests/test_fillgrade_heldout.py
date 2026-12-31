@@ -1123,6 +1123,7 @@ def test_the_prediction_says_what_it_must():
         "The cause is in the pinned code: **NOT MEASURED**, with no re-pin on these five days",
         "the claim is **UNDEFINED**",
         "Departures from the two earlier predictions, each named.",
+        "any handler anomaly and no messages read were void reasons in the Nasdaq one",
         "offload's command cap of 340 and its job timeout of 350",
         "in all 9 rows, and the simulated one in 6 of the 9",
         "other than Supplemental Orders or Designated Retail Orders",
