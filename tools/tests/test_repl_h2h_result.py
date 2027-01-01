@@ -21,24 +21,31 @@ import repl_h2h_score as S  # noqa: E402
 
 RECORD = REPO / "bench" / "results" / "repl-h2h-etcd-2027-01-01.json"
 FACTS = REPO / "bench" / "results" / "repl-h2h-etcd-facts-2027-01-01.json"
+MORE = REPO / "bench" / "results" / "repl-h2h-etcd-facts-2-2027-01-01.json"
 PREDICTION = REPO / "bench" / "predictions" / "2026-12-30-repl-h2h-etcd.md"
 README = REPO / "README.md"
 DESIGN = REPO / "DESIGN.md"
 # The record as the scorer wrote it at the pin, byte for byte.
 RECORD_SHA256 = "3a2959de8793cdeb157f02b9c14ab9cd39f8e4e736d45c58eb7fa96c010e2b1d"
+# The first facts file, as pushed: what was read later is in the second one.
+FACTS_SHA256 = "93609eac8d7b87f7f8f21c7c6dbdee88a58a2e4e786972f5214b25442a9ffa1d"
 PIN = "b3aff701674172ed0fa31238269df5ee630e1aa9"
 # The prediction as merged at the pin, both earlier addenda included.
 PIN_TEXT_BYTES = 56_259
 PIN_TEXT_SHA256 = "4c3678957d4d9e20cf592f3fbe0009e4a95876579bd4683fe304a1565fbb388e"
-# The file as pushed with its result addendum: frozen whole. A correction is a later dated
-# addendum after these bytes.
+# The file as pushed with its first result addendum: frozen whole. Corrections are in the second
+# addendum, after these bytes.
 PUSHED_BYTES = 67_962
 PUSHED_SHA256 = "2dd7112a7e7f7278a1632af720b4fab9015a9cf18e75182b9eb9ecfc318d13a8"
+# The same with the second addendum: frozen too.
+SECOND_BYTES = 70_401
+SECOND_SHA256 = "bf911e8bdf6f1fb31fa94ae56399c8978259e09c8640744e4c3d74c99c15b14b"
 RUNS = ["53026877667", "53038444704", "53043122357", "53048067771", "53052776146", "53057366482"]
 SENT = ["19:39", "21:07", "21:44", "22:24", "23:04", "23:45"]  # UTC, 2026-12-31
 
 DOC = json.loads(RECORD.read_text())
 FACT = json.loads(FACTS.read_text())
+EXTRA = json.loads(MORE.read_text())
 SERIES, WORDING = DOC["series"], DOC["sentences"]
 CLAIMS = SERIES["claims"]
 JOBS = [e["scored"] for e in SERIES["jobs"]]
@@ -151,6 +158,70 @@ def models_line() -> str:
     )
 
 
+# The five functions below are the README's and the second addendum's: the first addendum was
+# pushed without them, and its text (built from the functions above) stays as it was.
+
+
+def down_to(x: float, places: int) -> str:
+    """Rounded down: etcd's failed share understated, never overstated."""
+    k = 10**places
+    return f"{math.floor(x * k) / k:,.{places}f}"
+
+
+def failed_share() -> str:
+    e = EXTRA["sustain"][ETCD]
+    lo, hi = (down_to(e["failed_pct_of_offered"][k], 2) for k in ("min", "max"))
+    return (
+        f"Any failed request fails an attempt: etcd's failed requests were {lo}% to {hi}% of what "
+        f"it was offered, and under 1% in {e['attempts_failed_under_1_pct']} of its "
+        f"{e['attempts']} attempts."
+    )
+
+
+def late_rule() -> str:
+    e, limit = EXTRA["sustain"][ETCD], EXTRA["late_over_ms"]
+    lag = e["send_lag_rule_reading_ms"]
+    return (
+        f"The client counts as late when the p99 of its send lag is over {limit:.0f} ms, a tenth "
+        "of the bound, read at the upper edge of its histogram bucket; in etcd's "
+        f"{e['attempts']} attempts that reading was {down_to(lag['min'], 1)} ms to "
+        f"{down_to(lag['max'], 0)} ms."
+    )
+
+
+def platform() -> str:
+    *rest, last = EXTRA["jobs"]
+    (kernel,), (device,), (mem,) = (
+        {j[k] for j in rest} for k in ("kernel", "work_device", "mem_total_kb")
+    )
+    return (
+        f"Job {last['dispatch']}, the one on the Xeon, was also on a different cloud platform: "
+        f"kernel `{last['kernel']}` against `{kernel}` in jobs {rest[0]['dispatch']} to "
+        f"{rest[-1]['dispatch']}, a work disk device named `{last['work_device']}` against "
+        f"`{device}`, and {last['mem_total_kb']:,} kB of memory against {mem:,} kB. So the CPU "
+        "model was not the only difference, and no cause is stated."
+    )
+
+
+def flush(source: str = "") -> str:
+    return (
+        "With `nobarrier`, ext4 does not ask the device to flush its write cache on a sync"
+        f"{source}, so every ratio here is for such syncs, on both sides."
+    )
+
+
+def binary_attempts() -> str:
+    top = FACT["leader"][BINARY]["at_ladder_top"]
+    return (
+        f"{top['attempts']} of those {FACT['leader'][BINARY]['attempts']} attempts were offered "
+        f"{FACT['ladder_top_per_s']:,}/s."
+    )
+
+
+KERNEL_DOC = "https://www.kernel.org/doc/html/v7.0/admin-guide/ext4.html"
+KERNEL_SOURCE = "https://github.com/torvalds/linux/blob/v7.0/fs/ext4/fsync.c"
+
+
 def expected_label() -> str:
     return (
         "**Replicated order entry against etcd**: this repo's three-replica shard, taking New "
@@ -178,6 +249,10 @@ def expected_result() -> list[str]:
         f"in {under} run orders.",
         f"**Neither side held its own highest passing rate for 60 s** ({AFTER}): both failed in "
         f"{SUS['jobs_failed_300_ms'][OURS]} of {n} jobs.",
+        failed_share(),
+        f"The client was late in all {SUS['client_limited_300_ms'][ETCD]} of those and in "
+        f"{SUS['client_limited_300_ms'][OURS]} of ours (the p99 of its send lag over "
+        f"{EXTRA['late_over_ms']:.0f} ms, a tenth of the bound).",
         f"Offered different rates, ours acknowledged {rng(OURS, 'acked_per_s')}/s over the 60 s "
         f"and etcd {rng(ETCD, 'acked_per_s')}/s; {worse_better()}.",
         NO_LEAD,
@@ -189,7 +264,9 @@ def expected_result() -> list[str]:
         f"({span('C2')}); ours passed {FACT['ladder_top_per_s']:,}/s in every run order, the top "
         "of the ladder, so its side of that ratio is a floor.",
         f"Limits: {models_line()}",
+        platform(),
         power_loss(),
+        flush(),
         timers(),
         "See [the head-to-head](#replicated-order-entry-against-etcd-fsync-on-both-2026-12-31)",
     ]
@@ -317,29 +394,41 @@ def credited_line() -> str:
     )
 
 
+def readme_sustain() -> list[str]:
+    *body, last = sustain_sentences()
+    assert last == NO_LEAD
+    return [*body, failed_share(), late_rule(), NO_LEAD]
+
+
+def readme_leader() -> list[str]:
+    first, *rest = leader_sentences()
+    return [first.split(", 22 of those")[0] + ".", binary_attempts(), *rest]
+
+
 def expected_section() -> list[str]:
     """The section's paragraphs, in order."""
-    rel = [p.relative_to(REPO) for p in (PREDICTION, RECORD, FACTS)]
+    rel = [p.relative_to(REPO) for p in (PREDICTION, RECORD, FACTS, MORE)]
+    source = f" (upstream kernel [documentation]({KERNEL_DOC}) and [source]({KERNEL_SOURCE}))"
     return [
         "**The primary claim missed.** In the frozen wording: "
         f"{frozen('C1')} ([prediction]({rel[0]}), [record]({rel[1]}), "
-        f"[facts read after the series]({rel[2]}))",
+        f"[facts read after the series]({rel[2]}) and [more of them]({rel[3]}))",
         f"**The 100 ms and 20 ms claims missed too.** In the frozen wording: {frozen('S100')} "
         f"And: {frozen('S20')} The {times(CLAIMS['S20']['min'])} is a loss: with p99 under 20 ms "
         f"etcd came out ahead in {FACT['credited']['S20']['ratio_under_1']} run orders.",
         f"**Neither side held its own highest passing rate for 60 s** ({AFTER}; "
-        f"{ALONE}). {' '.join(sustain_sentences())}",
+        f"{ALONE}). {' '.join(readme_sustain())}",
         "\n".join(sustain_table()),
         f"**Our leader changed under load and etcd's did not** ({AFTER}; {ALONE}). "
-        f"{' '.join(leader_sentences())}",
+        f"{' '.join(readme_leader())}",
         f"**The binary order entry claim held, through {PROTOCOL}.** {' '.join(c2_sentences())}",
         "Every ratio, ours over etcd, run order 1 / run order 2, rounded down:",
         "\n".join(ratio_table()),
         "\n".join(
             [
                 f"- **Scope:** {len(JOBS)} jobs on {len(set(MODELS))} CPU models. {models_line()} "
-                f"{credited_line()}",
-                f'- **What "fsync on" means here:** {power_loss()}',
+                f"{platform()} {credited_line()}",
+                f'- **What "fsync on" means here:** {power_loss()} {flush(source)}',
                 f"- **Timers:** {timers()}",
                 "- **What it does not show:**",
                 *(f"  - {x}" for x in NOT_SHOWN),
@@ -348,7 +437,9 @@ def expected_section() -> list[str]:
                 "scored and none void; it stopped by its rule at the "
                 "third CPU model. Eight readings of the rules were set before the pin, because "
                 "the frozen text does not spell them out; the prediction's result addendum "
-                "lists them. Savi has not signed off on the pin.",
+                "lists them. Their record from before the pin is the lane's ledger, which is not "
+                "committed. A second result addendum corrects and completes the first. Savi has "
+                "not signed off on the pin.",
             ]
         ),
     ]
@@ -358,6 +449,8 @@ LIMIT = (
     "- Replicated order entry against etcd: one series of 6 jobs on 3 CPU models, 4 of them on one "
     "model; everything on one 4-vCPU GitHub-hosted VM, one shared virtual disk mounted "
     "`nobarrier,data=writeback` and loopback, so durability against power loss is not shown. "
+    "The one job to reach 1.5x through gRPC was on a different cloud platform from the other five "
+    "as well as a different CPU model. "
     "Neither side held its rate for 60 s, and our leader changed under load while etcd's did "
     "not; no cause is established. The binary order entry figure is through a different client "
     "protocol from etcd's gRPC."
@@ -482,6 +575,47 @@ def expected_addendum() -> str:
     return "\n\n".join(parts) + "\n"
 
 
+def expected_second_addendum() -> str:
+    """Everything after the second addendum's heading line."""
+    top = FACT["leader"][BINARY]
+    quoted = (
+        f"0 of {top['attempts']} of ours over binary order entry, 22 of those offered 128,000/s"
+    )
+    source = f" (upstream kernel 7.0: its documentation, {KERNEL_DOC}, and {KERNEL_SOURCE})"
+    parts = [
+        "Appended by script after `date -u`, after an independent verifier had read the addendum "
+        "above. No claim, ratio or rate changes: C1, S100 and S20 missed, neither side held its "
+        f"rate for 60 s, and C2, through {PROTOCOL}, held. The new figures are read from the same "
+        f"record by `scripts/repl_h2h_facts.py build-more` into `{MORE.relative_to(REPO)}`, not "
+        "typed. The record, the first facts file and the text above are unchanged. etcd's share "
+        "of failed requests and the client's send lag round down.",
+        "\n".join(
+            [
+                f"- **Omitted: how etcd failed its 60 s attempts** ({AFTER}). {failed_share()} "
+                f"{late_rule()}",
+                f'- **Can be misread: the leader changes over binary order entry.** "{quoted}" '
+                f"means this: {binary_attempts()} The leader changed in {top['leader_changed']} "
+                f"of the {top['attempts']}.",
+                '- **Corrected: "One class of runner".** In every job the six servers and the '
+                "client were on one runner, but the six runners were not one class. "
+                f"{models_line()} {platform()}",
+                f"- **Omitted: what a sync is on this mount.** {flush(source)} The runners ran "
+                "distribution builds of 7.0.0, whose source was not read.",
+                "- **Omitted: where the eight readings of the rules are recorded.** Their record "
+                "from before the pin is the lane's ledger, which is not committed.",
+            ]
+        ),
+    ]
+    return "\n\n".join(parts) + "\n"
+
+
+def second_addendum() -> tuple[str, str]:
+    """The second result addendum's heading and its text."""
+    text = PREDICTION.read_bytes()[PUSHED_BYTES:SECOND_BYTES].decode()
+    head, rest = text.lstrip("\n").split("\n\n", 1)
+    return head, rest
+
+
 def addendum() -> tuple[str, str]:
     """The result addendum's heading and its text, without any later addendum."""
     text = PREDICTION.read_bytes()[PIN_TEXT_BYTES:PUSHED_BYTES].decode()
@@ -537,7 +671,17 @@ def test_the_pinned_prediction_is_a_byte_prefix():
 def test_the_result_addendum_is_frozen_as_pushed():
     raw = PREDICTION.read_bytes()
     assert hashlib.sha256(raw[:PUSHED_BYTES]).hexdigest() == PUSHED_SHA256
-    later = raw[PUSHED_BYTES:]
+    assert raw[PUSHED_BYTES:].startswith(b"\n## Result addendum 2, ")
+
+
+def test_the_first_facts_file_is_as_pushed():
+    assert hashlib.sha256(FACTS.read_bytes()).hexdigest() == FACTS_SHA256
+
+
+def test_the_second_addendum_is_frozen():
+    raw = PREDICTION.read_bytes()
+    assert hashlib.sha256(raw[:SECOND_BYTES]).hexdigest() == SECOND_SHA256
+    later = raw[SECOND_BYTES:]
     assert later == b"" or re.match(rb"\n## [^\n]*addendum[^\n]* \d{4}-\d\d-\d\d", later, re.I)
 
 
@@ -550,6 +694,47 @@ def test_the_addendum_is_these_sentences():
         head,
     )
     assert text == expected_addendum()
+
+
+def test_the_second_addendum_is_these_sentences():
+    head, text = second_addendum()
+    assert re.fullmatch(
+        r"## Result addendum 2, 2027-01-01 \d\d:\d\d UTC: corrections and omissions in the one "
+        "above",
+        head,
+    )
+    assert text == expected_second_addendum()
+    # what it quotes from the first is there
+    first = addendum()[1]
+    assert "0 of 101 of ours over binary order entry, 22 of those offered 128,000/s." in first
+    assert "One class of runner, with all six servers and the client on it." in first
+
+
+def test_what_the_later_words_say_is_what_the_record_says():
+    """The words of the README and the second addendum that carry no figure."""
+    *rest, last = EXTRA["jobs"]
+    # "the one job to reach 1.5x through gRPC", "the one on the Xeon", "a different platform"
+    assert [j["grpc_ratios_at_threshold"] > 0 for j in EXTRA["jobs"]] == [False] * 5 + [True]
+    assert [SHORT[j["cpu_model"]] for j in EXTRA["jobs"]] == MODELS
+    assert MODELS.index("Xeon 6975P-C") == 5 and MODELS.count("Xeon 6975P-C") == 1
+    assert {j["kernel"].rsplit("-", 1)[1] for j in rest} == {"azure"}
+    assert last["kernel"].endswith("-aws")
+    assert {j["kernel"].split("-")[0] for j in EXTRA["jobs"]} == {"7.0.0"}
+    # "any failed request fails an attempt", "a tenth of the bound", "late in all 12 of those"
+    r = next(
+        r for r in DOC["raw"][1]["raw"]["records"] if r["kind"] == "sustain" and r["system"] == ETCD
+    )
+    c = {**r["client"], "errors": 1, "acked": r["client"]["offered"] - 1}
+    assert R.timing_fails({**r, "client": c}, ETCD, 300) == "errors"
+    assert EXTRA["late_over_ms"] * 10 == 300
+    assert EXTRA["sustain"][ETCD]["send_lag_rule_reading_ms"]["min"] > EXTRA["late_over_ms"]
+    assert EXTRA["sustain"][OURS]["send_lag_rule_reading_ms"]["max"] < EXTRA["late_over_ms"]
+    assert SUS["client_limited_300_ms"] == {OURS: 0, ETCD: EXTRA["sustain"][ETCD]["attempts"]}
+    assert "nobarrier" in mount()
+
+
+def test_the_readme_says_one_class_of_runner_nowhere():
+    assert "class of runner" not in " ".join(README.read_text().split()).lower()
 
 
 def test_the_addendums_odds_are_the_predictions():
@@ -602,7 +787,7 @@ def test_every_sentence_with_a_binary_ratio_names_the_client_protocol():
     """The held ratio never stands without "a different client protocol from etcd's gRPC" in
     the same sentence (or, in a table, in its column's header)."""
     figures = {times(CLAIMS["C2"][k]) for k in ("min", "max")}
-    for text in (README.read_text(), addendum()[1]):
+    for text in (README.read_text(), addendum()[1], second_addendum()[1]):
         prose = "\n".join(x for x in text.splitlines() if not x.strip().startswith("|"))
         prose += "\n" + "\n".join(x for x in text.splitlines() if x.startswith(ROW))
         for s in re.split(r"(?<=[.:])\s+(?=[A-Z*(])", prose.replace("**", "")):
@@ -666,6 +851,12 @@ def test_the_rows_link_reaches_the_section():
 
 
 def test_no_cause_is_named():
-    for text in (" ".join(readme_row()), section(), addendum()[1], LIMIT):
+    for text in (
+        " ".join(readme_row()),
+        section(),
+        addendum()[1],
+        second_addendum()[1],
+        LIMIT,
+    ):
         low = text.lower()
         assert not [w for w in ("because the leader", "starv", "contention", "due to") if w in low]

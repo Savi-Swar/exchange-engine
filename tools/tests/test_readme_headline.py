@@ -1233,6 +1233,11 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
         [("DATE", "date the six scored dispatches were sent")],
     ),
     (
+        "1",
+        "offered, and under 1% in 6",
+        [("LABEL", "the share the sentence counts attempts under (attempts_failed_under_1_pct)")],
+    ),
+    (
         "7763,",
         "on the EPYC 7763, with every member",
         [("MODEL", "part of the CPU model name (AMD EPYC 7763)")],

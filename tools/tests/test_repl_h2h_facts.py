@@ -18,6 +18,7 @@ import repl_h2h_facts as F  # noqa: E402
 
 RECORD = REPO / "bench" / "results" / "repl-h2h-etcd-2027-01-01.json"
 FACTS = REPO / "bench" / "results" / "repl-h2h-etcd-facts-2027-01-01.json"
+MORE = REPO / "bench" / "results" / "repl-h2h-etcd-facts-2-2027-01-01.json"
 DOC = json.loads(RECORD.read_text())
 OURS, ETCD, BINARY = F.R.OURS_GRPC, F.R.ETCD, F.R.OURS_BINARY
 
@@ -34,6 +35,69 @@ def attempts(doc: dict, system: str, kind: str, job: int = 0) -> list[dict]:
 
 def test_the_committed_facts_are_the_records():
     assert json.loads(json.dumps(F.facts(DOC))) == json.loads(FACTS.read_text())
+
+
+def test_the_second_facts_file_is_the_records():
+    assert json.loads(json.dumps(F.more_facts(DOC))) == json.loads(MORE.read_text())
+
+
+def test_check_more_reads_the_second_file_and_check_the_first():
+    cmd = [sys.executable, "-B", str(REPO / "scripts" / "repl_h2h_facts.py")]
+    for name, path, rc in (
+        ("check-more", MORE, 0),
+        ("check-more", FACTS, 1),
+        ("check", MORE, 1),
+    ):
+        got = subprocess.run([*cmd, name, str(RECORD), str(path)], capture_output=True, text=True)
+        assert got.returncode == rc, (name, path)
+
+
+def test_the_failed_share_and_the_send_lag_by_hand():
+    """Worked out here a second way, straight off the raw records."""
+    failed, lag = {OURS: [], ETCD: []}, {OURS: [], ETCD: []}
+    for j in DOC["raw"]:
+        for r in j["raw"]["records"]:
+            if r["kind"] != "sustain":
+                continue
+            c = r["client"]
+            failed[r["system"]].append(100 * c["errors"] / c["offered"])
+            left = sum(n for _, n in c["send_lag_hist"]) // 100  # at most this many lie above
+            buckets = sorted(c["send_lag_hist"])
+            while buckets[-1][1] <= left:
+                left -= buckets.pop()[1]
+            b = buckets[-1][0] + 1  # the next bucket's lower edge is this one's upper
+            lag[r["system"]].append(((16 + b % 16) << (b // 16 - 1)) / 1e6)
+    for s in (OURS, ETCD):
+        got = F.more_facts(DOC)["sustain"][s]
+        assert got["attempts"] == len(failed[s]) == 12
+        assert got["failed_pct_of_offered"] == {"min": min(failed[s]), "max": max(failed[s])}
+        assert got["send_lag_rule_reading_ms"] == {"min": min(lag[s]), "max": max(lag[s])}
+    assert sorted(round(x, 2) for x in failed[ETCD])[:7] == [
+        0.39,
+        0.49,
+        0.93,
+        0.95,
+        0.95,
+        0.99,
+        1.21,
+    ]
+    assert F.more_facts(DOC)["sustain"][ETCD]["attempts_failed_under_1_pct"] == 6
+
+
+def test_the_machine_is_read_per_job(doc):
+    host = doc["raw"][1]["raw"]["host"]
+    host["kernel"], host["mem_total_kb"] = "6.1-x", 7
+    host["work_mount"]["device_kind"] = "sda"
+    got = F.more_facts(doc)["jobs"]
+    assert (got[1]["kernel"], got[1]["mem_total_kb"], got[1]["work_device"]) == ("6.1-x", 7, "sda")
+    assert [j["work_device"] for j in got] == ["root", "sda", "root", "root", "root", "cow-root"]
+    assert [j["grpc_ratios_at_threshold"] for j in got] == [0, 0, 0, 0, 0, 4]
+
+
+def test_a_share_of_exactly_1_pct_is_not_under_it(doc):
+    for r in attempts(doc, ETCD, "sustain", job=1):
+        r["client"]["errors"] = r["client"]["offered"] // 100
+    assert F.more_facts(doc)["sustain"][ETCD]["attempts_failed_under_1_pct"] == 4
 
 
 def test_check_says_same_and_exits_1_on_a_changed_figure(tmp_path):
@@ -111,5 +175,6 @@ def test_the_mount_options_are_read_per_job(doc):
 
 
 def test_an_open_series_is_refused(doc):
-    with pytest.raises(SystemExit, match="still open"):
-        F.facts({**doc, "series": {**doc["series"], "ended": False}})
+    for read in (F.facts, F.more_facts):
+        with pytest.raises(SystemExit, match="still open"):
+            read({**doc, "series": {**doc["series"], "ended": False}})

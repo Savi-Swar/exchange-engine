@@ -3,6 +3,7 @@
 
   repl_h2h_facts.py build RECORD.json OUT.json   derive the facts from the scorer's record
   repl_h2h_facts.py check RECORD.json OUT.json   recompute them and compare (exit 1: different)
+  repl_h2h_facts.py build-more|check-more RECORD.json OUT.json   the same for the second file
 
 None of this is part of a claim: it was written after the series had ended and the scorer
 (scripts/repl_h2h_score.py) had printed its outcome. Every figure comes from the raw rung
@@ -19,6 +20,13 @@ records that outcome keeps. Derived here:
 - the durability check's sync counts, summed over the members (least and most of the jobs);
 - where the members' files were: the work disk's file system and mount options;
 - which CPU models the jobs ran on, and the run orders at or over the threshold on each.
+
+The second file (`more_facts`) was added after the first had been pushed, which stays as it is:
+
+- the machine under each job (kernel, the work disk's device, memory) beside the run orders in
+  which a gRPC claim's ratio reached the threshold;
+- how far each side's 60 s attempts were from passing: failed requests as a share of what was
+  offered, and the client's send lag as the client-limited rule reads it.
 
 It states no cause for any of them. Acknowledged rates are kept unrounded.
 """
@@ -221,12 +229,61 @@ def facts(doc: dict) -> dict:
     }
 
 
+def more_facts(doc: dict) -> dict:
+    if not doc["series"]["ended"]:
+        raise SystemExit("the series is still open: nothing is read from it")
+    jobs, rungs = [], {s: [] for s in GRPC}
+    for entry, j in zip(doc["series"]["jobs"], doc["raw"], strict=True):
+        if entry["void"] is not None:
+            continue
+        host, pairs = j["raw"]["host"], entry["scored"]["pairs"]
+        for r in timed(j["raw"], "sustain"):
+            rungs[r["system"]].append(r)
+        ratios = [p["ratios"][c]["ratio"] for c in S.CLAIMS if c != "C2" for p in pairs]
+        jobs.append(
+            {
+                "dispatch": entry["dispatch"],
+                "cpu_model": host["cpu_models"][0],
+                "kernel": host["kernel"],
+                "work_device": host["work_mount"]["device_kind"],
+                "mem_total_kb": host["mem_total_kb"],
+                "grpc_ratios_at_threshold": sum(x is not None and x >= S.THRESHOLD for x in ratios),
+            }
+        )
+    sustain = {}
+    for system, rs in rungs.items():
+        failed = [100 * r["client"]["errors"] / r["client"]["offered"] for r in rs]
+        # the p99's bucket, upper edge: what the client-limited rule compares with its limit
+        lag = [R.send_lag_p99_upper_ns(r) / 1e6 for r in rs]
+        sustain[system] = {
+            "attempts": len(rs),
+            "failed_pct_of_offered": {"min": min(failed), "max": max(failed)},
+            "attempts_failed_under_1_pct": sum(x < 1 for x in failed),
+            "send_lag_rule_reading_ms": {"min": min(lag), "max": max(lag)},
+        }
+    return {
+        "what": "read from the record after the first facts file was pushed; part of no claim",
+        "record_commit": doc["commit"],
+        "late_over_ms": 300 / R.LAG_BOUND_DIVISOR,
+        "jobs": jobs,
+        "sustain": sustain,
+    }
+
+
+COMMANDS = {
+    "build": facts,
+    "check": facts,
+    "build-more": more_facts,
+    "check-more": more_facts,
+}
+
+
 def main(argv: list[str]) -> int:
-    if len(argv) != 4 or argv[1] not in ("build", "check"):
+    if len(argv) != 4 or argv[1] not in COMMANDS:
         print(__doc__, file=sys.stderr)
         return 2
-    again = json.loads(json.dumps(facts(json.loads(Path(argv[2]).read_text()))))
-    if argv[1] == "build":
+    again = json.loads(json.dumps(COMMANDS[argv[1]](json.loads(Path(argv[2]).read_text()))))
+    if argv[1].startswith("build"):
         Path(argv[3]).write_text(json.dumps(again, indent=1, sort_keys=True) + "\n")
         return 0
     same = again == json.loads(Path(argv[3]).read_text())

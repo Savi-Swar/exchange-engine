@@ -20740,10 +20740,54 @@
   "path": "sustain.jobs_failed_300_ms.ours_grpc"
  },
  {
-  "context": "6 jobs. Offered different rates, ours",
+  "context": "6 jobs. Any failed request fails",
   "number": "6",
   "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
   "path": "sustain.jobs"
+ },
+ {
+  "context": "failed requests were 0.38% to 15.03%",
+  "number": "0.38",
+  "file": "bench/results/repl-h2h-etcd-facts-2-2027-01-01.json",
+  "path": "sustain.etcd.failed_pct_of_offered.min",
+  "favourable": "high"
+ },
+ {
+  "context": "were 0.38% to 15.03% of what",
+  "number": "15.03",
+  "file": "bench/results/repl-h2h-etcd-facts-2-2027-01-01.json",
+  "path": "sustain.etcd.failed_pct_of_offered.max",
+  "favourable": "high"
+ },
+ {
+  "context": "under 1% in 6 of its",
+  "number": "6",
+  "file": "bench/results/repl-h2h-etcd-facts-2-2027-01-01.json",
+  "path": "sustain.etcd.attempts_failed_under_1_pct"
+ },
+ {
+  "context": "6 of its 12 attempts. The",
+  "number": "12",
+  "file": "bench/results/repl-h2h-etcd-facts-2-2027-01-01.json",
+  "path": "sustain.etcd.attempts"
+ },
+ {
+  "context": "late in all 12 of those",
+  "number": "12",
+  "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
+  "path": "sustain.client_limited_300_ms.etcd"
+ },
+ {
+  "context": "those and in 0 of ours",
+  "number": "0",
+  "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
+  "path": "sustain.client_limited_300_ms.ours_grpc"
+ },
+ {
+  "context": "send lag over 30 ms, a",
+  "number": "30",
+  "file": "bench/results/repl-h2h-etcd-facts-2-2027-01-01.json",
+  "path": "late_over_ms"
  },
  {
   "context": "rates, ours acknowledged 10,052 to 23,843/s",
@@ -20885,10 +20929,40 @@
   "path": "sustain.jobs"
  },
  {
-  "context": "Xeon 6975P-C reached 1.5x. The disk",
+  "context": "Xeon 6975P-C reached 1.5x. Job 6,",
   "number": "1.5",
   "file": "bench/results/repl-h2h-etcd-2027-01-01.json",
   "path": "series.claims.C1.threshold"
+ },
+ {
+  "context": "reached 1.5x. Job 6, the one",
+  "number": "6,",
+  "file": "bench/results/repl-h2h-etcd-facts-2-2027-01-01.json",
+  "path": "jobs.5.dispatch"
+ },
+ {
+  "context": "against in jobs 1 to 5,",
+  "number": "1",
+  "file": "bench/results/repl-h2h-etcd-facts-2-2027-01-01.json",
+  "path": "jobs.0.dispatch"
+ },
+ {
+  "context": "jobs 1 to 5, a work",
+  "number": "5,",
+  "file": "bench/results/repl-h2h-etcd-facts-2-2027-01-01.json",
+  "path": "jobs.4.dispatch"
+ },
+ {
+  "context": "against , and 16,077,508 kB of",
+  "number": "16,077,508",
+  "file": "bench/results/repl-h2h-etcd-facts-2-2027-01-01.json",
+  "path": "jobs.5.mem_total_kb"
+ },
+ {
+  "context": "of memory against 16,366,600 kB. So",
+  "number": "16,366,600",
+  "file": "bench/results/repl-h2h-etcd-facts-2-2027-01-01.json",
+  "path": "jobs.0.mem_total_kb"
  },
  {
   "context": "one series of 6 jobs on",
@@ -20901,6 +20975,12 @@
   "number": "4",
   "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
   "path": "models.AMD EPYC 7763 64-Core Processor.jobs"
+ },
+ {
+  "context": "job to reach 1.5x through gRPC",
+  "number": "1.5",
+  "file": "bench/results/repl-h2h-etcd-2027-01-01.json",
+  "path": "series.claims.C1.threshold"
  },
  {
   "context": "its rate for 60 s, and",
@@ -21041,6 +21121,32 @@
   "number": "0",
   "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
   "path": "sustain.client_limited_300_ms.ours_grpc"
+ },
+ {
+  "context": "lag is over 30 ms, a",
+  "number": "30",
+  "file": "bench/results/repl-h2h-etcd-facts-2-2027-01-01.json",
+  "path": "late_over_ms"
+ },
+ {
+  "context": "bucket; in etcd's 12 attempts that",
+  "number": "12",
+  "file": "bench/results/repl-h2h-etcd-facts-2-2027-01-01.json",
+  "path": "sustain.etcd.attempts"
+ },
+ {
+  "context": "that reading was 56.6 ms to",
+  "number": "56.6",
+  "file": "bench/results/repl-h2h-etcd-facts-2-2027-01-01.json",
+  "path": "sustain.etcd.send_lag_rule_reading_ms.min",
+  "favourable": "high"
+ },
+ {
+  "context": "56.6 ms to 13,958 ms. The",
+  "number": "13,958",
+  "file": "bench/results/repl-h2h-etcd-facts-2-2027-01-01.json",
+  "path": "sustain.etcd.send_lag_rule_reading_ms.max",
+  "favourable": "high"
  },
  {
   "context": "lead holding for 60 s. |",
@@ -21367,13 +21473,19 @@
   "path": "leader.ours_binary.attempts"
  },
  {
-  "context": "binary order entry, 22 of those",
+  "context": "binary order entry. 22 of those",
   "number": "22",
   "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
   "path": "leader.ours_binary.at_ladder_top.attempts"
  },
  {
-  "context": "of those offered 128,000/s. Of our",
+  "context": "22 of those 101 attempts were",
+  "number": "101",
+  "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
+  "path": "leader.ours_binary.attempts"
+ },
+ {
+  "context": "attempts were offered 128,000/s. Of our",
   "number": "128,000",
   "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
   "path": "ladder_top_per_s"
@@ -21807,12 +21919,6 @@
   "number": "4",
   "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
   "path": "models.AMD EPYC 7763 64-Core Processor.jobs"
- },
- {
-  "context": "Xeon 6975P-C reached 1.5x. With p99",
-  "number": "1.5",
-  "file": "bench/results/repl-h2h-etcd-2027-01-01.json",
-  "path": "series.claims.C1.threshold"
  },
  {
   "context": "highest passing rung, 20,749 to 45,255/s,",
@@ -28685,6 +28791,12 @@
   "number": "2026",
   "reason": "date the six scored dispatches were sent",
   "kind": "date"
+ },
+ {
+  "context": "offered, and under 1% in 6",
+  "number": "1",
+  "reason": "the share the sentence counts attempts under (attempts_failed_under_1_pct)",
+  "kind": "label"
  },
  {
   "context": "on the EPYC 7763, with every member",
@@ -39746,7 +39858,7 @@
   "reason": "etcd's default, as read at the pinned tag in the prediction"
  },
  {
-  "context": "the series]) **The 100 ms and",
+  "context": "of them]) **The 100 ms and",
   "number": "100",
   "file": "bench/predictions/2026-12-30-repl-h2h-etcd.md",
   "quote": "Secondary, read from the same rungs: 100 ms and 20 ms.",
