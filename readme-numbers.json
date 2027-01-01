@@ -22399,75 +22399,75 @@
    "favourable": "high"
   },
   {
-   "context": "| $0.00305 on every fill: a reported line, the highest tier credit in the exhibits, which a member must earn by volume; the claim used the base credit | **held** | 0.0296 [0.0199, 0.0392] | 5 of 5 | 0.0300 [0.0203, 0.0396] | 0.0152 [0.0102, 0.0200] |",
+   "context": "| $0.00305 on every fill: a reported line, the highest credit in the tier table for displayed orders other than Supplemental or Designated Retail Orders, before add-on credits, which a member must earn by volume; the claim used the base credit | **held** | 0.0296 [0.0199, 0.0392] | 5 of 5 | 0.0300 [0.0203, 0.0396] | 0.0152 [0.0102, 0.0200] |",
    "file": "bench/results/fill-grade-heldout-20270101.json",
    "number": "0.0296",
    "path": "outcome.claims.flat305.qv.value",
    "favourable": "high"
   },
   {
-   "context": "| $0.00305 on every fill: a reported line, the highest tier credit in the exhibits, which a member must earn by volume; the claim used the base credit | **held** | 0.0296 [0.0199, 0.0392] | 5 of 5 | 0.0300 [0.0203, 0.0396] | 0.0152 [0.0102, 0.0200] |",
+   "context": "| $0.00305 on every fill: a reported line, the highest credit in the tier table for displayed orders other than Supplemental or Designated Retail Orders, before add-on credits, which a member must earn by volume; the claim used the base credit | **held** | 0.0296 [0.0199, 0.0392] | 5 of 5 | 0.0300 [0.0203, 0.0396] | 0.0152 [0.0102, 0.0200] |",
    "file": "bench/results/fill-grade-heldout-20270101.json",
    "number": "0.0199",
    "path": "outcome.claims.flat305.qv.ci95.0",
    "favourable": "high"
   },
   {
-   "context": "| $0.00305 on every fill: a reported line, the highest tier credit in the exhibits, which a member must earn by volume; the claim used the base credit | **held** | 0.0296 [0.0199, 0.0392] | 5 of 5 | 0.0300 [0.0203, 0.0396] | 0.0152 [0.0102, 0.0200] |",
+   "context": "| $0.00305 on every fill: a reported line, the highest credit in the tier table for displayed orders other than Supplemental or Designated Retail Orders, before add-on credits, which a member must earn by volume; the claim used the base credit | **held** | 0.0296 [0.0199, 0.0392] | 5 of 5 | 0.0300 [0.0203, 0.0396] | 0.0152 [0.0102, 0.0200] |",
    "file": "bench/results/fill-grade-heldout-20270101.json",
    "number": "0.0392",
    "path": "outcome.claims.flat305.qv.ci95.1",
    "favourable": "high"
   },
   {
-   "context": "| $0.00305 on every fill: a reported line, the highest tier credit in the exhibits, which a member must earn by volume; the claim used the base credit | **held** | 0.0296 [0.0199, 0.0392] | 5 of 5 | 0.0300 [0.0203, 0.0396] | 0.0152 [0.0102, 0.0200] |",
+   "context": "| $0.00305 on every fill: a reported line, the highest credit in the tier table for displayed orders other than Supplemental or Designated Retail Orders, before add-on credits, which a member must earn by volume; the claim used the base credit | **held** | 0.0296 [0.0199, 0.0392] | 5 of 5 | 0.0300 [0.0203, 0.0396] | 0.0152 [0.0102, 0.0200] |",
    "file": "bench/results/fill-grade-heldout-20270101.json",
    "number": "5",
    "path": "outcome.claims.flat305.days_above_zero"
   },
   {
-   "context": "| $0.00305 on every fill: a reported line, the highest tier credit in the exhibits, which a member must earn by volume; the claim used the base credit | **held** | 0.0296 [0.0199, 0.0392] | 5 of 5 | 0.0300 [0.0203, 0.0396] | 0.0152 [0.0102, 0.0200] |",
+   "context": "| $0.00305 on every fill: a reported line, the highest credit in the tier table for displayed orders other than Supplemental or Designated Retail Orders, before add-on credits, which a member must earn by volume; the claim used the base credit | **held** | 0.0296 [0.0199, 0.0392] | 5 of 5 | 0.0300 [0.0203, 0.0396] | 0.0152 [0.0102, 0.0200] |",
    "file": "bench/results/fill-grade-heldout-20270101.json",
    "number": "5",
    "path": "attempts.0.artifacts.heldout.json.days"
   },
   {
-   "context": "| $0.00305 on every fill: a reported line, the highest tier credit in the exhibits, which a member must earn by volume; the claim used the base credit | **held** | 0.0296 [0.0199, 0.0392] | 5 of 5 | 0.0300 [0.0203, 0.0396] | 0.0152 [0.0102, 0.0200] |",
+   "context": "| $0.00305 on every fill: a reported line, the highest credit in the tier table for displayed orders other than Supplemental or Designated Retail Orders, before add-on credits, which a member must earn by volume; the claim used the base credit | **held** | 0.0296 [0.0199, 0.0392] | 5 of 5 | 0.0300 [0.0203, 0.0396] | 0.0152 [0.0102, 0.0200] |",
    "file": "bench/results/fill-grade-heldout-20270101.json",
    "number": "0.0300",
    "path": "outcome.claims.flat305.on_touch_error.value",
    "favourable": "high"
   },
   {
-   "context": "| $0.00305 on every fill: a reported line, the highest tier credit in the exhibits, which a member must earn by volume; the claim used the base credit | **held** | 0.0296 [0.0199, 0.0392] | 5 of 5 | 0.0300 [0.0203, 0.0396] | 0.0152 [0.0102, 0.0200] |",
+   "context": "| $0.00305 on every fill: a reported line, the highest credit in the tier table for displayed orders other than Supplemental or Designated Retail Orders, before add-on credits, which a member must earn by volume; the claim used the base credit | **held** | 0.0296 [0.0199, 0.0392] | 5 of 5 | 0.0300 [0.0203, 0.0396] | 0.0152 [0.0102, 0.0200] |",
    "file": "bench/results/fill-grade-heldout-20270101.json",
    "number": "0.0203",
    "path": "outcome.claims.flat305.on_touch_error.ci95.0",
    "favourable": "high"
   },
   {
-   "context": "| $0.00305 on every fill: a reported line, the highest tier credit in the exhibits, which a member must earn by volume; the claim used the base credit | **held** | 0.0296 [0.0199, 0.0392] | 5 of 5 | 0.0300 [0.0203, 0.0396] | 0.0152 [0.0102, 0.0200] |",
+   "context": "| $0.00305 on every fill: a reported line, the highest credit in the tier table for displayed orders other than Supplemental or Designated Retail Orders, before add-on credits, which a member must earn by volume; the claim used the base credit | **held** | 0.0296 [0.0199, 0.0392] | 5 of 5 | 0.0300 [0.0203, 0.0396] | 0.0152 [0.0102, 0.0200] |",
    "file": "bench/results/fill-grade-heldout-20270101.json",
    "number": "0.0396",
    "path": "outcome.claims.flat305.on_touch_error.ci95.1",
    "favourable": "high"
   },
   {
-   "context": "| $0.00305 on every fill: a reported line, the highest tier credit in the exhibits, which a member must earn by volume; the claim used the base credit | **held** | 0.0296 [0.0199, 0.0392] | 5 of 5 | 0.0300 [0.0203, 0.0396] | 0.0152 [0.0102, 0.0200] |",
+   "context": "| $0.00305 on every fill: a reported line, the highest credit in the tier table for displayed orders other than Supplemental or Designated Retail Orders, before add-on credits, which a member must earn by volume; the claim used the base credit | **held** | 0.0296 [0.0199, 0.0392] | 5 of 5 | 0.0300 [0.0203, 0.0396] | 0.0152 [0.0102, 0.0200] |",
    "file": "bench/results/fill-grade-heldout-20270101.json",
    "number": "0.0152",
    "path": "outcome.claims.flat305.on_touch_error_minus_half_qv.value",
    "favourable": "high"
   },
   {
-   "context": "| $0.00305 on every fill: a reported line, the highest tier credit in the exhibits, which a member must earn by volume; the claim used the base credit | **held** | 0.0296 [0.0199, 0.0392] | 5 of 5 | 0.0300 [0.0203, 0.0396] | 0.0152 [0.0102, 0.0200] |",
+   "context": "| $0.00305 on every fill: a reported line, the highest credit in the tier table for displayed orders other than Supplemental or Designated Retail Orders, before add-on credits, which a member must earn by volume; the claim used the base credit | **held** | 0.0296 [0.0199, 0.0392] | 5 of 5 | 0.0300 [0.0203, 0.0396] | 0.0152 [0.0102, 0.0200] |",
    "file": "bench/results/fill-grade-heldout-20270101.json",
    "number": "0.0102",
    "path": "outcome.claims.flat305.on_touch_error_minus_half_qv.ci95.0",
    "favourable": "high"
   },
   {
-   "context": "| $0.00305 on every fill: a reported line, the highest tier credit in the exhibits, which a member must earn by volume; the claim used the base credit | **held** | 0.0296 [0.0199, 0.0392] | 5 of 5 | 0.0300 [0.0203, 0.0396] | 0.0152 [0.0102, 0.0200] |",
+   "context": "| $0.00305 on every fill: a reported line, the highest credit in the tier table for displayed orders other than Supplemental or Designated Retail Orders, before add-on credits, which a member must earn by volume; the claim used the base credit | **held** | 0.0296 [0.0199, 0.0392] | 5 of 5 | 0.0300 [0.0203, 0.0396] | 0.0152 [0.0102, 0.0200] |",
    "file": "bench/results/fill-grade-heldout-20270101.json",
    "number": "0.0200",
    "path": "outcome.claims.flat305.on_touch_error_minus_half_qv.ci95.1",
@@ -22505,25 +22505,25 @@
    "favourable": "high"
   },
   {
-   "context": "One pre-registered job (offload run 53160811928, dispatch one of at most three, at the commit tagged ) on a GitHub-hosted VM (AMD EPYC 7763 64-Core Processor, 4 vCPUs). It placed 500,000 hypothetical orders, with the placement protocol, fill rules and 60 s markout of the two studies above. Every fill of every arm is credited what Nasdaq pays a member on no volume tier for adding displayed liquidity (D32). The interval is a bootstrap over stocks across days, 10,000 resamples. QV, on_touch's error, the credit term and their interval ends are rounded down, so a loss is never shown smaller than it is; the back order's fill rate is rounded up.",
+   "context": "One pre-registered job (offload run 53160811928, dispatch one of at most three, at the commit tagged ) on a GitHub-hosted VM (AMD EPYC 7763 64-Core Processor, 4 vCPUs). It placed 500,000 hypothetical orders, with the placement protocol, fill rules and 60 s markout of the two studies above. Every fill of every arm is credited what Nasdaq pays a member on no volume tier for adding displayed liquidity (D32). The interval is a bootstrap over stocks across days, 10,000 resamples. QV, on_touch's error, the credit term and their interval ends are rounded down, so a loss is never shown smaller than it is; the front order's and on_touch's fill rates are rounded down too, and the back order's is rounded up.",
    "file": "bench/results/fill-grade-heldout-20270101.json",
    "number": "53160811928,",
    "path": "attempts.0.run"
   },
   {
-   "context": "One pre-registered job (offload run 53160811928, dispatch one of at most three, at the commit tagged ) on a GitHub-hosted VM (AMD EPYC 7763 64-Core Processor, 4 vCPUs). It placed 500,000 hypothetical orders, with the placement protocol, fill rules and 60 s markout of the two studies above. Every fill of every arm is credited what Nasdaq pays a member on no volume tier for adding displayed liquidity (D32). The interval is a bootstrap over stocks across days, 10,000 resamples. QV, on_touch's error, the credit term and their interval ends are rounded down, so a loss is never shown smaller than it is; the back order's fill rate is rounded up.",
+   "context": "One pre-registered job (offload run 53160811928, dispatch one of at most three, at the commit tagged ) on a GitHub-hosted VM (AMD EPYC 7763 64-Core Processor, 4 vCPUs). It placed 500,000 hypothetical orders, with the placement protocol, fill rules and 60 s markout of the two studies above. Every fill of every arm is credited what Nasdaq pays a member on no volume tier for adding displayed liquidity (D32). The interval is a bootstrap over stocks across days, 10,000 resamples. QV, on_touch's error, the credit term and their interval ends are rounded down, so a loss is never shown smaller than it is; the front order's and on_touch's fill rates are rounded down too, and the back order's is rounded up.",
    "file": "bench/results/fill-grade-heldout-20270101.json",
    "number": "4",
    "path": "attempts.0.artifacts.heldout-host.json.nproc"
   },
   {
-   "context": "One pre-registered job (offload run 53160811928, dispatch one of at most three, at the commit tagged ) on a GitHub-hosted VM (AMD EPYC 7763 64-Core Processor, 4 vCPUs). It placed 500,000 hypothetical orders, with the placement protocol, fill rules and 60 s markout of the two studies above. Every fill of every arm is credited what Nasdaq pays a member on no volume tier for adding displayed liquidity (D32). The interval is a bootstrap over stocks across days, 10,000 resamples. QV, on_touch's error, the credit term and their interval ends are rounded down, so a loss is never shown smaller than it is; the back order's fill rate is rounded up.",
+   "context": "One pre-registered job (offload run 53160811928, dispatch one of at most three, at the commit tagged ) on a GitHub-hosted VM (AMD EPYC 7763 64-Core Processor, 4 vCPUs). It placed 500,000 hypothetical orders, with the placement protocol, fill rules and 60 s markout of the two studies above. Every fill of every arm is credited what Nasdaq pays a member on no volume tier for adding displayed liquidity (D32). The interval is a bootstrap over stocks across days, 10,000 resamples. QV, on_touch's error, the credit term and their interval ends are rounded down, so a loss is never shown smaller than it is; the front order's and on_touch's fill rates are rounded down too, and the back order's is rounded up.",
    "file": "bench/results/fill-grade-heldout-20270101.json",
    "number": "500,000",
    "path": "outcome.report.orders"
   },
   {
-   "context": "One pre-registered job (offload run 53160811928, dispatch one of at most three, at the commit tagged ) on a GitHub-hosted VM (AMD EPYC 7763 64-Core Processor, 4 vCPUs). It placed 500,000 hypothetical orders, with the placement protocol, fill rules and 60 s markout of the two studies above. Every fill of every arm is credited what Nasdaq pays a member on no volume tier for adding displayed liquidity (D32). The interval is a bootstrap over stocks across days, 10,000 resamples. QV, on_touch's error, the credit term and their interval ends are rounded down, so a loss is never shown smaller than it is; the back order's fill rate is rounded up.",
+   "context": "One pre-registered job (offload run 53160811928, dispatch one of at most three, at the commit tagged ) on a GitHub-hosted VM (AMD EPYC 7763 64-Core Processor, 4 vCPUs). It placed 500,000 hypothetical orders, with the placement protocol, fill rules and 60 s markout of the two studies above. Every fill of every arm is credited what Nasdaq pays a member on no volume tier for adding displayed liquidity (D32). The interval is a bootstrap over stocks across days, 10,000 resamples. QV, on_touch's error, the credit term and their interval ends are rounded down, so a loss is never shown smaller than it is; the front order's and on_touch's fill rates are rounded down too, and the back order's is rounded up.",
    "file": "bench/results/fill-grade-heldout-20270101.json",
    "number": "10,000",
    "path": "attempts.0.artifacts.heldout.json.bootstrap.resamples"
@@ -22635,14 +22635,14 @@
    "path": "outcome.report.per_day.4.messages"
   },
   {
-   "context": "QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] = −0.0263 [−0.0367, −0.0160] + 0.0331 [0.0316, 0.0347] ticks. The credit term is the credit times the difference in fill rates: the front order filled on 0.4444 of placements, the back order on 0.2613 and on_touch on 0.4449. on_touch's rule is close to the front order's by construction, so once QV is above 0 the third condition adds almost nothing.",
+   "context": "QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] is −0.0263 [−0.0367, −0.0160] plus 0.0331 [0.0316, 0.0347] ticks. Each part is rounded down, so the printed values need not add (here they give 0.0068), and the three intervals are separate bootstrap intervals, each with its own percentiles over the same resamples, not sums. The credit term is the credit times the difference in fill rates: the front order filled on 0.4444 of placements, the back order on 0.2613 and on_touch on 0.4449. on_touch's rule is close to the front order's by construction, so once QV is above 0 the third condition adds almost nothing.",
    "file": "bench/results/fill-grade-heldout-20270101.json",
    "number": "0.0069",
    "path": "outcome.report.decomposition.qv_net.value",
    "favourable": "high"
   },
   {
-   "context": "QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] = −0.0263 [−0.0367, −0.0160] + 0.0331 [0.0316, 0.0347] ticks. The credit term is the credit times the difference in fill rates: the front order filled on 0.4444 of placements, the back order on 0.2613 and on_touch on 0.4449. on_touch's rule is close to the front order's by construction, so once QV is above 0 the third condition adds almost nothing.",
+   "context": "QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] is −0.0263 [−0.0367, −0.0160] plus 0.0331 [0.0316, 0.0347] ticks. Each part is rounded down, so the printed values need not add (here they give 0.0068), and the three intervals are separate bootstrap intervals, each with its own percentiles over the same resamples, not sums. The credit term is the credit times the difference in fill rates: the front order filled on 0.4444 of placements, the back order on 0.2613 and on_touch on 0.4449. on_touch's rule is close to the front order's by construction, so once QV is above 0 the third condition adds almost nothing.",
    "file": "bench/results/fill-grade-heldout-20270101.json",
    "number": "0.0026",
    "path": "outcome.report.decomposition.qv_net.ci95.0",
@@ -22650,14 +22650,14 @@
    "scale": -1.0
   },
   {
-   "context": "QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] = −0.0263 [−0.0367, −0.0160] + 0.0331 [0.0316, 0.0347] ticks. The credit term is the credit times the difference in fill rates: the front order filled on 0.4444 of placements, the back order on 0.2613 and on_touch on 0.4449. on_touch's rule is close to the front order's by construction, so once QV is above 0 the third condition adds almost nothing.",
+   "context": "QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] is −0.0263 [−0.0367, −0.0160] plus 0.0331 [0.0316, 0.0347] ticks. Each part is rounded down, so the printed values need not add (here they give 0.0068), and the three intervals are separate bootstrap intervals, each with its own percentiles over the same resamples, not sums. The credit term is the credit times the difference in fill rates: the front order filled on 0.4444 of placements, the back order on 0.2613 and on_touch on 0.4449. on_touch's rule is close to the front order's by construction, so once QV is above 0 the third condition adds almost nothing.",
    "file": "bench/results/fill-grade-heldout-20270101.json",
    "number": "0.0163",
    "path": "outcome.report.decomposition.qv_net.ci95.1",
    "favourable": "high"
   },
   {
-   "context": "QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] = −0.0263 [−0.0367, −0.0160] + 0.0331 [0.0316, 0.0347] ticks. The credit term is the credit times the difference in fill rates: the front order filled on 0.4444 of placements, the back order on 0.2613 and on_touch on 0.4449. on_touch's rule is close to the front order's by construction, so once QV is above 0 the third condition adds almost nothing.",
+   "context": "QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] is −0.0263 [−0.0367, −0.0160] plus 0.0331 [0.0316, 0.0347] ticks. Each part is rounded down, so the printed values need not add (here they give 0.0068), and the three intervals are separate bootstrap intervals, each with its own percentiles over the same resamples, not sums. The credit term is the credit times the difference in fill rates: the front order filled on 0.4444 of placements, the back order on 0.2613 and on_touch on 0.4449. on_touch's rule is close to the front order's by construction, so once QV is above 0 the third condition adds almost nothing.",
    "file": "bench/results/fill-grade-heldout-20270101.json",
    "number": "0.0263",
    "path": "outcome.report.decomposition.qv_gross.value",
@@ -22665,7 +22665,7 @@
    "scale": -1.0
   },
   {
-   "context": "QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] = −0.0263 [−0.0367, −0.0160] + 0.0331 [0.0316, 0.0347] ticks. The credit term is the credit times the difference in fill rates: the front order filled on 0.4444 of placements, the back order on 0.2613 and on_touch on 0.4449. on_touch's rule is close to the front order's by construction, so once QV is above 0 the third condition adds almost nothing.",
+   "context": "QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] is −0.0263 [−0.0367, −0.0160] plus 0.0331 [0.0316, 0.0347] ticks. Each part is rounded down, so the printed values need not add (here they give 0.0068), and the three intervals are separate bootstrap intervals, each with its own percentiles over the same resamples, not sums. The credit term is the credit times the difference in fill rates: the front order filled on 0.4444 of placements, the back order on 0.2613 and on_touch on 0.4449. on_touch's rule is close to the front order's by construction, so once QV is above 0 the third condition adds almost nothing.",
    "file": "bench/results/fill-grade-heldout-20270101.json",
    "number": "0.0367",
    "path": "outcome.report.decomposition.qv_gross.ci95.0",
@@ -22673,7 +22673,7 @@
    "scale": -1.0
   },
   {
-   "context": "QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] = −0.0263 [−0.0367, −0.0160] + 0.0331 [0.0316, 0.0347] ticks. The credit term is the credit times the difference in fill rates: the front order filled on 0.4444 of placements, the back order on 0.2613 and on_touch on 0.4449. on_touch's rule is close to the front order's by construction, so once QV is above 0 the third condition adds almost nothing.",
+   "context": "QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] is −0.0263 [−0.0367, −0.0160] plus 0.0331 [0.0316, 0.0347] ticks. Each part is rounded down, so the printed values need not add (here they give 0.0068), and the three intervals are separate bootstrap intervals, each with its own percentiles over the same resamples, not sums. The credit term is the credit times the difference in fill rates: the front order filled on 0.4444 of placements, the back order on 0.2613 and on_touch on 0.4449. on_touch's rule is close to the front order's by construction, so once QV is above 0 the third condition adds almost nothing.",
    "file": "bench/results/fill-grade-heldout-20270101.json",
    "number": "0.0160",
    "path": "outcome.report.decomposition.qv_gross.ci95.1",
@@ -22681,42 +22681,42 @@
    "scale": -1.0
   },
   {
-   "context": "QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] = −0.0263 [−0.0367, −0.0160] + 0.0331 [0.0316, 0.0347] ticks. The credit term is the credit times the difference in fill rates: the front order filled on 0.4444 of placements, the back order on 0.2613 and on_touch on 0.4449. on_touch's rule is close to the front order's by construction, so once QV is above 0 the third condition adds almost nothing.",
+   "context": "QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] is −0.0263 [−0.0367, −0.0160] plus 0.0331 [0.0316, 0.0347] ticks. Each part is rounded down, so the printed values need not add (here they give 0.0068), and the three intervals are separate bootstrap intervals, each with its own percentiles over the same resamples, not sums. The credit term is the credit times the difference in fill rates: the front order filled on 0.4444 of placements, the back order on 0.2613 and on_touch on 0.4449. on_touch's rule is close to the front order's by construction, so once QV is above 0 the third condition adds almost nothing.",
    "file": "bench/results/fill-grade-heldout-20270101.json",
    "number": "0.0331",
    "path": "outcome.report.decomposition.credit_term.value",
    "favourable": "high"
   },
   {
-   "context": "QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] = −0.0263 [−0.0367, −0.0160] + 0.0331 [0.0316, 0.0347] ticks. The credit term is the credit times the difference in fill rates: the front order filled on 0.4444 of placements, the back order on 0.2613 and on_touch on 0.4449. on_touch's rule is close to the front order's by construction, so once QV is above 0 the third condition adds almost nothing.",
+   "context": "QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] is −0.0263 [−0.0367, −0.0160] plus 0.0331 [0.0316, 0.0347] ticks. Each part is rounded down, so the printed values need not add (here they give 0.0068), and the three intervals are separate bootstrap intervals, each with its own percentiles over the same resamples, not sums. The credit term is the credit times the difference in fill rates: the front order filled on 0.4444 of placements, the back order on 0.2613 and on_touch on 0.4449. on_touch's rule is close to the front order's by construction, so once QV is above 0 the third condition adds almost nothing.",
    "file": "bench/results/fill-grade-heldout-20270101.json",
    "number": "0.0316",
    "path": "outcome.report.decomposition.credit_term.ci95.0",
    "favourable": "high"
   },
   {
-   "context": "QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] = −0.0263 [−0.0367, −0.0160] + 0.0331 [0.0316, 0.0347] ticks. The credit term is the credit times the difference in fill rates: the front order filled on 0.4444 of placements, the back order on 0.2613 and on_touch on 0.4449. on_touch's rule is close to the front order's by construction, so once QV is above 0 the third condition adds almost nothing.",
+   "context": "QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] is −0.0263 [−0.0367, −0.0160] plus 0.0331 [0.0316, 0.0347] ticks. Each part is rounded down, so the printed values need not add (here they give 0.0068), and the three intervals are separate bootstrap intervals, each with its own percentiles over the same resamples, not sums. The credit term is the credit times the difference in fill rates: the front order filled on 0.4444 of placements, the back order on 0.2613 and on_touch on 0.4449. on_touch's rule is close to the front order's by construction, so once QV is above 0 the third condition adds almost nothing.",
    "file": "bench/results/fill-grade-heldout-20270101.json",
    "number": "0.0347",
    "path": "outcome.report.decomposition.credit_term.ci95.1",
    "favourable": "high"
   },
   {
-   "context": "QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] = −0.0263 [−0.0367, −0.0160] + 0.0331 [0.0316, 0.0347] ticks. The credit term is the credit times the difference in fill rates: the front order filled on 0.4444 of placements, the back order on 0.2613 and on_touch on 0.4449. on_touch's rule is close to the front order's by construction, so once QV is above 0 the third condition adds almost nothing.",
+   "context": "QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] is −0.0263 [−0.0367, −0.0160] plus 0.0331 [0.0316, 0.0347] ticks. Each part is rounded down, so the printed values need not add (here they give 0.0068), and the three intervals are separate bootstrap intervals, each with its own percentiles over the same resamples, not sums. The credit term is the credit times the difference in fill rates: the front order filled on 0.4444 of placements, the back order on 0.2613 and on_touch on 0.4449. on_touch's rule is close to the front order's by construction, so once QV is above 0 the third condition adds almost nothing.",
    "file": "bench/results/fill-grade-heldout-20270101.json",
    "number": "0.4444",
    "path": "outcome.report.fill_rate.front",
    "favourable": "high"
   },
   {
-   "context": "QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] = −0.0263 [−0.0367, −0.0160] + 0.0331 [0.0316, 0.0347] ticks. The credit term is the credit times the difference in fill rates: the front order filled on 0.4444 of placements, the back order on 0.2613 and on_touch on 0.4449. on_touch's rule is close to the front order's by construction, so once QV is above 0 the third condition adds almost nothing.",
+   "context": "QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] is −0.0263 [−0.0367, −0.0160] plus 0.0331 [0.0316, 0.0347] ticks. Each part is rounded down, so the printed values need not add (here they give 0.0068), and the three intervals are separate bootstrap intervals, each with its own percentiles over the same resamples, not sums. The credit term is the credit times the difference in fill rates: the front order filled on 0.4444 of placements, the back order on 0.2613 and on_touch on 0.4449. on_touch's rule is close to the front order's by construction, so once QV is above 0 the third condition adds almost nothing.",
    "file": "bench/results/fill-grade-heldout-20270101.json",
    "number": "0.2613",
    "path": "outcome.report.fill_rate.regular",
    "favourable": "low"
   },
   {
-   "context": "QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] = −0.0263 [−0.0367, −0.0160] + 0.0331 [0.0316, 0.0347] ticks. The credit term is the credit times the difference in fill rates: the front order filled on 0.4444 of placements, the back order on 0.2613 and on_touch on 0.4449. on_touch's rule is close to the front order's by construction, so once QV is above 0 the third condition adds almost nothing.",
+   "context": "QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] is −0.0263 [−0.0367, −0.0160] plus 0.0331 [0.0316, 0.0347] ticks. Each part is rounded down, so the printed values need not add (here they give 0.0068), and the three intervals are separate bootstrap intervals, each with its own percentiles over the same resamples, not sums. The credit term is the credit times the difference in fill rates: the front order filled on 0.4444 of placements, the back order on 0.2613 and on_touch on 0.4449. on_touch's rule is close to the front order's by construction, so once QV is above 0 the third condition adds almost nothing.",
    "file": "bench/results/fill-grade-heldout-20270101.json",
    "number": "0.4449",
    "path": "outcome.report.fill_rate.on_touch",
@@ -29874,7 +29874,7 @@
    "reason": "a credit per share in Nasdaq's fee schedule (DECISIONS.md D32), not a measurement"
   },
   {
-   "context": "| $0.00305 on every fill: a reported line, the highest tier credit in the exhibits, which a member must earn by volume; the claim used the base credit | **held** | 0.0296 [0.0199, 0.0392] | 5 of 5 | 0.0300 [0.0203, 0.0396] | 0.0152 [0.0102, 0.0200] |",
+   "context": "| $0.00305 on every fill: a reported line, the highest credit in the tier table for displayed orders other than Supplemental or Designated Retail Orders, before add-on credits, which a member must earn by volume; the claim used the base credit | **held** | 0.0296 [0.0199, 0.0392] | 5 of 5 | 0.0300 [0.0203, 0.0396] | 0.0152 [0.0102, 0.0200] |",
    "number": "0.00305",
    "kind": "config",
    "reason": "a credit per share in Nasdaq's fee schedule (DECISIONS.md D32), not a measurement"
@@ -29886,25 +29886,25 @@
    "reason": "zero, the bound a figure is compared with (frozen prediction)"
   },
   {
-   "context": "The $0.00305 line held, but it is a reported line and not the claim: it is the highest tier credit in the exhibits, which a member must earn by volume, and the claim used the base credit, on which it is not held.",
+   "context": "The $0.00305 line held, but it is a reported line and not the claim: it is the highest credit in the tier table for displayed orders other than Supplemental or Designated Retail Orders, before add-on credits, which a member must earn by volume, and the claim used the base credit, on which it is not held.",
    "number": "0.00305",
    "kind": "config",
    "reason": "a credit per share in Nasdaq's fee schedule (DECISIONS.md D32), not a measurement"
   },
   {
-   "context": "One pre-registered job (offload run 53160811928, dispatch one of at most three, at the commit tagged ) on a GitHub-hosted VM (AMD EPYC 7763 64-Core Processor, 4 vCPUs). It placed 500,000 hypothetical orders, with the placement protocol, fill rules and 60 s markout of the two studies above. Every fill of every arm is credited what Nasdaq pays a member on no volume tier for adding displayed liquidity (D32). The interval is a bootstrap over stocks across days, 10,000 resamples. QV, on_touch's error, the credit term and their interval ends are rounded down, so a loss is never shown smaller than it is; the back order's fill rate is rounded up.",
+   "context": "One pre-registered job (offload run 53160811928, dispatch one of at most three, at the commit tagged ) on a GitHub-hosted VM (AMD EPYC 7763 64-Core Processor, 4 vCPUs). It placed 500,000 hypothetical orders, with the placement protocol, fill rules and 60 s markout of the two studies above. Every fill of every arm is credited what Nasdaq pays a member on no volume tier for adding displayed liquidity (D32). The interval is a bootstrap over stocks across days, 10,000 resamples. QV, on_touch's error, the credit term and their interval ends are rounded down, so a loss is never shown smaller than it is; the front order's and on_touch's fill rates are rounded down too, and the back order's is rounded up.",
    "number": "7763",
    "kind": "name",
    "reason": "part of the CPU model's name"
   },
   {
-   "context": "One pre-registered job (offload run 53160811928, dispatch one of at most three, at the commit tagged ) on a GitHub-hosted VM (AMD EPYC 7763 64-Core Processor, 4 vCPUs). It placed 500,000 hypothetical orders, with the placement protocol, fill rules and 60 s markout of the two studies above. Every fill of every arm is credited what Nasdaq pays a member on no volume tier for adding displayed liquidity (D32). The interval is a bootstrap over stocks across days, 10,000 resamples. QV, on_touch's error, the credit term and their interval ends are rounded down, so a loss is never shown smaller than it is; the back order's fill rate is rounded up.",
+   "context": "One pre-registered job (offload run 53160811928, dispatch one of at most three, at the commit tagged ) on a GitHub-hosted VM (AMD EPYC 7763 64-Core Processor, 4 vCPUs). It placed 500,000 hypothetical orders, with the placement protocol, fill rules and 60 s markout of the two studies above. Every fill of every arm is credited what Nasdaq pays a member on no volume tier for adding displayed liquidity (D32). The interval is a bootstrap over stocks across days, 10,000 resamples. QV, on_touch's error, the credit term and their interval ends are rounded down, so a loss is never shown smaller than it is; the front order's and on_touch's fill rates are rounded down too, and the back order's is rounded up.",
    "number": "64",
    "kind": "name",
    "reason": "part of the CPU model's name"
   },
   {
-   "context": "One pre-registered job (offload run 53160811928, dispatch one of at most three, at the commit tagged ) on a GitHub-hosted VM (AMD EPYC 7763 64-Core Processor, 4 vCPUs). It placed 500,000 hypothetical orders, with the placement protocol, fill rules and 60 s markout of the two studies above. Every fill of every arm is credited what Nasdaq pays a member on no volume tier for adding displayed liquidity (D32). The interval is a bootstrap over stocks across days, 10,000 resamples. QV, on_touch's error, the credit term and their interval ends are rounded down, so a loss is never shown smaller than it is; the back order's fill rate is rounded up.",
+   "context": "One pre-registered job (offload run 53160811928, dispatch one of at most three, at the commit tagged ) on a GitHub-hosted VM (AMD EPYC 7763 64-Core Processor, 4 vCPUs). It placed 500,000 hypothetical orders, with the placement protocol, fill rules and 60 s markout of the two studies above. Every fill of every arm is credited what Nasdaq pays a member on no volume tier for adding displayed liquidity (D32). The interval is a bootstrap over stocks across days, 10,000 resamples. QV, on_touch's error, the credit term and their interval ends are rounded down, so a loss is never shown smaller than it is; the front order's and on_touch's fill rates are rounded down too, and the back order's is rounded up.",
    "number": "60",
    "kind": "target",
    "reason": "the 60 s markout, the primary horizon (D28)"
@@ -29952,7 +29952,13 @@
    "reason": "zero, the bound a figure is compared with (frozen prediction)"
   },
   {
-   "context": "QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] = −0.0263 [−0.0367, −0.0160] + 0.0331 [0.0316, 0.0347] ticks. The credit term is the credit times the difference in fill rates: the front order filled on 0.4444 of placements, the back order on 0.2613 and on_touch on 0.4449. on_touch's rule is close to the front order's by construction, so once QV is above 0 the third condition adds almost nothing.",
+   "context": "QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] is −0.0263 [−0.0367, −0.0160] plus 0.0331 [0.0316, 0.0347] ticks. Each part is rounded down, so the printed values need not add (here they give 0.0068), and the three intervals are separate bootstrap intervals, each with its own percentiles over the same resamples, not sums. The credit term is the credit times the difference in fill rates: the front order filled on 0.4444 of placements, the back order on 0.2613 and on_touch on 0.4449. on_touch's rule is close to the front order's by construction, so once QV is above 0 the third condition adds almost nothing.",
+   "number": "0.0068",
+   "kind": "label",
+   "reason": "the sum of two figures printed in this paragraph, worked out from them as printed"
+  },
+  {
+   "context": "QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] is −0.0263 [−0.0367, −0.0160] plus 0.0331 [0.0316, 0.0347] ticks. Each part is rounded down, so the printed values need not add (here they give 0.0068), and the three intervals are separate bootstrap intervals, each with its own percentiles over the same resamples, not sums. The credit term is the credit times the difference in fill rates: the front order filled on 0.4444 of placements, the back order on 0.2613 and on_touch on 0.4449. on_touch's rule is close to the front order's by construction, so once QV is above 0 the third condition adds almost nothing.",
    "number": "0",
    "kind": "target",
    "reason": "zero, the bound a figure is compared with (frozen prediction)"
@@ -29970,13 +29976,13 @@
    "reason": "the 10 s markout horizon (frozen prediction)"
   },
   {
-   "context": "- Five days Nasdaq chose to publish as samples, at or near month ends, from March 2019 to January 2020: not a random sample of days, and seven years old. One is a Federal Reserve statement day, one the day before a statement, one the day after.",
+   "context": "- Five days Nasdaq chose to publish as samples, at or near month ends, from March 2019 to January 2020: not a random sample of days. One is a Federal Reserve statement day, one the day before a statement, one the day after.",
    "number": "2019",
    "kind": "date",
    "reason": "the month of the earliest file (DECISIONS.md D32)"
   },
   {
-   "context": "- Five days Nasdaq chose to publish as samples, at or near month ends, from March 2019 to January 2020: not a random sample of days, and seven years old. One is a Federal Reserve statement day, one the day before a statement, one the day after.",
+   "context": "- Five days Nasdaq chose to publish as samples, at or near month ends, from March 2019 to January 2020: not a random sample of days. One is a Federal Reserve statement day, one the day before a statement, one the day after.",
    "number": "2020",
    "kind": "date",
    "reason": "the month of the latest file (DECISIONS.md D32)"

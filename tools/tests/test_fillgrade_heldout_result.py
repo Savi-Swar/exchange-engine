@@ -1,11 +1,13 @@
 """The held-out fill-grade outcome (DECISIONS.md D32): the committed record is what the
 frozen scorer says of it, the README section and the prediction's Results are what
-exchange_tools.heldout_text prints from it, every figure is rounded down, each verdict has
-the prediction's own words, and nothing per stock is committed."""
+exchange_tools.heldout_text prints from it, every figure is rounded against the claim, each
+verdict has the prediction's own words, the pushed Results section is frozen, and
+nothing per stock is committed."""
 
 from __future__ import annotations
 
 import copy
+import hashlib
 import importlib.util
 import json
 import math
@@ -23,7 +25,17 @@ DATE = "2027-01-01"
 FILE = f"bench/results/fill-grade-heldout-{DATE.replace('-', '')}.json"
 PREDICTION = REPO / "bench" / "predictions" / "2026-12-30-fill-grade-heldout.md"
 PIN = "d164a5d25b0a0b41a5244b8de463c48cc8c3f53d"
-FROZEN_BYTES = 27_058  # the prediction at the pin, addendum included
+FROZEN_BYTES = 27_058  # the prediction at the pin, its own addendum included
+# The Results section went out with commit 20c3149 and is frozen too; its corrections follow.
+RESULTS_BYTES = 33_514
+RESULTS_SHA256 = "8946d2c9779616731a35587a752d4d11721d32d2f1dc6001a085b84ced4ad2c1"
+ADDENDUM_DATE = "2027-01-01"
+# of the whole file, addendum included
+ADDENDUM_SHA256 = "6c01b3923ecc168151a4a87a86b68566cb086b6453c071e0d8c8f89eb8c94076"
+TOP_CREDIT = (
+    "the highest credit in the tier table for displayed orders other than Supplemental or"
+    " Designated Retail Orders, before add-on credits, which a member must earn by volume"
+)
 
 
 def scorer():
@@ -89,12 +101,91 @@ def test_every_figure_of_the_section_is_registered_with_its_path(committed):
 
 def test_the_results_follow_the_frozen_prediction_byte_for_byte(committed):
     data = PREDICTION.read_bytes()
-    assert data[FROZEN_BYTES:].decode() == "\n" + ht.prediction(committed, FILE, DATE).text()
+    results = data[FROZEN_BYTES:RESULTS_BYTES].decode()
+    assert results == "\n" + ht.prediction(committed, FILE, DATE).text()
     if (REPO / ".git").exists():  # a shallow clone has no pinned commit to compare with
         rel = PREDICTION.relative_to(REPO)
         p = subprocess.run(["git", "show", f"{PIN}:{rel}"], cwd=REPO, capture_output=True)
         if p.returncode == 0:
             assert p.stdout == data[:FROZEN_BYTES]
+
+
+def test_the_pushed_results_and_their_addendum_are_pinned(committed):
+    data = PREDICTION.read_bytes()
+    assert hashlib.sha256(data[:RESULTS_BYTES]).hexdigest() == RESULTS_SHA256
+    addendum = data[RESULTS_BYTES:].decode()
+    assert addendum == "\n" + ht.addendum(committed, FILE, ADDENDUM_DATE).text()
+    assert hashlib.sha256(data).hexdigest() == ADDENDUM_SHA256
+
+
+def test_the_addendum_makes_each_of_the_four_corrections():
+    text = flat(PREDICTION.read_bytes()[RESULTS_BYTES:].decode())
+    for words in (
+        "Everything above stays as pushed.",
+        f"$0.00305 is a reported line, {TOP_CREDIT}; the claim used the base credit.",
+        "The front order's and on_touch's are rounded down",
+        "the printed values need not add",
+        "two more from the search were not read",
+    ):
+        assert words in text, words
+
+
+def count_word(n: int) -> str:
+    return ("none", "one", "two", "three", "four", "five")[n]
+
+
+def test_the_counts_in_words_are_what_the_pooled_record_gives(committed):
+    """Worked out here from the pooled reduction, not read from the outcome or the renderer."""
+    pool = pooled(committed)
+    h60, days = pool["variants"]["listing"]["h60"], pool["day_rule"]["listing"]["qv_by_day"]
+    above = sum(q > 0 for q in days)
+    met = (
+        h60["qv"]["ci95"][0] > 0,
+        above == len(days) == 5,
+        h60["estimators"]["on_touch"]["pnl_error_minus_half_qv"]["ci95"][0] > 0,
+        pool["stocks_by_day"] == [50] * 5,
+    )
+    failed = f"{count_word(met.count(False))} of the four conditions failed"
+    on_days = f"above 0 on {count_word(above)} of the five days"
+    decisions = (REPO / "DECISIONS.md").read_text()
+    d32 = decisions[decisions.index("\n## D32. ") : decisions.index("\n## D33. ")]
+    line = flat(d32[d32.index("- **Outcome of the scored run") :])
+    readme = (REPO / "README.md").read_text().split("### Fill-on-touch on five held-out")[1]
+    for text in (line, flat(readme), flat(PREDICTION.read_text())):
+        assert failed in text and on_days in text
+
+
+def test_the_range_of_eligible_stocks_is_the_five_days_own(committed):
+    art = committed["attempts"][ht.scored_index(committed)]["artifacts"]
+    e = [art[f"day-{k}.meta.json"]["heldout"]["eligible_large_tick"] for k in range(1, 6)]
+    words = f"Eligible large-tick stocks a day: {min(e)} to {max(e)};"
+    for path in (REPO / "README.md", PREDICTION):
+        assert words in flat(path.read_text()), path.name
+
+
+def test_the_printed_sum_says_it_need_not_add(committed):
+    """The three printed values, added here in units of the last place."""
+    text = flat((REPO / "README.md").read_text())
+    m = re.search(
+        r"QV net is QV gross plus the credit term: (\S+) \[[^]]*\] is (\S+) \[[^]]*\] plus"
+        r" (\S+) \[[^]]*\] ticks\. (.*?)The credit term is the credit",
+        text,
+    )
+    net, gross, credit = (round(float(x.replace("−", "-")) * 1e4) for x in m.groups()[:3])
+    assert gross + credit != net
+    assert f"need not add (here they give {(gross + credit) / 1e4:.4f})" in m[4]
+    assert "Each part is rounded down" in m[4]
+    assert "the three intervals are separate bootstrap intervals" in m[4] and "not sums" in m[4]
+    p = committed["outcome"]["report"]["decomposition"]
+    assert p["qv_gross"]["value"] + p["credit_term"]["value"] == pytest.approx(p["qv_net"]["value"])
+
+
+def test_a_printed_sum_that_adds_gives_no_second_figure(res):
+    p = res["outcome"]["report"]["decomposition"]
+    for k, v in (("qv_gross", -0.02), ("credit_term", 0.03), ("qv_net", 0.01)):
+        p[k]["value"] = v
+    text = flat(ht.readme(res, FILE, DATE).text())
+    assert "need not add, and the three" in text and "here they give" not in text
 
 
 def test_d32_has_its_outcome_line_after_the_signature(committed):
@@ -211,13 +302,19 @@ def test_not_held_names_the_condition_that_failed_and_only_that(res, edit, words
 
 
 def test_wherever_the_top_credit_is_named_the_same_sentence_says_what_it_is(res):
-    """A reported line, a tier earned by volume, and the claim on the base credit."""
-    for doc in (ht.readme, ht.prediction):
-        text = flat(doc(res, FILE, DATE).text())
+    """A reported line, the same words for the credit, and the claim on the base credit."""
+    readme = (REPO / "README.md").read_text().split("### Fill-on-touch on five held-out")[1]
+    readme = readme.split("\n### ")[0]
+    for text, credit in (
+        (readme, TOP_CREDIT),
+        (ht.readme(res, FILE, DATE).text(), TOP_CREDIT),
+        (ht.prediction(res, FILE, DATE).text(), "must earn by volume"),  # as pushed
+    ):
+        text = flat(text)
         hits = [s for s in re.split(r"(?<=[.|])\s", text) if "$0.00305" in s]
         assert len(hits) == 2
         for s in hits:
-            for words in ("a reported line", "must earn by volume", "claim used the base credit"):
+            for words in ("a reported line", credit, "claim used the base credit"):
                 assert words in s, s
     assert "$0.00305" not in first_paragraph(res)
     pooled(res)["variants"]["flat305"]["h60"]["qv"]["ci95"][0] = -0.01
@@ -276,9 +373,14 @@ def test_the_section_says_what_it_must(committed):
         "not the NBBO",
         "no volume tier and no other fee",
         "no size and no market impact",
+        "the front order's and on_touch's fill rates are rounded down too, and the back order's"
+        " is rounded up",
+        "not found changed in ten more. Two more from the search were not read: one exhibit is"
+        " not served, and one filing is about on-close cutoff times.",
         "They can be scored once.",
     ):
         assert words in text, words
+    assert "seven years" not in text
     for v, label in ht.LINES:  # each credit has its own verdict
         verdict = committed["outcome"]["claims"][v]["verdict"]
         assert flat(f"| {label} | **{verdict}** |") in text

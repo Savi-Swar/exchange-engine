@@ -462,16 +462,17 @@ question on this data.
 | **primary: base credit by listing market** ($0.0015 or $0.0020 a share) | **not held** | 0.0069 [−0.0026, 0.0163] | 4 of 5 | 0.0072 [−0.0024, 0.0166] | 0.0038 [−0.0010, 0.0085] |
 | gross, no credit | **not held** | −0.0263 [−0.0367, −0.0160] | 0 of 5 | −0.0260 [−0.0365, −0.0157] | −0.0129 [−0.0182, −0.0077] |
 | $0.0015 on every fill | **not held** | 0.0012 [−0.0088, 0.0111] | 4 of 5 | 0.0015 [−0.0085, 0.0114] | 0.0009 [−0.0042, 0.0058] |
-| $0.00305 on every fill: a reported line, the highest tier credit in the exhibits, which a member must earn by volume; the claim used the base credit | **held** | 0.0296 [0.0199, 0.0392] | 5 of 5 | 0.0300 [0.0203, 0.0396] | 0.0152 [0.0102, 0.0200] |
+| $0.00305 on every fill: a reported line, the highest credit in the tier table for displayed orders other than Supplemental or Designated Retail Orders, before add-on credits, which a member must earn by volume; the claim used the base credit | **held** | 0.0296 [0.0199, 0.0392] | 5 of 5 | 0.0300 [0.0203, 0.0396] | 0.0152 [0.0102, 0.0200] |
 
 **Before any credit, QV is negative.** Gross QV is below 0 on all five days, and its whole
 interval is below 0: −0.0263 [−0.0367, −0.0160] ticks. The credit term, 0.0331 ticks, is
 larger than that loss of 0.0263, which is why the net estimate is positive. That is
 arithmetic from the record, not a cause.
 
-The $0.00305 line held, but it is a reported line and not the claim: it is the highest tier
-credit in the exhibits, which a member must earn by volume, and the claim used the base
-credit, on which it is not held.
+The $0.00305 line held, but it is a reported line and not the claim: it is the highest
+credit in the tier table for displayed orders other than Supplemental or Designated Retail
+Orders, before add-on credits, which a member must earn by volume, and the claim used the
+base credit, on which it is not held.
 
 **The stock group and the net measure were chosen after two seen days.** The project's first
 two studies (one BX day, one Nasdaq day) tested a gross claim on the most active stocks, and
@@ -486,7 +487,8 @@ fill rules and 60 s markout of the two studies above. Every fill of every arm is
 what Nasdaq pays a member on no volume tier for adding displayed liquidity (D32). The
 interval is a bootstrap over stocks across days, 10,000 resamples. QV, on_touch's error, the
 credit term and their interval ends are rounded down, so a loss is never shown smaller than
-it is; the back order's fill rate is rounded up.
+it is; the front order's and on_touch's fill rates are rounded down too, and the back
+order's is rounded up.
 
 | day | QV net, ticks | QV gross | fill rate, back / front of the queue | messages |
 |---|---|---|---|---|
@@ -498,11 +500,14 @@ it is; the back order's fill rate is rounded up.
 
 QV net is below 0 on 2019-03-27. This study does not explain it.
 
-QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] = −0.0263 [−0.0367,
-−0.0160] + 0.0331 [0.0316, 0.0347] ticks. The credit term is the credit times the difference
-in fill rates: the front order filled on 0.4444 of placements, the back order on 0.2613 and
-on_touch on 0.4449. on_touch's rule is close to the front order's by construction, so once
-QV is above 0 the third condition adds almost nothing.
+QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] is −0.0263 [−0.0367,
+−0.0160] plus 0.0331 [0.0316, 0.0347] ticks. Each part is rounded down, so the printed
+values need not add (here they give 0.0068), and the three intervals are separate bootstrap
+intervals, each with its own percentiles over the same resamples, not sums. The credit term
+is the credit times the difference in fill rates: the front order filled on 0.4444 of
+placements, the back order on 0.2613 and on_touch on 0.4449. on_touch's rule is close to the
+front order's by construction, so once QV is above 0 the third condition adds almost
+nothing.
 
 Reported, not scored:
 
@@ -517,18 +522,20 @@ Reported, not scored:
 Limits:
 
 - Five days Nasdaq chose to publish as samples, at or near month ends, from March 2019 to
-  January 2020: not a random sample of days, and seven years old. One is a Federal Reserve
-  statement day, one the day before a statement, one the day after.
+  January 2020: not a random sample of days. One is a Federal Reserve statement day, one the
+  day before a statement, one the day after.
 - Nasdaq's own book and mid, not the NBBO: a fill here says nothing about a better price
   elsewhere, and large-tick is by this venue's spread alone.
 - One flat base credit per listing market: no volume tier and no other fee. The credit lines
-  were read in three filings and not found changed in ten more; the list of filings is from
-  a full-text search, not an index.
+  were read in three filings and not found changed in ten more. Two more from the search
+  were not read: one exhibit is not served, and one filing is about on-close cutoff times.
+  The list of filings is from a full-text search, not an index.
 - A hypothetical order has no size and no market impact; hidden liquidity is seen only as
   trades; the markout is 60 s. Nasdaq publishes no checksum for these files, so they were
   checked as undamaged, not authenticated.
 - Prediction (claim, credits, void and finding rules, the addendum before the pin, the
-  results): `bench/predictions/2026-12-30-fill-grade-heldout.md`; record:
+  results and the corrections to their wording):
+  `bench/predictions/2026-12-30-fill-grade-heldout.md`; record:
   `bench/results/fill-grade-heldout-20270101.json`, scored by
   `scripts/fillgrade_heldout_score.py`; this section is printed by
   `tools/exchange_tools/heldout_text.py`.

@@ -489,3 +489,24 @@ The files, as read (size and gzip CRC checked on each):
 
 These five days are now seen: no second claim on them can be called held out. Nothing above
 this section changes.
+
+## Addendum, 2027-01-01 (after the results were pushed; wording only)
+
+Everything above stays as pushed. No figure, interval or verdict changes. Four wordings are
+corrected here, and the README carries the corrected ones.
+
+1. **The top credit.** Results calls it the highest tier credit in the exhibits, which is
+   wrong. $0.00305 is a reported line, the highest credit in the tier table for displayed
+   orders other than Supplemental or Designated Retail Orders, before add-on credits, which
+   a member must earn by volume; the claim used the base credit.
+2. **Rounding.** Results gives the direction of one fill rate, the back order's (up). The
+   front order's and on_touch's are rounded down, and so is every fill rate in the table of
+   the seven estimators.
+3. **The sum.** Results prints 0.0069 = −0.0263 + 0.0331, each with its interval, as if
+   exact. Each part is rounded down, so the printed values need not add (here they give
+   0.0068), and the three intervals are separate bootstrap intervals, each with its own
+   percentiles over the same resamples, not sums.
+4. **Limits.** The frozen Limits say the days are seven years old; the README gives only
+   their dates. They also say the credit lines were not found changed in ten more filings:
+   two more from the search were not read. One exhibit is not served, and one filing is
+   about on-close cutoff times, as the section on the credit says.

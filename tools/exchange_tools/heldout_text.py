@@ -4,7 +4,8 @@ JSON so that no figure is typed.
     uv run python -m exchange_tools.heldout_text MODE RESULT.json DATE
 
 MODE is one of
-  prediction   the dated Results section appended to the frozen prediction
+  prediction   the dated Results section appended to the frozen prediction, as pushed
+  addendum     the dated corrections to its wording, appended after it
   readme       the README section
   limits       its line under the README's Limits
   decision     the dated outcome line under D32
@@ -13,22 +14,35 @@ MODE is one of
 Rounding is against the claim and never in our favour. QV, on_touch's error, the credit
 term and both ends of their intervals round down, so a loss is never shown smaller than it
 is and a rounded figure never shows a condition as met that the unrounded one does not
-meet. The back order's fill rate rounds up: a low one would widen the gap the credit term
-rests on. Another estimator's error rounds away from zero and its interval outward.
+meet. The fill rates of the front order and on_touch round down and the back order's rounds
+up: the other way would widen the gap the credit term rests on. Another estimator's error
+rounds away from zero and its interval outward.
 
 The rounding of QV, the tables and a sentence per verdict were written on synthetic data
 before the scored job's figures were read. The rest of the wording, and the exceptions to
 rounding down, came after.
+
+The Results section was pushed on the day of the scored run and is frozen with the
+prediction. AS_PUSHED keeps the wordings corrected since, so that `prediction` still prints
+that section byte for byte from the record; every other mode prints the corrected ones.
 """
 
 from __future__ import annotations
 
 import json
+import re
 import sys
+from decimal import Decimal
 from pathlib import Path
 
 from exchange_tools.readme_check import NUM, lookup, prose
 from exchange_tools.rounding import fmt
+
+# What $0.00305 a share is, in DECISIONS.md D32's terms.
+TOP_CREDIT = (
+    "the highest credit in the tier table for displayed orders other than Supplemental or"
+    " Designated Retail Orders, before add-on credits, which a member must earn by volume"
+)
 
 LINES = (
     ("listing", "**primary: base credit by listing market** ($0.0015 or $0.0020 a share)"),
@@ -36,8 +50,7 @@ LINES = (
     ("flat15", "$0.0015 on every fill"),
     (
         "flat305",
-        "$0.00305 on every fill: a reported line, the highest tier credit in the exhibits,"
-        " which a member must earn by volume; the claim used the base credit",
+        f"$0.00305 on every fill: a reported line, {TOP_CREDIT}; the claim used the base credit",
     ),
 )
 FAILED = {
@@ -59,6 +72,7 @@ ESTIMATORS = (
 )
 WORDS = ("none", "one", "two", "three", "four", "five")
 DATE_WHY = "a date: the file's day, from its name (DECISIONS.md D32)"
+SUM_WHY = "the sum of two figures printed in this paragraph, worked out from them as printed"
 FEE_WHY = "a credit per share in Nasdaq's fee schedule (DECISIONS.md D32), not a measurement"
 # Numbers in the fixed wording that are not measurements.
 FIXED = {
@@ -71,16 +85,23 @@ FIXED = {
 }
 ROUNDING = (
     "QV, on_touch's error, the credit term and their interval ends are rounded down, so a loss"
-    " is never shown smaller than it is; the back order's fill rate is rounded up."
+    " is never shown smaller than it is; the front order's and on_touch's fill rates are"
+    " rounded down too, and the back order's is rounded up."
 )
+# The wordings of the pushed Results section that its addendum corrects: now, then.
+AS_PUSHED = {
+    TOP_CREDIT: "the highest tier credit in the exhibits, which a member must earn by volume",
+    ROUNDING: "QV, on_touch's error, the credit term and their interval ends are rounded down, so"
+    " a loss is never shown smaller than it is; the back order's fill rate is rounded up.",
+}
 PRIMARY, REPORT = "outcome.claims.listing", "outcome.report"
 
 
 class Doc:
     """Paragraphs, and for each printed figure where it came from."""
 
-    def __init__(self, res: dict, file: str):
-        self.res, self.file = res, file
+    def __init__(self, res: dict, file: str, pushed: bool = False):
+        self.res, self.file, self.pushed = res, file, pushed
         self.run_index = scored_index(res)
         self.attempt = f"attempts.{self.run_index}"
         self.pool = f"{self.attempt}.artifacts.heldout.json"
@@ -144,6 +165,9 @@ class Doc:
         """One paragraph, list item or table row; figures printed since the last call are
         its own."""
         text = " ".join(lines)
+        if self.pushed:
+            for now, then in AS_PUSHED.items():
+                text = text.replace(now, then)
         ctx = prose(text).strip()
         found = NUM.findall(ctx)
         for _, e in self._open:  # readme-check reads "21, 20" as the numbers "21," and "20"
@@ -171,7 +195,7 @@ def wrap(block: str, width: int = 92) -> str:
     body = block.rstrip("\n")
     if body.startswith(("|", "#")):
         return body + tail
-    pad = "  " if body.startswith("- ") else ""
+    pad = "  " if body.startswith("- ") else "   " if re.match(r"\d\. ", body) else ""
     lines, cur = [], ""
     for w in body.split(" "):
         if cur and len(cur) + 1 + len(w) > width:
@@ -268,11 +292,34 @@ def gross_finding(d: Doc) -> None:
     d.add(text)
 
 
+def printed_sum(d: Doc) -> str:
+    """Why the three printed parts need not add, with what they give when they do not."""
+    p = f"{REPORT}.decomposition"
+    net, gross, credit = (
+        Decimal(fmt(lookup(d.res, f"{p}.{k}.value"), 4, "high"))
+        for k in ("qv_net", "qv_gross", "credit_term")
+    )
+    here = ""
+    if gross + credit != net:
+        total = f"{gross + credit}"
+        d.lit(total.lstrip("-"), "label", SUM_WHY)
+        here = f" (here they give {total.replace('-', '−')})"
+    return (
+        f"Each part is rounded down, so the printed values need not add{here}, and the three"
+        " intervals are separate bootstrap intervals, each with its own percentiles over the same"
+        " resamples, not sums."
+    )
+
+
 def decomposition(d: Doc) -> None:
     p, f = f"{REPORT}.decomposition", f"{REPORT}.fill_rate"
+    net, gross, credit = (d.vi(f"{p}.{k}") for k in ("qv_net", "qv_gross", "credit_term"))
+    if d.pushed:
+        parts = f"{net} = {gross} + {credit} ticks."
+    else:
+        parts = f"{net} is {gross} plus {credit} ticks. {printed_sum(d)}"
     d.add(
-        f"QV net is QV gross plus the credit term: {d.vi(f'{p}.qv_net')} ="
-        f" {d.vi(f'{p}.qv_gross')} + {d.vi(f'{p}.credit_term')} ticks. The credit term is the"
+        f"QV net is QV gross plus the credit term: {parts} The credit term is the"
         " credit times the difference in fill rates: the front order filled on"
         f" {d.n(f'{f}.front')} of placements, the back order on {d.n(f'{f}.regular', 'up')} and"
         f" on_touch on {d.n(f'{f}.on_touch')}. on_touch's rule is close to the front order's by"
@@ -286,9 +333,8 @@ def held_line(d: Doc) -> None:
         return
     d.lit("0.00305", "config", FEE_WHY)
     d.add(
-        "The $0.00305 line held, but it is a reported line and not the claim: it is the highest"
-        " tier credit in the exhibits, which a member must earn by volume, and the claim used"
-        " the base credit, on which it is not held."
+        f"The $0.00305 line held, but it is a reported line and not the claim: it is {TOP_CREDIT},"
+        " and the claim used the base credit, on which it is not held."
     )
 
 
@@ -386,13 +432,14 @@ def limits(d: Doc) -> None:
     d.lit("2020", "date", "the month of the latest file (DECISIONS.md D32)")
     for t in (
         "Five days Nasdaq chose to publish as samples, at or near month ends, from March 2019 to"
-        " January 2020: not a random sample of days, and seven years old. One is a Federal"
-        " Reserve statement day, one the day before a statement, one the day after.",
+        " January 2020: not a random sample of days. One is a Federal Reserve statement day, one"
+        " the day before a statement, one the day after.",
         "Nasdaq's own book and mid, not the NBBO: a fill here says nothing about a better price"
         " elsewhere, and large-tick is by this venue's spread alone.",
         "One flat base credit per listing market: no volume tier and no other fee. The credit"
-        " lines were read in three filings and not found changed in ten more; the list of"
-        " filings is from a full-text search, not an index.",
+        " lines were read in three filings and not found changed in ten more. Two more from"
+        " the search were not read: one exhibit is not served, and one filing is about on-close"
+        " cutoff times. The list of filings is from a full-text search, not an index.",
         "A hypothetical order has no size and no market impact; hidden liquidity is seen only as"
         " trades; the markout is 60 s. Nasdaq publishes no checksum for these files, so"
         " they were checked as undamaged, not authenticated.",
@@ -421,7 +468,8 @@ def readme(res: dict, file: str, date: str) -> Doc:
     limits(d)
     d.add(
         "- Prediction (claim, credits, void and finding rules, the addendum before the pin, the"
-        f" results): `bench/predictions/2026-12-30-fill-grade-heldout.md`; record: `{file}`,"
+        " results and the corrections to their wording):"
+        f" `bench/predictions/2026-12-30-fill-grade-heldout.md`; record: `{file}`,"
         " scored by `scripts/fillgrade_heldout_score.py`; this section is printed by"
         " `tools/exchange_tools/heldout_text.py`."
     )
@@ -461,7 +509,8 @@ def decision(res: dict, file: str, date: str) -> Doc:
 
 
 def prediction(res: dict, file: str, date: str) -> Doc:
-    d = Doc(res, file)
+    """The Results section as pushed: see AS_PUSHED."""
+    d = Doc(res, file, pushed=True)
     d.add(f"## Results, {date} (after the scored job; written by script from the scorer's output)")
     body(d)
     d.add(
@@ -507,7 +556,44 @@ def prediction(res: dict, file: str, date: str) -> Doc:
     return d
 
 
-DOCS = {"prediction": prediction, "readme": readme, "limits": limits_line, "decision": decision}
+def addendum(res: dict, file: str, date: str) -> Doc:
+    """Corrections to the pushed Results section and to the prediction's own Limits."""
+    d = Doc(res, file)
+    p = f"{REPORT}.decomposition"
+    d.add(f"## Addendum, {date} (after the results were pushed; wording only)")
+    d.add(
+        "Everything above stays as pushed. No figure, interval or verdict changes. Four wordings"
+        " are corrected here, and the README carries the corrected ones."
+    )
+    for k, t in enumerate(
+        (
+            "**The top credit.** Results calls it the highest tier credit in the exhibits, which"
+            f" is wrong. $0.00305 is a reported line, {TOP_CREDIT}; the claim used the base"
+            " credit.",
+            "**Rounding.** Results gives the direction of one fill rate, the back order's (up)."
+            " The front order's and on_touch's are rounded down, and so is every fill rate in the"
+            " table of the seven estimators.",
+            f"**The sum.** Results prints {d.n(f'{p}.qv_net.value')} ="
+            f" {d.n(f'{p}.qv_gross.value')} + {d.n(f'{p}.credit_term.value')}, each with its"
+            f" interval, as if exact. {printed_sum(d)}",
+            "**Limits.** The frozen Limits say the days are seven years old; the README gives only"
+            " their dates. They also say the credit lines were not found changed in ten more"
+            " filings: two more from the search were not read. One exhibit is not served, and one"
+            " filing is about on-close cutoff times, as the section on the credit says.",
+        ),
+        1,
+    ):
+        d.add(f"{k}. {t}", gap=False)
+    return d
+
+
+DOCS = {
+    "prediction": prediction,
+    "addendum": addendum,
+    "readme": readme,
+    "limits": limits_line,
+    "decision": decision,
+}
 
 
 def main(argv: list[str]) -> int:
