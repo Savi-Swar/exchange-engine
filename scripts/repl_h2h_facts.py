@@ -4,6 +4,7 @@
   repl_h2h_facts.py build RECORD.json OUT.json   derive the facts from the scorer's record
   repl_h2h_facts.py check RECORD.json OUT.json   recompute them and compare (exit 1: different)
   repl_h2h_facts.py build-more|check-more RECORD.json OUT.json   the same for the second file
+  repl_h2h_facts.py build-leader|check-leader RECORD.json OUT.json   and for the third
 
 None of this is part of a claim: it was written after the series had ended and the scorer
 (scripts/repl_h2h_score.py) had printed its outcome. Every figure comes from the raw rung
@@ -27,6 +28,10 @@ The second file (`more_facts`) was added after the first had been pushed, which 
   which a gRPC claim's ratio reached the threshold;
 - how far each side's 60 s attempts were from passing: failed requests as a share of what was
   offered, and the client's send lag as the client-limited rule reads it.
+
+The third file (`leader_facts`) splits the attempts that failed the rule's leader check, which
+the first calls leader changes: an election, or one follower that lost the leader and found the
+same one again at the same term.
 
 It states no cause for any of them. Acknowledged rates are kept unrounded.
 """
@@ -270,11 +275,54 @@ def more_facts(doc: dict) -> dict:
     }
 
 
+def leader_facts(doc: dict) -> dict:
+    """The attempts that failed the rule's leader check (same leader, same term on every member,
+    no member saw a change), by what the members' own counters say happened."""
+    if not doc["series"]["ended"]:
+        raise SystemExit("the series is still open: nothing is read from it")
+    rows: dict[str, list[tuple[str, bool, list[dict]]]] = {s: [] for s in R.ARMS}
+    for entry, j in zip(doc["series"]["jobs"], doc["raw"], strict=True):
+        if entry["void"] is not None:
+            continue
+        model = j["raw"]["host"]["cpu_models"][0]
+        for r in timed(j["raw"]):
+            rows[r["system"]].append((model, r["leader_stable"] is True, r["after"]))
+    out = {}
+    for system, attempts in rows.items():
+        # Every attempt is a fresh cluster, so those that passed end at its first leader's term.
+        (first,) = {m["term"] for _, stable, ms in attempts if stable for m in ms}
+        split: dict[str, Counter] = {"election": Counter(), "follower_refound_leader": Counter()}
+        for model, stable, members in attempts:
+            if stable:
+                continue
+            terms = {m["term"] for m in members}
+            seen = sorted((m["leader_changes"], m["role"]) for m in members)
+            if min(terms) > first and seen[0][0] > 1:
+                split["election"][model] += 1
+            elif terms == {first} and [n for n, _ in seen] == [1, 1, 2] and seen[2][1] != "leader":
+                split["follower_refound_leader"][model] += 1
+            else:
+                raise SystemExit(f"{system}: neither an election nor a refound leader: {members}")
+        out[system] = {
+            "attempts": len(attempts),
+            "first_term": first,
+            "failed_leader_check": sum(not stable for _, stable, _ in attempts),
+            **{k: {"attempts": v.total(), "by_model": dict(v)} for k, v in split.items()},
+        }
+    return {
+        "what": "read from the record after the second facts file was pushed; part of no claim",
+        "record_commit": doc["commit"],
+        "leader_check": out,
+    }
+
+
 COMMANDS = {
     "build": facts,
     "check": facts,
     "build-more": more_facts,
     "check-more": more_facts,
+    "build-leader": leader_facts,
+    "check-leader": leader_facts,
 }
 
 

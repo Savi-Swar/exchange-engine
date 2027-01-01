@@ -19,6 +19,7 @@ import repl_h2h_facts as F  # noqa: E402
 RECORD = REPO / "bench" / "results" / "repl-h2h-etcd-2027-01-01.json"
 FACTS = REPO / "bench" / "results" / "repl-h2h-etcd-facts-2027-01-01.json"
 MORE = REPO / "bench" / "results" / "repl-h2h-etcd-facts-2-2027-01-01.json"
+THIRD = REPO / "bench" / "results" / "repl-h2h-etcd-facts-3-2027-01-01.json"
 DOC = json.loads(RECORD.read_text())
 OURS, ETCD, BINARY = F.R.OURS_GRPC, F.R.ETCD, F.R.OURS_BINARY
 
@@ -41,12 +42,63 @@ def test_the_second_facts_file_is_the_records():
     assert json.loads(json.dumps(F.more_facts(DOC))) == json.loads(MORE.read_text())
 
 
+def test_the_third_facts_file_is_the_records():
+    assert json.loads(json.dumps(F.leader_facts(DOC))) == json.loads(THIRD.read_text())
+
+
+def failed(doc: dict) -> list[dict]:
+    return [r for j in doc["raw"] for r in F.timed(j["raw"]) if r["leader_stable"] is False]
+
+
+def test_the_election_split_by_hand():
+    terms = sorted(tuple(m["term"] for m in r["after"]) for r in failed(DOC))
+    assert terms == [(1, 1, 1)] * 4 + [(2, 2, 2)] * 18
+    got = F.leader_facts(DOC)["leader_check"]
+    assert got[OURS]["election"]["attempts"] == 18
+    assert sorted(got[OURS]["election"]["by_model"].values()) == [1, 17]
+    assert list(got[OURS]["follower_refound_leader"]["by_model"].values()) == [4]
+    assert [got[s]["failed_leader_check"] for s in (ETCD, BINARY)] == [0, 0]
+    assert [got[s]["attempts"] for s in (OURS, ETCD, BINARY)] == [185, 198, 101]
+
+
+@pytest.mark.parametrize(
+    "members",
+    [
+        [(1, 1, "leader"), (2, 2, "follower"), (2, 2, "follower")],  # terms differ
+        [(1, 1, "leader"), (1, 1, "follower"), (1, 1, "follower")],  # nothing moved
+        [(1, 2, "leader"), (1, 1, "follower"), (1, 1, "follower")],  # the leader itself
+        [(2, 1, "leader"), (2, 2, "follower"), (2, 2, "follower")],  # one saw a single leader
+        [(1, 2, "leader"), (1, 2, "follower"), (1, 2, "follower")],  # a change on all, one term
+        [(2, 1, "leader"), (2, 1, "follower"), (2, 2, "follower")],  # a later term, one counted it
+        [(1, 1, "leader"), (1, 2, "follower"), (1, 2, "follower")],  # two followers at once
+        [(1, 1, "leader"), (1, 1, "follower"), (1, 3, "follower")],  # one follower, twice
+    ],
+)
+def test_a_failed_check_of_neither_kind_is_refused(doc, members):
+    r = failed(doc)[0]
+    for m, (term, n, role) in zip(r["after"], members, strict=True):
+        m.update(term=term, leader_changes=n, role=role)
+    with pytest.raises(SystemExit, match="neither"):
+        F.leader_facts(doc)
+
+
+def test_an_election_on_etcds_side_is_counted(doc):
+    r = attempts(doc, ETCD, "ladder")[0]
+    r["leader_stable"] = False
+    for m in r["after"]:
+        m.update(term=3, leader_changes=2)
+    got = F.leader_facts(doc)["leader_check"][ETCD]
+    assert (got["election"]["attempts"], got["follower_refound_leader"]["attempts"]) == (1, 0)
+
+
 def test_check_more_reads_the_second_file_and_check_the_first():
     cmd = [sys.executable, "-B", str(REPO / "scripts" / "repl_h2h_facts.py")]
     for name, path, rc in (
         ("check-more", MORE, 0),
         ("check-more", FACTS, 1),
         ("check", MORE, 1),
+        ("check-leader", THIRD, 0),
+        ("check-leader", MORE, 1),
     ):
         got = subprocess.run([*cmd, name, str(RECORD), str(path)], capture_output=True, text=True)
         assert got.returncode == rc, (name, path)
@@ -175,6 +227,6 @@ def test_the_mount_options_are_read_per_job(doc):
 
 
 def test_an_open_series_is_refused(doc):
-    for read in (F.facts, F.more_facts):
+    for read in (F.facts, F.more_facts, F.leader_facts):
         with pytest.raises(SystemExit, match="still open"):
             read({**doc, "series": {**doc["series"], "ended": False}})

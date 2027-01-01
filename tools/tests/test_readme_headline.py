@@ -1239,7 +1239,12 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "7763,",
-        "on the EPYC 7763, with every member",
+        "on the EPYC 7763, 1 on",
+        [("MODEL", "part of the CPU model name (AMD EPYC 7763)")],
+    ),
+    (
+        "7763,",
+        "on the EPYC 7763, one follower",
         [("MODEL", "part of the CPU model name (AMD EPYC 7763)")],
     ),
     (

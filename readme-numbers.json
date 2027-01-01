@@ -20854,40 +20854,64 @@
   "path": "ladder_window_s"
  },
  {
-  "context": "lead holding for 60 s. **Our",
+  "context": "lead holding for 60 s. **The",
   "number": "60",
   "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
   "path": "sustain_window_s"
  },
  {
-  "context": "leader changed in 22 of 185",
+  "context": "check failed in 22 of 185",
   "number": "22",
-  "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
-  "path": "leader.ours_grpc.leader_changed"
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.failed_leader_check"
  },
  {
-  "context": "in 22 of 185 gRPC attempts,",
+  "context": "in 22 of 185 of our",
   "number": "185",
-  "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
-  "path": "leader.ours_grpc.attempts"
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.attempts"
  },
  {
-  "context": "attempts, etcd's in 0 of 198**",
+  "context": "attempts and in 0 of 198",
   "number": "0",
-  "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
-  "path": "leader.etcd.leader_changed"
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.etcd.failed_leader_check"
  },
  {
-  "context": "in 0 of 198** (read after",
+  "context": "in 0 of 198 of etcd's**",
   "number": "198",
-  "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
-  "path": "leader.etcd.attempts"
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.etcd.attempts"
  },
  {
-  "context": "of no claim), 21 of them",
-  "number": "21",
-  "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
-  "path": "leader.ours_grpc.by_model.AMD EPYC 7763 64-Core Processor.leader_changed"
+  "context": "of no claim). 18 of the",
+  "number": "18",
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.election.attempts"
+ },
+ {
+  "context": "18 of the 22 had an",
+  "number": "22",
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.failed_leader_check"
+ },
+ {
+  "context": "had an election (17 on the",
+  "number": "17",
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.election.by_model.AMD EPYC 7763 64-Core Processor"
+ },
+ {
+  "context": "the EPYC 7763, 1 on the",
+  "number": "1",
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.election.by_model.AMD EPYC 9V45 96-Core Processor"
+ },
+ {
+  "context": "In the other 4, all on",
+  "number": "4,",
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.follower_refound_leader.attempts"
  },
  {
   "context": "gRPC: at least 4.36x etcd's with",
@@ -20983,10 +21007,40 @@
   "path": "series.claims.C1.threshold"
  },
  {
-  "context": "its rate for 60 s, and",
+  "context": "its rate for 60 s. The",
   "number": "60",
   "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
   "path": "sustain_window_s"
+ },
+ {
+  "context": "check failed in 22 of our",
+  "number": "22",
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.failed_leader_check"
+ },
+ {
+  "context": "22 of our 185 gRPC attempts",
+  "number": "185",
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.attempts"
+ },
+ {
+  "context": "none of etcd's 198: 18 had",
+  "number": "198",
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.etcd.attempts"
+ },
+ {
+  "context": "of etcd's 198: 18 had an",
+  "number": "18",
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.election.attempts"
+ },
+ {
+  "context": "election, and in 4 one follower",
+  "number": "4",
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.follower_refound_leader.attempts"
  },
  {
   "context": "state machines.\" The 0.92x is a",
@@ -21437,10 +21491,10 @@
   "favourable": "low"
  },
  {
-  "context": "in 22 of 185 of our",
-  "number": "185",
-  "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
-  "path": "leader.ours_grpc.attempts"
+  "context": "That failed in 22 of 185",
+  "number": "22",
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.failed_leader_check"
  },
  {
   "context": "attempts (ladder and 60 s rungs),",
@@ -21473,55 +21527,31 @@
   "path": "leader.ours_binary.attempts"
  },
  {
-  "context": "binary order entry. 22 of those",
-  "number": "22",
-  "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
-  "path": "leader.ours_binary.at_ladder_top.attempts"
+  "context": "binary order entry. 18 of the",
+  "number": "18",
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.election.attempts"
  },
  {
-  "context": "22 of those 101 attempts were",
-  "number": "101",
-  "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
-  "path": "leader.ours_binary.attempts"
- },
- {
-  "context": "attempts were offered 128,000/s. Of our",
-  "number": "128,000",
-  "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
-  "path": "ladder_top_per_s"
- },
- {
-  "context": "128,000/s. Of our 22, 21 were",
-  "number": "22,",
-  "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
-  "path": "leader.ours_grpc.leader_changed"
- },
- {
-  "context": "Of our 22, 21 were on",
-  "number": "21",
-  "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
-  "path": "leader.ours_grpc.by_model.AMD EPYC 7763 64-Core Processor.leader_changed"
- },
- {
-  "context": "the EPYC 7763 (4 of the",
-  "number": "4",
-  "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
-  "path": "models.AMD EPYC 7763 64-Core Processor.jobs"
- },
- {
-  "context": "(4 of the 6 jobs), 1",
+  "context": "election. Of the 6 jobs, 4",
   "number": "6",
   "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
   "path": "sustain.jobs"
  },
  {
-  "context": "the 6 jobs), 1 on the",
-  "number": "1",
+  "context": "the 6 jobs, 4 were on",
+  "number": "4",
   "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
-  "path": "leader.ours_grpc.by_model.AMD EPYC 9V45 96-Core Processor.leader_changed"
+  "path": "models.AMD EPYC 7763 64-Core Processor.jobs"
  },
  {
-  "context": "them came at 20,749/s offered or",
+  "context": "again ([source]). All 22 came at",
+  "number": "22",
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.failed_leader_check"
+ },
+ {
+  "context": "22 came at 20,749/s offered or",
   "number": "20,749",
   "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
   "path": "leader.ours_grpc.by_rate.lowest_changed_per_s"
@@ -21543,6 +21573,24 @@
   "number": "54",
   "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
   "path": "leader.ours_grpc.by_rate.attempts_below"
+ },
+ {
+  "context": "not a cause. 22 of the",
+  "number": "22",
+  "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
+  "path": "leader.ours_binary.at_ladder_top.attempts"
+ },
+ {
+  "context": "22 of the 101 binary attempts",
+  "number": "101",
+  "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
+  "path": "leader.ours_binary.attempts"
+ },
+ {
+  "context": "attempts were offered 128,000/s. No member",
+  "number": "128,000",
+  "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
+  "path": "ladder_top_per_s"
  },
  {
   "context": "machines.\" Ours passed 128,000/s in every",
@@ -21955,6 +22003,114 @@
   "number": "6",
   "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
   "path": "sustain.jobs"
+ },
+ {
+  "context": "fsync off, 5 ms Raft tick, 1,953",
+  "number": "5",
+  "file": "bench/results/chaos-20261204T153020Z.json",
+  "path": "tick_ms"
+ },
+ {
+  "context": "v1 Raft files, 5 ms Raft tick",
+  "number": "5",
+  "file": "bench/results/soaks-kills1000-50984031518-0.json",
+  "path": "tick_ms"
+ },
+ {
+  "context": "default tick of 5 ms: 50 to 85",
+  "number": "5",
+  "file": "bench/results/chaos-20261204T153020Z.json",
+  "path": "tick_ms"
+ },
+ {
+  "context": "of 5 ms: 50 to",
+  "number": "50",
+  "file": "bench/results/soaks-kills1000-50984031518-0.json",
+  "path": "election_timeout_ms.0"
+ },
+ {
+  "context": "to 85 ms, or",
+  "number": "85",
+  "file": "bench/results/soaks-kills1000-50984031518-0.json",
+  "path": "election_timeout_ms.1"
+ },
+ {
+  "context": "or 50 to 100 ms in the earliest",
+  "number": "50",
+  "file": "bench/results/chaos-20261204T153020Z.json",
+  "path": "election_timeout_ms.0"
+ },
+ {
+  "context": "to 100 ms in the earliest",
+  "number": "100",
+  "file": "bench/results/chaos-20261204T153020Z.json",
+  "path": "election_timeout_ms.1"
+ },
+ {
+  "context": "earliest runs, the 1,000-kill row's among",
+  "number": "1,000",
+  "file": "bench/results/chaos-20261204T153020Z.json",
+  "path": "kills"
+ },
+ {
+  "context": "study ran at 2 ms)",
+  "number": "2",
+  "file": "bench/results/failover-floor-8ca9afd/51805907211/kills-floor-0-pre/kills-floor-0-killfree-2-short.json",
+  "path": "tick_ms"
+ },
+ {
+  "context": "orders/s in the 1,000-kill row's run",
+  "number": "1,000",
+  "file": "bench/results/chaos-20261204T153020Z.json",
+  "path": "kills"
+ },
+ {
+  "context": "failed in 22 of 185 gRPC attempts over its three CPU models: 18 had an election, and in 4 one follower lost the leader and found the same one again; cause not established. One runner",
+  "number": "22",
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.failed_leader_check"
+ },
+ {
+  "context": "of 185 gRPC attempts over its three CPU models: 18 had an election, and in 4 one follower lost the leader and found the same one again; cause not established. One runner",
+  "number": "185",
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.attempts"
+ },
+ {
+  "context": "gRPC attempts over its three CPU models: 18 had an election, and in 4 one follower lost the leader and found the same one again; cause not established. One runner",
+  "number": "18",
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.election.attempts"
+ },
+ {
+  "context": "gRPC attempts over its three CPU models: 18 had an election, and in 4 one follower lost the leader and found the same one again; cause not established. One runner",
+  "number": "4",
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.follower_refound_leader.attempts"
+ },
+ {
+  "context": "failed in 22 of 185 gRPC attempts over its three CPU models: 18 had an election, and in 4 one follower lost the leader and found the same one again; cause not established. The long",
+  "number": "22",
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.failed_leader_check"
+ },
+ {
+  "context": "of 185 gRPC attempts over its three CPU models: 18 had an election, and in 4 one follower lost the leader and found the same one again; cause not established. The long",
+  "number": "185",
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.attempts"
+ },
+ {
+  "context": "gRPC attempts over its three CPU models: 18 had an election, and in 4 one follower lost the leader and found the same one again; cause not established. The long",
+  "number": "18",
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.election.attempts"
+ },
+ {
+  "context": "gRPC attempts over its three CPU models: 18 had an election, and in 4 one follower lost the leader and found the same one again; cause not established. The long",
+  "number": "4",
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.follower_refound_leader.attempts"
  }
  ],
  "literal": [
@@ -28799,7 +28955,13 @@
   "kind": "label"
  },
  {
-  "context": "on the EPYC 7763, with every member",
+  "context": "on the EPYC 7763, 1 on",
+  "number": "7763,",
+  "reason": "part of the CPU model name (AMD EPYC 7763)",
+  "kind": "name"
+ },
+ {
+  "context": "on the EPYC 7763, one follower",
   "number": "7763,",
   "reason": "part of the CPU model name (AMD EPYC 7763)",
   "kind": "name"
@@ -28859,13 +29021,13 @@
   "kind": "name"
  },
  {
-  "context": "on the EPYC 7763 (4 of",
+  "context": "on the EPYC 7763; the Xeon",
   "number": "7763",
   "reason": "part of the CPU model name (AMD EPYC 7763)",
   "kind": "name"
  },
  {
-  "context": "on the Xeon 6975P-C. All of",
+  "context": "7763; the Xeon 6975P-C had none.",
   "number": "6975",
   "reason": "part of the CPU model name (Intel Xeon 6975P-C)",
   "kind": "name"
@@ -28911,6 +29073,12 @@
   "number": "6975",
   "reason": "part of the CPU model name",
   "kind": "name"
+ },
+ {
+  "context": "The 48 h fault soak on",
+  "number": "48",
+  "reason": "the soak's planned length: 10 segments of 4.8 h",
+  "kind": "config"
  }
  ],
  "computed": [
@@ -39098,6 +39266,1678 @@
     }
    ]
   }
+ },
+ {
+  "context": "Raft tick, 1,953 acknowledged orders/s |",
+  "number": "1,953",
+  "compute": {
+   "op": "div",
+   "args": [
+    {
+     "file": "bench/results/chaos-20261204T153020Z.json",
+     "path": "client_ok"
+    },
+    {
+     "file": "bench/results/chaos-20261204T153020Z.json",
+     "path": "wall_s"
+    }
+   ]
+  },
+  "favourable": "high"
+ },
+ {
+  "context": "Raft tick, 499 to",
+  "number": "499",
+  "compute": {
+   "op": "min",
+   "args": [
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-50984031518-0.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-50984031518-0.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-50984031518-1.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-50984031518-1.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-50984031518-2.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-50984031518-2.json",
+       "path": "wall_s"
+      }
+     ]
+    }
+   ]
+  },
+  "favourable": "high"
+ },
+ {
+  "context": "to 667 acknowledged",
+  "number": "667",
+  "compute": {
+   "op": "max",
+   "args": [
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-50984031518-0.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-50984031518-0.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-50984031518-1.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-50984031518-1.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-50984031518-2.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-50984031518-2.json",
+       "path": "wall_s"
+      }
+     ]
+    }
+   ]
+  },
+  "favourable": "high"
+ },
+ {
+  "context": "load: 1,953 acknowledged",
+  "number": "1,953",
+  "compute": {
+   "op": "div",
+   "args": [
+    {
+     "file": "bench/results/chaos-20261204T153020Z.json",
+     "path": "client_ok"
+    },
+    {
+     "file": "bench/results/chaos-20261204T153020Z.json",
+     "path": "wall_s"
+    }
+   ]
+  },
+  "favourable": "high"
+ },
+ {
+  "context": "run, and 364 to",
+  "number": "364",
+  "compute": {
+   "op": "min",
+   "args": [
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-47665221722-0.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-47665221722-0.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-47665221722-1.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-47665221722-1.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-47665221722-2.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-47665221722-2.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-47704141903-0.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-47704141903-0.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-47704141903-1.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-47704141903-1.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-47704141903-2.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-47704141903-2.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-47741018582-0.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-47741018582-0.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-47741018582-1.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-47741018582-1.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-47741018582-2.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-47741018582-2.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-47753044131-0.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-47753044131-0.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-47753044131-1.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-47753044131-1.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-47753044131-2.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-47753044131-2.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-48072445941-0.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-48072445941-0.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-48072445941-1.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-48072445941-1.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-48072445941-2.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-48072445941-2.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-50874261080-0.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-50874261080-0.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-50874261080-1.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-50874261080-1.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-50874261080-2.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-50874261080-2.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-50984031518-0.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-50984031518-0.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-50984031518-1.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-50984031518-1.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-50984031518-2.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-50984031518-2.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-0-0-sync.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-0-0-sync.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-0-1-async.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-0-1-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-0-2-async.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-0-2-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-0-3-sync.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-0-3-sync.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-1-0-async.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-1-0-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-1-1-sync.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-1-1-sync.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-1-2-sync.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-1-2-sync.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-1-3-async.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-1-3-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-2-0-sync.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-2-0-sync.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-2-1-async.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-2-1-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-2-2-async.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-2-2-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-2-3-sync.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-2-3-sync.json",
+       "path": "wall_s"
+      }
+     ]
+    }
+   ]
+  },
+  "favourable": "high"
+ },
+ {
+  "context": "to 1,268 over the",
+  "number": "1,268",
+  "compute": {
+   "op": "max",
+   "args": [
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-47665221722-0.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-47665221722-0.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-47665221722-1.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-47665221722-1.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-47665221722-2.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-47665221722-2.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-47704141903-0.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-47704141903-0.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-47704141903-1.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-47704141903-1.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-47704141903-2.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-47704141903-2.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-47741018582-0.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-47741018582-0.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-47741018582-1.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-47741018582-1.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-47741018582-2.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-47741018582-2.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-47753044131-0.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-47753044131-0.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-47753044131-1.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-47753044131-1.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-47753044131-2.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-47753044131-2.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-48072445941-0.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-48072445941-0.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-48072445941-1.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-48072445941-1.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-48072445941-2.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-48072445941-2.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-50874261080-0.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-50874261080-0.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-50874261080-1.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-50874261080-1.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-50874261080-2.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-50874261080-2.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-50984031518-0.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-50984031518-0.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-50984031518-1.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-50984031518-1.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-kills1000-50984031518-2.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/soaks-kills1000-50984031518-2.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-0-0-sync.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-0-0-sync.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-0-1-async.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-0-1-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-0-2-async.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-0-2-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-0-3-sync.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-0-3-sync.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-1-0-async.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-1-0-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-1-1-sync.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-1-1-sync.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-1-2-sync.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-1-2-sync.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-1-3-async.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-1-3-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-2-0-sync.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-2-0-sync.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-2-1-async.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-2-1-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-2-2-async.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-2-2-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-2-3-sync.json",
+       "path": "client_ok"
+      },
+      {
+       "file": "bench/results/failover-ab-51657856929/kills-ab-2-3-sync.json",
+       "path": "wall_s"
+      }
+     ]
+    }
+   ]
+  },
+  "favourable": "high"
+ },
+ {
+  "context": "acknowledged 92 to 98 orders/s in",
+  "number": "92",
+  "compute": {
+   "op": "min",
+   "args": [
+    {
+     "file": "bench/results/soaks-chaos48-48359006636-segments.json",
+     "path": "segments"
+    }
+   ],
+   "each": {
+    "op": "div",
+    "args": [
+     {
+      "field": "check.acknowledged"
+     },
+     {
+      "field": "wall_s"
+     }
+    ]
+   }
+  },
+  "favourable": "high"
+ },
+ {
+  "context": "acknowledged 92 to 98 orders/s in",
+  "number": "98",
+  "compute": {
+   "op": "max",
+   "args": [
+    {
+     "file": "bench/results/soaks-chaos48-48359006636-segments.json",
+     "path": "segments"
+    }
+   ],
+   "each": {
+    "op": "div",
+    "args": [
+     {
+      "field": "check.acknowledged"
+     },
+     {
+      "field": "wall_s"
+     }
+    ]
+   }
+  },
+  "favourable": "high"
+ },
+ {
+  "context": "Limits: 92 to",
+  "number": "92",
+  "compute": {
+   "op": "min",
+   "args": [
+    {
+     "file": "bench/results/soaks-chaos48-48359006636-segments.json",
+     "path": "segments"
+    }
+   ],
+   "each": {
+    "op": "div",
+    "args": [
+     {
+      "field": "check.acknowledged"
+     },
+     {
+      "field": "wall_s"
+     }
+    ]
+   }
+  },
+  "favourable": "high"
+ },
+ {
+  "context": "to 98 acknowledged orders/s in each segment; one",
+  "number": "98",
+  "compute": {
+   "op": "max",
+   "args": [
+    {
+     "file": "bench/results/soaks-chaos48-48359006636-segments.json",
+     "path": "segments"
+    }
+   ],
+   "each": {
+    "op": "div",
+    "args": [
+     {
+      "field": "check.acknowledged"
+     },
+     {
+      "field": "wall_s"
+     }
+    ]
+   }
+  },
+  "favourable": "high"
+ },
+ {
+  "context": "light load, 71 to",
+  "number": "71",
+  "compute": {
+   "op": "min",
+   "args": [
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-0-async.json",
+       "path": "client.acknowledged"
+      },
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-0-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-1-async.json",
+       "path": "client.acknowledged"
+      },
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-1-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-2-async.json",
+       "path": "client.acknowledged"
+      },
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-2-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-3-async.json",
+       "path": "client.acknowledged"
+      },
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-3-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-4-async.json",
+       "path": "client.acknowledged"
+      },
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-4-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-5-async.json",
+       "path": "client.acknowledged"
+      },
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-5-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-6-async.json",
+       "path": "client.acknowledged"
+      },
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-6-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-7-async.json",
+       "path": "client.acknowledged"
+      },
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-7-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-8-async.json",
+       "path": "client.acknowledged"
+      },
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-8-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-9-async.json",
+       "path": "client.acknowledged"
+      },
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-9-async.json",
+       "path": "wall_s"
+      }
+     ]
+    }
+   ]
+  },
+  "favourable": "high"
+ },
+ {
+  "context": "to 98 acknowledged orders/s with fsync",
+  "number": "98",
+  "compute": {
+   "op": "max",
+   "args": [
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-0-async.json",
+       "path": "client.acknowledged"
+      },
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-0-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-1-async.json",
+       "path": "client.acknowledged"
+      },
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-1-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-2-async.json",
+       "path": "client.acknowledged"
+      },
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-2-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-3-async.json",
+       "path": "client.acknowledged"
+      },
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-3-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-4-async.json",
+       "path": "client.acknowledged"
+      },
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-4-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-5-async.json",
+       "path": "client.acknowledged"
+      },
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-5-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-6-async.json",
+       "path": "client.acknowledged"
+      },
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-6-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-7-async.json",
+       "path": "client.acknowledged"
+      },
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-7-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-8-async.json",
+       "path": "client.acknowledged"
+      },
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-8-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-9-async.json",
+       "path": "client.acknowledged"
+      },
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-9-async.json",
+       "path": "wall_s"
+      }
+     ]
+    }
+   ]
+  },
+  "favourable": "high"
+ },
+ {
+  "context": "(soak table), at 71 to",
+  "number": "71",
+  "compute": {
+   "op": "min",
+   "args": [
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-0-async.json",
+       "path": "client.acknowledged"
+      },
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-0-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-1-async.json",
+       "path": "client.acknowledged"
+      },
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-1-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-2-async.json",
+       "path": "client.acknowledged"
+      },
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-2-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-3-async.json",
+       "path": "client.acknowledged"
+      },
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-3-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-4-async.json",
+       "path": "client.acknowledged"
+      },
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-4-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-5-async.json",
+       "path": "client.acknowledged"
+      },
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-5-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-6-async.json",
+       "path": "client.acknowledged"
+      },
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-6-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-7-async.json",
+       "path": "client.acknowledged"
+      },
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-7-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-8-async.json",
+       "path": "client.acknowledged"
+      },
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-8-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-9-async.json",
+       "path": "client.acknowledged"
+      },
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-9-async.json",
+       "path": "wall_s"
+      }
+     ]
+    }
+   ]
+  },
+  "favourable": "high"
+ },
+ {
+  "context": "to 98 acknowledged orders/s. That does",
+  "number": "98",
+  "compute": {
+   "op": "max",
+   "args": [
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-0-async.json",
+       "path": "client.acknowledged"
+      },
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-0-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-1-async.json",
+       "path": "client.acknowledged"
+      },
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-1-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-2-async.json",
+       "path": "client.acknowledged"
+      },
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-2-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-3-async.json",
+       "path": "client.acknowledged"
+      },
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-3-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-4-async.json",
+       "path": "client.acknowledged"
+      },
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-4-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-5-async.json",
+       "path": "client.acknowledged"
+      },
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-5-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-6-async.json",
+       "path": "client.acknowledged"
+      },
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-6-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-7-async.json",
+       "path": "client.acknowledged"
+      },
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-7-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-8-async.json",
+       "path": "client.acknowledged"
+      },
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-8-async.json",
+       "path": "wall_s"
+      }
+     ]
+    },
+    {
+     "op": "div",
+     "args": [
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-9-async.json",
+       "path": "client.acknowledged"
+      },
+      {
+       "file": "bench/results/soaks-chaos-ab-48079182533/chaos-soak-9-async.json",
+       "path": "wall_s"
+      }
+     ]
+    }
+   ]
+  },
+  "favourable": "high"
  }
  ],
  "quoted": [
@@ -40171,6 +42011,20 @@
   "file": "bench/predictions/2026-12-30-repl-h2h-etcd.md",
   "quote": "or at **8 dispatches**",
   "reason": "the cap frozen in the prediction"
+ },
+ {
+  "context": "comes after 500 to",
+  "number": "500",
+  "file": "DESIGN.md",
+  "quote": "(elections after 500 to 850 ms)",
+  "reason": "10 to 17 ticks of 50 ms (src/raft/raft.h, --raft-tick-ms 50)"
+ },
+ {
+  "context": "500 to 850 ms of silence",
+  "number": "850",
+  "file": "DESIGN.md",
+  "quote": "(elections after 500 to 850 ms)",
+  "reason": "10 to 17 ticks of 50 ms (src/raft/raft.h, --raft-tick-ms 50)"
  }
  ],
  "instruments": [
@@ -42891,6 +44745,26 @@
    "AMD EPYC 7763 64-Core Processor",
    "AMD EPYC 9V45 96-Core Processor",
    "Intel(R) Xeon(R) 6975P-C"
+  ]
+ },
+ {
+  "label": "over its three CPU models",
+  "reason": "a count over the etcd head-to-head's six jobs, each measured alone; no figure is formed across models",
+  "models": [
+   "AMD EPYC 7763 64-Core Processor",
+   "AMD EPYC 9V45 96-Core Processor",
+   "Intel(R) Xeon(R) 6975P-C"
+  ]
+ },
+ {
+  "label": "across the runners' CPU models",
+  "reason": "the lowest and highest acknowledged rate of whole kill runs, each run on one runner; the range is stated as spanning the runners' models and no figure is formed across them",
+  "models": [
+   "AMD EPYC 7763 64-Core Processor",
+   "AMD EPYC 9V45 96-Core Processor",
+   "Intel(R) Xeon(R) 6975P-C",
+   "INTEL(R) XEON(R) PLATINUM 8573C",
+   "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz"
   ]
  }
  ],

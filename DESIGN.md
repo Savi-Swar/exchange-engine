@@ -879,7 +879,11 @@ replica, so feeds can be read from followers.
   what its disk holds (and names what it has merely written, so the leader
   keeps sending), a leader counts itself toward a commit only up to its own
   durable index, and heartbeats no longer wait for a disk (measured on
-  Actions runners with slow disks: README, soak table, `chaos-ab`). An entry is still
+  Actions runners with slow disks at 71 to 98 acknowledged orders/s: README, soak table,
+  `chaos-ab`). That is not a claim about a loaded shard: with the same flag and no fault
+  injected, the rule's leader check failed in 22 of 185 gRPC attempts of the etcd
+  head-to-head: 18 had an election, and in 4 one follower lost the leader and found the same
+  one again; cause not established (README, "Replicated order entry against etcd"). An entry is still
   committed only once a majority of disks hold it, the leader's among them or
   not. The term, the vote, a snapshot and a rewritten log are synced by the
   loop as before. A snapshot and a rewritten log are each a temporary file renamed into place (the
@@ -2907,8 +2911,11 @@ change: all 9 claims held on each of six 4-vCPU runners at 25,000 orders/s, base
 
 - On the EPYC 9V45 one change run's RTT p99.9 was 46.1 ms. What caused it is not
   measured, and it has not come back. Main's path ran 132 runs with no election
-  and no leader change: 72 in this A/B's change arm and 60 in the rewrite
-  profile below. The 46.1 ms run was the only one at 40 ms or more. The next
+  and no leader change: 72 in this A/B's change arm (36 at 25,000 orders/s, 36 at
+  50,000) and 60 in the rewrite profile below (30 and 30). All of them used the binary
+  protocol, `--raft-tick-ms 50` and no fsync, sent for about 24 s at the lower rate and 12 s
+  at the higher, and measured a 6 s window; they say nothing of higher rates, longer runs or
+  the gRPC path. The 46.1 ms run was the only one at 40 ms or more. The next
   highest p99.9 was 10.5 ms, and the median 3.0 ms. Listed, not pursued.
 - The log rewrite after each image still runs on the Raft loop. Its parts are now
   timed (`raft/rewrite_profile.h`: Info's `rewrite_*` stages and counters). A
