@@ -218,6 +218,11 @@ def binary_attempts() -> str:
     )
 
 
+# The README's only: both addenda were frozen without it.
+PLATFORM_SOURCE = (
+    "The platform is read from the kernels' names (`-aws`, `-azure`) and the disk device's name; "
+    "the record has no provider field."
+)
 KERNEL_DOC = "https://www.kernel.org/doc/html/v7.0/admin-guide/ext4.html"
 KERNEL_SOURCE = "https://github.com/torvalds/linux/blob/v7.0/fs/ext4/fsync.c"
 
@@ -427,7 +432,7 @@ def expected_section() -> list[str]:
         "\n".join(
             [
                 f"- **Scope:** {len(JOBS)} jobs on {len(set(MODELS))} CPU models. {models_line()} "
-                f"{platform()} {credited_line()}",
+                f"{platform()} {PLATFORM_SOURCE} {credited_line()}",
                 f'- **What "fsync on" means here:** {power_loss()} {flush(source)}',
                 f"- **Timers:** {timers()}",
                 "- **What it does not show:**",
@@ -720,6 +725,11 @@ def test_what_the_later_words_say_is_what_the_record_says():
     assert {j["kernel"].rsplit("-", 1)[1] for j in rest} == {"azure"}
     assert last["kernel"].endswith("-aws")
     assert {j["kernel"].split("-")[0] for j in EXTRA["jobs"]} == {"7.0.0"}
+    # "the record has no provider field": all it holds about the machine
+    for j in DOC["raw"]:
+        host = j["raw"]["host"]
+        assert set(host) == {"cpu_models", "cpus", "kernel", "mem_total_kb", "work_mount"}
+        assert set(host["work_mount"]) == {"device_kind", "fs", "options"}
     # "any failed request fails an attempt", "a tenth of the bound", "late in all 12 of those"
     r = next(
         r for r in DOC["raw"][1]["raw"]["records"] if r["kind"] == "sustain" and r["system"] == ETCD
