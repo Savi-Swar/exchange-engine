@@ -20854,40 +20854,64 @@
   "path": "ladder_window_s"
  },
  {
-  "context": "lead holding for 60 s. **Our",
+  "context": "lead holding for 60 s. **The",
   "number": "60",
   "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
   "path": "sustain_window_s"
  },
  {
-  "context": "leader changed in 22 of 185",
+  "context": "check failed in 22 of 185",
   "number": "22",
-  "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
-  "path": "leader.ours_grpc.leader_changed"
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.failed_leader_check"
  },
  {
-  "context": "in 22 of 185 gRPC attempts,",
+  "context": "in 22 of 185 of our",
   "number": "185",
-  "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
-  "path": "leader.ours_grpc.attempts"
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.attempts"
  },
  {
-  "context": "attempts, etcd's in 0 of 198**",
+  "context": "attempts and in 0 of 198",
   "number": "0",
-  "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
-  "path": "leader.etcd.leader_changed"
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.etcd.failed_leader_check"
  },
  {
-  "context": "in 0 of 198** (read after",
+  "context": "in 0 of 198 of etcd's**",
   "number": "198",
-  "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
-  "path": "leader.etcd.attempts"
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.etcd.attempts"
  },
  {
-  "context": "of no claim), 21 of them",
-  "number": "21",
-  "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
-  "path": "leader.ours_grpc.by_model.AMD EPYC 7763 64-Core Processor.leader_changed"
+  "context": "of no claim). 18 of the",
+  "number": "18",
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.election.attempts"
+ },
+ {
+  "context": "18 of the 22 had an",
+  "number": "22",
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.failed_leader_check"
+ },
+ {
+  "context": "had an election (17 on the",
+  "number": "17",
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.election.by_model.AMD EPYC 7763 64-Core Processor"
+ },
+ {
+  "context": "the EPYC 7763, 1 on the",
+  "number": "1",
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.election.by_model.AMD EPYC 9V45 96-Core Processor"
+ },
+ {
+  "context": "In the other 4, all on",
+  "number": "4,",
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.follower_refound_leader.attempts"
  },
  {
   "context": "gRPC: at least 4.36x etcd's with",
@@ -20983,10 +21007,40 @@
   "path": "series.claims.C1.threshold"
  },
  {
-  "context": "its rate for 60 s, and",
+  "context": "its rate for 60 s. The",
   "number": "60",
   "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
   "path": "sustain_window_s"
+ },
+ {
+  "context": "check failed in 22 of our",
+  "number": "22",
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.failed_leader_check"
+ },
+ {
+  "context": "22 of our 185 gRPC attempts",
+  "number": "185",
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.attempts"
+ },
+ {
+  "context": "none of etcd's 198: 18 had",
+  "number": "198",
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.etcd.attempts"
+ },
+ {
+  "context": "of etcd's 198: 18 had an",
+  "number": "18",
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.election.attempts"
+ },
+ {
+  "context": "election, and in 4 one follower",
+  "number": "4",
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.follower_refound_leader.attempts"
  },
  {
   "context": "state machines.\" The 0.92x is a",
@@ -21437,10 +21491,10 @@
   "favourable": "low"
  },
  {
-  "context": "in 22 of 185 of our",
-  "number": "185",
-  "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
-  "path": "leader.ours_grpc.attempts"
+  "context": "That failed in 22 of 185",
+  "number": "22",
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.failed_leader_check"
  },
  {
   "context": "attempts (ladder and 60 s rungs),",
@@ -21473,55 +21527,31 @@
   "path": "leader.ours_binary.attempts"
  },
  {
-  "context": "binary order entry. 22 of those",
-  "number": "22",
-  "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
-  "path": "leader.ours_binary.at_ladder_top.attempts"
+  "context": "binary order entry. 18 of the",
+  "number": "18",
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.election.attempts"
  },
  {
-  "context": "22 of those 101 attempts were",
-  "number": "101",
-  "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
-  "path": "leader.ours_binary.attempts"
- },
- {
-  "context": "attempts were offered 128,000/s. Of our",
-  "number": "128,000",
-  "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
-  "path": "ladder_top_per_s"
- },
- {
-  "context": "128,000/s. Of our 22, 21 were",
-  "number": "22,",
-  "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
-  "path": "leader.ours_grpc.leader_changed"
- },
- {
-  "context": "Of our 22, 21 were on",
-  "number": "21",
-  "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
-  "path": "leader.ours_grpc.by_model.AMD EPYC 7763 64-Core Processor.leader_changed"
- },
- {
-  "context": "the EPYC 7763 (4 of the",
-  "number": "4",
-  "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
-  "path": "models.AMD EPYC 7763 64-Core Processor.jobs"
- },
- {
-  "context": "(4 of the 6 jobs), 1",
+  "context": "election. Of the 6 jobs, 4",
   "number": "6",
   "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
   "path": "sustain.jobs"
  },
  {
-  "context": "the 6 jobs), 1 on the",
-  "number": "1",
+  "context": "the 6 jobs, 4 were on",
+  "number": "4",
   "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
-  "path": "leader.ours_grpc.by_model.AMD EPYC 9V45 96-Core Processor.leader_changed"
+  "path": "models.AMD EPYC 7763 64-Core Processor.jobs"
  },
  {
-  "context": "them came at 20,749/s offered or",
+  "context": "again ([source]). All 22 came at",
+  "number": "22",
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.failed_leader_check"
+ },
+ {
+  "context": "22 came at 20,749/s offered or",
   "number": "20,749",
   "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
   "path": "leader.ours_grpc.by_rate.lowest_changed_per_s"
@@ -21543,6 +21573,24 @@
   "number": "54",
   "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
   "path": "leader.ours_grpc.by_rate.attempts_below"
+ },
+ {
+  "context": "not a cause. 22 of the",
+  "number": "22",
+  "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
+  "path": "leader.ours_binary.at_ladder_top.attempts"
+ },
+ {
+  "context": "22 of the 101 binary attempts",
+  "number": "101",
+  "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
+  "path": "leader.ours_binary.attempts"
+ },
+ {
+  "context": "attempts were offered 128,000/s. No member",
+  "number": "128,000",
+  "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
+  "path": "ladder_top_per_s"
  },
  {
   "context": "machines.\" Ours passed 128,000/s in every",
@@ -22017,28 +22065,52 @@
   "path": "kills"
  },
  {
-  "context": "changed in 22 of 185 gRPC attempts over its three CPU models, cause not established. One runner",
+  "context": "failed in 22 of 185 gRPC attempts over its three CPU models: 18 had an election, and in 4 one follower lost the leader and found the same one again; cause not established. One runner",
   "number": "22",
-  "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
-  "path": "leader.ours_grpc.leader_changed"
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.failed_leader_check"
  },
  {
-  "context": "of 185 gRPC attempts over its three CPU models, cause not established. One runner",
+  "context": "of 185 gRPC attempts over its three CPU models: 18 had an election, and in 4 one follower lost the leader and found the same one again; cause not established. One runner",
   "number": "185",
-  "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
-  "path": "leader.ours_grpc.attempts"
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.attempts"
  },
  {
-  "context": "changed in 22 of 185 gRPC attempts over its three CPU models, cause not established. The long",
+  "context": "gRPC attempts over its three CPU models: 18 had an election, and in 4 one follower lost the leader and found the same one again; cause not established. One runner",
+  "number": "18",
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.election.attempts"
+ },
+ {
+  "context": "gRPC attempts over its three CPU models: 18 had an election, and in 4 one follower lost the leader and found the same one again; cause not established. One runner",
+  "number": "4",
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.follower_refound_leader.attempts"
+ },
+ {
+  "context": "failed in 22 of 185 gRPC attempts over its three CPU models: 18 had an election, and in 4 one follower lost the leader and found the same one again; cause not established. The long",
   "number": "22",
-  "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
-  "path": "leader.ours_grpc.leader_changed"
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.failed_leader_check"
  },
  {
-  "context": "of 185 gRPC attempts over its three CPU models, cause not established. The long",
+  "context": "of 185 gRPC attempts over its three CPU models: 18 had an election, and in 4 one follower lost the leader and found the same one again; cause not established. The long",
   "number": "185",
-  "file": "bench/results/repl-h2h-etcd-facts-2027-01-01.json",
-  "path": "leader.ours_grpc.attempts"
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.attempts"
+ },
+ {
+  "context": "gRPC attempts over its three CPU models: 18 had an election, and in 4 one follower lost the leader and found the same one again; cause not established. The long",
+  "number": "18",
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.election.attempts"
+ },
+ {
+  "context": "gRPC attempts over its three CPU models: 18 had an election, and in 4 one follower lost the leader and found the same one again; cause not established. The long",
+  "number": "4",
+  "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
+  "path": "leader_check.ours_grpc.follower_refound_leader.attempts"
  }
  ],
  "literal": [
@@ -28883,7 +28955,13 @@
   "kind": "label"
  },
  {
-  "context": "on the EPYC 7763, with every member",
+  "context": "on the EPYC 7763, 1 on",
+  "number": "7763,",
+  "reason": "part of the CPU model name (AMD EPYC 7763)",
+  "kind": "name"
+ },
+ {
+  "context": "on the EPYC 7763, one follower",
   "number": "7763,",
   "reason": "part of the CPU model name (AMD EPYC 7763)",
   "kind": "name"
@@ -28943,13 +29021,13 @@
   "kind": "name"
  },
  {
-  "context": "on the EPYC 7763 (4 of",
+  "context": "on the EPYC 7763; the Xeon",
   "number": "7763",
   "reason": "part of the CPU model name (AMD EPYC 7763)",
   "kind": "name"
  },
  {
-  "context": "on the Xeon 6975P-C. All of",
+  "context": "7763; the Xeon 6975P-C had none.",
   "number": "6975",
   "reason": "part of the CPU model name (Intel Xeon 6975P-C)",
   "kind": "name"

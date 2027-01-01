@@ -36,7 +36,7 @@ HEAD = load("chaos-20261204T153020Z.json")
 KILLS = [load(p) for p in sorted(RESULTS.glob("soaks-kills1000-*-[0-2].json"))]
 AB = [load(p) for p in sorted(RESULTS.glob("failover-ab-51657856929/kills-ab-*.json"))]
 ROW = [load(f"soaks-kills1000-50984031518-{i}.json") for i in range(3)]
-FACT = load("repl-h2h-etcd-facts-2027-01-01.json")["leader"]["ours_grpc"]
+CHECK = load("repl-h2h-etcd-facts-3-2027-01-01.json")["leader_check"]["ours_grpc"]
 
 
 def no_fsync_loop_rates() -> tuple[str, str]:
@@ -45,8 +45,14 @@ def no_fsync_loop_rates() -> tuple[str, str]:
     return span([fault_rate(load(p)) for p in runs])
 
 
-def changed() -> str:
-    return f"{FACT['leader_changed']} of {FACT['attempts']}"
+def checked(where: str) -> str:
+    """The etcd head-to-head's leader check, as each place says it."""
+    return (
+        f"the rule's leader check failed in {CHECK['failed_leader_check']} of "
+        f"{CHECK['attempts']} gRPC attempts {where}: {CHECK['election']['attempts']} had an "
+        f"election, and in {CHECK['follower_refound_leader']['attempts']} one follower lost the "
+        "leader and found the same one again; cause not established"
+    )
 
 
 def test_the_rows_give_their_tick_and_load():
@@ -99,20 +105,19 @@ def test_no_elections_is_limited_to_the_load_it_was_seen_at():
     assert (
         f"Limits: light load, {lo} to {hi} acknowledged orders/s with fsync off the loop, so it "
         f"does not cover a loaded shard: in {ETCD}, with the same flag and no fault injected, "
-        f"the leader changed in {changed()} gRPC attempts over its three CPU models, cause not "
-        "established."
+        f"{checked('over its three CPU models')}."
     ) in README
     assert (
         "and none happened with `--raft-fsync-async`, which takes the leader's fsync off the "
         f"Raft loop (soak table), at {lo} to {hi} acknowledged orders/s. That does not carry to "
-        f"a loaded shard: in {ETCD}, with the same flag and no fault injected, the leader "
-        f"changed in {changed()} gRPC attempts over its three CPU models, cause not established."
+        f"a loaded shard: in {ETCD}, with the same flag and no fault injected, "
+        f"{checked('over its three CPU models')}."
     ) in README
     assert (
         "heartbeats no longer wait for a disk (measured on Actions runners with slow disks at "
         f"{lo} to {hi} acknowledged orders/s: README, soak table, `chaos-ab`). That is not a "
-        "claim about a loaded shard: with the same flag and no fault injected, the leader "
-        f"changed in {changed()} gRPC attempts of the etcd head-to-head, cause not established"
+        "claim about a loaded shard: with the same flag and no fault injected, "
+        f"{checked('of the etcd head-to-head')}"
     ) in DESIGN
 
 

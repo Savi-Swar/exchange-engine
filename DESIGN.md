@@ -881,8 +881,9 @@ replica, so feeds can be read from followers.
   durable index, and heartbeats no longer wait for a disk (measured on
   Actions runners with slow disks at 71 to 98 acknowledged orders/s: README, soak table,
   `chaos-ab`). That is not a claim about a loaded shard: with the same flag and no fault
-  injected, the leader changed in 22 of 185 gRPC attempts of the etcd head-to-head, cause not
-  established (README, "Replicated order entry against etcd"). An entry is still
+  injected, the rule's leader check failed in 22 of 185 gRPC attempts of the etcd
+  head-to-head: 18 had an election, and in 4 one follower lost the leader and found the same
+  one again; cause not established (README, "Replicated order entry against etcd"). An entry is still
   committed only once a majority of disks hold it, the leader's among them or
   not. The term, the vote, a snapshot and a rewritten log are synced by the
   loop as before. A snapshot and a rewritten log are each a temporary file renamed into place (the

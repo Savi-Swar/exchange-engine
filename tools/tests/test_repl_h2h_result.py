@@ -22,6 +22,7 @@ import repl_h2h_score as S  # noqa: E402
 RECORD = REPO / "bench" / "results" / "repl-h2h-etcd-2027-01-01.json"
 FACTS = REPO / "bench" / "results" / "repl-h2h-etcd-facts-2027-01-01.json"
 MORE = REPO / "bench" / "results" / "repl-h2h-etcd-facts-2-2027-01-01.json"
+THIRD = REPO / "bench" / "results" / "repl-h2h-etcd-facts-3-2027-01-01.json"
 PREDICTION = REPO / "bench" / "predictions" / "2026-12-30-repl-h2h-etcd.md"
 README = REPO / "README.md"
 DESIGN = REPO / "DESIGN.md"
@@ -29,6 +30,7 @@ DESIGN = REPO / "DESIGN.md"
 RECORD_SHA256 = "3a2959de8793cdeb157f02b9c14ab9cd39f8e4e736d45c58eb7fa96c010e2b1d"
 # The first facts file, as pushed: what was read later is in the second one.
 FACTS_SHA256 = "93609eac8d7b87f7f8f21c7c6dbdee88a58a2e4e786972f5214b25442a9ffa1d"
+MORE_SHA256 = "0530b7408d0a6605e06dc860e72e40cad40853a7b8037b4c7b0d411a81bbeddf"
 PIN = "b3aff701674172ed0fa31238269df5ee630e1aa9"
 # The prediction as merged at the pin, both earlier addenda included.
 PIN_TEXT_BYTES = 56_259
@@ -40,12 +42,16 @@ PUSHED_SHA256 = "2dd7112a7e7f7278a1632af720b4fab9015a9cf18e75182b9eb9ecfc318d13a
 # The same with the second addendum: frozen too.
 SECOND_BYTES = 70_401
 SECOND_SHA256 = "bf911e8bdf6f1fb31fa94ae56399c8978259e09c8640744e4c3d74c99c15b14b"
+# And with the third.
+THIRD_BYTES = 72_512
+THIRD_SHA256 = "8c7bedc43af7cbdeb8fe88f854980b321c0c4c2a5c2962c4d9109e8fd4c54318"
 RUNS = ["53026877667", "53038444704", "53043122357", "53048067771", "53052776146", "53057366482"]
 SENT = ["19:39", "21:07", "21:44", "22:24", "23:04", "23:45"]  # UTC, 2026-12-31
 
 DOC = json.loads(RECORD.read_text())
 FACT = json.loads(FACTS.read_text())
 EXTRA = json.loads(MORE.read_text())
+CHECK = json.loads(THIRD.read_text())["leader_check"]
 SERIES, WORDING = DOC["series"], DOC["sentences"]
 CLAIMS = SERIES["claims"]
 JOBS = [e["scored"] for e in SERIES["jobs"]]
@@ -218,6 +224,31 @@ def binary_attempts() -> str:
     )
 
 
+ETCD_SOURCE = "https://github.com/etcd-io/etcd/blob/v3.7.5/server/etcdserver/raft.go"
+RAFT_SOURCE = "https://github.com/etcd-io/raft/blob/v3.7.0/raft.go"
+
+
+def split_on(kind: str, model: str) -> int:
+    by = CHECK[OURS][kind]["by_model"]
+    return sum(n for name, n in by.items() if SHORT[name] == model)
+
+
+def failed_check(system: str) -> str:
+    return f"{CHECK[system]['failed_leader_check']} of {CHECK[system]['attempts']}"
+
+
+def election_split() -> list[str]:
+    """What the attempts that failed the leader check were, for the README and addendum 3."""
+    c = CHECK[OURS]
+    return [
+        f"{c['election']['attempts']} of the {c['failed_leader_check']} had an election "
+        f"({split_on('election', 'EPYC 7763')} on the EPYC 7763, "
+        f"{split_on('election', 'EPYC 9V45')} on the EPYC 9V45).",
+        f"In the other {c['follower_refound_leader']['attempts']}, all on the EPYC 7763, one "
+        "follower lost the leader and found the same one again, with no election.",
+    ]
+
+
 # The README's only: both addenda were frozen without it.
 PLATFORM_SOURCE = (
     "The platform is read from the kernels' names (`-aws`, `-azure`) and the disk device's name; "
@@ -261,9 +292,10 @@ def expected_result() -> list[str]:
         f"Offered different rates, ours acknowledged {rng(OURS, 'acked_per_s')}/s over the 60 s "
         f"and etcd {rng(ETCD, 'acked_per_s')}/s; {worse_better()}.",
         NO_LEAD,
-        f"**Our leader changed in {changed(OURS)} gRPC attempts, etcd's in {changed(ETCD)}** "
-        f"({AFTER}), {on_model(OURS, 'EPYC 7763')} of them on the EPYC 7763, with every member "
-        "alive and no correctness check failed; the cause is not established.",
+        f"**The rule's leader check failed in {failed_check(OURS)} of our gRPC attempts and in "
+        f"{failed_check(ETCD)} of etcd's** ({AFTER}).",
+        *election_split(),
+        "Every member was alive and no correctness check failed; the cause is not established.",
         f"**The binary order entry claim held**, through {PROTOCOL}: at least "
         f"{times(CLAIMS['C2']['min'])} etcd's with p99 under 300 ms in every run order "
         f"({span('C2')}); ours passed {FACT['ladder_top_per_s']:,}/s in every run order, the top "
@@ -406,8 +438,28 @@ def readme_sustain() -> list[str]:
 
 
 def readme_leader() -> list[str]:
-    first, *rest = leader_sentences()
-    return [first.split(", 22 of those")[0] + ".", binary_attempts(), *rest]
+    top = FACT["leader"][BINARY]["at_ladder_top"]
+    by = FACT["leader"][OURS]["by_rate"]
+    return [
+        "The rule asks for the same leader, the same term on every member and no member that saw "
+        "a leader change.",
+        f"That failed in {failed_check(OURS)} of our gRPC attempts (ladder and 60 s rungs), "
+        f"against {failed_check(ETCD)} of etcd's and {failed_check(BINARY)} of ours over binary "
+        "order entry.",
+        *election_split(),
+        f"Of the 6 jobs, {jobs_on('EPYC 7763')} were on the EPYC 7763; the Xeon 6975P-C had none.",
+        "etcd's own counter of leader changes, which the check reads, also counts a member that "
+        f"loses its leader and finds it again ([source]({ETCD_SOURCE})).",
+        f"All {CHECK[OURS]['failed_leader_check']} came at {by['lowest_changed_per_s']:,}/s "
+        f"offered or above ({by['attempts_from_there_up']} attempts) and none at "
+        f"{by['highest_rate_below_per_s']:,}/s or below ({by['attempts_below']} attempts), which "
+        "is a pattern, not a cause.",
+        f"{top['attempts']} of the {failed_check(BINARY).split()[-1]} binary attempts were "
+        f"offered {FACT['ladder_top_per_s']:,}/s.",
+        "No member died and no correctness check failed in any attempt.",
+        "An attempt that fails the leader check fails, on both sides.",
+        NOT_CAUSE,
+    ]
 
 
 def expected_section() -> list[str]:
@@ -424,8 +476,8 @@ def expected_section() -> list[str]:
         f"**Neither side held its own highest passing rate for 60 s** ({AFTER}; "
         f"{ALONE}). {' '.join(readme_sustain())}",
         "\n".join(sustain_table()),
-        f"**Our leader changed under load and etcd's did not** ({AFTER}; {ALONE}). "
-        f"{' '.join(readme_leader())}",
+        "**Our gRPC arm failed the rule's leader check under load and etcd did not** "
+        f"({AFTER}; {ALONE}). {' '.join(readme_leader())}",
         f"**The binary order entry claim held, through {PROTOCOL}.** {' '.join(c2_sentences())}",
         "Every ratio, ours over etcd, run order 1 / run order 2, rounded down:",
         "\n".join(ratio_table()),
@@ -443,8 +495,8 @@ def expected_section() -> list[str]:
                 "third CPU model. Eight readings of the rules were set before the pin, because "
                 "the frozen text does not spell them out; the prediction's result addendum "
                 "lists them. Their record from before the pin is the lane's ledger, which is not "
-                "committed. A second result addendum corrects and completes the first. Savi has "
-                "not signed off on the pin.",
+                "committed. A second and a third result addendum correct and complete the first. "
+                "Savi has not signed off on the pin.",
             ]
         ),
     ]
@@ -456,9 +508,10 @@ LIMIT = (
     "`nobarrier,data=writeback` and loopback, so durability against power loss is not shown. "
     "The one job to reach 1.5x through gRPC was on a different cloud platform from the other five "
     "as well as a different CPU model. "
-    "Neither side held its rate for 60 s, and our leader changed under load while etcd's did "
-    "not; no cause is established. The binary order entry figure is through a different client "
-    "protocol from etcd's gRPC."
+    "Neither side held its rate for 60 s. The rule's leader check failed in 22 of our 185 gRPC "
+    "attempts and in none of etcd's 198: 18 had an election, and in 4 one follower lost the leader "
+    "and found the same one again; no cause is established. The binary order entry "
+    "figure is through a different client protocol from etcd's gRPC."
 )
 
 
@@ -614,6 +667,52 @@ def expected_second_addendum() -> str:
     return "\n\n".join(parts) + "\n"
 
 
+def expected_third_addendum() -> str:
+    """Everything after the third addendum's heading line."""
+    first = CHECK[ETCD]["first_term"]
+    parts = [
+        "Appended by script after `date -u`. No count, claim or verdict changes. The split is "
+        "read from the same record by `scripts/repl_h2h_facts.py build-leader` into "
+        f"`{THIRD.relative_to(REPO)}`, not typed; the record, both earlier facts files and the "
+        "text above are unchanged.",
+        "\n".join(
+            [
+                '- **Corrected: "Our leader changed under load and etcd\'s did not" and "The '
+                f'leader changed in {changed(OURS)} of our gRPC attempts".** '
+                f"The {failed_check(OURS)} are the attempts that failed the rule's leader check "
+                f"({AFTER}): the same leader, "
+                "the same term on every member, and no member that saw a leader change. "
+                f"{' '.join(election_split())} The cause is not established for either.",
+                "- **How they were told apart.** Every attempt is a fresh cluster, and every one "
+                f"of ours that passed the check ended at term {CHECK[OURS]['first_term']}. With an "
+                "election, all three replicas ended at a later term and each had counted a "
+                "second leader. "
+                "Without one, all three ended at that first term, which has one leader, and one "
+                "follower had counted it twice.",
+                "- **Both systems count the second kind.** In etcd v3.7.5 a member's "
+                "`etcd_server_leader_changes_seen_total` goes up when it has a leader other than "
+                "the one it last held, and it holds none once it has lost its leader "
+                f"({ETCD_SOURCE}); its Raft library clears the leader when a follower's election "
+                f"timeout fires, pre-vote included ({RAFT_SOURCE}). So a member that loses its "
+                "leader and hears from it again adds one, as in this repo's "
+                "`src/server/replica.h`. This was read in the source, not shown by a run.",
+                f"- **etcd had neither.** In all {CHECK[ETCD]['attempts']} attempts every member "
+                f"ended at term {first}, etcd's first leader's term here, and had seen one leader. "
+                "The timers differ: ours starts an election after 500 to 850 ms without a "
+                "heartbeat, etcd after at least 1,000 ms.",
+            ]
+        ),
+    ]
+    return "\n\n".join(parts) + "\n"
+
+
+def third_addendum() -> tuple[str, str]:
+    """The third result addendum's heading and its text."""
+    text = PREDICTION.read_bytes()[SECOND_BYTES:THIRD_BYTES].decode()
+    head, rest = text.lstrip("\n").split("\n\n", 1)
+    return head, rest
+
+
 def second_addendum() -> tuple[str, str]:
     """The second result addendum's heading and its text."""
     text = PREDICTION.read_bytes()[PUSHED_BYTES:SECOND_BYTES].decode()
@@ -683,10 +782,20 @@ def test_the_first_facts_file_is_as_pushed():
     assert hashlib.sha256(FACTS.read_bytes()).hexdigest() == FACTS_SHA256
 
 
+def test_the_second_facts_file_is_as_pushed():
+    assert hashlib.sha256(MORE.read_bytes()).hexdigest() == MORE_SHA256
+
+
 def test_the_second_addendum_is_frozen():
     raw = PREDICTION.read_bytes()
     assert hashlib.sha256(raw[:SECOND_BYTES]).hexdigest() == SECOND_SHA256
-    later = raw[SECOND_BYTES:]
+    assert raw[SECOND_BYTES:].startswith(b"\n## Result addendum 3, ")
+
+
+def test_the_third_addendum_is_frozen():
+    raw = PREDICTION.read_bytes()
+    assert hashlib.sha256(raw[:THIRD_BYTES]).hexdigest() == THIRD_SHA256
+    later = raw[THIRD_BYTES:]
     assert later == b"" or re.match(rb"\n## [^\n]*addendum[^\n]* \d{4}-\d\d-\d\d", later, re.I)
 
 
@@ -713,6 +822,52 @@ def test_the_second_addendum_is_these_sentences():
     first = addendum()[1]
     assert "0 of 101 of ours over binary order entry, 22 of those offered 128,000/s." in first
     assert "One class of runner, with all six servers and the client on it." in first
+
+
+def test_the_third_addendum_is_these_sentences():
+    head, text = third_addendum()
+    assert re.fullmatch(
+        r"## Result addendum 3, 2027-01-\d\d \d\d:\d\d UTC: what the leader counts above count",
+        head,
+    )
+    assert text == expected_third_addendum()
+    first = addendum()[1]
+    assert "**Our leader changed under load and etcd's did not**" in first
+    assert "The leader changed in 22 of 185 of our gRPC attempts" in first
+
+
+def test_the_leader_split_words_are_the_records():
+    ours, etcd = CHECK[OURS], CHECK[ETCD]
+    kinds = ("election", "follower_refound_leader")
+    assert [ours[k]["attempts"] for k in kinds] == [18, 4]
+    # the third file splits the first file's count, and CPU models, and nothing else
+    for s in (OURS, ETCD, BINARY):
+        assert failed_check(s) == changed(s)
+        assert sum(CHECK[s][k]["attempts"] for k in kinds) == CHECK[s]["failed_leader_check"]
+    for m in ("EPYC 7763", "EPYC 9V45", "Xeon 6975P-C"):
+        assert sum(split_on(k, m) for k in kinds) == on_model(OURS, m)
+    # "all on the EPYC 7763", "the Xeon 6975P-C had none", "etcd had neither"
+    assert split_on("follower_refound_leader", "EPYC 7763") == 4 and on_model(OURS, MODELS[5]) == 0
+    assert etcd["failed_leader_check"] == 0 and len(JOBS) == 6
+    after = [
+        x
+        for j in DOC["raw"]
+        for r in j["raw"]["records"]
+        if r["kind"] in ("ladder", "sustain") and r["system"] == ETCD
+        for x in r["after"]
+    ]
+    assert {(x["term"], x["leader_changes"]) for x in after} == {(etcd["first_term"], 1)}
+    # what this repo's own counter does: one more when a leader is held that was not held before
+    host = (REPO / "src" / "server" / "replica.h").read_text()
+    assert "if (snapshot_leader_) ++leader_changes_;\n          last_leader" in host
+    pre_vote = (REPO / "src" / "raft" / "raft.cpp").read_text().split("::start_pre_vote()", 1)[1]
+    assert "leader_.reset();" in pre_vote.split("\n}\n", 1)[0]
+
+
+def test_no_text_of_the_readme_or_design_calls_all_22_a_leader_change():
+    for name in ("README.md", "DESIGN.md"):
+        text = " ".join((REPO / name).read_text().replace("**", "").split())
+        assert not re.search(r"leader changed (in 22|under load)", text), name
 
 
 def test_what_the_later_words_say_is_what_the_record_says():
@@ -797,7 +952,10 @@ def test_every_sentence_with_a_binary_ratio_names_the_client_protocol():
     """The held ratio never stands without "a different client protocol from etcd's gRPC" in
     the same sentence (or, in a table, in its column's header)."""
     figures = {times(CLAIMS["C2"][k]) for k in ("min", "max")}
-    for text in (README.read_text(), addendum()[1], second_addendum()[1]):
+    for text in (
+        README.read_text(),
+        *(a()[1] for a in (addendum, second_addendum, third_addendum)),
+    ):
         prose = "\n".join(x for x in text.splitlines() if not x.strip().startswith("|"))
         prose += "\n" + "\n".join(x for x in text.splitlines() if x.startswith(ROW))
         for s in re.split(r"(?<=[.:])\s+(?=[A-Z*(])", prose.replace("**", "")):
@@ -866,6 +1024,7 @@ def test_no_cause_is_named():
         section(),
         addendum()[1],
         second_addendum()[1],
+        third_addendum()[1],
         LIMIT,
     ):
         low = text.lower()
