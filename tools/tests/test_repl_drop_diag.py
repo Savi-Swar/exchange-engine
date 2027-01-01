@@ -21,7 +21,7 @@ PARTS = {f"{q}_us": 0 for q in D.PARTS}
 
 def means(**kw) -> dict:
     base = {"run": 0.2, "wait": 0.2, "blocked": 0.1, "asleep": 0.5}
-    return base | {"long": 0.2, "disk": 0.2, "idle_cores": 0.5} | kw
+    return base | {"long": 0.2, "disk": 0.2, "idle_cores": 0.5, "steal_cores": 0.0} | kw
 
 
 @pytest.mark.parametrize(
@@ -82,8 +82,47 @@ def test_ruled_out():
     assert D.ruled_out(means(disk=0.09)) == ["syncs"]
 
 
-def attempt(rows, n=5, info=False, out=()):
-    return {"rows": list(rows), "dropped_s": n, "info": info, "out": list(out)}
+def test_an_unsettled_disk_wait_speaks_neither_for_nor_against():
+    assert D.rows(means(asleep=0.9, disk=None), []) == []
+    assert D.rows(means(asleep=0.9, disk=None, long=0.0), []) == []
+    assert D.ruled_out(means(disk=None)) == []
+
+
+def test_what_a_wait_came_with():
+    assert D.wait_with(means(steal_cores=0.25), True) == "steal"
+    assert D.wait_with(means(steal_cores=0.24), True) == "own_threads"
+    assert D.wait_with(means(steal_cores=0.0), False) == "steal_not_reported"
+
+
+def attempt(rows, n=5, info=False, out=(), gaps=0, ok=True, wait_with="own_threads"):
+    a = {"rows": list(rows), "dropped_s": n, "info": info, "out": list(out)}
+    return a | {"gap_s": {"dropped": gaps}, "applied_ok": ok, "wait_with": wait_with}
+
+
+def test_gaps_in_over_a_fifth_of_the_dropped_seconds_unsettle_the_syncs():
+    for row in ("syncs", "before_the_loop", "followers_syncs"):
+        v = D.verdict([attempt([row], gaps=1)] * 3)  # 3 of 15 is a fifth, not over it
+        assert (v["row"], v["not_settled"]) == (row, [])
+        v = D.verdict([attempt([row], gaps=1)] * 2 + [attempt([row], gaps=2)])
+        assert (v["row"], v["not_settled"]) == ("no_single_row", ["syncs"])
+    a = attempt(["own_work"], gaps=2, out=["syncs", "waits_for_cpu"])
+    v = D.verdict([a] * 3)
+    assert (v["row"], v["out"]) == ("own_work", ["waits_for_cpu"])
+    assert v["dropped_s_with_gap"] == pytest.approx(0.4)
+
+
+def test_an_attempt_whose_file_did_not_end_at_the_servers_count_is_left_out():
+    v = D.verdict([attempt(["own_work"])] * 2 + [attempt(["own_work"], ok=False)])
+    assert (v["row"], v["attempts"], v["left_out"]) == ("too_few_dropped", 2, 1)
+
+
+def test_verdict_says_what_the_wait_came_with():
+    a, b = attempt(["waits_for_cpu"], wait_with="steal"), attempt(["waits_for_cpu"])
+    assert D.verdict([a, a, b, attempt([], wait_with="steal")])["wait_with"] == {
+        "steal": 2,
+        "own_threads": 1,
+    }
+    assert "wait_with" not in D.verdict([attempt(["own_work"])] * 3)
 
 
 def test_verdict_needs_three_dropped_attempts_and_three_quarters():
@@ -137,10 +176,16 @@ def test_store_threads_are_the_unnamed_ones():
     assert D.store_threads(names, 7, "exchange_server") == [8]
 
 
+def test_idle_and_steal_come_from_their_own_fields():
+    # proc(5): user nice system idle iowait irq softirq steal guest guest_nice
+    text = "cpu  1 2 4 8 16 32 64 128 256 512\ncpu0 9 9 9 9 9 9 9 9 9 9\n"
+    assert D.machine_ticks(text) == {"idle": 24, "steal": 128}
+
+
 # ---- seconds
 
 
-def made(per_s, run=0.1, wait=0.0, disk=False, idle=2.0, step=0.05, skip=()):
+def made(per_s, run=0.1, wait=0.0, disk=False, idle=2.0, steal=0.0, step=0.05, skip=()):
     """Samples of three equal replicas: per_s orders applied in each second of load."""
     out, done = [], 0.0
     n = round(len(per_s) / step)
@@ -154,6 +199,7 @@ def made(per_s, run=0.1, wait=0.0, disk=False, idle=2.0, step=0.05, skip=()):
         r = {"bytes": round(done) * 48, "run": s * run * 1e9, "wait": s * wait * 1e9}
         r |= {"disk": disk, "cpu": s * HZ}
         out.append({"t": t, "r": [dict(r) for _ in range(3)], "idle": s * idle * HZ})
+        out[-1]["steal"] = (s + 5) * steal * HZ
     return out
 
 
@@ -193,9 +239,51 @@ def test_no_load_reads_nothing():
     assert (a["seconds"], a["dropped_s"], a["rows"], a["out"]) == ("", 0, [], [])
 
 
-def test_a_gap_in_the_samples_takes_its_seconds_out():
-    a = analyse(made([400] * 10, skip=[(3.3, 3.7)]))
-    assert a["seconds"] == "DDuDDDDD"
+def test_running_totals_are_read_across_a_gap_and_the_disk_wait_is_not():
+    a = analyse(made([400] * 10, wait=0.4, idle=0.1, steal=0.5, disk=True, skip=[(3.3, 3.7)]))
+    d = a["dropped"]["leader"]
+    assert (a["seconds"], a["gap_s"]) == ("DDDDDDDD", {"clean": 0, "between": 0, "dropped": 1})
+    assert d["wait"] == pytest.approx(0.4)
+    assert d["steal_cores"] == pytest.approx(0.5)
+    assert d["disk"] == 1  # from the seven seconds without a gap
+    assert (a["rows"], a["wait_with"]) == (["waits_for_cpu", "syncs"], "steal")
+    a = analyse(made([400] * 10, wait=0.4, idle=0.1, disk=True, skip=[(2.3, 2.7), (5.3, 5.7)]))
+    assert (a["dropped"]["leader"]["disk"], a["gap_s"]["dropped"]) == (None, 2)
+    assert (a["rows"], a["wait_with"]) == (["waits_for_cpu"], "steal_not_reported")
+
+
+def test_a_gap_longer_than_a_second_is_still_read():
+    a = analyse(made([400] * 10, wait=0.4, skip=[(3.3, 6.2)]))
+    assert a["seconds"] == "DDDDDDDD"
+    assert a["gap_s"]["dropped"] == 4
+    assert a["dropped"]["leader"]["wait"] == pytest.approx(0.4)
+
+
+def test_a_short_gap_is_none():
+    assert analyse(made([400] * 10, skip=[(3.3, 3.45)]))["gap_s"]["dropped"] == 0
+
+
+def test_gaps_are_counted_by_class():
+    a = analyse(made([1000] * 4 + [400] * 6, skip=[(2.3, 2.7), (6.3, 6.7)]))
+    assert a["gap_s"] == {"clean": 1, "between": 0, "dropped": 1}
+
+
+def test_how_far_the_file_stands_behind_info():
+    samples = made([1000] * 10)
+    t = samples[100]["t"]
+    here = samples[100]["r"][0]["bytes"] / 48
+    poll = {"t": t, "us": 900, "ok": True, "applied": here + 85}
+    late, lost = poll | {"us": 20_000, "applied": here + 999}, {"t": t, "us": 1, "ok": False}
+    got = D.file_behind(samples, [poll, late, lost], 0)
+    assert got == {"n": 1, "median": pytest.approx(85), "max": pytest.approx(85)}
+    assert D.file_behind(samples, [lost], 0) == {"n": 0}
+
+
+def test_the_samplers_own_intervals():
+    got = D.intervals(made([400] * 10, skip=[(3.3, 3.7)]))
+    assert got["gaps"] == 1
+    assert got["median_ms"] == pytest.approx(50)
+    assert got["max_ms"] == pytest.approx(450)
 
 
 def test_two_dropped_seconds_are_not_a_dropped_attempt():

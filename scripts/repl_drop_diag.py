@@ -8,7 +8,8 @@ Runs the scored series' own rung (repl_h2h.Driver.rung: the same cluster, flags,
 checks) and looks at each second of it from outside the servers: how the Raft loop's time was
 spent (/proc schedstat), whether a store thread sat in a disk wait (/proc stat), idle CPU, and
 the loop's slow passes split by step (EXCHANGE_RAFT_SLOW_PASS_MS). Orders applied per second are
-the length of input.bin. None of it asks the server anything. Info is polled too, in half of
+the length of input.bin, which each attempt ends by comparing with the servers' own count. None
+of it asks the server anything. Info is polled too, in half of
 the attempts, and no rule below reads it: it goes through the gRPC server under test.
 
 The limits below were written before the first dispatch. `second_class`, `split`, `rows` and
@@ -23,6 +24,8 @@ import os
 import sys
 import threading
 import time
+from collections import Counter
+from operator import itemgetter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -30,7 +33,8 @@ import repl_h2h as H  # noqa: E402
 import repl_h2h_rules as R  # noqa: E402
 
 SLOW_PASS_MS = 5  # a pass is logged from here (EXCHANGE_RAFT_SLOW_PASS_MS)
-SAMPLE_S, GAP_S = 0.05, 0.25  # /proc every 50 ms; a second with a longer gap is not used
+SMOKE_PASS_MS = 0.05  # in the smoke run, so that its light load logs some passes
+SAMPLE_S, GAP_S = 0.05, 0.25  # /proc every 50 ms; a second that a longer gap touches has a gap
 POLL_S, POLL_TIMEOUT_S = 0.2, 1.0
 
 CLEAN, DROPPED = 0.95, 0.70  # of the offered rate, applied by the leader in that second
@@ -38,9 +42,11 @@ MIN_DROPPED_S = 3  # an attempt dropped when it has this many dropped seconds
 LONG_PASS_US = 50_000
 WAIT_SMALL, WAIT_LARGE = 0.10, 0.30  # the loop's run-queue wait, share of the second
 IDLE_NONE, IDLE_SPARE = 0.25, 1.00  # cores idle, of the runner's 4
+STEAL = 0.25  # cores the host kept from the runner: from here a wait "came with steal"
 ON_CPU, LONG_SHARE, LONG_SMALL = 0.50, 0.50, 0.10
 BLOCKED, ASLEEP = 0.30, 0.50
 DISK_LARGE, DISK_SMALL = 0.50, 0.10  # samples with a store thread in a disk wait
+GAP_SHARE = 0.20  # above this share of dropped seconds with a gap, candidate 3 is not settled
 COVER = 0.80  # the logged passes' share of the loop's busy time, for a batch size to be stated
 JOB_SHARE, MIN_ATTEMPTS = 0.75, 3
 
@@ -112,6 +118,12 @@ def cpu_ticks(pid: int) -> int:
     return int(f[11]) + int(f[12]) if len(f) > 12 else 0
 
 
+def machine_ticks(stat: str) -> dict:
+    """The runner's idle (with iowait) and steal ticks since boot, all CPUs together."""
+    f = stat.split("\n", 1)[0].split()
+    return {"idle": int(f[4]) + int(f[5]), "steal": int(f[8])}
+
+
 class Sampler(threading.Thread):
     """Every SAMPLE_S, for each replica: input.bin's length, its loop's (on-CPU ns, run-queue
     wait ns), whether a store thread is in state D, its CPU ticks; and the runner's idle ticks.
@@ -133,6 +145,16 @@ class Sampler(threading.Thread):
                 raise H.Harness("no store thread found")
         self.samples: list[dict] = []
         self.done = threading.Event()
+        self.names = [dict(Counter(thread_names(p).values())) for p in pids]
+        self.switches = self.store_switches()
+
+    def store_switches(self) -> list[list[int]]:
+        """Each store thread's voluntary switches so far: the syncer's move with its syncs."""
+        out = []
+        for pid, store in zip(self.pids, self.stores, strict=True):
+            texts = [_read(f"/proc/{pid}/task/{t}/status") for t in store]
+            out.append([int(t.split("\nvoluntary_ctxt_switches:")[-1].split()[0]) for t in texts])
+        return out
 
     def sample(self) -> dict:
         s: dict = {"t": time.monotonic_ns(), "r": []}
@@ -150,9 +172,7 @@ class Sampler(threading.Thread):
                     "cpu": cpu_ticks(pid),
                 }
             )
-        f = _read("/proc/stat").split("\n", 1)[0].split()
-        s["idle"] = int(f[4]) + int(f[5]) if len(f) > 5 else 0  # idle + iowait
-        return s
+        return s | machine_ticks(_read("/proc/stat"))
 
     def run(self) -> None:
         while not self.done.is_set():
@@ -182,7 +202,7 @@ class InfoPoller(threading.Thread):
             p: dict = {"t": t, "us": (time.monotonic_ns() - t) // 1000, "ok": x is not None}
             if x is not None:
                 p |= {"role": x.role, "term": x.term, "leader_changes": x.leader_changes}
-                p["pre_vote_rounds"] = x.pre_vote_rounds
+                p |= {"pre_vote_rounds": x.pre_vote_rounds, "applied": x.messages}
             self.polls.append(p)
             self.done.wait(max(0.0, POLL_S - (time.monotonic_ns() - t) / 1e9))
 
@@ -246,7 +266,8 @@ def rows(leader: dict, followers: list[dict]) -> list[str]:
         hit.append("own_work")
     if leader["blocked"] >= BLOCKED:
         hit.append("blocked_in_pass")
-    if leader["asleep"] >= ASLEEP and leader["disk"] >= DISK_LARGE:
+    disk = leader["disk"]  # None: not settled, the samples have too many gaps
+    if leader["asleep"] >= ASLEEP and disk is not None and disk >= DISK_LARGE:
         hit.append("syncs")
     if not hit and followers and leader["asleep"] >= ASLEEP:
         # A commit needs one follower, so the leader waits only if both are held up.
@@ -255,7 +276,8 @@ def rows(leader: dict, followers: list[dict]) -> list[str]:
     if (
         not hit
         and leader["asleep"] >= ASLEEP
-        and leader["disk"] < DISK_SMALL
+        and disk is not None
+        and disk < DISK_SMALL
         and leader["long"] < LONG_SMALL
     ):
         hit.append("before_the_loop")
@@ -268,16 +290,27 @@ def ruled_out(leader: dict) -> list[str]:
         out.append("waits_for_cpu")
     if leader["long"] < LONG_SMALL:
         out.append("own_work")
-    if leader["disk"] < DISK_SMALL:
+    if leader["disk"] is not None and leader["disk"] < DISK_SMALL:
         out.append("syncs")
     return out
 
 
+def wait_with(leader: dict, reported: bool) -> str:
+    """Whose work a large run-queue wait came with. A host that has never shown this runner any
+    steal may not report it, and then nothing is said."""
+    if leader["steal_cores"] >= STEAL:
+        return "steal"
+    return "own_threads" if reported else "steal_not_reported"
+
+
 def verdict(attempts: list[dict]) -> dict:
-    """The job's reading. `attempts`: the gRPC ones at the two test rates, analysed."""
+    """The job's reading. `attempts`: the gRPC ones at the two test rates, analysed. One whose
+    input.bin did not end at the servers' own count is left out."""
+    left_out = sum(not a["applied_ok"] for a in attempts)
+    attempts = [a for a in attempts if a["applied_ok"]]
     dropped = [a for a in attempts if a["dropped_s"] >= MIN_DROPPED_S]
     n = len(dropped)
-    out: dict = {"attempts": len(attempts), "dropped_attempts": n}
+    out: dict = {"attempts": len(attempts), "dropped_attempts": n, "left_out": left_out}
     for on in (False, True):
         mine = [a for a in attempts if a["info"] is on]
         out[f"dropped_info_{'on' if on else 'off'}"] = [
@@ -289,6 +322,17 @@ def verdict(attempts: list[dict]) -> dict:
     names = [*ROWS, *(f"followers_{r}" for r in ROWS)]
     stands = [r for r in names if sum(r in a["rows"] for a in dropped) >= JOB_SHARE * n]
     gone = [r for r in ROWS if all(r in a["out"] for a in dropped)]
+    gaps = sum(a["gap_s"]["dropped"] for a in dropped) / sum(a["dropped_s"] for a in dropped)
+    out |= {"dropped_s_with_gap": gaps, "not_settled": []}
+    if gaps > GAP_SHARE:  # every row that reads the disk wait goes, for and against
+        out["not_settled"] = ["syncs"]
+        needs = ("syncs", "followers_syncs", "before_the_loop")
+        stands = [r for r in stands if r not in needs]
+        gone = [r for r in gone if r != "syncs"]
+    if "waits_for_cpu" in stands:
+        out["wait_with"] = dict(
+            Counter(a["wait_with"] for a in dropped if "waits_for_cpu" in a["rows"])
+        )
     return out | {
         "row": stands[0] if stands else "no_single_row",
         "also": stands[1:],
@@ -325,7 +369,8 @@ def election_at(passes: list[list[dict]], terms: tuple[int, int] | None) -> int 
 
 def seconds(samples: list[dict], passes: list[list[dict]], leader: int, spec: dict) -> list[dict]:
     """Each whole second of the load after the first, for every replica. The load begins at the
-    sample before the leader's input.bin first grows."""
+    sample before the leader's input.bin first grows. All but the disk wait are running totals,
+    so they are read across a gap in the samples."""
     size = [s["r"][leader]["bytes"] for s in samples]
     first = next((i for i, b in enumerate(size) if b > size[0]), None)
     if first is None:
@@ -337,13 +382,17 @@ def seconds(samples: list[dict], passes: list[list[dict]], leader: int, spec: di
         t0, t1 = start + k * 10**9, start + (k + 1) * 10**9
         if t1 > samples[-1]["t"]:
             break
-        near = [s["t"] for s in samples if t0 - 10**9 <= s["t"] <= t1 + 10**9]
         gap = max(
-            (b - a for a, b in zip(near, near[1:], strict=False) if b > t0 and a < t1), default=0
+            b["t"] - a["t"]
+            for a, b in zip(samples, samples[1:], strict=False)
+            if b["t"] > t0 and a["t"] < t1
         )
         inside = [s for s in samples if t0 <= s["t"] < t1]
-        sec: dict = {"k": k, "t": t0, "sampled": gap <= GAP_S * 1e9 and bool(inside), "r": []}
-        idle = (at(samples, t1, lambda s: s["idle"]) - at(samples, t0, lambda s: s["idle"])) / hz
+        sec: dict = {"k": k, "t": t0, "gap": gap > GAP_S * 1e9 or not inside, "r": []}
+        idle, steal = (
+            (at(samples, t1, itemgetter(q)) - at(samples, t0, itemgetter(q))) / hz
+            for q in ("idle", "steal")
+        )
 
         def moved(i: int, key: str, t0=t0, t1=t1) -> float:
             def get(x: dict) -> float:
@@ -357,6 +406,7 @@ def seconds(samples: list[dict], passes: list[list[dict]], leader: int, spec: di
                 {
                     "applied": moved(i, "bytes") / 48,
                     "idle_cores": idle,
+                    "steal_cores": steal,
                     "server_cores": moved(i, "cpu") / hz,
                     "long": sum(w * p["pass_us"] for p, w in mine if p["pass_us"] >= LONG_PASS_US)
                     / 1e6,
@@ -378,7 +428,7 @@ def seconds(samples: list[dict], passes: list[list[dict]], leader: int, spec: di
 
 
 MEANS = (
-    *("applied", "idle_cores", "server_cores", "long", "disk"),
+    *("applied", "idle_cores", "steal_cores", "server_cores", "long"),
     *("run", "wait", "blocked", "asleep"),
 )
 
@@ -389,6 +439,8 @@ def mean(secs: list[dict], i: int) -> dict:
     rs = [s["r"][i] for s in secs]
     n = len(rs)
     out: dict = {k: sum(r[k] for r in rs) / n for k in MEANS}
+    seen = [s["r"][i]["disk"] for s in secs if not s["gap"]]
+    out["disk"] = sum(seen) / len(seen) if (n - len(seen)) / n <= GAP_SHARE else None
     entries = sum(r["applied"] for r in rs)
     busy = sum(r["run"] + r["wait"] + r["blocked"] for r in rs)
     passes = sum(r["passes"] for r in rs)
@@ -413,11 +465,13 @@ def analyse(
     for s in secs:
         if moved is not None and s["t"] + 10**9 > moved:
             s["class"] = "E"  # from the election on, the client still calls the old leader
-        elif not s["sampled"]:
-            s["class"] = "u"
     followers = [i for i in range(len(passes)) if i != leader]
     word = "".join(s["class"] for s in secs)
     out: dict = {"seconds": word, "dropped_s": word.count("D"), "election_at_s": None}
+    out["gap_s"] = {
+        name: sum(s["gap"] for s in secs if s["class"] == c)
+        for name, c in (("clean", "C"), ("between", "m"), ("dropped", "D"))
+    }
     if moved and secs:
         out["election_at_s"] = (moved - secs[0]["t"]) / 1e9 + 1
     for name, c in (("clean", "C"), ("dropped", "D")):
@@ -431,11 +485,29 @@ def analyse(
     k = word.find("D")
     if k > 0 and secs[k - 1]["class"] in "Cm":
         out["before_first_drop"] = {"k": secs[k - 1]["k"], "leader": mean([secs[k - 1]], leader)}
-    out["rows"], out["out"] = [], []
+    out["rows"], out["out"], out["wait_with"] = [], [], None
     if out["dropped_s"] >= MIN_DROPPED_S:
         d = out["dropped"]
         out["rows"], out["out"] = rows(d["leader"], d["followers"]), ruled_out(d["leader"])
+        out["wait_with"] = wait_with(d["leader"], samples[-1]["steal"] > 0)
     return out
+
+
+def file_behind(samples: list[dict], polls: list[dict], i: int) -> dict:
+    """How far input.bin stood behind Info's own count while the load ran, at most: orders
+    applied while a poll was under way count too, so only polls answered in 20 ms are read."""
+    lag = sorted(
+        max(0.0, p["applied"] - at(samples, p["t"], lambda s: s["r"][i]["bytes"]) / 48)
+        for p in polls
+        if p["ok"] and p["us"] < 20_000 and samples[0]["t"] <= p["t"] <= samples[-1]["t"]
+    )
+    return {"n": len(lag), "median": lag[len(lag) // 2], "max": lag[-1]} if lag else {"n": 0}
+
+
+def intervals(samples: list[dict]) -> dict:
+    d = sorted((b["t"] - a["t"]) / 1e6 for a, b in zip(samples, samples[1:], strict=False))
+    over = sum(x > GAP_S * 1000 for x in d)
+    return {"n": len(samples), "median_ms": d[len(d) // 2], "max_ms": d[-1], "gaps": over}
 
 
 def rounded(x):
@@ -474,13 +546,24 @@ class Diag(H.Driver):
             samples = sampler.stop()
             polls = [p.stop() for p in pollers]
         after = [c.info(i, timeout=5.0) for i in range(3)]
+        switched = [
+            [b - a for a, b in zip(x, y, strict=True)]
+            for x, y in zip(sampler.switches, sampler.store_switches(), strict=True)
+        ]
+        applied = self.applied(c, [x.messages if x is not None else None for x in after])
         logs = [(c.root / f"r{i}.err").read_text("utf-8", "replace") for i in range(3)]
         passes = [slow_passes(text) for text in logs]
         known = [x.term for x in after if x is not None]
         terms = (before.term, max(known)) if before is not None and known else None
         self.diag = analyse(samples, passes, leader, terms, self.spec)
         self.diag |= {
-            "samples": len(samples),
+            "applied": applied | {"client_acked": out["acked"] + out["warm_acked"]},
+            "applied_ok": applied["file"] == applied["info"],
+            "samples": intervals(samples),
+            "steal_ticks_since_boot": samples[-1]["steal"],
+            "thread_names": sampler.names[leader],
+            "store_switches": switched,
+            "file_behind": [file_behind(samples, ps, i) for i, ps in enumerate(polls)],
             "slow_passes": [len(p) for p in passes],
             "store_threads": [len(s) for s in sampler.stores],
             "whole_attempt": [whole_attempt(x) if x is not None else None for x in after],
@@ -495,6 +578,20 @@ class Diag(H.Driver):
             ],
         }
         return out
+
+    def applied(self, c: H.OursCluster, last: list) -> dict:
+        """Each replica's input.bin in orders beside its own count, once the count stands still.
+        The file holds back at most one 4 KiB stdio buffer (85 orders) while orders come, and is
+        flushed every 200 ms (server_main.cpp); so after a still second it should be level."""
+        end = time.monotonic() + 30
+        while time.monotonic() < end:
+            time.sleep(1.0)
+            xs = [c.info(i, timeout=5.0) for i in range(3)]
+            now = [x.messages if x is not None else None for x in xs]
+            if now == last and None not in now:
+                break
+            last = now
+        return {"file": [(d / "input.bin").stat().st_size / 48 for d in c.dirs], "info": last}
 
     def emit(self, rec: dict) -> dict:
         rec |= {"info": self.spec["info"], "window_s": self.spec["window_s"], "kind": "diag"}
@@ -546,14 +643,15 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit("--work must not be inside --out")
     work.mkdir(parents=True, exist_ok=True)
     out.mkdir(parents=True, exist_ok=True)
-    os.environ["EXCHANGE_RAFT_SLOW_PASS_MS"] = str(SLOW_PASS_MS)
+    slow_ms = SMOKE_PASS_MS if a.smoke else SLOW_PASS_MS
+    os.environ["EXCHANGE_RAFT_SLOW_PASS_MS"] = str(slow_ms)
     a.etcd_dir, a.tool, a.dispatch, a.etcd_reported = None, None, 1, ""
     # "scored" is the driver's word for whole records at the named rates; the file says what
     # this is.
     a.stage = "scored"
     d = Diag(a)
     a.stage = "drop-diag"  # the name of the file in --out
-    d.full |= {"stage": "drop-diag", "exploratory": True, "pins": {}, "slow_pass_ms": SLOW_PASS_MS}
+    d.full |= {"stage": "drop-diag", "exploratory": True, "pins": {}, "slow_pass_ms": slow_ms}
     return d.run()
 
 
