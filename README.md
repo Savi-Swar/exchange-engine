@@ -29,7 +29,7 @@ Misses stay in the table, marked in their rows: 5 rows say **not met**, one says
 
 | | Result |
 |---|---|
-| **Tick to trade, ITCH 5.0 over loopback UDP**: the Nasdaq BX day of 2019-12-30 as 623,271 MoldUDP64 packets, one every 20 µs, into the ITCH handler and a toy strategy; one pre-registered run on an AMD EPYC 7763 GitHub-hosted VM (4 vCPUs), 27 lossless passes, through the kernel socket path, rdtsc stamps in process | Handler **158 ns p50, 445 ns p99 per message** (bucket upper edges: the histogram counts TSC ticks, and each edge is converted to ns at the run's measured tick rate); inline, message start to order encoded **220 to 230 ns p50, 481 ns p99**: in-process handler and strategy cost, not wire-to-wire. Kernel context: the send call p50 8.42 to 8.43 µs, loopback p50 31.15 to 31.17 µs. The tails: inline loopback p99 5.43 ms (5.23 to 6.86 ms over all three EPYC 7763 runs, two of them unscored; the one EPYC 9V45 attempt, void for packets lost in its unscored warm-up pass, read 0.19 to 0.25 ms; cause not established); with the strategy on another core behind a ring, start to encoded p99 72.1 to 72.2 µs, so **claim 3 of 4 missed** (see [Tick to trade](#tick-to-trade-on-the-bx-day-itch-50-over-loopback-udp-2026-12-24)) |
+| **Tick to trade, ITCH 5.0 over loopback UDP**: the Nasdaq BX day of 2019-12-30 as 623,271 MoldUDP64 packets, one every 20 µs, into the ITCH handler and a toy strategy; one pre-registered run on an AMD EPYC 7763 GitHub-hosted VM (4 vCPUs), 27 lossless passes, through the kernel socket path, rdtsc stamps in process | Handler **158 ns p50, 445 ns p99 per message** (bucket upper edges: the histogram counts TSC ticks, and each edge is converted to ns at the run's measured tick rate); inline, from message start (the handler starting the message that moved the touch) to order encoded **220 to 230 ns p50, 481 ns p99**: in-process handler and strategy cost, not wire-to-wire. From packet received (`recv` returned the packet in the handler thread, not the packet's arrival at the machine) to order encoded, inline, same run: p50 6.89 to 6.96 µs, p99 54.85 to 54.92 µs, reported, not a claim; that span adds the packet's earlier messages and the blocking sends of earlier orders from the same packet, each part's share not measured. Time the packet waited in the socket before `recv` is in neither figure, only in loopback. Kernel context: the send call p50 8.42 to 8.43 µs, loopback p50 31.15 to 31.17 µs. The tails: inline loopback p99 5.43 ms (5.23 to 6.86 ms over all three EPYC 7763 runs, two of them unscored; the one EPYC 9V45 attempt, void for packets lost in its unscored warm-up pass, read 0.19 to 0.25 ms; cause not established); with the strategy on another core behind a ring, start to encoded p99 72.1 to 72.2 µs, so **claim 3 of 4 missed** (see [Tick to trade](#tick-to-trade-on-the-bx-day-itch-50-over-loopback-udp-2026-12-24)) |
 | **Tick to trade, prediction 3: a changed ring arm (send moved to a third thread)**: the same BX day and harness; the strategy hands each order through a second ring to a send thread on its core's SMT sibling, which makes the send; one pre-registered run on an AMD EPYC 7763 GitHub-hosted VM (4 vCPUs), dated 2026-12-29 | **Primary not held: claim 5 missed**, over its edge: the send queue's p99 2.34 and 2.25 ms against a band of 20 to 300 µs. Claim 6 held: the changed arm's loopback p99 2.47 and 2.70 ms against inline's 5.53 and 5.50 ms, same run. Claim 3's band on the changed arm held, largely by construction (start to encoded now ends before the send). Prediction 2's claim 3 stays missed (row above). See [prediction 3](#tick-to-trade-prediction-3-a-changed-ring-arm-send-moved-to-a-third-thread-2026-12-29) |
 | ITCH 5.0 handler, in process (Apple M4): the whole BX day of 2019-12-30, 29,156,757 messages into every stock's book, one thread | **23.2 ns per message**, the median of 12 process medians (5 timed passes each, the processes run one after another; process medians 22.5 to 24.1 ns), so **43.1 million messages/s** on one thread; 4 of the 12 processes are flagged contended in the record ([result](bench/results/itch-handler-bx-20261224.json)) |
 | Matching, one shard in process (Apple M4, 1M synthetic messages) | **20,363,675 messages/s**, p99 216 ns per message (a bucket upper edge) |
@@ -130,15 +130,31 @@ pass). 27 passes of the whole day: one unscored warm-up, the A/A round (inline t
 then 6 ABBA rounds of 4 passes; every pass lossless.
 
 - **Handler cost per message**: p50 158 ns, p99 445 ns (both groups; tick bucket upper edges).
-- **Inline, message start to order encoded**: p50 230 and 220 ns, p99 481 ns. These
-  are in-process handler and strategy cost, not wire-to-wire.
+- **Inline, message start to order encoded** (the clock starts before the handler
+  decodes the message that moved the touch): p50 230 and 220 ns, p99 481 ns.
+  These are in-process handler and strategy cost, not wire-to-wire.
+- **Inline, packet received to order encoded, reported, not a claim** (the clock starts
+  when `recv` returned the packet in the handler thread; not when the packet
+  reached the machine): p50 6,953 and 6,883 ns, p99 54,914 and 54,843 ns, same run. By
+  the code's structure the span holds what the handler thread did with the packet before
+  the message that moved the touch: the earlier messages of the packet (the day is
+  29,156,757 messages in 623,271 packets) and, inline, the decision, encoding and
+  blocking send of every earlier order from the same packet (211,221 orders a pass in
+  119,168 packets, at most 29 in one, by the queue model's deterministic replay of the
+  same day and strategy, `bench/results/itch-t2t-queue-model-20261229.json`; the inline
+  send call's p50 is 8.42 and 8.43 µs). How much each part adds is not measured by this
+  run. Prediction 3's run does not split it either: its changed arm, with the sends on a
+  third thread, had this span's p99 at 12.63 and 12.92 µs against inline's 54.58 and
+  54.76 µs, but that arm also moved the strategy to another core.
+- **Neither clock starts at arrival**: the time a packet waited in the socket before
+  `recv` returned is in neither figure; of the figures here only loopback includes it.
 - **Kernel context**: the inline send call's p50 is 8.42 and 8.43 µs; loopback UDP
   (the feed packet's send to the order's arrival) p50 is 31.17 and 31.15 µs, on the
   VM's kernel socket path.
 - **The tails that cut against those figures**: with the strategy on another core
   behind a ring, start to encoded has p99 72,188 and 72,084 ns, 150.1 and 149.9 times
   inline's; and inline's loopback p99 is 5.43 ms against the ring arm's 93.1 and 92.2 µs. So
-  481 ns is the in-process tail of the inline path, not an end-to-end tail.
+  481 ns is the in-process tail of the inline path from message start, not an end-to-end tail.
 - **Scope**: every figure is from loopback UDP on a GitHub-hosted VM, kernel socket
   path: no NIC, no kernel bypass. The p99 figures are about the scheduled-rate load,
   20 µs spacing, not burst handling: the sender's catch-up burst after a stall over 1
@@ -187,7 +203,7 @@ then 6 ABBA rounds of 4 passes; every pass lossless.
 **The first prediction** for this harness (2026-12-24) was not measured:
 
 `itch_t2t` replays the same BX day as MoldUDP64 packets over loopback UDP, through the
-ITCH 5.0 handler and a toy strategy, with rdtsc stamps from packet received to order
+ITCH 5.0 handler and a toy strategy, with rdtsc stamps from packet received (`recv` returned, in the handler thread) to order
 sent. Every figure it gives is from loopback UDP on a GitHub-hosted VM, through the kernel
 socket path, not wire-to-wire. The pre-registered run
 (`bench/predictions/2026-12-24-itch-t2t.md`) is **not measured: 2 dispatches on a model
@@ -234,10 +250,15 @@ the pin `itch-t2t-3-pin`, scored under the frozen rules: 6 of the 7 claims held.
 - **Claim 3's band on the changed arm; holds largely by construction**: start to encoded
   now ends before the send; its p99 is 5.34 and 5.40 µs, 10.44 and 10.36 times inline's,
   inside the band of 1 to 30. This is not prediction 2's claim 3, which stays missed.
+- **Packet received to order encoded, recorded, not a claim** (the clock starts when `recv`
+  returned the packet in the handler thread): inline p50 7,173 and 7,264 ns, p99 54,572
+  and 54,753 ns; the changed arm p50 4,849 and 4,926 ns, p99 12,628 and 12,917 ns. The
+  changed arm takes both the sends and the strategy off the handler thread, so the
+  difference is not the sends' share.
 - **Claim 7, secondary**: inline's feed wait p99 is 5.50 and 5.46 ms, at least 0.6 of
   inline's loopback p99: held.
 - **The controls, claims 1, 2 and 4, held**: handler p50 157 ns and p99 471 ns per
-  message; inline start to encoded p50 231 ns, p99 511 and 521 ns; inline send call p50
+  message; inline message start to order encoded p50 231 ns, p99 511 and 521 ns; inline send call p50
   8,265 and 8,286 ns; loopback p50 31,199 and 31,259 ns. The A/A ratio was 0.963.
 - **Scope and the sender**: loopback UDP on a GitHub-hosted VM, kernel socket path, at the
   scheduled rate (20 µs spacing, plus the short catch-up bursts of stalls up to 1 ms). The
