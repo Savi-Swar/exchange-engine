@@ -1155,6 +1155,12 @@ printed as one. Nothing is built or fetched yet.
   given there: a misread book on sound data is our handler's doing, so a re-dispatch may
   not wash it out.
 - Savi: signed on 2027-01-01, in chat with Control: D32 as written above, for the five listed files only. A sixth file still needs its own OK.
+- **Outcome of the scored run (2027-01-01, run 53160811928 at `fill-grade-heldout-pin`,
+  `d164a5d`):** NOT HELD, three of the four conditions failed. QV net 0.0069 [−0.0026,
+  0.0163] ticks, above 0 on four of the five days; gross −0.0263 [−0.0367, −0.0160], above 0
+  on none. Dispatch one of three, no void and no finding. The five days are now seen. A null
+  here closes the question on this data. Result:
+  `bench/results/fill-grade-heldout-20270101.json`.
 
 ## D33. The ITCH head-to-head: CppTrader as the named baseline, on the BX day the repo already uses
 

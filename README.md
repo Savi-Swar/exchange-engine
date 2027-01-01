@@ -310,7 +310,8 @@ QV's interval also reaches 0 at the shorter markouts: at 1 s ([−0.038, 0.225])
 
 **Why QV is near 0 here: a hypothesis, not tested.** The mean half-spread is 7.31 ticks
 and only 3 of the 50 stocks are large-tick, so queue position may be cheap on this day.
-Testing that needs a large-tick venue or day; this run does not.
+Testing that needs a large-tick venue or day; this run does not. The five held-out days
+below are large-tick stocks on Nasdaq, not on BX.
 
 The other claims, as scored:
 
@@ -405,8 +406,8 @@ rule that a limit is at least twice a pessimistic estimate, before any figure ex
 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took
 888 s, about 4 MB/s. Both
 logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256,
-which the record holds, and passed the size and gzip CRC checks. No further day was taken;
-another needs Savi's OK.
+which the record holds, and passed the size and gzip CRC checks. No further day was taken for
+this study; the five held-out days (D32) are the next section.
 
 Context, each figure reported, not scored:
 
@@ -444,6 +445,100 @@ Limits:
   addendum): `bench/predictions/2026-12-26-fill-grade-nasdaq.md`; record:
   `bench/results/fill-grade-nasdaq-20261226.json`, scored by
   `scripts/fillgrade_nasdaq_score.py` at the commit tagged `fill-grade-nasdaq-pin`.
+
+### Fill-on-touch on five held-out Nasdaq days, net of the add rebate (2027-01-01)
+
+**Not held:** on five held-out Nasdaq days, net of Nasdaq's add rebate, three of the four
+conditions failed. QV, the value of queue position, was 0.0069 ticks per placement in each
+day's 50 most active large-tick stocks (95% interval [−0.0026, 0.0163], above 0 on four of
+the five days). The interval resamples stocks: 115 distinct ones over 250 stock-days, 59 of
+them on one day only. QV's pooled interval does not lie above 0; QV is not above 0 on every
+day; the pooled interval of on_touch's P&L error less half of QV does not lie above 0. This
+is Project B's third null, after one BX day and one Nasdaq day, and by D32 it closes the
+question on this data.
+
+| credit on every fill | verdict | QV, ticks [95% interval] | days with QV above 0 | on_touch's P&L error [95% interval] | error less 0.5 × QV [95% interval] |
+|---|---|---|---|---|---|
+| **primary: base credit by listing market** ($0.0015 or $0.0020 a share) | **not held** | 0.0069 [−0.0026, 0.0163] | 4 of 5 | 0.0072 [−0.0024, 0.0166] | 0.0038 [−0.0010, 0.0085] |
+| gross, no credit | **not held** | −0.0263 [−0.0367, −0.0160] | 0 of 5 | −0.0260 [−0.0365, −0.0157] | −0.0129 [−0.0182, −0.0077] |
+| $0.0015 on every fill | **not held** | 0.0012 [−0.0088, 0.0111] | 4 of 5 | 0.0015 [−0.0085, 0.0114] | 0.0009 [−0.0042, 0.0058] |
+| $0.00305 on every fill: a reported line, the highest credit in the tier table for displayed orders other than Supplemental or Designated Retail Orders, before add-on credits, which a member must earn by volume; the claim used the base credit | **held** | 0.0296 [0.0199, 0.0392] | 5 of 5 | 0.0300 [0.0203, 0.0396] | 0.0152 [0.0102, 0.0200] |
+
+**Before any credit, QV is negative.** Gross QV is below 0 on all five days, and its whole
+interval is below 0: −0.0263 [−0.0367, −0.0160] ticks. The credit term, 0.0331 ticks, is
+larger than that loss of 0.0263, which is why the net estimate is positive. That is
+arithmetic from the record, not a cause.
+
+The $0.00305 line held, but it is a reported line and not the claim: it is the highest
+credit in the tier table for displayed orders other than Supplemental or Designated Retail
+Orders, before add-on credits, which a member must earn by volume, and the claim used the
+base credit, on which it is not held.
+
+**The stock group and the net measure were chosen after two seen days.** The project's first
+two studies (one BX day, one Nasdaq day) tested a gross claim on the most active stocks, and
+neither held. Large-tick stocks (spread one cent in at least half of the samples of the
+first half-hour) and the add credit were picked with those figures in view, so these five
+days, which no project had read, were the test. They can be scored once.
+
+One pre-registered job (offload run 53160811928, dispatch one of at most three, at the
+commit tagged `fill-grade-heldout-pin`) on a GitHub-hosted VM (AMD EPYC 7763 64-Core
+Processor, 4 vCPUs). It placed 500,000 hypothetical orders, with the placement protocol,
+fill rules and 60 s markout of the two studies above. Every fill of every arm is credited
+what Nasdaq pays a member on no volume tier for adding displayed liquidity (D32). The
+interval is a bootstrap over stocks across days, 10,000 resamples. QV, on_touch's error, the
+credit term and their interval ends are rounded down, so a loss is never shown smaller than
+it is; the front order's and on_touch's fill rates are rounded down too, and the back
+order's is rounded up.
+
+| day | QV net, ticks | QV gross | fill rate, back / front of the queue | messages |
+|---|---|---|---|---|
+| 2020-01-30 | 0.0082 | −0.0259 | 0.2752 / 0.4641 | 423,285,709 |
+| 2019-10-30 | 0.0137 | −0.0191 | 0.2734 / 0.4528 | 293,989,079 |
+| 2019-08-30 | 0.0081 | −0.0257 | 0.2468 / 0.4330 | 310,317,357 |
+| 2019-07-30 | 0.0208 | −0.0129 | 0.2810 / 0.4647 | 282,229,684 |
+| 2019-03-27 | −0.0162 | −0.0478 | 0.2300 / 0.4074 | 422,264,305 |
+
+QV net is below 0 on 2019-03-27. This study does not explain it.
+
+QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] is −0.0263 [−0.0367,
+−0.0160] plus 0.0331 [0.0316, 0.0347] ticks. Each part is rounded down, so the printed
+values need not add (here they give 0.0068), and the three intervals are separate bootstrap
+intervals, each with its own percentiles over the same resamples, not sums. The credit term
+is the credit times the difference in fill rates: the front order filled on 0.4444 of
+placements, the back order on 0.2613 and on_touch on 0.4449. on_touch's rule is close to the
+front order's by construction, so once QV is above 0 the third condition adds almost
+nothing.
+
+Reported, not scored:
+
+- A Student's t interval over the five daily values of QV net: [−0.0104, 0.0242].
+- QV net at 1 s: 0.0282 [0.0179, 0.0391]; at 10 s: 0.0145 [0.0057, 0.0239].
+- Stock-days by listing market: 93 Nasdaq, 73 NYSE, 84 other exchanges, 0 on the fallback
+  credit.
+- Stocks present on one, two, three, four and five days: 59, 17, 14, 10, 15.
+- Eligible large-tick stocks a day: 630 to 754; the most active fifty were taken. Handler
+  anomalies: 0 on every day.
+
+Limits:
+
+- Five days Nasdaq chose to publish as samples, at or near month ends, from March 2019 to
+  January 2020: not a random sample of days. One is a Federal Reserve statement day, one the
+  day before a statement, one the day after.
+- Nasdaq's own book and mid, not the NBBO: a fill here says nothing about a better price
+  elsewhere, and large-tick is by this venue's spread alone.
+- One flat base credit per listing market: no volume tier and no other fee. The credit lines
+  were read in three filings and not found changed in ten more. Two more from the search
+  were not read: one exhibit is not served, and one filing is about on-close cutoff times.
+  The list of filings is from a full-text search, not an index.
+- A hypothetical order has no size and no market impact; hidden liquidity is seen only as
+  trades; the markout is 60 s. Nasdaq publishes no checksum for these files, so they were
+  checked as undamaged, not authenticated.
+- Prediction (claim, credits, void and finding rules, the addendum before the pin, the
+  results and the corrections to their wording):
+  `bench/predictions/2026-12-30-fill-grade-heldout.md`; record:
+  `bench/results/fill-grade-heldout-20270101.json`, scored by
+  `scripts/fillgrade_heldout_score.py`; this section is printed by
+  `tools/exchange_tools/heldout_text.py`.
 
 ### The matching core against Liquibook on the BX day (2026-12-30)
 
@@ -2687,7 +2782,11 @@ The replay benchmark's, the load generator's and md_fanout's latency percentiles
 - Fill estimators, Nasdaq follow-up: one day of one venue (Nasdaq's main exchange,
   2019-12-30, a holiday-week Monday) and one scored run. QV's interval lies below 0: no
   estimator's error is stated in units of QV. Nasdaq's own mid, not the NBBO; a 60 s
-  markout is noisy. No further day was taken; another needs Savi's OK.
+  markout is noisy.
+- Fill estimators, held out: five days Nasdaq chose to publish (March 2019 to January 2020),
+  one scored job, not held net of Nasdaq's base add credit. The stock group and the net
+  measure were chosen after two seen days, and these five are now seen too. One base credit
+  per listing market, no volume tier; Nasdaq's own mid, not the NBBO.
 - Replicated order entry against etcd: one series of 6 jobs on 3 CPU models, 4 of them
   on one model; everything on one 4-vCPU GitHub-hosted VM, one shared virtual disk
   mounted `nobarrier,data=writeback` and loopback, so durability against power loss is

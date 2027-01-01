@@ -15622,7 +15622,7 @@
    "path": "outcome.report.all.qv.h10.ci95.1"
   },
   {
-   "context": "**Why QV is near 0 here: a hypothesis, not tested.** The mean half-spread is 7.31 ticks and only 3 of the 50 stocks are large-tick, so queue position may be cheap on this day. Testing that needs a large-tick venue or day; this run does not.",
+   "context": "**Why QV is near 0 here: a hypothesis, not tested.** The mean half-spread is 7.31 ticks and only 3 of the 50 stocks are large-tick, so queue position may be cheap on this day. Testing that needs a large-tick venue or day; this run does not. The five held-out days below are large-tick stocks on Nasdaq, not on BX.",
    "number": "7.31",
    "favourable": "none",
    "reason": "a property of the market data, not of the engine or a simulator",
@@ -15630,7 +15630,7 @@
    "path": "outcome.report.all.mean_half_spread_ticks"
   },
   {
-   "context": "**Why QV is near 0 here: a hypothesis, not tested.** The mean half-spread is 7.31 ticks and only 3 of the 50 stocks are large-tick, so queue position may be cheap on this day. Testing that needs a large-tick venue or day; this run does not.",
+   "context": "**Why QV is near 0 here: a hypothesis, not tested.** The mean half-spread is 7.31 ticks and only 3 of the 50 stocks are large-tick, so queue position may be cheap on this day. Testing that needs a large-tick venue or day; this run does not. The five held-out days below are large-tick stocks on Nasdaq, not on BX.",
    "number": "3",
    "file": "bench/results/fill-grade-bx-20261226.json",
    "path": "artifacts.fillgrade-meta.json.counts.large_tick"
@@ -16197,13 +16197,13 @@
    "scale": -1.0
   },
   {
-   "context": "**Dispatches.** Two, both from the pinned commit (tag ), at most three allowed. The first (52025178772) has no result: lane B cancelled it during the download, before any figure, because its 30-minute limit was judged too short. The download had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic estimate of the job came to more than 30 minutes. Its log holds the commit, the OS line and the server's head line for the file, nothing more; the record lists it as , and it counts toward the three. The second (52025778494) is the result. It ran with a 90-minute limit, a change from the 30 in the frozen job line made after the first dispatch under the rule that a limit is at least twice a pessimistic estimate, before any figure existed. It took 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256, which the record holds, and passed the size and gzip CRC checks. No further day was taken; another needs Savi's OK.",
+   "context": "**Dispatches.** Two, both from the pinned commit (tag ), at most three allowed. The first (52025178772) has no result: lane B cancelled it during the download, before any figure, because its 30-minute limit was judged too short. The download had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic estimate of the job came to more than 30 minutes. Its log holds the commit, the OS line and the server's head line for the file, nothing more; the record lists it as , and it counts toward the three. The second (52025778494) is the result. It ran with a 90-minute limit, a change from the 30 in the frozen job line made after the first dispatch under the rule that a limit is at least twice a pessimistic estimate, before any figure existed. It took 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256, which the record holds, and passed the size and gzip CRC checks. No further day was taken for this study; the five held-out days (D32) are the next section.",
    "number": "52025178772",
    "file": "bench/results/fill-grade-nasdaq-20261226.json",
    "path": "attempts.0.run"
   },
   {
-   "context": "**Dispatches.** Two, both from the pinned commit (tag ), at most three allowed. The first (52025178772) has no result: lane B cancelled it during the download, before any figure, because its 30-minute limit was judged too short. The download had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic estimate of the job came to more than 30 minutes. Its log holds the commit, the OS line and the server's head line for the file, nothing more; the record lists it as , and it counts toward the three. The second (52025778494) is the result. It ran with a 90-minute limit, a change from the 30 in the frozen job line made after the first dispatch under the rule that a limit is at least twice a pessimistic estimate, before any figure existed. It took 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256, which the record holds, and passed the size and gzip CRC checks. No further day was taken; another needs Savi's OK.",
+   "context": "**Dispatches.** Two, both from the pinned commit (tag ), at most three allowed. The first (52025178772) has no result: lane B cancelled it during the download, before any figure, because its 30-minute limit was judged too short. The download had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic estimate of the job came to more than 30 minutes. Its log holds the commit, the OS line and the server's head line for the file, nothing more; the record lists it as , and it counts toward the three. The second (52025778494) is the result. It ran with a 90-minute limit, a change from the 30 in the frozen job line made after the first dispatch under the rule that a limit is at least twice a pessimistic estimate, before any figure existed. It took 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256, which the record holds, and passed the size and gzip CRC checks. No further day was taken for this study; the five held-out days (D32) are the next section.",
    "number": "52025778494",
    "file": "bench/results/fill-grade-nasdaq-20261226.json",
    "path": "outcome.run"
@@ -22111,7 +22111,746 @@
   "number": "4",
   "file": "bench/results/repl-h2h-etcd-facts-3-2027-01-01.json",
   "path": "leader_check.ours_grpc.follower_refound_leader.attempts"
- }
+ },
+  {
+   "context": "**Not held:** on five held-out Nasdaq days, net of Nasdaq's add rebate, three of the four conditions failed. QV, the value of queue position, was 0.0069 ticks per placement in each day's 50 most active large-tick stocks (95% interval [−0.0026, 0.0163], above 0 on four of the five days). The interval resamples stocks: 115 distinct ones over 250 stock-days, 59 of them on one day only. QV's pooled interval does not lie above 0; QV is not above 0 on every day; the pooled interval of on_touch's P&L error less half of QV does not lie above 0. This is Project B's third null, after one BX day and one Nasdaq day, and by D32 it closes the question on this data.",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0069",
+   "path": "outcome.claims.listing.qv.value",
+   "favourable": "high"
+  },
+  {
+   "context": "**Not held:** on five held-out Nasdaq days, net of Nasdaq's add rebate, three of the four conditions failed. QV, the value of queue position, was 0.0069 ticks per placement in each day's 50 most active large-tick stocks (95% interval [−0.0026, 0.0163], above 0 on four of the five days). The interval resamples stocks: 115 distinct ones over 250 stock-days, 59 of them on one day only. QV's pooled interval does not lie above 0; QV is not above 0 on every day; the pooled interval of on_touch's P&L error less half of QV does not lie above 0. This is Project B's third null, after one BX day and one Nasdaq day, and by D32 it closes the question on this data.",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0026",
+   "path": "outcome.claims.listing.qv.ci95.0",
+   "favourable": "low",
+   "scale": -1.0
+  },
+  {
+   "context": "**Not held:** on five held-out Nasdaq days, net of Nasdaq's add rebate, three of the four conditions failed. QV, the value of queue position, was 0.0069 ticks per placement in each day's 50 most active large-tick stocks (95% interval [−0.0026, 0.0163], above 0 on four of the five days). The interval resamples stocks: 115 distinct ones over 250 stock-days, 59 of them on one day only. QV's pooled interval does not lie above 0; QV is not above 0 on every day; the pooled interval of on_touch's P&L error less half of QV does not lie above 0. This is Project B's third null, after one BX day and one Nasdaq day, and by D32 it closes the question on this data.",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0163",
+   "path": "outcome.claims.listing.qv.ci95.1",
+   "favourable": "high"
+  },
+  {
+   "context": "**Not held:** on five held-out Nasdaq days, net of Nasdaq's add rebate, three of the four conditions failed. QV, the value of queue position, was 0.0069 ticks per placement in each day's 50 most active large-tick stocks (95% interval [−0.0026, 0.0163], above 0 on four of the five days). The interval resamples stocks: 115 distinct ones over 250 stock-days, 59 of them on one day only. QV's pooled interval does not lie above 0; QV is not above 0 on every day; the pooled interval of on_touch's P&L error less half of QV does not lie above 0. This is Project B's third null, after one BX day and one Nasdaq day, and by D32 it closes the question on this data.",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "50",
+   "path": "outcome.report.per_day.0.stocks"
+  },
+  {
+   "context": "**Not held:** on five held-out Nasdaq days, net of Nasdaq's add rebate, three of the four conditions failed. QV, the value of queue position, was 0.0069 ticks per placement in each day's 50 most active large-tick stocks (95% interval [−0.0026, 0.0163], above 0 on four of the five days). The interval resamples stocks: 115 distinct ones over 250 stock-days, 59 of them on one day only. QV's pooled interval does not lie above 0; QV is not above 0 on every day; the pooled interval of on_touch's P&L error less half of QV does not lie above 0. This is Project B's third null, after one BX day and one Nasdaq day, and by D32 it closes the question on this data.",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "115",
+   "path": "outcome.report.distinct_symbols"
+  },
+  {
+   "context": "**Not held:** on five held-out Nasdaq days, net of Nasdaq's add rebate, three of the four conditions failed. QV, the value of queue position, was 0.0069 ticks per placement in each day's 50 most active large-tick stocks (95% interval [−0.0026, 0.0163], above 0 on four of the five days). The interval resamples stocks: 115 distinct ones over 250 stock-days, 59 of them on one day only. QV's pooled interval does not lie above 0; QV is not above 0 on every day; the pooled interval of on_touch's P&L error less half of QV does not lie above 0. This is Project B's third null, after one BX day and one Nasdaq day, and by D32 it closes the question on this data.",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "250",
+   "path": "outcome.report.stock_days"
+  },
+  {
+   "context": "**Not held:** on five held-out Nasdaq days, net of Nasdaq's add rebate, three of the four conditions failed. QV, the value of queue position, was 0.0069 ticks per placement in each day's 50 most active large-tick stocks (95% interval [−0.0026, 0.0163], above 0 on four of the five days). The interval resamples stocks: 115 distinct ones over 250 stock-days, 59 of them on one day only. QV's pooled interval does not lie above 0; QV is not above 0 on every day; the pooled interval of on_touch's P&L error less half of QV does not lie above 0. This is Project B's third null, after one BX day and one Nasdaq day, and by D32 it closes the question on this data.",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "59",
+   "path": "outcome.report.symbols_by_days_present.1"
+  },
+  {
+   "context": "| **primary: base credit by listing market** ($0.0015 or $0.0020 a share) | **not held** | 0.0069 [−0.0026, 0.0163] | 4 of 5 | 0.0072 [−0.0024, 0.0166] | 0.0038 [−0.0010, 0.0085] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0069",
+   "path": "outcome.claims.listing.qv.value",
+   "favourable": "high"
+  },
+  {
+   "context": "| **primary: base credit by listing market** ($0.0015 or $0.0020 a share) | **not held** | 0.0069 [−0.0026, 0.0163] | 4 of 5 | 0.0072 [−0.0024, 0.0166] | 0.0038 [−0.0010, 0.0085] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0026",
+   "path": "outcome.claims.listing.qv.ci95.0",
+   "favourable": "low",
+   "scale": -1.0
+  },
+  {
+   "context": "| **primary: base credit by listing market** ($0.0015 or $0.0020 a share) | **not held** | 0.0069 [−0.0026, 0.0163] | 4 of 5 | 0.0072 [−0.0024, 0.0166] | 0.0038 [−0.0010, 0.0085] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0163",
+   "path": "outcome.claims.listing.qv.ci95.1",
+   "favourable": "high"
+  },
+  {
+   "context": "| **primary: base credit by listing market** ($0.0015 or $0.0020 a share) | **not held** | 0.0069 [−0.0026, 0.0163] | 4 of 5 | 0.0072 [−0.0024, 0.0166] | 0.0038 [−0.0010, 0.0085] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "4",
+   "path": "outcome.claims.listing.days_above_zero"
+  },
+  {
+   "context": "| **primary: base credit by listing market** ($0.0015 or $0.0020 a share) | **not held** | 0.0069 [−0.0026, 0.0163] | 4 of 5 | 0.0072 [−0.0024, 0.0166] | 0.0038 [−0.0010, 0.0085] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "5",
+   "path": "attempts.0.artifacts.heldout.json.days"
+  },
+  {
+   "context": "| **primary: base credit by listing market** ($0.0015 or $0.0020 a share) | **not held** | 0.0069 [−0.0026, 0.0163] | 4 of 5 | 0.0072 [−0.0024, 0.0166] | 0.0038 [−0.0010, 0.0085] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0072",
+   "path": "outcome.claims.listing.on_touch_error.value",
+   "favourable": "high"
+  },
+  {
+   "context": "| **primary: base credit by listing market** ($0.0015 or $0.0020 a share) | **not held** | 0.0069 [−0.0026, 0.0163] | 4 of 5 | 0.0072 [−0.0024, 0.0166] | 0.0038 [−0.0010, 0.0085] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0024",
+   "path": "outcome.claims.listing.on_touch_error.ci95.0",
+   "favourable": "low",
+   "scale": -1.0
+  },
+  {
+   "context": "| **primary: base credit by listing market** ($0.0015 or $0.0020 a share) | **not held** | 0.0069 [−0.0026, 0.0163] | 4 of 5 | 0.0072 [−0.0024, 0.0166] | 0.0038 [−0.0010, 0.0085] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0166",
+   "path": "outcome.claims.listing.on_touch_error.ci95.1",
+   "favourable": "high"
+  },
+  {
+   "context": "| **primary: base credit by listing market** ($0.0015 or $0.0020 a share) | **not held** | 0.0069 [−0.0026, 0.0163] | 4 of 5 | 0.0072 [−0.0024, 0.0166] | 0.0038 [−0.0010, 0.0085] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0038",
+   "path": "outcome.claims.listing.on_touch_error_minus_half_qv.value",
+   "favourable": "high"
+  },
+  {
+   "context": "| **primary: base credit by listing market** ($0.0015 or $0.0020 a share) | **not held** | 0.0069 [−0.0026, 0.0163] | 4 of 5 | 0.0072 [−0.0024, 0.0166] | 0.0038 [−0.0010, 0.0085] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0010",
+   "path": "outcome.claims.listing.on_touch_error_minus_half_qv.ci95.0",
+   "favourable": "low",
+   "scale": -1.0
+  },
+  {
+   "context": "| **primary: base credit by listing market** ($0.0015 or $0.0020 a share) | **not held** | 0.0069 [−0.0026, 0.0163] | 4 of 5 | 0.0072 [−0.0024, 0.0166] | 0.0038 [−0.0010, 0.0085] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0085",
+   "path": "outcome.claims.listing.on_touch_error_minus_half_qv.ci95.1",
+   "favourable": "high"
+  },
+  {
+   "context": "| gross, no credit | **not held** | −0.0263 [−0.0367, −0.0160] | 0 of 5 | −0.0260 [−0.0365, −0.0157] | −0.0129 [−0.0182, −0.0077] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0263",
+   "path": "outcome.claims.gross.qv.value",
+   "favourable": "low",
+   "scale": -1.0
+  },
+  {
+   "context": "| gross, no credit | **not held** | −0.0263 [−0.0367, −0.0160] | 0 of 5 | −0.0260 [−0.0365, −0.0157] | −0.0129 [−0.0182, −0.0077] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0367",
+   "path": "outcome.claims.gross.qv.ci95.0",
+   "favourable": "low",
+   "scale": -1.0
+  },
+  {
+   "context": "| gross, no credit | **not held** | −0.0263 [−0.0367, −0.0160] | 0 of 5 | −0.0260 [−0.0365, −0.0157] | −0.0129 [−0.0182, −0.0077] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0160",
+   "path": "outcome.claims.gross.qv.ci95.1",
+   "favourable": "low",
+   "scale": -1.0
+  },
+  {
+   "context": "| gross, no credit | **not held** | −0.0263 [−0.0367, −0.0160] | 0 of 5 | −0.0260 [−0.0365, −0.0157] | −0.0129 [−0.0182, −0.0077] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0",
+   "path": "outcome.claims.gross.days_above_zero"
+  },
+  {
+   "context": "| gross, no credit | **not held** | −0.0263 [−0.0367, −0.0160] | 0 of 5 | −0.0260 [−0.0365, −0.0157] | −0.0129 [−0.0182, −0.0077] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "5",
+   "path": "attempts.0.artifacts.heldout.json.days"
+  },
+  {
+   "context": "| gross, no credit | **not held** | −0.0263 [−0.0367, −0.0160] | 0 of 5 | −0.0260 [−0.0365, −0.0157] | −0.0129 [−0.0182, −0.0077] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0260",
+   "path": "outcome.claims.gross.on_touch_error.value",
+   "favourable": "low",
+   "scale": -1.0
+  },
+  {
+   "context": "| gross, no credit | **not held** | −0.0263 [−0.0367, −0.0160] | 0 of 5 | −0.0260 [−0.0365, −0.0157] | −0.0129 [−0.0182, −0.0077] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0365",
+   "path": "outcome.claims.gross.on_touch_error.ci95.0",
+   "favourable": "low",
+   "scale": -1.0
+  },
+  {
+   "context": "| gross, no credit | **not held** | −0.0263 [−0.0367, −0.0160] | 0 of 5 | −0.0260 [−0.0365, −0.0157] | −0.0129 [−0.0182, −0.0077] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0157",
+   "path": "outcome.claims.gross.on_touch_error.ci95.1",
+   "favourable": "low",
+   "scale": -1.0
+  },
+  {
+   "context": "| gross, no credit | **not held** | −0.0263 [−0.0367, −0.0160] | 0 of 5 | −0.0260 [−0.0365, −0.0157] | −0.0129 [−0.0182, −0.0077] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0129",
+   "path": "outcome.claims.gross.on_touch_error_minus_half_qv.value",
+   "favourable": "low",
+   "scale": -1.0
+  },
+  {
+   "context": "| gross, no credit | **not held** | −0.0263 [−0.0367, −0.0160] | 0 of 5 | −0.0260 [−0.0365, −0.0157] | −0.0129 [−0.0182, −0.0077] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0182",
+   "path": "outcome.claims.gross.on_touch_error_minus_half_qv.ci95.0",
+   "favourable": "low",
+   "scale": -1.0
+  },
+  {
+   "context": "| gross, no credit | **not held** | −0.0263 [−0.0367, −0.0160] | 0 of 5 | −0.0260 [−0.0365, −0.0157] | −0.0129 [−0.0182, −0.0077] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0077",
+   "path": "outcome.claims.gross.on_touch_error_minus_half_qv.ci95.1",
+   "favourable": "low",
+   "scale": -1.0
+  },
+  {
+   "context": "| $0.0015 on every fill | **not held** | 0.0012 [−0.0088, 0.0111] | 4 of 5 | 0.0015 [−0.0085, 0.0114] | 0.0009 [−0.0042, 0.0058] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0012",
+   "path": "outcome.claims.flat15.qv.value",
+   "favourable": "high"
+  },
+  {
+   "context": "| $0.0015 on every fill | **not held** | 0.0012 [−0.0088, 0.0111] | 4 of 5 | 0.0015 [−0.0085, 0.0114] | 0.0009 [−0.0042, 0.0058] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0088",
+   "path": "outcome.claims.flat15.qv.ci95.0",
+   "favourable": "low",
+   "scale": -1.0
+  },
+  {
+   "context": "| $0.0015 on every fill | **not held** | 0.0012 [−0.0088, 0.0111] | 4 of 5 | 0.0015 [−0.0085, 0.0114] | 0.0009 [−0.0042, 0.0058] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0111",
+   "path": "outcome.claims.flat15.qv.ci95.1",
+   "favourable": "high"
+  },
+  {
+   "context": "| $0.0015 on every fill | **not held** | 0.0012 [−0.0088, 0.0111] | 4 of 5 | 0.0015 [−0.0085, 0.0114] | 0.0009 [−0.0042, 0.0058] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "4",
+   "path": "outcome.claims.flat15.days_above_zero"
+  },
+  {
+   "context": "| $0.0015 on every fill | **not held** | 0.0012 [−0.0088, 0.0111] | 4 of 5 | 0.0015 [−0.0085, 0.0114] | 0.0009 [−0.0042, 0.0058] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "5",
+   "path": "attempts.0.artifacts.heldout.json.days"
+  },
+  {
+   "context": "| $0.0015 on every fill | **not held** | 0.0012 [−0.0088, 0.0111] | 4 of 5 | 0.0015 [−0.0085, 0.0114] | 0.0009 [−0.0042, 0.0058] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0015",
+   "path": "outcome.claims.flat15.on_touch_error.value",
+   "favourable": "high"
+  },
+  {
+   "context": "| $0.0015 on every fill | **not held** | 0.0012 [−0.0088, 0.0111] | 4 of 5 | 0.0015 [−0.0085, 0.0114] | 0.0009 [−0.0042, 0.0058] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0085",
+   "path": "outcome.claims.flat15.on_touch_error.ci95.0",
+   "favourable": "low",
+   "scale": -1.0
+  },
+  {
+   "context": "| $0.0015 on every fill | **not held** | 0.0012 [−0.0088, 0.0111] | 4 of 5 | 0.0015 [−0.0085, 0.0114] | 0.0009 [−0.0042, 0.0058] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0114",
+   "path": "outcome.claims.flat15.on_touch_error.ci95.1",
+   "favourable": "high"
+  },
+  {
+   "context": "| $0.0015 on every fill | **not held** | 0.0012 [−0.0088, 0.0111] | 4 of 5 | 0.0015 [−0.0085, 0.0114] | 0.0009 [−0.0042, 0.0058] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0009",
+   "path": "outcome.claims.flat15.on_touch_error_minus_half_qv.value",
+   "favourable": "high"
+  },
+  {
+   "context": "| $0.0015 on every fill | **not held** | 0.0012 [−0.0088, 0.0111] | 4 of 5 | 0.0015 [−0.0085, 0.0114] | 0.0009 [−0.0042, 0.0058] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0042",
+   "path": "outcome.claims.flat15.on_touch_error_minus_half_qv.ci95.0",
+   "favourable": "low",
+   "scale": -1.0
+  },
+  {
+   "context": "| $0.0015 on every fill | **not held** | 0.0012 [−0.0088, 0.0111] | 4 of 5 | 0.0015 [−0.0085, 0.0114] | 0.0009 [−0.0042, 0.0058] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0058",
+   "path": "outcome.claims.flat15.on_touch_error_minus_half_qv.ci95.1",
+   "favourable": "high"
+  },
+  {
+   "context": "| $0.00305 on every fill: a reported line, the highest credit in the tier table for displayed orders other than Supplemental or Designated Retail Orders, before add-on credits, which a member must earn by volume; the claim used the base credit | **held** | 0.0296 [0.0199, 0.0392] | 5 of 5 | 0.0300 [0.0203, 0.0396] | 0.0152 [0.0102, 0.0200] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0296",
+   "path": "outcome.claims.flat305.qv.value",
+   "favourable": "high"
+  },
+  {
+   "context": "| $0.00305 on every fill: a reported line, the highest credit in the tier table for displayed orders other than Supplemental or Designated Retail Orders, before add-on credits, which a member must earn by volume; the claim used the base credit | **held** | 0.0296 [0.0199, 0.0392] | 5 of 5 | 0.0300 [0.0203, 0.0396] | 0.0152 [0.0102, 0.0200] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0199",
+   "path": "outcome.claims.flat305.qv.ci95.0",
+   "favourable": "high"
+  },
+  {
+   "context": "| $0.00305 on every fill: a reported line, the highest credit in the tier table for displayed orders other than Supplemental or Designated Retail Orders, before add-on credits, which a member must earn by volume; the claim used the base credit | **held** | 0.0296 [0.0199, 0.0392] | 5 of 5 | 0.0300 [0.0203, 0.0396] | 0.0152 [0.0102, 0.0200] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0392",
+   "path": "outcome.claims.flat305.qv.ci95.1",
+   "favourable": "high"
+  },
+  {
+   "context": "| $0.00305 on every fill: a reported line, the highest credit in the tier table for displayed orders other than Supplemental or Designated Retail Orders, before add-on credits, which a member must earn by volume; the claim used the base credit | **held** | 0.0296 [0.0199, 0.0392] | 5 of 5 | 0.0300 [0.0203, 0.0396] | 0.0152 [0.0102, 0.0200] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "5",
+   "path": "outcome.claims.flat305.days_above_zero"
+  },
+  {
+   "context": "| $0.00305 on every fill: a reported line, the highest credit in the tier table for displayed orders other than Supplemental or Designated Retail Orders, before add-on credits, which a member must earn by volume; the claim used the base credit | **held** | 0.0296 [0.0199, 0.0392] | 5 of 5 | 0.0300 [0.0203, 0.0396] | 0.0152 [0.0102, 0.0200] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "5",
+   "path": "attempts.0.artifacts.heldout.json.days"
+  },
+  {
+   "context": "| $0.00305 on every fill: a reported line, the highest credit in the tier table for displayed orders other than Supplemental or Designated Retail Orders, before add-on credits, which a member must earn by volume; the claim used the base credit | **held** | 0.0296 [0.0199, 0.0392] | 5 of 5 | 0.0300 [0.0203, 0.0396] | 0.0152 [0.0102, 0.0200] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0300",
+   "path": "outcome.claims.flat305.on_touch_error.value",
+   "favourable": "high"
+  },
+  {
+   "context": "| $0.00305 on every fill: a reported line, the highest credit in the tier table for displayed orders other than Supplemental or Designated Retail Orders, before add-on credits, which a member must earn by volume; the claim used the base credit | **held** | 0.0296 [0.0199, 0.0392] | 5 of 5 | 0.0300 [0.0203, 0.0396] | 0.0152 [0.0102, 0.0200] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0203",
+   "path": "outcome.claims.flat305.on_touch_error.ci95.0",
+   "favourable": "high"
+  },
+  {
+   "context": "| $0.00305 on every fill: a reported line, the highest credit in the tier table for displayed orders other than Supplemental or Designated Retail Orders, before add-on credits, which a member must earn by volume; the claim used the base credit | **held** | 0.0296 [0.0199, 0.0392] | 5 of 5 | 0.0300 [0.0203, 0.0396] | 0.0152 [0.0102, 0.0200] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0396",
+   "path": "outcome.claims.flat305.on_touch_error.ci95.1",
+   "favourable": "high"
+  },
+  {
+   "context": "| $0.00305 on every fill: a reported line, the highest credit in the tier table for displayed orders other than Supplemental or Designated Retail Orders, before add-on credits, which a member must earn by volume; the claim used the base credit | **held** | 0.0296 [0.0199, 0.0392] | 5 of 5 | 0.0300 [0.0203, 0.0396] | 0.0152 [0.0102, 0.0200] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0152",
+   "path": "outcome.claims.flat305.on_touch_error_minus_half_qv.value",
+   "favourable": "high"
+  },
+  {
+   "context": "| $0.00305 on every fill: a reported line, the highest credit in the tier table for displayed orders other than Supplemental or Designated Retail Orders, before add-on credits, which a member must earn by volume; the claim used the base credit | **held** | 0.0296 [0.0199, 0.0392] | 5 of 5 | 0.0300 [0.0203, 0.0396] | 0.0152 [0.0102, 0.0200] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0102",
+   "path": "outcome.claims.flat305.on_touch_error_minus_half_qv.ci95.0",
+   "favourable": "high"
+  },
+  {
+   "context": "| $0.00305 on every fill: a reported line, the highest credit in the tier table for displayed orders other than Supplemental or Designated Retail Orders, before add-on credits, which a member must earn by volume; the claim used the base credit | **held** | 0.0296 [0.0199, 0.0392] | 5 of 5 | 0.0300 [0.0203, 0.0396] | 0.0152 [0.0102, 0.0200] |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0200",
+   "path": "outcome.claims.flat305.on_touch_error_minus_half_qv.ci95.1",
+   "favourable": "high"
+  },
+  {
+   "context": "**Before any credit, QV is negative.** Gross QV is below 0 on all five days, and its whole interval is below 0: −0.0263 [−0.0367, −0.0160] ticks. The credit term, 0.0331 ticks, is larger than that loss of 0.0263, which is why the net estimate is positive. That is arithmetic from the record, not a cause.",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0263",
+   "path": "outcome.report.decomposition.qv_gross.value",
+   "favourable": "low",
+   "scale": -1.0
+  },
+  {
+   "context": "**Before any credit, QV is negative.** Gross QV is below 0 on all five days, and its whole interval is below 0: −0.0263 [−0.0367, −0.0160] ticks. The credit term, 0.0331 ticks, is larger than that loss of 0.0263, which is why the net estimate is positive. That is arithmetic from the record, not a cause.",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0367",
+   "path": "outcome.report.decomposition.qv_gross.ci95.0",
+   "favourable": "low",
+   "scale": -1.0
+  },
+  {
+   "context": "**Before any credit, QV is negative.** Gross QV is below 0 on all five days, and its whole interval is below 0: −0.0263 [−0.0367, −0.0160] ticks. The credit term, 0.0331 ticks, is larger than that loss of 0.0263, which is why the net estimate is positive. That is arithmetic from the record, not a cause.",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0160",
+   "path": "outcome.report.decomposition.qv_gross.ci95.1",
+   "favourable": "low",
+   "scale": -1.0
+  },
+  {
+   "context": "**Before any credit, QV is negative.** Gross QV is below 0 on all five days, and its whole interval is below 0: −0.0263 [−0.0367, −0.0160] ticks. The credit term, 0.0331 ticks, is larger than that loss of 0.0263, which is why the net estimate is positive. That is arithmetic from the record, not a cause.",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0331",
+   "path": "outcome.report.decomposition.credit_term.value",
+   "favourable": "high"
+  },
+  {
+   "context": "One pre-registered job (offload run 53160811928, dispatch one of at most three, at the commit tagged ) on a GitHub-hosted VM (AMD EPYC 7763 64-Core Processor, 4 vCPUs). It placed 500,000 hypothetical orders, with the placement protocol, fill rules and 60 s markout of the two studies above. Every fill of every arm is credited what Nasdaq pays a member on no volume tier for adding displayed liquidity (D32). The interval is a bootstrap over stocks across days, 10,000 resamples. QV, on_touch's error, the credit term and their interval ends are rounded down, so a loss is never shown smaller than it is; the front order's and on_touch's fill rates are rounded down too, and the back order's is rounded up.",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "53160811928,",
+   "path": "attempts.0.run"
+  },
+  {
+   "context": "One pre-registered job (offload run 53160811928, dispatch one of at most three, at the commit tagged ) on a GitHub-hosted VM (AMD EPYC 7763 64-Core Processor, 4 vCPUs). It placed 500,000 hypothetical orders, with the placement protocol, fill rules and 60 s markout of the two studies above. Every fill of every arm is credited what Nasdaq pays a member on no volume tier for adding displayed liquidity (D32). The interval is a bootstrap over stocks across days, 10,000 resamples. QV, on_touch's error, the credit term and their interval ends are rounded down, so a loss is never shown smaller than it is; the front order's and on_touch's fill rates are rounded down too, and the back order's is rounded up.",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "4",
+   "path": "attempts.0.artifacts.heldout-host.json.nproc"
+  },
+  {
+   "context": "One pre-registered job (offload run 53160811928, dispatch one of at most three, at the commit tagged ) on a GitHub-hosted VM (AMD EPYC 7763 64-Core Processor, 4 vCPUs). It placed 500,000 hypothetical orders, with the placement protocol, fill rules and 60 s markout of the two studies above. Every fill of every arm is credited what Nasdaq pays a member on no volume tier for adding displayed liquidity (D32). The interval is a bootstrap over stocks across days, 10,000 resamples. QV, on_touch's error, the credit term and their interval ends are rounded down, so a loss is never shown smaller than it is; the front order's and on_touch's fill rates are rounded down too, and the back order's is rounded up.",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "500,000",
+   "path": "outcome.report.orders"
+  },
+  {
+   "context": "One pre-registered job (offload run 53160811928, dispatch one of at most three, at the commit tagged ) on a GitHub-hosted VM (AMD EPYC 7763 64-Core Processor, 4 vCPUs). It placed 500,000 hypothetical orders, with the placement protocol, fill rules and 60 s markout of the two studies above. Every fill of every arm is credited what Nasdaq pays a member on no volume tier for adding displayed liquidity (D32). The interval is a bootstrap over stocks across days, 10,000 resamples. QV, on_touch's error, the credit term and their interval ends are rounded down, so a loss is never shown smaller than it is; the front order's and on_touch's fill rates are rounded down too, and the back order's is rounded up.",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "10,000",
+   "path": "attempts.0.artifacts.heldout.json.bootstrap.resamples"
+  },
+  {
+   "context": "| 2020-01-30 | 0.0082 | −0.0259 | 0.2752 / 0.4641 | 423,285,709 |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0082",
+   "path": "outcome.claims.listing.qv_by_day.0",
+   "favourable": "high"
+  },
+  {
+   "context": "| 2020-01-30 | 0.0082 | −0.0259 | 0.2752 / 0.4641 | 423,285,709 |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0259",
+   "path": "outcome.claims.gross.qv_by_day.0",
+   "favourable": "low",
+   "scale": -1.0
+  },
+  {
+   "context": "| 2020-01-30 | 0.0082 | −0.0259 | 0.2752 / 0.4641 | 423,285,709 |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "423,285,709",
+   "path": "outcome.report.per_day.0.messages"
+  },
+  {
+   "context": "| 2019-10-30 | 0.0137 | −0.0191 | 0.2734 / 0.4528 | 293,989,079 |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0137",
+   "path": "outcome.claims.listing.qv_by_day.1",
+   "favourable": "high"
+  },
+  {
+   "context": "| 2019-10-30 | 0.0137 | −0.0191 | 0.2734 / 0.4528 | 293,989,079 |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0191",
+   "path": "outcome.claims.gross.qv_by_day.1",
+   "favourable": "low",
+   "scale": -1.0
+  },
+  {
+   "context": "| 2019-10-30 | 0.0137 | −0.0191 | 0.2734 / 0.4528 | 293,989,079 |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "293,989,079",
+   "path": "outcome.report.per_day.1.messages"
+  },
+  {
+   "context": "| 2019-08-30 | 0.0081 | −0.0257 | 0.2468 / 0.4330 | 310,317,357 |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0081",
+   "path": "outcome.claims.listing.qv_by_day.2",
+   "favourable": "high"
+  },
+  {
+   "context": "| 2019-08-30 | 0.0081 | −0.0257 | 0.2468 / 0.4330 | 310,317,357 |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0257",
+   "path": "outcome.claims.gross.qv_by_day.2",
+   "favourable": "low",
+   "scale": -1.0
+  },
+  {
+   "context": "| 2019-08-30 | 0.0081 | −0.0257 | 0.2468 / 0.4330 | 310,317,357 |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "310,317,357",
+   "path": "outcome.report.per_day.2.messages"
+  },
+  {
+   "context": "| 2019-07-30 | 0.0208 | −0.0129 | 0.2810 / 0.4647 | 282,229,684 |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0208",
+   "path": "outcome.claims.listing.qv_by_day.3",
+   "favourable": "high"
+  },
+  {
+   "context": "| 2019-07-30 | 0.0208 | −0.0129 | 0.2810 / 0.4647 | 282,229,684 |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0129",
+   "path": "outcome.claims.gross.qv_by_day.3",
+   "favourable": "low",
+   "scale": -1.0
+  },
+  {
+   "context": "| 2019-07-30 | 0.0208 | −0.0129 | 0.2810 / 0.4647 | 282,229,684 |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "282,229,684",
+   "path": "outcome.report.per_day.3.messages"
+  },
+  {
+   "context": "| 2019-03-27 | −0.0162 | −0.0478 | 0.2300 / 0.4074 | 422,264,305 |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0162",
+   "path": "outcome.claims.listing.qv_by_day.4",
+   "favourable": "low",
+   "scale": -1.0
+  },
+  {
+   "context": "| 2019-03-27 | −0.0162 | −0.0478 | 0.2300 / 0.4074 | 422,264,305 |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0478",
+   "path": "outcome.claims.gross.qv_by_day.4",
+   "favourable": "low",
+   "scale": -1.0
+  },
+  {
+   "context": "| 2019-03-27 | −0.0162 | −0.0478 | 0.2300 / 0.4074 | 422,264,305 |",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "422,264,305",
+   "path": "outcome.report.per_day.4.messages"
+  },
+  {
+   "context": "QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] is −0.0263 [−0.0367, −0.0160] plus 0.0331 [0.0316, 0.0347] ticks. Each part is rounded down, so the printed values need not add (here they give 0.0068), and the three intervals are separate bootstrap intervals, each with its own percentiles over the same resamples, not sums. The credit term is the credit times the difference in fill rates: the front order filled on 0.4444 of placements, the back order on 0.2613 and on_touch on 0.4449. on_touch's rule is close to the front order's by construction, so once QV is above 0 the third condition adds almost nothing.",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0069",
+   "path": "outcome.report.decomposition.qv_net.value",
+   "favourable": "high"
+  },
+  {
+   "context": "QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] is −0.0263 [−0.0367, −0.0160] plus 0.0331 [0.0316, 0.0347] ticks. Each part is rounded down, so the printed values need not add (here they give 0.0068), and the three intervals are separate bootstrap intervals, each with its own percentiles over the same resamples, not sums. The credit term is the credit times the difference in fill rates: the front order filled on 0.4444 of placements, the back order on 0.2613 and on_touch on 0.4449. on_touch's rule is close to the front order's by construction, so once QV is above 0 the third condition adds almost nothing.",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0026",
+   "path": "outcome.report.decomposition.qv_net.ci95.0",
+   "favourable": "low",
+   "scale": -1.0
+  },
+  {
+   "context": "QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] is −0.0263 [−0.0367, −0.0160] plus 0.0331 [0.0316, 0.0347] ticks. Each part is rounded down, so the printed values need not add (here they give 0.0068), and the three intervals are separate bootstrap intervals, each with its own percentiles over the same resamples, not sums. The credit term is the credit times the difference in fill rates: the front order filled on 0.4444 of placements, the back order on 0.2613 and on_touch on 0.4449. on_touch's rule is close to the front order's by construction, so once QV is above 0 the third condition adds almost nothing.",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0163",
+   "path": "outcome.report.decomposition.qv_net.ci95.1",
+   "favourable": "high"
+  },
+  {
+   "context": "QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] is −0.0263 [−0.0367, −0.0160] plus 0.0331 [0.0316, 0.0347] ticks. Each part is rounded down, so the printed values need not add (here they give 0.0068), and the three intervals are separate bootstrap intervals, each with its own percentiles over the same resamples, not sums. The credit term is the credit times the difference in fill rates: the front order filled on 0.4444 of placements, the back order on 0.2613 and on_touch on 0.4449. on_touch's rule is close to the front order's by construction, so once QV is above 0 the third condition adds almost nothing.",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0263",
+   "path": "outcome.report.decomposition.qv_gross.value",
+   "favourable": "low",
+   "scale": -1.0
+  },
+  {
+   "context": "QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] is −0.0263 [−0.0367, −0.0160] plus 0.0331 [0.0316, 0.0347] ticks. Each part is rounded down, so the printed values need not add (here they give 0.0068), and the three intervals are separate bootstrap intervals, each with its own percentiles over the same resamples, not sums. The credit term is the credit times the difference in fill rates: the front order filled on 0.4444 of placements, the back order on 0.2613 and on_touch on 0.4449. on_touch's rule is close to the front order's by construction, so once QV is above 0 the third condition adds almost nothing.",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0367",
+   "path": "outcome.report.decomposition.qv_gross.ci95.0",
+   "favourable": "low",
+   "scale": -1.0
+  },
+  {
+   "context": "QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] is −0.0263 [−0.0367, −0.0160] plus 0.0331 [0.0316, 0.0347] ticks. Each part is rounded down, so the printed values need not add (here they give 0.0068), and the three intervals are separate bootstrap intervals, each with its own percentiles over the same resamples, not sums. The credit term is the credit times the difference in fill rates: the front order filled on 0.4444 of placements, the back order on 0.2613 and on_touch on 0.4449. on_touch's rule is close to the front order's by construction, so once QV is above 0 the third condition adds almost nothing.",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0160",
+   "path": "outcome.report.decomposition.qv_gross.ci95.1",
+   "favourable": "low",
+   "scale": -1.0
+  },
+  {
+   "context": "QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] is −0.0263 [−0.0367, −0.0160] plus 0.0331 [0.0316, 0.0347] ticks. Each part is rounded down, so the printed values need not add (here they give 0.0068), and the three intervals are separate bootstrap intervals, each with its own percentiles over the same resamples, not sums. The credit term is the credit times the difference in fill rates: the front order filled on 0.4444 of placements, the back order on 0.2613 and on_touch on 0.4449. on_touch's rule is close to the front order's by construction, so once QV is above 0 the third condition adds almost nothing.",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0331",
+   "path": "outcome.report.decomposition.credit_term.value",
+   "favourable": "high"
+  },
+  {
+   "context": "QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] is −0.0263 [−0.0367, −0.0160] plus 0.0331 [0.0316, 0.0347] ticks. Each part is rounded down, so the printed values need not add (here they give 0.0068), and the three intervals are separate bootstrap intervals, each with its own percentiles over the same resamples, not sums. The credit term is the credit times the difference in fill rates: the front order filled on 0.4444 of placements, the back order on 0.2613 and on_touch on 0.4449. on_touch's rule is close to the front order's by construction, so once QV is above 0 the third condition adds almost nothing.",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0316",
+   "path": "outcome.report.decomposition.credit_term.ci95.0",
+   "favourable": "high"
+  },
+  {
+   "context": "QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] is −0.0263 [−0.0367, −0.0160] plus 0.0331 [0.0316, 0.0347] ticks. Each part is rounded down, so the printed values need not add (here they give 0.0068), and the three intervals are separate bootstrap intervals, each with its own percentiles over the same resamples, not sums. The credit term is the credit times the difference in fill rates: the front order filled on 0.4444 of placements, the back order on 0.2613 and on_touch on 0.4449. on_touch's rule is close to the front order's by construction, so once QV is above 0 the third condition adds almost nothing.",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0347",
+   "path": "outcome.report.decomposition.credit_term.ci95.1",
+   "favourable": "high"
+  },
+  {
+   "context": "QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] is −0.0263 [−0.0367, −0.0160] plus 0.0331 [0.0316, 0.0347] ticks. Each part is rounded down, so the printed values need not add (here they give 0.0068), and the three intervals are separate bootstrap intervals, each with its own percentiles over the same resamples, not sums. The credit term is the credit times the difference in fill rates: the front order filled on 0.4444 of placements, the back order on 0.2613 and on_touch on 0.4449. on_touch's rule is close to the front order's by construction, so once QV is above 0 the third condition adds almost nothing.",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.4444",
+   "path": "outcome.report.fill_rate.front",
+   "favourable": "high"
+  },
+  {
+   "context": "QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] is −0.0263 [−0.0367, −0.0160] plus 0.0331 [0.0316, 0.0347] ticks. Each part is rounded down, so the printed values need not add (here they give 0.0068), and the three intervals are separate bootstrap intervals, each with its own percentiles over the same resamples, not sums. The credit term is the credit times the difference in fill rates: the front order filled on 0.4444 of placements, the back order on 0.2613 and on_touch on 0.4449. on_touch's rule is close to the front order's by construction, so once QV is above 0 the third condition adds almost nothing.",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.2613",
+   "path": "outcome.report.fill_rate.regular",
+   "favourable": "low"
+  },
+  {
+   "context": "QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] is −0.0263 [−0.0367, −0.0160] plus 0.0331 [0.0316, 0.0347] ticks. Each part is rounded down, so the printed values need not add (here they give 0.0068), and the three intervals are separate bootstrap intervals, each with its own percentiles over the same resamples, not sums. The credit term is the credit times the difference in fill rates: the front order filled on 0.4444 of placements, the back order on 0.2613 and on_touch on 0.4449. on_touch's rule is close to the front order's by construction, so once QV is above 0 the third condition adds almost nothing.",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.4449",
+   "path": "outcome.report.fill_rate.on_touch",
+   "favourable": "high"
+  },
+  {
+   "context": "- A Student's t interval over the five daily values of QV net: [−0.0104, 0.0242].",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0104",
+   "path": "outcome.claims.listing.t_interval_over_days.ci95.0",
+   "favourable": "low",
+   "scale": -1.0
+  },
+  {
+   "context": "- A Student's t interval over the five daily values of QV net: [−0.0104, 0.0242].",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0242",
+   "path": "outcome.claims.listing.t_interval_over_days.ci95.1",
+   "favourable": "high"
+  },
+  {
+   "context": "- QV net at 1 s: 0.0282 [0.0179, 0.0391]; at 10 s: 0.0145 [0.0057, 0.0239].",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0282",
+   "path": "outcome.report.qv_net_other_horizons.h1.value",
+   "favourable": "high"
+  },
+  {
+   "context": "- QV net at 1 s: 0.0282 [0.0179, 0.0391]; at 10 s: 0.0145 [0.0057, 0.0239].",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0179",
+   "path": "outcome.report.qv_net_other_horizons.h1.ci95.0",
+   "favourable": "high"
+  },
+  {
+   "context": "- QV net at 1 s: 0.0282 [0.0179, 0.0391]; at 10 s: 0.0145 [0.0057, 0.0239].",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0391",
+   "path": "outcome.report.qv_net_other_horizons.h1.ci95.1",
+   "favourable": "high"
+  },
+  {
+   "context": "- QV net at 1 s: 0.0282 [0.0179, 0.0391]; at 10 s: 0.0145 [0.0057, 0.0239].",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0145",
+   "path": "outcome.report.qv_net_other_horizons.h10.value",
+   "favourable": "high"
+  },
+  {
+   "context": "- QV net at 1 s: 0.0282 [0.0179, 0.0391]; at 10 s: 0.0145 [0.0057, 0.0239].",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0057",
+   "path": "outcome.report.qv_net_other_horizons.h10.ci95.0",
+   "favourable": "high"
+  },
+  {
+   "context": "- QV net at 1 s: 0.0282 [0.0179, 0.0391]; at 10 s: 0.0145 [0.0057, 0.0239].",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0.0239",
+   "path": "outcome.report.qv_net_other_horizons.h10.ci95.1",
+   "favourable": "high"
+  },
+  {
+   "context": "- Stock-days by listing market: 93 Nasdaq, 73 NYSE, 84 other exchanges, 0 on the fallback credit.",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "93",
+   "path": "outcome.report.listing_stock_days.nasdaq"
+  },
+  {
+   "context": "- Stock-days by listing market: 93 Nasdaq, 73 NYSE, 84 other exchanges, 0 on the fallback credit.",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "73",
+   "path": "outcome.report.listing_stock_days.nyse"
+  },
+  {
+   "context": "- Stock-days by listing market: 93 Nasdaq, 73 NYSE, 84 other exchanges, 0 on the fallback credit.",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "84",
+   "path": "outcome.report.listing_stock_days.other"
+  },
+  {
+   "context": "- Stock-days by listing market: 93 Nasdaq, 73 NYSE, 84 other exchanges, 0 on the fallback credit.",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0",
+   "path": "outcome.report.listing_stock_days.fallback"
+  },
+  {
+   "context": "- Stocks present on one, two, three, four and five days: 59, 17, 14, 10, 15.",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "59,",
+   "path": "outcome.report.symbols_by_days_present.1"
+  },
+  {
+   "context": "- Stocks present on one, two, three, four and five days: 59, 17, 14, 10, 15.",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "17,",
+   "path": "outcome.report.symbols_by_days_present.2"
+  },
+  {
+   "context": "- Stocks present on one, two, three, four and five days: 59, 17, 14, 10, 15.",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "14,",
+   "path": "outcome.report.symbols_by_days_present.3"
+  },
+  {
+   "context": "- Stocks present on one, two, three, four and five days: 59, 17, 14, 10, 15.",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "10,",
+   "path": "outcome.report.symbols_by_days_present.4"
+  },
+  {
+   "context": "- Stocks present on one, two, three, four and five days: 59, 17, 14, 10, 15.",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "15",
+   "path": "outcome.report.symbols_by_days_present.5"
+  },
+  {
+   "context": "- Eligible large-tick stocks a day: 630 to 754; the most active fifty were taken. Handler anomalies: 0 on every day.",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "630",
+   "path": "outcome.report.eligible_large_tick_by_day.1"
+  },
+  {
+   "context": "- Eligible large-tick stocks a day: 630 to 754; the most active fifty were taken. Handler anomalies: 0 on every day.",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "754",
+   "path": "outcome.report.eligible_large_tick_by_day.0"
+  },
+  {
+   "context": "- Eligible large-tick stocks a day: 630 to 754; the most active fifty were taken. Handler anomalies: 0 on every day.",
+   "file": "bench/results/fill-grade-heldout-20270101.json",
+   "number": "0",
+   "path": "outcome.report.per_day.0.anomalies"
+  }
  ],
  "literal": [
   {
@@ -27089,13 +27828,13 @@
    "kind": "target"
   },
   {
-   "context": "**Why QV is near 0 here: a hypothesis, not tested.** The mean half-spread is 7.31 ticks and only 3 of the 50 stocks are large-tick, so queue position may be cheap on this day. Testing that needs a large-tick venue or day; this run does not.",
+   "context": "**Why QV is near 0 here: a hypothesis, not tested.** The mean half-spread is 7.31 ticks and only 3 of the 50 stocks are large-tick, so queue position may be cheap on this day. Testing that needs a large-tick venue or day; this run does not. The five held-out days below are large-tick stocks on Nasdaq, not on BX.",
    "number": "0",
    "reason": "zero, the value QV is near (the hypothesis paragraph's heading)",
    "kind": "target"
   },
   {
-   "context": "**Why QV is near 0 here: a hypothesis, not tested.** The mean half-spread is 7.31 ticks and only 3 of the 50 stocks are large-tick, so queue position may be cheap on this day. Testing that needs a large-tick venue or day; this run does not.",
+   "context": "**Why QV is near 0 here: a hypothesis, not tested.** The mean half-spread is 7.31 ticks and only 3 of the 50 stocks are large-tick, so queue position may be cheap on this day. Testing that needs a large-tick venue or day; this run does not. The five held-out days below are large-tick stocks on Nasdaq, not on BX.",
    "number": "50",
    "reason": "the 50 stocks chosen (DECISIONS.md D26), restated from the sample paragraph",
    "kind": "target"
@@ -27335,37 +28074,37 @@
    "kind": "target"
   },
   {
-   "context": "**Dispatches.** Two, both from the pinned commit (tag ), at most three allowed. The first (52025178772) has no result: lane B cancelled it during the download, before any figure, because its 30-minute limit was judged too short. The download had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic estimate of the job came to more than 30 minutes. Its log holds the commit, the OS line and the server's head line for the file, nothing more; the record lists it as , and it counts toward the three. The second (52025778494) is the result. It ran with a 90-minute limit, a change from the 30 in the frozen job line made after the first dispatch under the rule that a limit is at least twice a pessimistic estimate, before any figure existed. It took 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256, which the record holds, and passed the size and gzip CRC checks. No further day was taken; another needs Savi's OK.",
+   "context": "**Dispatches.** Two, both from the pinned commit (tag ), at most three allowed. The first (52025178772) has no result: lane B cancelled it during the download, before any figure, because its 30-minute limit was judged too short. The download had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic estimate of the job came to more than 30 minutes. Its log holds the commit, the OS line and the server's head line for the file, nothing more; the record lists it as , and it counts toward the three. The second (52025778494) is the result. It ran with a 90-minute limit, a change from the 30 in the frozen job line made after the first dispatch under the rule that a limit is at least twice a pessimistic estimate, before any figure existed. It took 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256, which the record holds, and passed the size and gzip CRC checks. No further day was taken for this study; the five held-out days (D32) are the next section.",
    "number": "181",
    "reason": "seconds from the first dispatch's head line to its cancel, from GitHub's job log timestamps (23:31:01 to 23:34:02 UTC); that job log is not committed, the dispatch's own log is in the outcome addendum",
    "kind": "unsourced"
   },
   {
-   "context": "**Dispatches.** Two, both from the pinned commit (tag ), at most three allowed. The first (52025178772) has no result: lane B cancelled it during the download, before any figure, because its 30-minute limit was judged too short. The download had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic estimate of the job came to more than 30 minutes. Its log holds the commit, the OS line and the server's head line for the file, nothing more; the record lists it as , and it counts toward the three. The second (52025778494) is the result. It ran with a 90-minute limit, a change from the 30 in the frozen job line made after the first dispatch under the rule that a limit is at least twice a pessimistic estimate, before any figure existed. It took 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256, which the record holds, and passed the size and gzip CRC checks. No further day was taken; another needs Savi's OK.",
+   "context": "**Dispatches.** Two, both from the pinned commit (tag ), at most three allowed. The first (52025178772) has no result: lane B cancelled it during the download, before any figure, because its 30-minute limit was judged too short. The download had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic estimate of the job came to more than 30 minutes. Its log holds the commit, the OS line and the server's head line for the file, nothing more; the record lists it as , and it counts toward the three. The second (52025778494) is the result. It ran with a 90-minute limit, a change from the 30 in the frozen job line made after the first dispatch under the rule that a limit is at least twice a pessimistic estimate, before any figure existed. It took 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256, which the record holds, and passed the size and gzip CRC checks. No further day was taken for this study; the five held-out days (D32) are the next section.",
    "number": "19.5",
    "reason": "the bound on the first dispatch's download rate: 3,524,013,057 bytes not received in 181 s is under 19.47 MB/s",
    "kind": "unsourced"
   },
   {
-   "context": "**Dispatches.** Two, both from the pinned commit (tag ), at most three allowed. The first (52025178772) has no result: lane B cancelled it during the download, before any figure, because its 30-minute limit was judged too short. The download had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic estimate of the job came to more than 30 minutes. Its log holds the commit, the OS line and the server's head line for the file, nothing more; the record lists it as , and it counts toward the three. The second (52025778494) is the result. It ran with a 90-minute limit, a change from the 30 in the frozen job line made after the first dispatch under the rule that a limit is at least twice a pessimistic estimate, before any figure existed. It took 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256, which the record holds, and passed the size and gzip CRC checks. No further day was taken; another needs Savi's OK.",
+   "context": "**Dispatches.** Two, both from the pinned commit (tag ), at most three allowed. The first (52025178772) has no result: lane B cancelled it during the download, before any figure, because its 30-minute limit was judged too short. The download had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic estimate of the job came to more than 30 minutes. Its log holds the commit, the OS line and the server's head line for the file, nothing more; the record lists it as , and it counts toward the three. The second (52025778494) is the result. It ran with a 90-minute limit, a change from the 30 in the frozen job line made after the first dispatch under the rule that a limit is at least twice a pessimistic estimate, before any figure existed. It took 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256, which the record holds, and passed the size and gzip CRC checks. No further day was taken for this study; the five held-out days (D32) are the next section.",
    "number": "30",
    "reason": "the first dispatch's time limit in minutes (offload -t 30)",
    "kind": "config"
   },
   {
-   "context": "**Dispatches.** Two, both from the pinned commit (tag ), at most three allowed. The first (52025178772) has no result: lane B cancelled it during the download, before any figure, because its 30-minute limit was judged too short. The download had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic estimate of the job came to more than 30 minutes. Its log holds the commit, the OS line and the server's head line for the file, nothing more; the record lists it as , and it counts toward the three. The second (52025778494) is the result. It ran with a 90-minute limit, a change from the 30 in the frozen job line made after the first dispatch under the rule that a limit is at least twice a pessimistic estimate, before any figure existed. It took 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256, which the record holds, and passed the size and gzip CRC checks. No further day was taken; another needs Savi's OK.",
+   "context": "**Dispatches.** Two, both from the pinned commit (tag ), at most three allowed. The first (52025178772) has no result: lane B cancelled it during the download, before any figure, because its 30-minute limit was judged too short. The download had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic estimate of the job came to more than 30 minutes. Its log holds the commit, the OS line and the server's head line for the file, nothing more; the record lists it as , and it counts toward the three. The second (52025778494) is the result. It ran with a 90-minute limit, a change from the 30 in the frozen job line made after the first dispatch under the rule that a limit is at least twice a pessimistic estimate, before any figure existed. It took 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256, which the record holds, and passed the size and gzip CRC checks. No further day was taken for this study; the five held-out days (D32) are the next section.",
    "number": "1,008",
    "reason": "the scored dispatch's '--- rc=0 seconds=1008' log line, quoted in the outcome addendum",
    "kind": "unsourced"
   },
   {
-   "context": "**Dispatches.** Two, both from the pinned commit (tag ), at most three allowed. The first (52025178772) has no result: lane B cancelled it during the download, before any figure, because its 30-minute limit was judged too short. The download had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic estimate of the job came to more than 30 minutes. Its log holds the commit, the OS line and the server's head line for the file, nothing more; the record lists it as , and it counts toward the three. The second (52025778494) is the result. It ran with a 90-minute limit, a change from the 30 in the frozen job line made after the first dispatch under the rule that a limit is at least twice a pessimistic estimate, before any figure existed. It took 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256, which the record holds, and passed the size and gzip CRC checks. No further day was taken; another needs Savi's OK.",
+   "context": "**Dispatches.** Two, both from the pinned commit (tag ), at most three allowed. The first (52025178772) has no result: lane B cancelled it during the download, before any figure, because its 30-minute limit was judged too short. The download had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic estimate of the job came to more than 30 minutes. Its log holds the commit, the OS line and the server's head line for the file, nothing more; the record lists it as , and it counts toward the three. The second (52025778494) is the result. It ran with a 90-minute limit, a change from the 30 in the frozen job line made after the first dispatch under the rule that a limit is at least twice a pessimistic estimate, before any figure existed. It took 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256, which the record holds, and passed the size and gzip CRC checks. No further day was taken for this study; the five held-out days (D32) are the next section.",
    "number": "888",
    "reason": "the scored dispatch's 'download and checksum in 888 s' log line, quoted in the outcome addendum",
    "kind": "unsourced"
   },
   {
-   "context": "**Dispatches.** Two, both from the pinned commit (tag ), at most three allowed. The first (52025178772) has no result: lane B cancelled it during the download, before any figure, because its 30-minute limit was judged too short. The download had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic estimate of the job came to more than 30 minutes. Its log holds the commit, the OS line and the server's head line for the file, nothing more; the record lists it as , and it counts toward the three. The second (52025778494) is the result. It ran with a 90-minute limit, a change from the 30 in the frozen job line made after the first dispatch under the rule that a limit is at least twice a pessimistic estimate, before any figure existed. It took 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256, which the record holds, and passed the size and gzip CRC checks. No further day was taken; another needs Savi's OK.",
+   "context": "**Dispatches.** Two, both from the pinned commit (tag ), at most three allowed. The first (52025178772) has no result: lane B cancelled it during the download, before any figure, because its 30-minute limit was judged too short. The download had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic estimate of the job came to more than 30 minutes. Its log holds the commit, the OS line and the server's head line for the file, nothing more; the record lists it as , and it counts toward the three. The second (52025778494) is the result. It ran with a 90-minute limit, a change from the 30 in the frozen job line made after the first dispatch under the rule that a limit is at least twice a pessimistic estimate, before any figure existed. It took 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256, which the record holds, and passed the size and gzip CRC checks. No further day was taken for this study; the five held-out days (D32) are the next section.",
    "number": "4",
    "reason": "3,524,013,057 bytes in 888 s is 3.97 MB/s, rounded",
    "kind": "unsourced"
@@ -27473,25 +28212,25 @@
    "kind": "date"
   },
   {
-   "context": "- Fill estimators, Nasdaq follow-up: one day of one venue (Nasdaq's main exchange, 2019-12-30, a holiday-week Monday) and one scored run. QV's interval lies below 0: no estimator's error is stated in units of QV. Nasdaq's own mid, not the NBBO; a 60 s markout is noisy. No further day was taken; another needs Savi's OK.",
+   "context": "- Fill estimators, Nasdaq follow-up: one day of one venue (Nasdaq's main exchange, 2019-12-30, a holiday-week Monday) and one scored run. QV's interval lies below 0: no estimator's error is stated in units of QV. Nasdaq's own mid, not the NBBO; a 60 s markout is noisy.",
    "number": "2019",
    "reason": "the date of Nasdaq's ITCH file (12302019.NASDAQ_ITCH50.gz)",
    "kind": "date"
   },
   {
-   "context": "- Fill estimators, Nasdaq follow-up: one day of one venue (Nasdaq's main exchange, 2019-12-30, a holiday-week Monday) and one scored run. QV's interval lies below 0: no estimator's error is stated in units of QV. Nasdaq's own mid, not the NBBO; a 60 s markout is noisy. No further day was taken; another needs Savi's OK.",
+   "context": "- Fill estimators, Nasdaq follow-up: one day of one venue (Nasdaq's main exchange, 2019-12-30, a holiday-week Monday) and one scored run. QV's interval lies below 0: no estimator's error is stated in units of QV. Nasdaq's own mid, not the NBBO; a 60 s markout is noisy.",
    "number": "0",
    "reason": "zero, the bound the frozen rule compares the interval with",
    "kind": "target"
   },
   {
-   "context": "- Fill estimators, Nasdaq follow-up: one day of one venue (Nasdaq's main exchange, 2019-12-30, a holiday-week Monday) and one scored run. QV's interval lies below 0: no estimator's error is stated in units of QV. Nasdaq's own mid, not the NBBO; a 60 s markout is noisy. No further day was taken; another needs Savi's OK.",
+   "context": "- Fill estimators, Nasdaq follow-up: one day of one venue (Nasdaq's main exchange, 2019-12-30, a holiday-week Monday) and one scored run. QV's interval lies below 0: no estimator's error is stated in units of QV. Nasdaq's own mid, not the NBBO; a 60 s markout is noisy.",
    "number": "60",
    "reason": "the 60 s markout, the primary horizon (D28)",
    "kind": "target"
   },
   {
-   "context": "**Dispatches.** Two, both from the pinned commit (tag ), at most three allowed. The first (52025178772) has no result: lane B cancelled it during the download, before any figure, because its 30-minute limit was judged too short. The download had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic estimate of the job came to more than 30 minutes. Its log holds the commit, the OS line and the server's head line for the file, nothing more; the record lists it as , and it counts toward the three. The second (52025778494) is the result. It ran with a 90-minute limit, a change from the 30 in the frozen job line made after the first dispatch under the rule that a limit is at least twice a pessimistic estimate, before any figure existed. It took 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256, which the record holds, and passed the size and gzip CRC checks. No further day was taken; another needs Savi's OK.",
+   "context": "**Dispatches.** Two, both from the pinned commit (tag ), at most three allowed. The first (52025178772) has no result: lane B cancelled it during the download, before any figure, because its 30-minute limit was judged too short. The download had not finished after 181 s, so its rate was under 19.5 MB/s, and twice a pessimistic estimate of the job came to more than 30 minutes. Its log holds the commit, the OS line and the server's head line for the file, nothing more; the record lists it as , and it counts toward the three. The second (52025778494) is the result. It ran with a 90-minute limit, a change from the 30 in the frozen job line made after the first dispatch under the rule that a limit is at least twice a pessimistic estimate, before any figure existed. It took 1,008 s in all, so the first would have fit in 30 minutes: its download and checksum took 888 s, about 4 MB/s. Both logged the same head line (size, ETag, Last-Modified); the second logged the file's sha256, which the record holds, and passed the size and gzip CRC checks. No further day was taken for this study; the five held-out days (D32) are the next section.",
    "number": "90",
    "reason": "the scored dispatch's time limit in minutes (offload -t 90), stated as a change from the frozen job line",
    "kind": "config"
@@ -29079,7 +29818,193 @@
   "number": "48",
   "reason": "the soak's planned length: 10 segments of 4.8 h",
   "kind": "config"
- }
+ },
+  {
+   "context": "### Fill-on-touch on five held-out Nasdaq days, net of the add rebate (2027-01-01)",
+   "number": "2027",
+   "kind": "date",
+   "reason": "the date of the scored run"
+  },
+  {
+   "context": "**Not held:** on five held-out Nasdaq days, net of Nasdaq's add rebate, three of the four conditions failed. QV, the value of queue position, was 0.0069 ticks per placement in each day's 50 most active large-tick stocks (95% interval [−0.0026, 0.0163], above 0 on four of the five days). The interval resamples stocks: 115 distinct ones over 250 stock-days, 59 of them on one day only. QV's pooled interval does not lie above 0; QV is not above 0 on every day; the pooled interval of on_touch's P&L error less half of QV does not lie above 0. This is Project B's third null, after one BX day and one Nasdaq day, and by D32 it closes the question on this data.",
+   "number": "95",
+   "kind": "config",
+   "reason": "the intervals' confidence level, percent (frozen prediction)"
+  },
+  {
+   "context": "**Not held:** on five held-out Nasdaq days, net of Nasdaq's add rebate, three of the four conditions failed. QV, the value of queue position, was 0.0069 ticks per placement in each day's 50 most active large-tick stocks (95% interval [−0.0026, 0.0163], above 0 on four of the five days). The interval resamples stocks: 115 distinct ones over 250 stock-days, 59 of them on one day only. QV's pooled interval does not lie above 0; QV is not above 0 on every day; the pooled interval of on_touch's P&L error less half of QV does not lie above 0. This is Project B's third null, after one BX day and one Nasdaq day, and by D32 it closes the question on this data.",
+   "number": "0",
+   "kind": "target",
+   "reason": "zero, the bound a figure is compared with (frozen prediction)"
+  },
+  {
+   "context": "| credit on every fill | verdict | QV, ticks [95% interval] | days with QV above 0 | on_touch's P&L error [95% interval] | error less 0.5 × QV [95% interval] |",
+   "number": "95",
+   "kind": "config",
+   "reason": "the intervals' confidence level, percent (frozen prediction)"
+  },
+  {
+   "context": "| credit on every fill | verdict | QV, ticks [95% interval] | days with QV above 0 | on_touch's P&L error [95% interval] | error less 0.5 × QV [95% interval] |",
+   "number": "0",
+   "kind": "target",
+   "reason": "zero, the bound a figure is compared with (frozen prediction)"
+  },
+  {
+   "context": "| credit on every fill | verdict | QV, ticks [95% interval] | days with QV above 0 | on_touch's P&L error [95% interval] | error less 0.5 × QV [95% interval] |",
+   "number": "0.5",
+   "kind": "target",
+   "reason": "condition 3's share of QV (frozen prediction)"
+  },
+  {
+   "context": "| **primary: base credit by listing market** ($0.0015 or $0.0020 a share) | **not held** | 0.0069 [−0.0026, 0.0163] | 4 of 5 | 0.0072 [−0.0024, 0.0166] | 0.0038 [−0.0010, 0.0085] |",
+   "number": "0.0015",
+   "kind": "config",
+   "reason": "a credit per share in Nasdaq's fee schedule (DECISIONS.md D32), not a measurement"
+  },
+  {
+   "context": "| **primary: base credit by listing market** ($0.0015 or $0.0020 a share) | **not held** | 0.0069 [−0.0026, 0.0163] | 4 of 5 | 0.0072 [−0.0024, 0.0166] | 0.0038 [−0.0010, 0.0085] |",
+   "number": "0.0020",
+   "kind": "config",
+   "reason": "a credit per share in Nasdaq's fee schedule (DECISIONS.md D32), not a measurement"
+  },
+  {
+   "context": "| $0.0015 on every fill | **not held** | 0.0012 [−0.0088, 0.0111] | 4 of 5 | 0.0015 [−0.0085, 0.0114] | 0.0009 [−0.0042, 0.0058] |",
+   "number": "0.0015",
+   "kind": "config",
+   "reason": "a credit per share in Nasdaq's fee schedule (DECISIONS.md D32), not a measurement"
+  },
+  {
+   "context": "| $0.00305 on every fill: a reported line, the highest credit in the tier table for displayed orders other than Supplemental or Designated Retail Orders, before add-on credits, which a member must earn by volume; the claim used the base credit | **held** | 0.0296 [0.0199, 0.0392] | 5 of 5 | 0.0300 [0.0203, 0.0396] | 0.0152 [0.0102, 0.0200] |",
+   "number": "0.00305",
+   "kind": "config",
+   "reason": "a credit per share in Nasdaq's fee schedule (DECISIONS.md D32), not a measurement"
+  },
+  {
+   "context": "**Before any credit, QV is negative.** Gross QV is below 0 on all five days, and its whole interval is below 0: −0.0263 [−0.0367, −0.0160] ticks. The credit term, 0.0331 ticks, is larger than that loss of 0.0263, which is why the net estimate is positive. That is arithmetic from the record, not a cause.",
+   "number": "0",
+   "kind": "target",
+   "reason": "zero, the bound a figure is compared with (frozen prediction)"
+  },
+  {
+   "context": "The $0.00305 line held, but it is a reported line and not the claim: it is the highest credit in the tier table for displayed orders other than Supplemental or Designated Retail Orders, before add-on credits, which a member must earn by volume, and the claim used the base credit, on which it is not held.",
+   "number": "0.00305",
+   "kind": "config",
+   "reason": "a credit per share in Nasdaq's fee schedule (DECISIONS.md D32), not a measurement"
+  },
+  {
+   "context": "One pre-registered job (offload run 53160811928, dispatch one of at most three, at the commit tagged ) on a GitHub-hosted VM (AMD EPYC 7763 64-Core Processor, 4 vCPUs). It placed 500,000 hypothetical orders, with the placement protocol, fill rules and 60 s markout of the two studies above. Every fill of every arm is credited what Nasdaq pays a member on no volume tier for adding displayed liquidity (D32). The interval is a bootstrap over stocks across days, 10,000 resamples. QV, on_touch's error, the credit term and their interval ends are rounded down, so a loss is never shown smaller than it is; the front order's and on_touch's fill rates are rounded down too, and the back order's is rounded up.",
+   "number": "7763",
+   "kind": "name",
+   "reason": "part of the CPU model's name"
+  },
+  {
+   "context": "One pre-registered job (offload run 53160811928, dispatch one of at most three, at the commit tagged ) on a GitHub-hosted VM (AMD EPYC 7763 64-Core Processor, 4 vCPUs). It placed 500,000 hypothetical orders, with the placement protocol, fill rules and 60 s markout of the two studies above. Every fill of every arm is credited what Nasdaq pays a member on no volume tier for adding displayed liquidity (D32). The interval is a bootstrap over stocks across days, 10,000 resamples. QV, on_touch's error, the credit term and their interval ends are rounded down, so a loss is never shown smaller than it is; the front order's and on_touch's fill rates are rounded down too, and the back order's is rounded up.",
+   "number": "64",
+   "kind": "name",
+   "reason": "part of the CPU model's name"
+  },
+  {
+   "context": "One pre-registered job (offload run 53160811928, dispatch one of at most three, at the commit tagged ) on a GitHub-hosted VM (AMD EPYC 7763 64-Core Processor, 4 vCPUs). It placed 500,000 hypothetical orders, with the placement protocol, fill rules and 60 s markout of the two studies above. Every fill of every arm is credited what Nasdaq pays a member on no volume tier for adding displayed liquidity (D32). The interval is a bootstrap over stocks across days, 10,000 resamples. QV, on_touch's error, the credit term and their interval ends are rounded down, so a loss is never shown smaller than it is; the front order's and on_touch's fill rates are rounded down too, and the back order's is rounded up.",
+   "number": "60",
+   "kind": "target",
+   "reason": "the 60 s markout, the primary horizon (D28)"
+  },
+  {
+   "context": "| 2020-01-30 | 0.0082 | −0.0259 | 0.2752 / 0.4641 | 423,285,709 |",
+   "number": "2020",
+   "kind": "date",
+   "reason": "a date: the file's day, from its name (DECISIONS.md D32)"
+  },
+  {
+   "context": "| 2019-10-30 | 0.0137 | −0.0191 | 0.2734 / 0.4528 | 293,989,079 |",
+   "number": "2019",
+   "kind": "date",
+   "reason": "a date: the file's day, from its name (DECISIONS.md D32)"
+  },
+  {
+   "context": "| 2019-08-30 | 0.0081 | −0.0257 | 0.2468 / 0.4330 | 310,317,357 |",
+   "number": "2019",
+   "kind": "date",
+   "reason": "a date: the file's day, from its name (DECISIONS.md D32)"
+  },
+  {
+   "context": "| 2019-07-30 | 0.0208 | −0.0129 | 0.2810 / 0.4647 | 282,229,684 |",
+   "number": "2019",
+   "kind": "date",
+   "reason": "a date: the file's day, from its name (DECISIONS.md D32)"
+  },
+  {
+   "context": "| 2019-03-27 | −0.0162 | −0.0478 | 0.2300 / 0.4074 | 422,264,305 |",
+   "number": "2019",
+   "kind": "date",
+   "reason": "a date: the file's day, from its name (DECISIONS.md D32)"
+  },
+  {
+   "context": "QV net is below 0 on 2019-03-27. This study does not explain it.",
+   "number": "2019",
+   "kind": "date",
+   "reason": "a date: the file's day, from its name (DECISIONS.md D32)"
+  },
+  {
+   "context": "QV net is below 0 on 2019-03-27. This study does not explain it.",
+   "number": "0",
+   "kind": "target",
+   "reason": "zero, the bound a figure is compared with (frozen prediction)"
+  },
+  {
+   "context": "QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] is −0.0263 [−0.0367, −0.0160] plus 0.0331 [0.0316, 0.0347] ticks. Each part is rounded down, so the printed values need not add (here they give 0.0068), and the three intervals are separate bootstrap intervals, each with its own percentiles over the same resamples, not sums. The credit term is the credit times the difference in fill rates: the front order filled on 0.4444 of placements, the back order on 0.2613 and on_touch on 0.4449. on_touch's rule is close to the front order's by construction, so once QV is above 0 the third condition adds almost nothing.",
+   "number": "0.0068",
+   "kind": "label",
+   "reason": "the sum of two figures printed in this paragraph, worked out from them as printed"
+  },
+  {
+   "context": "QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] is −0.0263 [−0.0367, −0.0160] plus 0.0331 [0.0316, 0.0347] ticks. Each part is rounded down, so the printed values need not add (here they give 0.0068), and the three intervals are separate bootstrap intervals, each with its own percentiles over the same resamples, not sums. The credit term is the credit times the difference in fill rates: the front order filled on 0.4444 of placements, the back order on 0.2613 and on_touch on 0.4449. on_touch's rule is close to the front order's by construction, so once QV is above 0 the third condition adds almost nothing.",
+   "number": "0",
+   "kind": "target",
+   "reason": "zero, the bound a figure is compared with (frozen prediction)"
+  },
+  {
+   "context": "- QV net at 1 s: 0.0282 [0.0179, 0.0391]; at 10 s: 0.0145 [0.0057, 0.0239].",
+   "number": "1",
+   "kind": "target",
+   "reason": "the 1 s markout horizon (frozen prediction)"
+  },
+  {
+   "context": "- QV net at 1 s: 0.0282 [0.0179, 0.0391]; at 10 s: 0.0145 [0.0057, 0.0239].",
+   "number": "10",
+   "kind": "target",
+   "reason": "the 10 s markout horizon (frozen prediction)"
+  },
+  {
+   "context": "- Five days Nasdaq chose to publish as samples, at or near month ends, from March 2019 to January 2020: not a random sample of days. One is a Federal Reserve statement day, one the day before a statement, one the day after.",
+   "number": "2019",
+   "kind": "date",
+   "reason": "the month of the earliest file (DECISIONS.md D32)"
+  },
+  {
+   "context": "- Five days Nasdaq chose to publish as samples, at or near month ends, from March 2019 to January 2020: not a random sample of days. One is a Federal Reserve statement day, one the day before a statement, one the day after.",
+   "number": "2020",
+   "kind": "date",
+   "reason": "the month of the latest file (DECISIONS.md D32)"
+  },
+  {
+   "context": "- A hypothetical order has no size and no market impact; hidden liquidity is seen only as trades; the markout is 60 s. Nasdaq publishes no checksum for these files, so they were checked as undamaged, not authenticated.",
+   "number": "60",
+   "kind": "target",
+   "reason": "the 60 s markout, the primary horizon (D28)"
+  },
+  {
+   "context": "- Fill estimators, held out: five days Nasdaq chose to publish (March 2019 to January 2020), one scored job, not held net of Nasdaq's base add credit. The stock group and the net measure were chosen after two seen days, and these five are now seen too. One base credit per listing market, no volume tier; Nasdaq's own mid, not the NBBO.",
+   "number": "2019",
+   "kind": "date",
+   "reason": "the first and last of the five files' months (DECISIONS.md D32)"
+  },
+  {
+   "context": "- Fill estimators, held out: five days Nasdaq chose to publish (March 2019 to January 2020), one scored job, not held net of Nasdaq's base add credit. The stock group and the net measure were chosen after two seen days, and these five are now seen too. One base credit per listing market, no volume tier; Nasdaq's own mid, not the NBBO.",
+   "number": "2020",
+   "kind": "date",
+   "reason": "the first and last of the five files' months (DECISIONS.md D32)"
+  }
  ],
  "computed": [
  {
@@ -40938,7 +41863,187 @@
    ]
   },
   "favourable": "high"
- }
+ },
+  {
+   "context": "| 2020-01-30 | 0.0082 | −0.0259 | 0.2752 / 0.4641 | 423,285,709 |",
+   "number": "0.2752",
+   "favourable": "low",
+   "compute": {
+    "op": "div",
+    "args": [
+     {
+      "file": "bench/results/fill-grade-heldout-20270101.json",
+      "path": "outcome.report.per_day.0.fills_regular"
+     },
+     {
+      "file": "bench/results/fill-grade-heldout-20270101.json",
+      "path": "outcome.report.per_day.0.orders"
+     }
+    ]
+   }
+  },
+  {
+   "context": "| 2020-01-30 | 0.0082 | −0.0259 | 0.2752 / 0.4641 | 423,285,709 |",
+   "number": "0.4641",
+   "favourable": "high",
+   "compute": {
+    "op": "div",
+    "args": [
+     {
+      "file": "bench/results/fill-grade-heldout-20270101.json",
+      "path": "outcome.report.per_day.0.fills_front"
+     },
+     {
+      "file": "bench/results/fill-grade-heldout-20270101.json",
+      "path": "outcome.report.per_day.0.orders"
+     }
+    ]
+   }
+  },
+  {
+   "context": "| 2019-10-30 | 0.0137 | −0.0191 | 0.2734 / 0.4528 | 293,989,079 |",
+   "number": "0.2734",
+   "favourable": "low",
+   "compute": {
+    "op": "div",
+    "args": [
+     {
+      "file": "bench/results/fill-grade-heldout-20270101.json",
+      "path": "outcome.report.per_day.1.fills_regular"
+     },
+     {
+      "file": "bench/results/fill-grade-heldout-20270101.json",
+      "path": "outcome.report.per_day.1.orders"
+     }
+    ]
+   }
+  },
+  {
+   "context": "| 2019-10-30 | 0.0137 | −0.0191 | 0.2734 / 0.4528 | 293,989,079 |",
+   "number": "0.4528",
+   "favourable": "high",
+   "compute": {
+    "op": "div",
+    "args": [
+     {
+      "file": "bench/results/fill-grade-heldout-20270101.json",
+      "path": "outcome.report.per_day.1.fills_front"
+     },
+     {
+      "file": "bench/results/fill-grade-heldout-20270101.json",
+      "path": "outcome.report.per_day.1.orders"
+     }
+    ]
+   }
+  },
+  {
+   "context": "| 2019-08-30 | 0.0081 | −0.0257 | 0.2468 / 0.4330 | 310,317,357 |",
+   "number": "0.2468",
+   "favourable": "low",
+   "compute": {
+    "op": "div",
+    "args": [
+     {
+      "file": "bench/results/fill-grade-heldout-20270101.json",
+      "path": "outcome.report.per_day.2.fills_regular"
+     },
+     {
+      "file": "bench/results/fill-grade-heldout-20270101.json",
+      "path": "outcome.report.per_day.2.orders"
+     }
+    ]
+   }
+  },
+  {
+   "context": "| 2019-08-30 | 0.0081 | −0.0257 | 0.2468 / 0.4330 | 310,317,357 |",
+   "number": "0.4330",
+   "favourable": "high",
+   "compute": {
+    "op": "div",
+    "args": [
+     {
+      "file": "bench/results/fill-grade-heldout-20270101.json",
+      "path": "outcome.report.per_day.2.fills_front"
+     },
+     {
+      "file": "bench/results/fill-grade-heldout-20270101.json",
+      "path": "outcome.report.per_day.2.orders"
+     }
+    ]
+   }
+  },
+  {
+   "context": "| 2019-07-30 | 0.0208 | −0.0129 | 0.2810 / 0.4647 | 282,229,684 |",
+   "number": "0.2810",
+   "favourable": "low",
+   "compute": {
+    "op": "div",
+    "args": [
+     {
+      "file": "bench/results/fill-grade-heldout-20270101.json",
+      "path": "outcome.report.per_day.3.fills_regular"
+     },
+     {
+      "file": "bench/results/fill-grade-heldout-20270101.json",
+      "path": "outcome.report.per_day.3.orders"
+     }
+    ]
+   }
+  },
+  {
+   "context": "| 2019-07-30 | 0.0208 | −0.0129 | 0.2810 / 0.4647 | 282,229,684 |",
+   "number": "0.4647",
+   "favourable": "high",
+   "compute": {
+    "op": "div",
+    "args": [
+     {
+      "file": "bench/results/fill-grade-heldout-20270101.json",
+      "path": "outcome.report.per_day.3.fills_front"
+     },
+     {
+      "file": "bench/results/fill-grade-heldout-20270101.json",
+      "path": "outcome.report.per_day.3.orders"
+     }
+    ]
+   }
+  },
+  {
+   "context": "| 2019-03-27 | −0.0162 | −0.0478 | 0.2300 / 0.4074 | 422,264,305 |",
+   "number": "0.2300",
+   "favourable": "low",
+   "compute": {
+    "op": "div",
+    "args": [
+     {
+      "file": "bench/results/fill-grade-heldout-20270101.json",
+      "path": "outcome.report.per_day.4.fills_regular"
+     },
+     {
+      "file": "bench/results/fill-grade-heldout-20270101.json",
+      "path": "outcome.report.per_day.4.orders"
+     }
+    ]
+   }
+  },
+  {
+   "context": "| 2019-03-27 | −0.0162 | −0.0478 | 0.2300 / 0.4074 | 422,264,305 |",
+   "number": "0.4074",
+   "favourable": "high",
+   "compute": {
+    "op": "div",
+    "args": [
+     {
+      "file": "bench/results/fill-grade-heldout-20270101.json",
+      "path": "outcome.report.per_day.4.fills_front"
+     },
+     {
+      "file": "bench/results/fill-grade-heldout-20270101.json",
+      "path": "outcome.report.per_day.4.orders"
+     }
+    ]
+   }
+  }
  ],
  "quoted": [
  {
