@@ -1,0 +1,81 @@
+{
+ "jobs": [
+  {
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "dispatch": 1,
+   "grpc_ratios_at_threshold": 0,
+   "kernel": "7.0.0-1024-azure",
+   "mem_total_kb": 16366600,
+   "work_device": "root"
+  },
+  {
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "dispatch": 2,
+   "grpc_ratios_at_threshold": 0,
+   "kernel": "7.0.0-1024-azure",
+   "mem_total_kb": 16366600,
+   "work_device": "root"
+  },
+  {
+   "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+   "dispatch": 3,
+   "grpc_ratios_at_threshold": 0,
+   "kernel": "7.0.0-1024-azure",
+   "mem_total_kb": 16366600,
+   "work_device": "root"
+  },
+  {
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "dispatch": 4,
+   "grpc_ratios_at_threshold": 0,
+   "kernel": "7.0.0-1024-azure",
+   "mem_total_kb": 16366600,
+   "work_device": "root"
+  },
+  {
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "dispatch": 5,
+   "grpc_ratios_at_threshold": 0,
+   "kernel": "7.0.0-1024-azure",
+   "mem_total_kb": 16366600,
+   "work_device": "root"
+  },
+  {
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "dispatch": 6,
+   "grpc_ratios_at_threshold": 4,
+   "kernel": "7.0.0-1021-aws",
+   "mem_total_kb": 16077508,
+   "work_device": "cow-root"
+  }
+ ],
+ "late_over_ms": 30.0,
+ "record_commit": "b3aff701674172ed0fa31238269df5ee630e1aa9",
+ "sustain": {
+  "etcd": {
+   "attempts": 12,
+   "attempts_failed_under_1_pct": 6,
+   "failed_pct_of_offered": {
+    "max": 15.037287547693374,
+    "min": 0.3851041666666667
+   },
+   "send_lag_rule_reading_ms": {
+    "max": 13958.643712,
+    "min": 56.623104
+   }
+  },
+  "ours_grpc": {
+   "attempts": 12,
+   "attempts_failed_under_1_pct": 11,
+   "failed_pct_of_offered": {
+    "max": 2.6971417143560394,
+    "min": 0.0
+   },
+   "send_lag_rule_reading_ms": {
+    "max": 17.825792,
+    "min": 2.359296
+   }
+  }
+ },
+ "what": "read from the record after the first facts file was pushed; part of no claim"
+}

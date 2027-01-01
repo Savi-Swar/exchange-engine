@@ -1,0 +1,615 @@
+{
+ "checks_failed": 0,
+ "credited": {
+  "C1": {
+   "etcd_per_s": {
+    "max": 29344.0,
+    "min": 16708.0
+   },
+   "ours_per_s": {
+    "max": 45255.0,
+    "min": 20749.0
+   },
+   "ratio_under_1": 0,
+   "run_orders": 12,
+   "with_ratio": 12
+  },
+  "C2": {
+   "etcd_per_s": {
+    "max": 29344.0,
+    "min": 16708.0
+   },
+   "ours_per_s": {
+    "max": 128000.0,
+    "min": 128000.0
+   },
+   "ratio_under_1": 0,
+   "run_orders": 12,
+   "with_ratio": 12
+  },
+  "S100": {
+   "etcd_per_s": {
+    "max": 28817.2161,
+    "min": 16609.4539
+   },
+   "ours_per_s": {
+    "max": 45255.0,
+    "min": 20749.0
+   },
+   "ratio_under_1": 0,
+   "run_orders": 12,
+   "with_ratio": 12
+  },
+  "S20": {
+   "etcd_per_s": {
+    "max": 28817.2161,
+    "min": 16609.4539
+   },
+   "ours_per_s": {
+    "max": 32000.0,
+    "min": 16000.0
+   },
+   "ratio_under_1": 2,
+   "run_orders": 12,
+   "with_ratio": 10
+  }
+ },
+ "jobs": [
+  {
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "dispatch": 1,
+   "fs": "ext4",
+   "mount_options": [
+    "nobarrier",
+    "data=writeback"
+   ],
+   "offload_run": "53026877667",
+   "sustain": {
+    "etcd": {
+     "acked_pct_of_offered": [
+      99.07150267337005,
+      97.66349453355677
+     ],
+     "acked_per_s": [
+      16552.866666666665,
+      16317.616666666667
+     ],
+     "better_per_s": 16552.866666666665,
+     "client_limited_300_ms": [
+      true,
+      true
+     ],
+     "leader_changed": [
+      false,
+      false
+     ],
+     "offered_per_s": 16708,
+     "why_failed_300_ms": [
+      "errors",
+      "errors"
+     ],
+     "worse_per_s": 16317.616666666667
+    },
+    "ours_grpc": {
+     "acked_pct_of_offered": [
+      51.96601633585848,
+      44.677514918109104
+     ],
+     "acked_per_s": [
+      12279.05,
+      10556.85
+     ],
+     "better_per_s": 12279.05,
+     "client_limited_300_ms": [
+      false,
+      false
+     ],
+     "leader_changed": [
+      false,
+      false
+     ],
+     "offered_per_s": 23629,
+     "why_failed_300_ms": [
+      "acknowledged under 99% of offered",
+      "acknowledged under 99% of offered"
+     ],
+     "worse_per_s": 10556.85
+    }
+   }
+  },
+  {
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "dispatch": 2,
+   "fs": "ext4",
+   "mount_options": [
+    "nobarrier",
+    "data=writeback"
+   ],
+   "offload_run": "53038444704",
+   "sustain": {
+    "etcd": {
+     "acked_pct_of_offered": [
+      99.50510416666667,
+      99.61489583333334
+     ],
+     "acked_per_s": [
+      15920.816666666668,
+      15938.383333333333
+     ],
+     "better_per_s": 15938.383333333333,
+     "client_limited_300_ms": [
+      true,
+      true
+     ],
+     "leader_changed": [
+      false,
+      false
+     ],
+     "offered_per_s": 16000,
+     "why_failed_300_ms": [
+      "errors",
+      "errors"
+     ],
+     "worse_per_s": 15920.816666666668
+    },
+    "ours_grpc": {
+     "acked_pct_of_offered": [
+      96.9199587717679,
+      54.843394252661376
+     ],
+     "acked_per_s": [
+      21000.616666666665,
+      11883.466666666667
+     ],
+     "better_per_s": 21000.616666666665,
+     "client_limited_300_ms": [
+      false,
+      false
+     ],
+     "leader_changed": [
+      true,
+      false
+     ],
+     "offered_per_s": 21668,
+     "why_failed_300_ms": [
+      "errors",
+      "acknowledged under 99% of offered"
+     ],
+     "worse_per_s": 11883.466666666667
+    }
+   }
+  },
+  {
+   "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+   "dispatch": 3,
+   "fs": "ext4",
+   "mount_options": [
+    "nobarrier",
+    "data=writeback"
+   ],
+   "offload_run": "53043122357",
+   "sustain": {
+    "etcd": {
+     "acked_pct_of_offered": [
+      70.3054853575145,
+      82.89281997918835
+     ],
+     "acked_per_s": [
+      18917.8,
+      22304.8
+     ],
+     "better_per_s": 22304.8,
+     "client_limited_300_ms": [
+      true,
+      true
+     ],
+     "leader_changed": [
+      false,
+      false
+     ],
+     "offered_per_s": 26908,
+     "why_failed_300_ms": [
+      "errors",
+      "errors"
+     ],
+     "worse_per_s": 18917.8
+    },
+    "ours_grpc": {
+     "acked_pct_of_offered": [
+      42.18587132658871,
+      39.249945254675254
+     ],
+     "acked_per_s": [
+      16053.833333333334,
+      14936.566666666668
+     ],
+     "better_per_s": 16053.833333333334,
+     "client_limited_300_ms": [
+      false,
+      false
+     ],
+     "leader_changed": [
+      false,
+      false
+     ],
+     "offered_per_s": 38055,
+     "why_failed_300_ms": [
+      "acknowledged under 99% of offered",
+      "acknowledged under 99% of offered"
+     ],
+     "worse_per_s": 14936.566666666668
+    }
+   }
+  },
+  {
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "dispatch": 4,
+   "fs": "ext4",
+   "mount_options": [
+    "nobarrier",
+    "data=writeback"
+   ],
+   "offload_run": "53048067771",
+   "sustain": {
+    "etcd": {
+     "acked_pct_of_offered": [
+      98.79119782938314,
+      99.05354720293671
+     ],
+     "acked_per_s": [
+      16506.033333333333,
+      16549.866666666665
+     ],
+     "better_per_s": 16549.866666666665,
+     "client_limited_300_ms": [
+      true,
+      true
+     ],
+     "leader_changed": [
+      false,
+      false
+     ],
+     "offered_per_s": 16708,
+     "why_failed_300_ms": [
+      "errors",
+      "errors"
+     ],
+     "worse_per_s": 16506.033333333333
+    },
+    "ours_grpc": {
+     "acked_pct_of_offered": [
+      50.06214116852415,
+      41.72955082742317
+     ],
+     "acked_per_s": [
+      12352.833333333334,
+      10296.766666666666
+     ],
+     "better_per_s": 12352.833333333334,
+     "client_limited_300_ms": [
+      false,
+      false
+     ],
+     "leader_changed": [
+      false,
+      false
+     ],
+     "offered_per_s": 24675,
+     "why_failed_300_ms": [
+      "acknowledged under 99% of offered",
+      "acknowledged under 99% of offered"
+     ],
+     "worse_per_s": 10296.766666666666
+    }
+   }
+  },
+  {
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "dispatch": 5,
+   "fs": "ext4",
+   "mount_options": [
+    "nobarrier",
+    "data=writeback"
+   ],
+   "offload_run": "53052776146",
+   "sustain": {
+    "etcd": {
+     "acked_pct_of_offered": [
+      99.04666666666667,
+      99.01239583333333
+     ],
+     "acked_per_s": [
+      15847.466666666667,
+      15841.983333333334
+     ],
+     "better_per_s": 15847.466666666667,
+     "client_limited_300_ms": [
+      true,
+      true
+     ],
+     "leader_changed": [
+      false,
+      false
+     ],
+     "offered_per_s": 16000,
+     "why_failed_300_ms": [
+      "errors",
+      "errors"
+     ],
+     "worse_per_s": 15841.983333333334
+    },
+    "ours_grpc": {
+     "acked_pct_of_offered": [
+      44.4290007513148,
+      73.89497797616417
+     ],
+     "acked_per_s": [
+      10052.95,
+      16720.216666666667
+     ],
+     "better_per_s": 16720.216666666667,
+     "client_limited_300_ms": [
+      false,
+      false
+     ],
+     "leader_changed": [
+      false,
+      false
+     ],
+     "offered_per_s": 22627,
+     "why_failed_300_ms": [
+      "acknowledged under 99% of offered",
+      "acknowledged under 99% of offered"
+     ],
+     "worse_per_s": 10052.95
+    }
+   }
+  },
+  {
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "dispatch": 6,
+   "fs": "ext4",
+   "mount_options": [
+    "nobarrier",
+    "data=writeback"
+   ],
+   "offload_run": "53057366482",
+   "sustain": {
+    "etcd": {
+     "acked_pct_of_offered": [
+      82.84424673784105,
+      83.14816132858837
+     ],
+     "acked_per_s": [
+      23279.233333333334,
+      23364.633333333335
+     ],
+     "better_per_s": 23364.633333333335,
+     "client_limited_300_ms": [
+      true,
+      true
+     ],
+     "leader_changed": [
+      false,
+      false
+     ],
+     "offered_per_s": 28100,
+     "why_failed_300_ms": [
+      "errors",
+      "errors"
+     ],
+     "worse_per_s": 23279.233333333334
+    },
+    "ours_grpc": {
+     "acked_pct_of_offered": [
+      52.686627628622986,
+      41.63352115788311
+     ],
+     "acked_per_s": [
+      23843.333333333332,
+      18841.25
+     ],
+     "better_per_s": 23843.333333333332,
+     "client_limited_300_ms": [
+      false,
+      false
+     ],
+     "leader_changed": [
+      false,
+      false
+     ],
+     "offered_per_s": 45255,
+     "why_failed_300_ms": [
+      "acknowledged under 99% of offered",
+      "acknowledged under 99% of offered"
+     ],
+     "worse_per_s": 18841.25
+    }
+   }
+  }
+ ],
+ "ladder_top_per_s": 128000,
+ "ladder_window_s": 15,
+ "leader": {
+  "etcd": {
+   "at_ladder_top": {
+    "attempts": 0,
+    "leader_changed": 0
+   },
+   "attempts": 198,
+   "by_model": {
+    "AMD EPYC 7763 64-Core Processor": {
+     "attempts": 134,
+     "leader_changed": 0
+    },
+    "AMD EPYC 9V45 96-Core Processor": {
+     "attempts": 32,
+     "leader_changed": 0
+    },
+    "Intel(R) Xeon(R) 6975P-C": {
+     "attempts": 32,
+     "leader_changed": 0
+    }
+   },
+   "leader_changed": 0
+  },
+  "ours_binary": {
+   "at_ladder_top": {
+    "attempts": 22,
+    "leader_changed": 0
+   },
+   "attempts": 101,
+   "by_model": {
+    "AMD EPYC 7763 64-Core Processor": {
+     "attempts": 64,
+     "leader_changed": 0
+    },
+    "AMD EPYC 9V45 96-Core Processor": {
+     "attempts": 23,
+     "leader_changed": 0
+    },
+    "Intel(R) Xeon(R) 6975P-C": {
+     "attempts": 14,
+     "leader_changed": 0
+    }
+   },
+   "leader_changed": 0
+  },
+  "ours_grpc": {
+   "at_ladder_top": {
+    "attempts": 0,
+    "leader_changed": 0
+   },
+   "attempts": 185,
+   "by_model": {
+    "AMD EPYC 7763 64-Core Processor": {
+     "attempts": 117,
+     "leader_changed": 21
+    },
+    "AMD EPYC 9V45 96-Core Processor": {
+     "attempts": 36,
+     "leader_changed": 1
+    },
+    "Intel(R) Xeon(R) 6975P-C": {
+     "attempts": 32,
+     "leader_changed": 0
+    }
+   },
+   "by_rate": {
+    "attempts_below": 54,
+    "attempts_from_there_up": 131,
+    "highest_rate_below_per_s": 19027,
+    "lowest_changed_per_s": 20749
+   },
+   "leader_changed": 22
+  }
+ },
+ "members_died": 0,
+ "models": {
+  "AMD EPYC 7763 64-Core Processor": {
+   "C1_at_threshold": 0,
+   "C2_at_threshold": 8,
+   "S100_at_threshold": 0,
+   "S20_at_threshold": 0,
+   "jobs": 4,
+   "run_orders": 8
+  },
+  "AMD EPYC 9V45 96-Core Processor": {
+   "C1_at_threshold": 0,
+   "C2_at_threshold": 2,
+   "S100_at_threshold": 0,
+   "S20_at_threshold": 0,
+   "jobs": 1,
+   "run_orders": 2
+  },
+  "Intel(R) Xeon(R) 6975P-C": {
+   "C1_at_threshold": 2,
+   "C2_at_threshold": 2,
+   "S100_at_threshold": 2,
+   "S20_at_threshold": 0,
+   "jobs": 1,
+   "run_orders": 2
+  }
+ },
+ "record_commit": "b3aff701674172ed0fa31238269df5ee630e1aa9",
+ "serial_syncs": {
+  "etcd": {
+   "counter_syncs": {
+    "max": 6000,
+    "min": 5998
+   },
+   "strace_syncs": {
+    "max": 6302,
+    "min": 6127
+   }
+  },
+  "ours_grpc": {
+   "counter_syncs": {
+    "max": 6000,
+    "min": 5999
+   },
+   "strace_syncs": {
+    "max": 6000,
+    "min": 5999
+   }
+  }
+ },
+ "sustain": {
+  "acked_pct_of_offered": {
+   "etcd": {
+    "max": 99.61489583333334,
+    "min": 70.3054853575145
+   },
+   "ours_grpc": {
+    "max": 96.9199587717679,
+    "min": 39.249945254675254
+   }
+  },
+  "acked_per_s": {
+   "etcd": {
+    "max": 23364.633333333335,
+    "min": 15841.983333333334
+   },
+   "ours_grpc": {
+    "max": 23843.333333333332,
+    "min": 10052.95
+   }
+  },
+  "attempts": {
+   "etcd": 12,
+   "ours_grpc": 12
+  },
+  "client_limited_300_ms": {
+   "etcd": 12,
+   "ours_grpc": 0
+  },
+  "jobs": 6,
+  "jobs_failed_300_ms": {
+   "etcd": 6,
+   "ours_grpc": 6
+  },
+  "offered_per_s": {
+   "etcd": {
+    "max": 28100,
+    "min": 16000
+   },
+   "ours_grpc": {
+    "max": 45255,
+    "min": 21668
+   }
+  },
+  "ours_better_under_etcd_better": 3,
+  "ours_worse_under_etcd_worse": 6,
+  "why_failed_300_ms": {
+   "etcd": {
+    "errors": 12
+   },
+   "ours_grpc": {
+    "acknowledged under 99% of offered": 11,
+    "errors": 1
+   }
+  }
+ },
+ "sustain_window_s": 60,
+ "what": "read from the record after the series ended; part of no claim"
+}
