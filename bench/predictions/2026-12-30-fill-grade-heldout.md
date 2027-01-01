@@ -386,3 +386,127 @@ the commit of this file's first push. Nothing above this line is changed.
    nothing. One figure is revised: condition 4 failing was put under 5% and is now under
    1%, since 808 large-tick stocks were eligible on the seen day and 50 are needed. No rule,
    band or condition changes.
+
+## Results, 2027-01-01 (after the scored job; written by script from the scorer's output)
+
+**Not held:** on five held-out Nasdaq days, net of Nasdaq's add rebate, three of the four
+conditions failed. QV, the value of queue position, was 0.0069 ticks per placement in each
+day's 50 most active large-tick stocks (95% interval [−0.0026, 0.0163], above 0 on four of
+the five days). The interval resamples stocks: 115 distinct ones over 250 stock-days, 59 of
+them on one day only. QV's pooled interval does not lie above 0; QV is not above 0 on every
+day; the pooled interval of on_touch's P&L error less half of QV does not lie above 0. This
+is Project B's third null, after one BX day and one Nasdaq day, and by D32 it closes the
+question on this data.
+
+| credit on every fill | verdict | QV, ticks [95% interval] | days with QV above 0 | on_touch's P&L error [95% interval] | error less 0.5 × QV [95% interval] |
+|---|---|---|---|---|---|
+| **primary: base credit by listing market** ($0.0015 or $0.0020 a share) | **not held** | 0.0069 [−0.0026, 0.0163] | 4 of 5 | 0.0072 [−0.0024, 0.0166] | 0.0038 [−0.0010, 0.0085] |
+| gross, no credit | **not held** | −0.0263 [−0.0367, −0.0160] | 0 of 5 | −0.0260 [−0.0365, −0.0157] | −0.0129 [−0.0182, −0.0077] |
+| $0.0015 on every fill | **not held** | 0.0012 [−0.0088, 0.0111] | 4 of 5 | 0.0015 [−0.0085, 0.0114] | 0.0009 [−0.0042, 0.0058] |
+| $0.00305 on every fill: a reported line, the highest tier credit in the exhibits, which a member must earn by volume; the claim used the base credit | **held** | 0.0296 [0.0199, 0.0392] | 5 of 5 | 0.0300 [0.0203, 0.0396] | 0.0152 [0.0102, 0.0200] |
+
+**Before any credit, QV is negative.** Gross QV is below 0 on all five days, and its whole
+interval is below 0: −0.0263 [−0.0367, −0.0160] ticks. The credit term, 0.0331 ticks, is
+larger than that loss of 0.0263, which is why the net estimate is positive. That is
+arithmetic from the record, not a cause.
+
+The $0.00305 line held, but it is a reported line and not the claim: it is the highest tier
+credit in the exhibits, which a member must earn by volume, and the claim used the base
+credit, on which it is not held.
+
+**The stock group and the net measure were chosen after two seen days.** The project's first
+two studies (one BX day, one Nasdaq day) tested a gross claim on the most active stocks, and
+neither held. Large-tick stocks (spread one cent in at least half of the samples of the
+first half-hour) and the add credit were picked with those figures in view, so these five
+days, which no project had read, were the test. They can be scored once.
+
+One pre-registered job (offload run 53160811928, dispatch one of at most three, at the
+commit tagged `fill-grade-heldout-pin`) on a GitHub-hosted VM (AMD EPYC 7763 64-Core
+Processor, 4 vCPUs). It placed 500,000 hypothetical orders, with the placement protocol,
+fill rules and 60 s markout of the two studies above. Every fill of every arm is credited
+what Nasdaq pays a member on no volume tier for adding displayed liquidity (D32). The
+interval is a bootstrap over stocks across days, 10,000 resamples. QV, on_touch's error, the
+credit term and their interval ends are rounded down, so a loss is never shown smaller than
+it is; the back order's fill rate is rounded up.
+
+| day | QV net, ticks | QV gross | fill rate, back / front of the queue | messages |
+|---|---|---|---|---|
+| 2020-01-30 | 0.0082 | −0.0259 | 0.2752 / 0.4641 | 423,285,709 |
+| 2019-10-30 | 0.0137 | −0.0191 | 0.2734 / 0.4528 | 293,989,079 |
+| 2019-08-30 | 0.0081 | −0.0257 | 0.2468 / 0.4330 | 310,317,357 |
+| 2019-07-30 | 0.0208 | −0.0129 | 0.2810 / 0.4647 | 282,229,684 |
+| 2019-03-27 | −0.0162 | −0.0478 | 0.2300 / 0.4074 | 422,264,305 |
+
+QV net is below 0 on 2019-03-27. This study does not explain it.
+
+QV net is QV gross plus the credit term: 0.0069 [−0.0026, 0.0163] = −0.0263 [−0.0367,
+−0.0160] + 0.0331 [0.0316, 0.0347] ticks. The credit term is the credit times the difference
+in fill rates: the front order filled on 0.4444 of placements, the back order on 0.2613 and
+on_touch on 0.4449. on_touch's rule is close to the front order's by construction, so once
+QV is above 0 the third condition adds almost nothing.
+
+Reported, not scored:
+
+- A Student's t interval over the five daily values of QV net: [−0.0104, 0.0242].
+- QV net at 1 s: 0.0282 [0.0179, 0.0391]; at 10 s: 0.0145 [0.0057, 0.0239].
+- Stock-days by listing market: 93 Nasdaq, 73 NYSE, 84 other exchanges, 0 on the fallback
+  credit.
+- Stocks present on one, two, three, four and five days: 59, 17, 14, 10, 15.
+- Eligible large-tick stocks a day: 630 to 754; the most active fifty were taken. Handler
+  anomalies: 0 on every day.
+
+All seven estimators' net P&L errors at 60 s, ticks per placement. on_touch's is rounded
+down, as above; every other estimator's is rounded away from zero and its interval outward:
+
+| estimator | net P&L error [95% interval] | fill rate |
+|---|---|---|
+| on_touch | 0.0072 [−0.0024, 0.0166] | 0.4449 |
+| on_through | 0.0599 [0.0480, 0.0709] | 0.0127 |
+| queue_none | 0.0150 [0.0119, 0.0180] | 0.1864 |
+| queue_power2 | −0.0157 [−0.0202, −0.0110] | 0.3595 |
+| queue_prorata | −0.0056 [−0.0113, 0.0005] | 0.3690 |
+| queue_all | 0.0053 [−0.0019, 0.0125] | 0.3771 |
+| l3_fifo | 0.0289 [0.0249, 0.0335] | 0.2695 |
+
+Record: `bench/results/fill-grade-heldout-20270101.json`, built and checked by
+`scripts/fillgrade_heldout_score.py` at the pinned commit
+`d164a5d25b0a0b41a5244b8de463c48cc8c3f53d` (tag `fill-grade-heldout-pin`).
+
+- Dispatch 1, offload run 53160811928: result, rc 0.
+
+The primary's four conditions, in the order of the claim: **not met**, **not met**, **not
+met**, met.
+
+The files, as read (size and gzip CRC checked on each):
+
+| day | file | sha256 |
+|---|---|---|
+| 1 | `01302020.NASDAQ_ITCH50.gz` | `8f5399155242f8d84338c36fdd78a47c0b0aa3df5707829b20c5158c258364c6` |
+| 2 | `10302019.NASDAQ_ITCH50.gz` | `0ad86b61a0eb7f1bce2cffca0e08c8658026451c68657ea6b06f61ff3710b999` |
+| 3 | `08302019.NASDAQ_ITCH50.gz` | `2f6639a37487f377851883ed54171f5565f164556c1855a28abc8475ce408b47` |
+| 4 | `07302019.NASDAQ_ITCH50.gz` | `c65784c48c28735901ae442dc00e215834218a359bc12a139ab4eec209bc2d4a` |
+| 5 | `03272019.NASDAQ_ITCH50.gz` | `7997025b9e09dd6c2ecb0bfa48a856197e6e800711ab67367ee0f2ab724b9ba8` |
+
+These five days are now seen: no second claim on them can be called held out. Nothing above
+this section changes.
+
+## Addendum, 2027-01-01 (after the results were pushed; wording only)
+
+Everything above stays as pushed. No figure, interval or verdict changes. Four wordings are
+corrected here, and the README carries the corrected ones.
+
+1. **The top credit.** Results calls it the highest tier credit in the exhibits, which is
+   wrong. $0.00305 is a reported line, the highest credit in the tier table for displayed
+   orders other than Supplemental or Designated Retail Orders, before add-on credits, which
+   a member must earn by volume; the claim used the base credit.
+2. **Rounding.** Results gives the direction of one fill rate, the back order's (up). The
+   front order's and on_touch's are rounded down, and so is every fill rate in the table of
+   the seven estimators.
+3. **The sum.** Results prints 0.0069 = −0.0263 + 0.0331, each with its interval, as if
+   exact. Each part is rounded down, so the printed values need not add (here they give
+   0.0068), and the three intervals are separate bootstrap intervals, each with its own
+   percentiles over the same resamples, not sums.
+4. **Limits.** The frozen Limits say the days are seven years old; the README gives only
+   their dates. They also say the credit lines were not found changed in ten more filings:
+   two more from the search were not read. One exhibit is not served, and one filing is
+   about on-close cutoff times, as the section on the credit says.
