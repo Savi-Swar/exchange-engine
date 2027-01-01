@@ -1212,6 +1212,41 @@ HEADLINE: list[tuple[str, str, list[tuple[str, str]]]] = [
         "1.15 on the EPYC 7763, inside it. In the",
         [("MODEL", "part of the CPU model name (AMD EPYC 7763)")],
     ),
+    (
+        "4",
+        "client on one 4-vCPU GitHub-hosted VM,",
+        [("CONFIG", "vCPUs of the GitHub-hosted runner (ubuntu-latest, 4 vCPUs)")],
+    ),
+    (
+        "7763,",
+        "an AMD EPYC 7763, 1 on",
+        [("MODEL", "part of the CPU model name (AMD EPYC 7763)")],
+    ),
+    (
+        "6975",
+        "an Intel Xeon 6975P-C), every ratio",
+        [("MODEL", "part of the CPU model name (Intel Xeon 6975P-C)")],
+    ),
+    (
+        "2026",
+        "one job, dated 2026-12-31 | **The",
+        [("DATE", "date the six scored dispatches were sent")],
+    ),
+    (
+        "7763,",
+        "on the EPYC 7763, with every member",
+        [("MODEL", "part of the CPU model name (AMD EPYC 7763)")],
+    ),
+    (
+        "7763",
+        "CPU model (EPYC 7763), and through",
+        [("MODEL", "part of the CPU model name (AMD EPYC 7763)")],
+    ),
+    (
+        "6975",
+        "only the Xeon 6975P-C reached 1.5x.",
+        [("MODEL", "part of the CPU model name (Intel Xeon 6975P-C)")],
+    ),
 ]
 
 
@@ -1409,7 +1444,17 @@ def test_row38_names_the_echo_runs_behind_its_extremes():
         assert key(other) == (e_hi if end == "low" else e_lo), text
 
 
-WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8}
+WORDS = {
+    "one": 1,
+    "two": 2,
+    "three": 3,
+    "four": 4,
+    "five": 5,
+    "six": 6,
+    "seven": 7,
+    "eight": 8,
+    "nine": 9,
+}
 # Rows whose result cell says "missed" but that the intro does not count, and why.
 NOT_A_CLAIM_MISS = {
     "over the shard's UDP multicast": "only 2 of 12 unscored probes missed; the row's scored claims held",
@@ -1419,6 +1464,8 @@ CLAIM_MISSED_NAMES = {
     "tick to trade twice": ("**Tick to trade", 2),
     # one row, two missed claims (both L2 variants): counted once, as a row
     "both L2 bands against CppTrader (one row)": ("**The ITCH handler against CppTrader's", 1),
+    # one row, three missed claims (C1, S100 and S20): counted once, as a row
+    "all three gRPC claims against etcd (one row)": ("**Replicated order entry against etcd**", 1),
     "Raft log files": ("Raft log files, v2 against v1", 1),
     "websocket fan-out": ("over the **websocket gateway", 1),
     "ten shards": ("**Ten shards, one per machine**", 1),
@@ -1450,7 +1497,7 @@ def _intro() -> str:
 
 
 def test_the_intro_counts_match_the_table_rows():
-    """The intro's 'N rows say not met, ... eight report a pre-registered claim or reading
+    """The intro's 'N rows say not met, ... nine report a pre-registered claim or reading
     missed, ...' must count the table's own verdicts (Verifier 4's surviving mutant set 'five'
     to 'four')."""
     m = re.search(
