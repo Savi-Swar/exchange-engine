@@ -12767,19 +12767,19 @@
   "path": "raw.week.check.reconciled_account_days"
  },
  {
-  "context": "encoded**: p50 230 and 220 ns, p99 481 ns",
+  "context": "the touch): p50 230 and 220 ns, p99 481 ns",
   "number": "230",
   "file": "bench/results/itch-t2t-bx-2-20261224.json",
   "path": "attempts.0.scored.figures.inline_first.inline_p50"
  },
  {
-  "context": "encoded**: p50 230 and 220 ns, p99 481 ns",
+  "context": "the touch): p50 230 and 220 ns, p99 481 ns",
   "number": "220",
   "file": "bench/results/itch-t2t-bx-2-20261224.json",
   "path": "attempts.0.scored.figures.ring_first.inline_p50"
  },
  {
-  "context": "encoded**: p50 230 and 220 ns, p99 481 ns",
+  "context": "the touch): p50 230 and 220 ns, p99 481 ns",
   "number": "481",
   "file": "bench/results/itch-t2t-bx-2-20261224.json",
   "path": "attempts.0.scored.figures.inline_first.inline_p99"
@@ -13064,19 +13064,19 @@
   "path": "attempts.0.scored.aa_ratio"
  },
  {
-  "context": "message start to order encoded **220 to 230 ns p50, 481 ns p99**",
+  "context": "to order encoded **220 to 230 ns p50, 481 ns p99**",
   "number": "220",
   "file": "bench/results/itch-t2t-bx-2-20261224.json",
   "path": "attempts.0.scored.figures.ring_first.inline_p50"
  },
  {
-  "context": "message start to order encoded **220 to 230 ns p50, 481 ns p99**",
+  "context": "to order encoded **220 to 230 ns p50, 481 ns p99**",
   "number": "230",
   "file": "bench/results/itch-t2t-bx-2-20261224.json",
   "path": "attempts.0.scored.figures.inline_first.inline_p50"
  },
  {
-  "context": "message start to order encoded **220 to 230 ns p50, 481 ns p99**",
+  "context": "to order encoded **220 to 230 ns p50, 481 ns p99**",
   "number": "481",
   "file": "bench/results/itch-t2t-bx-2-20261224.json",
   "path": "attempts.0.scored.figures.inline_first.inline_p99"
@@ -16914,19 +16914,19 @@
    "path": "attempts.0.scored.figures.inline_first.per_message_p99"
   },
   {
-   "context": "inline start to encoded p50 231 ns, p99 511 and 521 ns",
+   "context": "order encoded p50 231 ns, p99 511 and 521 ns",
    "number": "231",
    "file": "bench/results/itch-t2t-bx-3-20261229.json",
    "path": "attempts.0.scored.figures.inline_first.inline_p50"
   },
   {
-   "context": "inline start to encoded p50 231 ns, p99 511 and 521 ns",
+   "context": "order encoded p50 231 ns, p99 511 and 521 ns",
    "number": "511",
    "file": "bench/results/itch-t2t-bx-3-20261229.json",
    "path": "attempts.0.scored.figures.inline_first.inline_p99"
   },
   {
-   "context": "inline start to encoded p50 231 ns, p99 511 and 521 ns",
+   "context": "order encoded p50 231 ns, p99 511 and 521 ns",
    "number": "521",
    "file": "bench/results/itch-t2t-bx-3-20261229.json",
    "path": "attempts.0.scored.figures.ring_first.inline_p99"
@@ -22850,7 +22850,189 @@
    "file": "bench/results/fill-grade-heldout-20270101.json",
    "number": "0",
    "path": "outcome.report.per_day.0.anomalies"
-  }
+  },
+ {
+  "context": "same run: p50 6.89 to 6.96 µs, p99 54.85 to 54.92 µs",
+  "number": "6.89",
+  "favourable": "low",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.result.pooled.ring_first.inline.packet_to_encoded.p50",
+  "scale": 0.001
+ },
+ {
+  "context": "same run: p50 6.89 to 6.96 µs, p99 54.85 to 54.92 µs",
+  "number": "6.96",
+  "favourable": "low",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.result.pooled.inline_first.inline.packet_to_encoded.p50",
+  "scale": 0.001
+ },
+ {
+  "context": "same run: p50 6.89 to 6.96 µs, p99 54.85 to 54.92 µs",
+  "number": "54.85",
+  "favourable": "low",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.result.pooled.ring_first.inline.packet_to_encoded.p99",
+  "scale": 0.001
+ },
+ {
+  "context": "same run: p50 6.89 to 6.96 µs, p99 54.85 to 54.92 µs",
+  "number": "54.92",
+  "favourable": "low",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.result.pooled.inline_first.inline.packet_to_encoded.p99",
+  "scale": 0.001
+ },
+ {
+  "context": "p50 6,953 and 6,883 ns, p99 54,914 and 54,843 ns",
+  "number": "6,953",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.result.pooled.inline_first.inline.packet_to_encoded.p50"
+ },
+ {
+  "context": "p50 6,953 and 6,883 ns, p99 54,914 and 54,843 ns",
+  "number": "6,883",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.result.pooled.ring_first.inline.packet_to_encoded.p50"
+ },
+ {
+  "context": "p50 6,953 and 6,883 ns, p99 54,914 and 54,843 ns",
+  "number": "54,914",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.result.pooled.inline_first.inline.packet_to_encoded.p99"
+ },
+ {
+  "context": "p50 6,953 and 6,883 ns, p99 54,914 and 54,843 ns",
+  "number": "54,843",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.result.pooled.ring_first.inline.packet_to_encoded.p99"
+ },
+ {
+  "context": "the day is 29,156,757 messages in 623,271 packets",
+  "number": "29,156,757",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.result.input.messages"
+ },
+ {
+  "context": "the day is 29,156,757 messages in 623,271 packets",
+  "number": "623,271",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.result.input.packets"
+ },
+ {
+  "context": "(211,221 orders a pass in 119,168 packets, at most 29 in one",
+  "number": "211,221",
+  "file": "bench/results/itch-t2t-queue-model-20261229.json",
+  "path": "sources.0.variants.0.orders"
+ },
+ {
+  "context": "(211,221 orders a pass in 119,168 packets, at most 29 in one",
+  "number": "119,168",
+  "file": "bench/results/itch-t2t-queue-model-20261229.json",
+  "path": "sources.0.variants.0.packets_with_orders"
+ },
+ {
+  "context": "(211,221 orders a pass in 119,168 packets, at most 29 in one",
+  "number": "29",
+  "file": "bench/results/itch-t2t-queue-model-20261229.json",
+  "path": "sources.0.variants.0.most_orders_in_a_packet"
+ },
+ {
+  "context": "this span's p99 at 12.63 and 12.92 µs against inline's 54.58 and 54.76 µs",
+  "number": "12.63",
+  "favourable": "low",
+  "file": "bench/results/itch-t2t-bx-3-20261229.json",
+  "path": "attempts.0.result.pooled.inline_first.ring_send.packet_to_encoded.p99",
+  "scale": 0.001
+ },
+ {
+  "context": "this span's p99 at 12.63 and 12.92 µs against inline's 54.58 and 54.76 µs",
+  "number": "12.92",
+  "favourable": "low",
+  "file": "bench/results/itch-t2t-bx-3-20261229.json",
+  "path": "attempts.0.result.pooled.ring_first.ring_send.packet_to_encoded.p99",
+  "scale": 0.001
+ },
+ {
+  "context": "this span's p99 at 12.63 and 12.92 µs against inline's 54.58 and 54.76 µs",
+  "number": "54.58",
+  "favourable": "low",
+  "file": "bench/results/itch-t2t-bx-3-20261229.json",
+  "path": "attempts.0.result.pooled.inline_first.inline.packet_to_encoded.p99",
+  "scale": 0.001
+ },
+ {
+  "context": "this span's p99 at 12.63 and 12.92 µs against inline's 54.58 and 54.76 µs",
+  "number": "54.76",
+  "favourable": "low",
+  "file": "bench/results/itch-t2t-bx-3-20261229.json",
+  "path": "attempts.0.result.pooled.ring_first.inline.packet_to_encoded.p99",
+  "scale": 0.001
+ },
+ {
+  "context": "inline p50 7,173 and 7,264 ns, p99 54,572 and 54,753 ns; the changed arm p50 4,849 and 4,926 ns, p99 12,628 and 12,917 ns",
+  "number": "7,173",
+  "file": "bench/results/itch-t2t-bx-3-20261229.json",
+  "path": "attempts.0.result.pooled.inline_first.inline.packet_to_encoded.p50"
+ },
+ {
+  "context": "inline p50 7,173 and 7,264 ns, p99 54,572 and 54,753 ns; the changed arm p50 4,849 and 4,926 ns, p99 12,628 and 12,917 ns",
+  "number": "7,264",
+  "file": "bench/results/itch-t2t-bx-3-20261229.json",
+  "path": "attempts.0.result.pooled.ring_first.inline.packet_to_encoded.p50"
+ },
+ {
+  "context": "inline p50 7,173 and 7,264 ns, p99 54,572 and 54,753 ns; the changed arm p50 4,849 and 4,926 ns, p99 12,628 and 12,917 ns",
+  "number": "54,572",
+  "file": "bench/results/itch-t2t-bx-3-20261229.json",
+  "path": "attempts.0.result.pooled.inline_first.inline.packet_to_encoded.p99"
+ },
+ {
+  "context": "inline p50 7,173 and 7,264 ns, p99 54,572 and 54,753 ns; the changed arm p50 4,849 and 4,926 ns, p99 12,628 and 12,917 ns",
+  "number": "54,753",
+  "file": "bench/results/itch-t2t-bx-3-20261229.json",
+  "path": "attempts.0.result.pooled.ring_first.inline.packet_to_encoded.p99"
+ },
+ {
+  "context": "inline p50 7,173 and 7,264 ns, p99 54,572 and 54,753 ns; the changed arm p50 4,849 and 4,926 ns, p99 12,628 and 12,917 ns",
+  "number": "4,849",
+  "file": "bench/results/itch-t2t-bx-3-20261229.json",
+  "path": "attempts.0.result.pooled.inline_first.ring_send.packet_to_encoded.p50"
+ },
+ {
+  "context": "inline p50 7,173 and 7,264 ns, p99 54,572 and 54,753 ns; the changed arm p50 4,849 and 4,926 ns, p99 12,628 and 12,917 ns",
+  "number": "4,926",
+  "file": "bench/results/itch-t2t-bx-3-20261229.json",
+  "path": "attempts.0.result.pooled.ring_first.ring_send.packet_to_encoded.p50"
+ },
+ {
+  "context": "inline p50 7,173 and 7,264 ns, p99 54,572 and 54,753 ns; the changed arm p50 4,849 and 4,926 ns, p99 12,628 and 12,917 ns",
+  "number": "12,628",
+  "file": "bench/results/itch-t2t-bx-3-20261229.json",
+  "path": "attempts.0.result.pooled.inline_first.ring_send.packet_to_encoded.p99"
+ },
+ {
+  "context": "inline p50 7,173 and 7,264 ns, p99 54,572 and 54,753 ns; the changed arm p50 4,849 and 4,926 ns, p99 12,628 and 12,917 ns",
+  "number": "12,917",
+  "file": "bench/results/itch-t2t-bx-3-20261229.json",
+  "path": "attempts.0.result.pooled.ring_first.ring_send.packet_to_encoded.p99"
+ },
+ {
+  "context": "inline p99 5.50 and 5.46 ms in that run (claim 7)",
+  "number": "5.50",
+  "favourable": "low",
+  "file": "bench/results/itch-t2t-bx-3-20261229.json",
+  "path": "attempts.0.scored.figures.inline_first.inline_feed_wait_p99",
+  "scale": 1e-06
+ },
+ {
+  "context": "inline p99 5.50 and 5.46 ms in that run (claim 7)",
+  "number": "5.46",
+  "favourable": "low",
+  "file": "bench/results/itch-t2t-bx-3-20261229.json",
+  "path": "attempts.0.scored.figures.ring_first.inline_feed_wait_p99",
+  "scale": 1e-06
+ }
  ],
  "literal": [
   {
@@ -30004,7 +30186,25 @@
    "number": "2020",
    "kind": "date",
    "reason": "the first and last of the five files' months (DECISIONS.md D32)"
-  }
+  },
+ {
+  "context": "Prediction 3's run does not split it",
+  "number": "3",
+  "reason": "prediction number (bench/predictions/2026-12-29-itch-t2t-3.md is prediction 3; 2026-12-24-itch-t2t-2.md is prediction 2)",
+  "kind": "label"
+ },
+ {
+  "context": "Prediction 3's feed wait also holds it",
+  "number": "3",
+  "reason": "prediction number (bench/predictions/2026-12-29-itch-t2t-3.md is prediction 3; 2026-12-24-itch-t2t-2.md is prediction 2)",
+  "kind": "label"
+ },
+ {
+  "context": "in that run (claim 7)",
+  "number": "7",
+  "reason": "claim number in bench/predictions/2026-12-29-itch-t2t-3.md (claim 7, the inline feed wait)",
+  "kind": "label"
+ }
  ],
  "computed": [
  {
@@ -45279,6 +45479,32 @@
    }
   ],
   "chain": "loadgen's RTT LatencyHistogram percentile(99/99.9) per run (bucket lower edges) -> e2e_profile.py rows -> scripts/idmap_ab_report.py e2e_figures: per-pair base_ns/change_ns as written, the median of per-pair ratios, ratios by first arm and the A/A; ratios, so not bucket edges"
+ },
+ {
+  "files": [
+   "bench/results/itch-t2t-bx-2-20261224.json",
+   "bench/results/itch-t2t-bx-3-20261229.json"
+  ],
+  "fields": [
+   "attempts.*.result.pooled.*.*.packet_to_encoded.p50",
+   "attempts.*.result.pooled.*.*.packet_to_encoded.p99"
+  ],
+  "instrument": "exact",
+  "producer": [
+   {
+    "file": "src/itch/t2t_main.cpp",
+    "text": "packet_to_encoded.push_back(s.t5 - s.t1);"
+   },
+   {
+    "file": "src/itch/t2t_main.cpp",
+    "text": "s.p50 = r.to_ns(exchange::nearest_rank(ticks, 5000));"
+   },
+   {
+    "file": "src/itch/t2t_main.cpp",
+    "text": "s.p99 = r.to_ns(exchange::nearest_rank(ticks, 9900));"
+   }
+  ],
+  "chain": "itch_t2t Intervals: packet_to_encoded = stamp 5 minus stamp 1 per order (stamp 1 taken when recv returned in the handler thread) -> exact() = exchange::nearest_rank over the pooled per-order TSC intervals, to_ns -> pooled.<group>.<arm>.packet_to_encoded.pX."
  }
  ],
  "cross_machine": [
