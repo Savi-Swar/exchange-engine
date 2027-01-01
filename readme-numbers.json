@@ -22277,6 +22277,22 @@
   "number": "12,917",
   "file": "bench/results/itch-t2t-bx-3-20261229.json",
   "path": "attempts.0.result.pooled.ring_first.ring_send.packet_to_encoded.p99"
+ },
+ {
+  "context": "inline p99 5.50 and 5.46 ms in that run (claim 7)",
+  "number": "5.50",
+  "favourable": "low",
+  "file": "bench/results/itch-t2t-bx-3-20261229.json",
+  "path": "attempts.0.scored.figures.inline_first.inline_feed_wait_p99",
+  "scale": 1e-06
+ },
+ {
+  "context": "inline p99 5.50 and 5.46 ms in that run (claim 7)",
+  "number": "5.46",
+  "favourable": "low",
+  "file": "bench/results/itch-t2t-bx-3-20261229.json",
+  "path": "attempts.0.scored.figures.ring_first.inline_feed_wait_p99",
+  "scale": 1e-06
  }
  ],
  "literal": [
@@ -29250,6 +29266,18 @@
   "context": "Prediction 3's run does not split it",
   "number": "3",
   "reason": "prediction number (bench/predictions/2026-12-29-itch-t2t-3.md is prediction 3; 2026-12-24-itch-t2t-2.md is prediction 2)",
+  "kind": "label"
+ },
+ {
+  "context": "Prediction 3's feed wait also holds it",
+  "number": "3",
+  "reason": "prediction number (bench/predictions/2026-12-29-itch-t2t-3.md is prediction 3; 2026-12-24-itch-t2t-2.md is prediction 2)",
+  "kind": "label"
+ },
+ {
+  "context": "in that run (claim 7)",
+  "number": "7",
+  "reason": "claim number in bench/predictions/2026-12-29-itch-t2t-3.md (claim 7, the inline feed wait)",
   "kind": "label"
  }
  ],

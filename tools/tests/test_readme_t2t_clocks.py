@@ -36,11 +36,29 @@ def row() -> str:
     return rows[0]
 
 
-def section(heading: str) -> str:
+def section_lines(heading: str) -> list[str]:
     ls = readme()
     i = ls.index(heading)
     j = next(k for k in range(i + 1, len(ls)) if ls[k].startswith("#"))
-    return flat("\n".join(ls[i + 1 : j]))
+    return ls[i + 1 : j]
+
+
+def section(heading: str) -> str:
+    return flat("\n".join(section_lines(heading)))
+
+
+def bullet(heading: str, prefix: str) -> str:
+    """The whole list item that starts with `prefix`, whitespace flattened."""
+    ls = section_lines(heading)
+    hits = [k for k, x in enumerate(ls) if x.startswith(prefix)]
+    assert len(hits) == 1, prefix
+    k = hits[0]
+    out = [ls[k]]
+    for x in ls[k + 1 :]:
+        if not x.startswith("  ") or not x.strip():
+            break
+        out.append(x)
+    return flat("\n".join(out))
 
 
 def pooled(path: Path, arm: str, stage: str, q: str) -> tuple[int, int]:
@@ -51,6 +69,11 @@ def pooled(path: Path, arm: str, stage: str, q: str) -> tuple[int, int]:
 def us_up(ns: int) -> str:
     """Our own latency in µs, two decimals, rounded up (against us)."""
     return f"{math.ceil(ns / 10) / 100:.2f}"
+
+
+def ms_up(ns_: int) -> str:
+    """Our own latency in ms, two decimals, rounded up (against us)."""
+    return f"{math.ceil(ns_ / 10_000) / 100:.2f}"
 
 
 def ns(v: int) -> str:
@@ -74,83 +97,111 @@ def test_the_row_gives_both_clocks_with_their_starts():
     s50 = pooled(R2, "inline", "start_to_encoded", "p50")
     s99 = pooled(R2, "inline", "start_to_encoded", "p99")
     assert s99[0] == s99[1]
-    assert (
-        "inline, from message start (the handler starting the message that moved the touch) "
-        f"to order encoded **{min(s50)} to {max(s50)} ns p50, {s99[0]} ns p99**: in-process "
-        "handler and strategy cost, not wire-to-wire." in r
-    )
     p50 = sorted(pooled(R2, "inline", "packet_to_encoded", "p50"))
     p99 = sorted(pooled(R2, "inline", "packet_to_encoded", "p99"))
     assert (
+        "; inline, from message start (the handler starting the message that moved the touch) "
+        f"to order encoded **{min(s50)} to {max(s50)} ns p50, {s99[0]} ns p99**: in-process "
+        "handler and strategy cost, not wire-to-wire. "
         "From packet received (`recv` returned the packet in the handler thread, not the "
         "packet's arrival at the machine) to order encoded, inline, same run: "
         f"p50 {us_up(p50[0])} to {us_up(p50[1])} µs, p99 {us_up(p99[0])} to {us_up(p99[1])} µs, "
-        "reported, not a claim;" in r
-    )
-    assert (
+        "reported, not a claim; that span adds the packet's earlier messages and the blocking "
+        "sends of earlier orders from the same packet, each part's share not measured. "
         "Time the packet waited in the socket before `recv` is in neither figure, only in "
-        "loopback." in r
+        "loopback. Kernel context:" in r
     )
 
 
 def test_the_section_gives_both_clocks_with_their_starts():
-    s = section(SECTION)
     s50 = pooled(R2, "inline", "start_to_encoded", "p50")
     s99 = pooled(R2, "inline", "start_to_encoded", "p99")
-    assert (
+    assert bullet(SECTION, "- **Inline, message start to order encoded**") == (
         "- **Inline, message start to order encoded** (the clock starts before the handler "
         f"decodes the message that moved the touch): p50 {s50[0]} and {s50[1]} ns, "
-        f"p99 {s99[0]} ns." in s
+        f"p99 {s99[0]} ns. These are in-process handler and strategy cost, not wire-to-wire."
     )
-    p50 = pooled(R2, "inline", "packet_to_encoded", "p50")
-    p99 = pooled(R2, "inline", "packet_to_encoded", "p99")
-    assert (
-        "- **Inline, packet received to order encoded, reported, not a claim** (the clock "
-        "starts when `recv` returned the packet in the handler thread; not when the packet "
-        f"reached the machine): p50 {ns(p50[0])} and {ns(p50[1])} ns, "
-        f"p99 {ns(p99[0])} and {ns(p99[1])} ns, same run." in s
-    )
-    assert "How much each part adds is not measured by this run." in s
-    assert (
+    f3 = json.loads(R3.read_text())["attempts"][0]["scored"]["figures"]
+    fw = [f3[g]["inline_feed_wait_p99"] for g in ("inline_first", "ring_first")]
+    assert bullet(SECTION, "- **Neither clock starts at arrival**") == (
         "- **Neither clock starts at arrival**: the time a packet waited in the socket "
-        "before `recv` returned is in neither figure; of the figures here only loopback "
-        "includes it." in s
+        "before `recv` returned is in neither figure; of this run's figures only loopback "
+        "includes it. Prediction 3's feed wait also holds it (from just before the sender's "
+        "`sendto` to `recv` returning): "
+        f"inline p99 {ms_up(fw[0])} and {ms_up(fw[1])} ms in that run (claim 7)."
     )
-    assert "481 ns is the in-process tail of the inline path from message start" in s
-
-
-def test_the_section_states_the_structure_from_committed_counts():
     s = section(SECTION)
+    assert (
+        "So 481 ns is the in-process tail of the inline path from message start, not an "
+        "end-to-end tail." in s
+    )
+
+
+def test_feed_wait_spans_sendto_to_recv():
+    pred = flat((REPO / "bench/predictions/2026-12-29-itch-t2t-3.md").read_text())
+    assert (
+        "**feed_wait** = stamp 1 of the order's packet (the handler thread's stamp right after "
+        "`recv` returned it) minus the sender thread's stamp taken just before it called "
+        "`sendto` for that packet." in pred
+    )
+    assert "the time the packet sat in the feed socket's queue" in pred
+
+
+def test_the_packet_clock_bullet_states_structure_measure_and_gap():
     inp = json.loads(R2.read_text())["attempts"][0]["result"]["input"]
     q = json.loads((REPO / "bench/results/itch-t2t-queue-model-20261229.json").read_text())
     v = q["sources"][0]["variants"][0]
-    assert f"the day is {ns(inp['messages'])} messages in {ns(inp['packets'])} packets" in s
-    assert (
-        f"({ns(v['orders'])} orders a pass in {ns(v['packets_with_orders'])} packets, at most "
-        f"{v['most_orders_in_a_packet']} in one" in s
-    )
+    p50 = pooled(R2, "inline", "packet_to_encoded", "p50")
+    p99 = pooled(R2, "inline", "packet_to_encoded", "p99")
+    f2 = json.loads(R2.read_text())["attempts"][0]["scored"]["figures"]
+    send = [f2[g]["send_p50"] for g in ("inline_first", "ring_first")]
     i99 = pooled(R3, "inline", "packet_to_encoded", "p99")
     c99 = pooled(R3, "ring_send", "packet_to_encoded", "p99")
+    assert bullet(SECTION, "- **Inline, packet received to order encoded") == (
+        "- **Inline, packet received to order encoded, reported, not a claim** (the clock "
+        "starts when `recv` returned the packet in the handler thread; not when the packet "
+        f"reached the machine): p50 {ns(p50[0])} and {ns(p50[1])} ns, "
+        f"p99 {ns(p99[0])} and {ns(p99[1])} ns, same run. "
+        "By the code's structure the span holds what the handler thread did with the packet "
+        "before the message that moved the touch: the earlier messages of the packet "
+        f"(the day is {ns(inp['messages'])} messages in {ns(inp['packets'])} packets) and, "
+        "inline, the decision, encoding and blocking send of every earlier order from the "
+        f"same packet ({ns(v['orders'])} orders a pass in {ns(v['packets_with_orders'])} "
+        f"packets, at most {v['most_orders_in_a_packet']} in one, by the queue model's "
+        "deterministic replay of the same day and strategy, "
+        "`bench/results/itch-t2t-queue-model-20261229.json`; the inline send call's p50 is "
+        f"{us_up(send[0])} and {us_up(send[1])} µs). "
+        "How much each part adds is not measured by this run. "
+        "Prediction 3's run does not split it either: its changed arm, with the sends on a "
+        f"third thread, had this span's p99 at {us_up(c99[0])} and {us_up(c99[1])} µs against "
+        f"inline's {us_up(i99[0])} and {us_up(i99[1])} µs, but that arm also moved the "
+        "strategy to another core."
+    )
+
+
+def test_the_first_prediction_says_where_packet_received_is_stamped():
+    s = section(SECTION)
     assert (
-        f"this span's p99 at {us_up(c99[0])} and {us_up(c99[1])} µs against inline's "
-        f"{us_up(i99[0])} and {us_up(i99[1])} µs, but that arm also moved the strategy to "
-        "another core." in s
+        "with rdtsc stamps from packet received (`recv` returned, in the handler thread) to "
+        "order sent." in s
     )
 
 
 def test_prediction_3_names_both_clocks():
-    s = section(SECTION3)
     i50 = pooled(R3, "inline", "packet_to_encoded", "p50")
     i99 = pooled(R3, "inline", "packet_to_encoded", "p99")
     c50 = pooled(R3, "ring_send", "packet_to_encoded", "p50")
     c99 = pooled(R3, "ring_send", "packet_to_encoded", "p99")
-    assert (
+    assert bullet(SECTION3, "- **Packet received to order encoded") == (
         "- **Packet received to order encoded, recorded, not a claim** (the clock starts when "
         "`recv` returned the packet in the handler thread): "
         f"inline p50 {ns(i50[0])} and {ns(i50[1])} ns, p99 {ns(i99[0])} and {ns(i99[1])} ns; "
         f"the changed arm p50 {ns(c50[0])} and {ns(c50[1])} ns, "
-        f"p99 {ns(c99[0])} and {ns(c99[1])} ns." in s
+        f"p99 {ns(c99[0])} and {ns(c99[1])} ns. "
+        "The changed arm takes both the sends and the strategy off the handler thread, so the "
+        "difference is not the sends' share."
     )
+    s = section(SECTION3)
     s50 = pooled(R3, "inline", "start_to_encoded", "p50")
     s99 = pooled(R3, "inline", "start_to_encoded", "p99")
     assert s50[0] == s50[1]

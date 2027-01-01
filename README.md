@@ -147,7 +147,9 @@ then 6 ABBA rounds of 4 passes; every pass lossless.
   third thread, had this span's p99 at 12.63 and 12.92 µs against inline's 54.58 and
   54.76 µs, but that arm also moved the strategy to another core.
 - **Neither clock starts at arrival**: the time a packet waited in the socket before
-  `recv` returned is in neither figure; of the figures here only loopback includes it.
+  `recv` returned is in neither figure; of this run's figures only loopback includes it.
+  Prediction 3's feed wait also holds it (from just before the sender's `sendto` to
+  `recv` returning): inline p99 5.50 and 5.46 ms in that run (claim 7).
 - **Kernel context**: the inline send call's p50 is 8.42 and 8.43 µs; loopback UDP
   (the feed packet's send to the order's arrival) p50 is 31.17 and 31.15 µs, on the
   VM's kernel socket path.
