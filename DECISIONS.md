@@ -1154,7 +1154,7 @@ printed as one. Nothing is built or fetched yet.
   neither). Under D32 each is a finding on a file that passed its checks, for the reason
   given there: a misread book on sound data is our handler's doing, so a re-dispatch may
   not wash it out.
-- Savi:
+- Savi: signed on 2027-01-01, in chat with Control: D32 as written above, for the five listed files only. A sixth file still needs its own OK.
 
 ## D33. The ITCH head-to-head: CppTrader as the named baseline, on the BX day the repo already uses
 
